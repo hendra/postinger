@@ -1,0 +1,21 @@
+{
+  "name": "postinger-id",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "deploy": "npm run build && npx wrangler pages deploy ./dist --project-name postinger-id",
+    "cf:dev": "npx wrangler pages dev ./dist"
+  },
+  "dependencies": {
+    "astro": "^4.16.0"
+  },
+  "devDependencies": {
+    "wrangler": "^3.60.0"
+  }
+}

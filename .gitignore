@@ -1,0 +1,9 @@
+# Astro
+node_modules/
+dist/
+.astro/
+.wrangler/
+.dev.vars
+
+# OS
+.DS_Store

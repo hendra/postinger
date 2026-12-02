@@ -1,0 +1,8 @@
+# Cloudflare Pages config for Postinger.id
+name = "postinger-id"
+compatibility_date = "2024-11-12"
+pages_build_output_dir = "./dist"
+
+# Uncomment if you use Pages Functions / D1 / KV later
+# [vars]
+# PUBLIC_SITE_URL = "https://postinger.id"

@@ -1,0 +1,49 @@
+<section id="demo" class="section" style="padding-top:0">
+  <div class="container">
+    <div class="center"><p class="pill">DEMO INTERAKTIF</p><h2 class="mt">Lihat cara kerjanya</h2></div>
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-tab="kalender">📅 Kalender</button>
+      <button class="tab" data-tab="antrean">📋 Antrean</button>
+      <button class="tab" data-tab="analitik">📊 Analitik</button>
+    </div>
+    <div id="panel-kalender" class="card" style="max-width:900px;margin:0 auto">
+      <h3>Kalender — Minggu Ini</h3>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:16px;text-align:center;font-size:13px">
+        <div><b>Sen</b><div style="background:#E9E0FF;padding:10px;border-radius:10px;margin-top:6px">IG Reels<br/>09:00</div></div>
+        <div><b>Sel</b><div style="background:#FFE3D3;padding:10px;border-radius:10px;margin-top:6px">TikTok<br/>12:30</div></div>
+        <div><b>Rab</b><div style="background:#F0FFC8;padding:10px;border-radius:10px;margin-top:6px">FB Post<br/>15:00</div></div>
+        <div><b>Kam</b><div style="background:#E9FFE8;padding:10px;border-radius:10px;margin-top:6px">IG Carousel<br/>19:00</div></div>
+        <div><b>Jum</b><div style="background:#EAF2FF;padding:10px;border-radius:10px;margin-top:6px">Shorts<br/>19:00</div></div>
+        <div><b>Sab</b><div style="background:#FFF0F0;padding:10px;border-radius:10px;margin-top:6px">TikTok<br/>11:00</div></div>
+        <div><b>Min</b><div style="border:1px dashed #ddd;padding:10px;border-radius:10px;margin-top:6px">Libur 🎉</div></div>
+      </div>
+    </div>
+    <div id="panel-antrean" class="card" style="max-width:900px;margin:0 auto;display:none">
+      <h3>Antrean Otomatis</h3>
+      <p class="muted mt" style="font-size:14px">Postinger isi slot kosong otomatis berdasarkan waktu terbaik kamu.</p>
+      <div class="queue-item"><span>✅</span><div><b>Besok 09:00 — IG Reels</b><div class="muted" style="font-size:13px">Caption AI sudah siap • Menunggu approval</div></div><span style="margin-left:auto" class="chip" style="background:#C6F24E">Siap</span></div>
+      <div class="queue-item"><span>⏳</span><div><b>Besok 12:30 — TikTok</b><div class="muted" style="font-size:13px">Video + hook sudah dibuat</div></div><span style="margin-left:auto" class="chip">Antre</span></div>
+      <div class="queue-item"><span>📝</span><div><b>Jumat 19:00 — YouTube Shorts</b><div class="muted" style="font-size:13px">Draft — butuh thumbnail</div></div><span style="margin-left:auto" class="chip" style="background:#FFE3D3">Draft</span></div>
+    </div>
+    <div id="panel-analitik" class="card" style="max-width:900px;margin:0 auto;display:none">
+      <h3>Analitik — Kenapa ini naik?</h3>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px">
+        <div style="background:#F7F3FF;padding:16px;border-radius:14px"><div style="font-weight:900;font-size:24px">+38%</div><div class="muted" style="font-size:13px">Engagement vs minggu lalu</div></div>
+        <div style="background:#FFF0F0;padding:16px;border-radius:14px"><div style="font-weight:900;font-size:24px">92%</div><div class="muted" style="font-size:13px">Post tepat waktu</div></div>
+        <div style="background:#F0FFD6;padding:16px;border-radius:14px"><div style="font-weight:900;font-size:24px">10.5 jam</div><div class="muted" style="font-size:13px">Dihemat minggu ini</div></div>
+      </div>
+      <p class="muted mt" style="font-size:14px">Insight AI: “Reels jam 19:00 perform 2.3x lebih baik. Tambah 2 slot Reels minggu depan.”</p>
+    </div>
+  </div>
+  <script>
+    const tabs = document.querySelectorAll('#tabs .tab');
+    tabs.forEach(t => t.addEventListener('click', () => {
+      tabs.forEach(x => x.classList.remove('active'));
+      t.classList.add('active');
+      ['kalender','antrean','analitik'].forEach(k => {
+        const el = document.getElementById('panel-'+k);
+        if(el) el.style.display = (k === t.dataset.tab) ? 'block' : 'none';
+      });
+    }));
+  </script>
+</section>

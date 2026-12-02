@@ -1,0 +1,29 @@
+---
+interface Props { title?: string; description?: string; }
+const { title = "Postinger.id — Jadwalkan Sekali. Posting di Mana-mana.", description = "Postinger.id bantu creator, UMKM & agency jadwalkan Instagram, TikTok, Facebook, X, LinkedIn & YouTube dalam satu dashboard. AI Caption Bahasa Indonesia, analitik, kolaborasi tim. Coba gratis 14 hari." } = Astro.props;
+import '../styles/global.css';
+---
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://postinger.id" />
+  <meta property="og:site_name" content="Postinger.id" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script type="application/ld+json">
+  { "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Postinger.id", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "offers": { "@type": "Offer", "price": "99000", "priceCurrency": "IDR" }, "aggregateRating": { "@type": "AggregateRating", "ratingValue": "4.9", "ratingCount": "12400" } }
+  </script>
+</head>
+<body>
+  <slot />
+</body>
+</html>
