@@ -1,7 +1,8 @@
 ---
-interface Props { title?: string; description?: string; }
-const { title = "Postinger.id — Jadwalkan Sekali. Posting di Mana-mana.", description = "Postinger.id bantu creator, UMKM & agency jadwalkan Instagram, TikTok, Facebook, X, LinkedIn & YouTube dalam satu dashboard. AI Caption Bahasa Indonesia, analitik, kolaborasi tim. Coba gratis 14 hari." } = Astro.props;
+interface Props { title?: string; description?: string; ogImage?: string; canonical?: string; jsonLd?: any; }
+const { title = "Postinger.id — Jadwalkan Sekali. Posting di Mana-mana.", description = "Postinger.id bantu creator, UMKM & agency jadwalkan Instagram, TikTok, Facebook, X, LinkedIn & YouTube dalam satu dashboard. AI Caption Bahasa Indonesia, analitik, kolaborasi tim. Coba gratis 14 hari.", ogImage = "https://postinger.id/og-image.png", canonical, jsonLd } = Astro.props;
 import '../styles/global.css';
+const canon = canonical || `https://postinger.id${Astro.url.pathname}`;
 ---
 <!doctype html>
 <html lang="id">
@@ -10,20 +11,26 @@ import '../styles/global.css';
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{title}</title>
   <meta name="description" content={description} />
+  <link rel="canonical" href={canon} />
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://postinger.id" />
+  <meta property="og:url" content={canon} />
   <meta property="og:site_name" content="Postinger.id" />
+  <meta property="og:image" content={ogImage} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Postinger.id — Jadwalkan Sekali. Posting di Mana-mana." />
+  <meta property="og:locale" content="id_ID" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={ogImage} />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
-  <script type="application/ld+json">
-  { "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Postinger.id", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "offers": { "@type": "Offer", "price": "99000", "priceCurrency": "IDR" }, "aggregateRating": { "@type": "AggregateRating", "ratingValue": "4.9", "ratingCount": "12400" } }
-  </script>
+  {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+  {!jsonLd && <script type="application/ld+json">{ "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Postinger.id", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "offers": { "@type": "Offer", "price": "99000", "priceCurrency": "IDR" }, "aggregateRating": { "@type": "AggregateRating", "ratingValue": "4.9", "ratingCount": "12400" } }</script>}
 </head>
-<body>
-  <slot />
-</body>
+<body><slot /></body>
 </html>

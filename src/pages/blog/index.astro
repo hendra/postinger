@@ -1,0 +1,32 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+const posts=[
+ {slug:'cara-jadwalkan-tiktok',title:'Cara Jadwalkan TikTok: Panduan Lengkap 2026 (Tanpa Ribet)',desc:'Cara menjadwalkan TikTok agar konsisten posting tiap hari, pakai Postinger atau TikTok Studio. Langkah, jam terbaik, dan template.',date:'2026-12-03',read:'7 menit',tag:'TikTok'},
+ {slug:'cara-jadwalkan-instagram-reels',title:'Cara Jadwalkan Instagram Reels Otomatis (2026)',desc:'Jadwalkan Reels, Feed, dan Story Instagram otomatis tanpa harus online jam 19:00. Panduan + checklist.',date:'2026-12-02',read:'6 menit',tag:'Instagram'},
+ {slug:'jam-terbaik-posting-2026',title:'Jam Terbaik Posting TikTok & Instagram 2026 [Data Indonesia]',desc:'Kapan audiens Indonesia paling aktif? Data jam terbaik posting TikTok & Instagram 2026 + cara cek jam terbaik akunmu.',date:'2026-12-01',read:'5 menit',tag:'Analitik'},
+ {slug:'ai-caption-bahasa-indonesia',title:'AI Caption Bahasa Indonesia: 15 Contoh Hook yang Bikin Ditonton',desc:'Contoh hook, caption, dan hashtag AI Bahasa Indonesia yang natural — bukan terjemahan kaku. Copy-paste langsung.',date:'2026-11-28',read:'6 menit',tag:'AI'},
+];
+const jsonLd={"@context":"https://schema.org","@type":"Blog","name":"Blog Postinger.id","url":"https://postinger.id/blog","description":"Panduan scheduling, TikTok, Instagram, dan AI Caption Bahasa Indonesia."};
+---
+<Layout title="Blog — Postinger.id | Panduan TikTok, Instagram & Scheduling" description="Blog Postinger.id: cara jadwalkan TikTok, Instagram Reels, jam terbaik posting 2026, dan AI Caption Bahasa Indonesia. Panduan praktis untuk creator & UMKM." jsonLd={jsonLd}>
+<Navbar/>
+<main class="container" style="padding:48px 20px 80px">
+<p class="pill">BLOG • SEO • AEO • GEO</p>
+<h1 style="font-size:44px;margin-top:14px">Panduan biar<br/>konsisten posting.</h1>
+<p class="muted mt" style="max-width:640px">Artikel praktis, bukan teori. Setiap artikel punya jawaban langsung, langkah, dan template yang bisa dipakai hari ini.</p>
+<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:36px">
+{posts.map(p=>(
+<a href={`/blog/${p.slug}`} class="card" style="display:block">
+<span class="chip" style="background:#F1EDFF">{p.tag} • {p.read}</span>
+<h2 style="font-size:22px;margin-top:12px">{p.title}</h2>
+<p class="muted mt" style="font-size:14px">{p.desc}</p>
+<p class="mt" style="font-size:13px;font-weight:700">Baca artikel → <span class="muted">{p.date}</span></p>
+</a>
+))}
+</div>
+<div class="card mt3" style="background:#0B0B1A;color:#fff"><h3 style="color:#fff">Mau langsung praktik?</h3><p style="color:#CBCBD6;margin-top:8px">Coba jadwalkan 30 post sebulan dalam 1 hari pakai Postinger — gratis 14 hari.</p><a href="/signup" class="btn btn-lime mt" style="margin-top:16px">Coba Gratis →</a></div>
+</main>
+<Footer/>
+</Layout>

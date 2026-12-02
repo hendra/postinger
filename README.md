@@ -1,63 +1,115 @@
-# Postinger.id — Astro Marketing Site for Cloudflare Pages
+# Postinger.id — Astro on Cloudflare WORKER (Full Version)
 
 > Jadwalkan Sekali. Posting di Mana-mana.
-> Buffer-style SaaS marketing site, built with Astro, ready for Cloudflare Pages.
+> Astro SSR + D1 + KV + R2 + Google OAuth + Blog SEO/AEO/GEO + Legal + Auth
+
+## Routes
+
+| Route | Deskripsi |
+|---|---|
+| `/` | Landing page |
+| `/harga` | Pricing page (separate) |
+| `/signup` | Sign up (Google + Email) |
+| `/signin` | Sign in (Google + Email) |
+| `/blog` | Blog index SEO |
+| `/blog/cara-jadwalkan-tiktok` | Blog post + FAQ + HowTo schema |
+| `/blog/cara-jadwalkan-instagram-reels` | Blog post |
+| `/blog/jam-terbaik-posting-2026` | Blog post |
+| `/blog/ai-caption-bahasa-indonesia` | Blog post |
+| `/syarat-ketentuan` | Terms — for Google OAuth |
+| `/kebijakan-privasi` | Privacy — for Google OAuth |
+| `/api/subscribe` | POST — D1 + KV rate-limit |
+| `/api/upload` | POST — R2 upload |
+| `/api/auth/google` | GET — Redirect to Google OAuth |
+| `/api/auth/callback` | GET — Google callback, create user in D1 |
+| `/api/auth/signup` | POST — Email signup |
+| `/api/auth/signin` | POST — Email signin |
+
+## OG Image
+
+- `public/og-image.png` (1200x630) + `og-image.jpg`
+- Used in `src/layouts/Layout.astro`: `og:image`, `twitter:image`
+- Test: https://developers.facebook.com/tools/debug/ / https://cards-dev.twitter.com/validator
 
 ## Quick Start
 
 ```bash
 npm install
-npm run dev        # http://localhost:4321
+npm run dev       # http://localhost:4321
+npm run preview   # wrangler dev http://localhost:8787
 ```
 
-## Deploy to Cloudflare Pages (2 ways)
+## Deploy
 
-### A) Git — Recommended (auto-deploy)
-1. Push this folder to GitHub: `postinger-id`
-2. Go to https://dash.cloudflare.com → Workers & Pages → Create → Pages → Import from Git
-3. Select repo, set:
-   - Framework preset: **Astro**
-   - Build command: `npm run build`
-   - Build output directory: `dist`
-   - Node version: 20
-4. Deploy → you get `postinger-id.pages.dev`
-5. Pages → Custom domains → Add `postinger.id`
-
-### B) CLI — Wrangler
 ```bash
-npm run build
-npx wrangler pages deploy ./dist --project-name postinger-id
-# or: npm run deploy
+npx wrangler login
+npm run deploy
+npm run tail
 ```
 
-## Custom Domain postinger.id
-1. Buy / transfer `postinger.id` in Cloudflare Registrar or any registrar
-2. In Cloudflare Dashboard → Pages → postinger-id → Custom domains → Add `postinger.id` + `www.postinger.id`
-3. If domain is outside Cloudflare, add CNAME: `postinger.id` → `postinger-id.pages.dev` (or use Cloudflare DNS for automatic)
+## Setup D1 + KV + R2 (sekali saja)
 
-## Email Form
-The CTA form posts to `/api/subscribe` (Cloudflare Pages Function in `functions/api/subscribe.js`).
-- It currently returns success + logs to console.
-- To send real emails, connect it to Mailchimp / Loops / Resend inside that function, or replace form action with Formspree.
+```bash
+# D1
+npx wrangler d1 create postinger-db
+# copy database_id -> wrangler.toml
+npx wrangler d1 migrations apply postinger-db --local
+npx wrangler d1 migrations apply postinger-db --remote
 
-## Structure
-```
-src/
-  layouts/Layout.astro   — SEO, head, global styles
-  pages/index.astro      — Landing page (imports components)
-  components/            — Navbar, Hero, Features, Demo, Pricing, etc.
-  styles/global.css      — Design system
-public/
-  favicon.svg
-functions/api/subscribe.js — Pages Function for form
+# KV
+npx wrangler kv namespace create CACHE
+npx wrangler kv namespace create CACHE --preview
+# copy id / preview_id -> wrangler.toml
+
+# R2
+npx wrangler r2 bucket create postinger-uploads
+# Optional public domain: R2 -> Settings -> Custom Domains -> uploads.postinger.id
 ```
 
-## Edit Content
-- Headline / pricing / testimonials: edit files in `src/components/`
-- Colors: edit CSS variables in `src/styles/global.css`
-- SEO: edit `src/layouts/Layout.astro` + `src/pages/index.astro` frontmatter
+## Google OAuth Setup (wajib untuk Login Google)
 
-## Performance
-- Static output, no JS framework shipped by default
-- Inline CSS, minified, Cloudflare CDN + caching
-- Lighthouse-ready: semantic HTML, lazy images, system fonts fallback
+1. https://console.cloud.google.com → Create Project `postinger-id`
+2. APIs & Services → OAuth Consent Screen:
+   - User type: External
+   - App name: Postinger.id
+   - User support email: halo@postinger.id
+   - **Privacy Policy URL:** https://postinger.id/kebijakan-privasi
+   - **Terms URL:** https://postinger.id/syarat-ketentuan
+   - Scopes: `openid`, `email`, `profile` (jangan tambah Gmail/Drive)
+   - Test users / Publish (jika sudah verifikasi)
+3. Credentials → Create OAuth Client ID (Web):
+   - **Authorized JavaScript origins:** https://postinger.id
+   - **Authorized redirect URIs:** https://postinger.id/api/auth/callback
+   - Copy Client ID + Secret
+4. Secrets:
+```bash
+npx wrangler secret put GOOGLE_CLIENT_ID
+npx wrangler secret put GOOGLE_CLIENT_SECRET
+npx wrangler secret put SESSION_SECRET
+```
+5. Set `PUBLIC_GOOGLE_CLIENT_ID` in `wrangler.toml` → redeploy.
+
+> Google verification: Google akan cek Privacy & Terms kamu. Pastikan kedua halaman live di domain yang sama dengan OAuth client.
+
+## Blog — SEO / AEO / GEO
+
+- Setiap post punya: TL;DR answer box (AEO), langkah HowTo, FAQ (FAQPage schema), Article schema, canonical, OG.
+- Tambah post baru: copy file di `src/pages/blog/`, ubah slug + JSON-LD.
+- GEO: konten menjawab pertanyaan langsung di paragraf pertama, dengan fakta terstruktur — agar dikutip AI Search / ChatGPT / Perplexity.
+
+## Struktur
+
+```
+migrations/0001_init.sql   — D1: signups, users, uploads
+src/lib/auth.ts            — Google OAuth URL helper
+src/pages/api/             — subscribe (D1+KV), upload (R2), auth/*
+src/pages/blog/            — Blog SEO/AEO/GEO
+src/pages/harga.astro signup.astro signin.astro
+src/pages/kebijakan-privasi.astro syarat-ketentuan.astro
+public/og-image.png        — OG 1200x630
+wrangler.toml              — Worker + D1 + KV + R2 + Assets
+```
+
+## Custom Domain
+
+Dashboard → Workers → postinger-id → Settings → Domains → Add `postinger.id` + `www.postinger.id`

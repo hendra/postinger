@@ -1,8 +1,49 @@
-# Cloudflare Pages config for Postinger.id
+# Cloudflare WORKER — Postinger.id — D1 + KV + R2
 name = "postinger-id"
-compatibility_date = "2024-11-12"
-pages_build_output_dir = "./dist"
+main = "./dist/_worker.js"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
 
-# Uncomment if you use Pages Functions / D1 / KV later
-# [vars]
-# PUBLIC_SITE_URL = "https://postinger.id"
+[assets]
+directory = "./dist/client"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "single-page-application"
+
+[vars]
+PUBLIC_SITE_URL = "https://postinger.id"
+PUBLIC_GOOGLE_CLIENT_ID = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com"
+
+[observability]
+enabled = true
+
+# --- D1 — Users + Signups (real DB) ---
+# Create: npx wrangler d1 create postinger-db
+# Migrate: npx wrangler d1 migrations apply postinger-db --remote
+# Then replace database_id below with the ID from create output
+[[d1_databases]]
+binding = "DB"
+database_name = "postinger-db"
+database_id = "REPLACE_WITH_D1_ID"
+migrations_dir = "migrations"
+
+# --- KV — Cache + Rate Limit ---
+# Create: npx wrangler kv namespace create CACHE
+# Create preview: npx wrangler kv namespace create CACHE --preview
+[[kv_namespaces]]
+binding = "CACHE"
+id = "REPLACE_WITH_KV_ID"
+preview_id = "REPLACE_WITH_KV_PREVIEW_ID"
+
+# --- R2 — User uploads (thumbnails, media) ---
+# Create: npx wrangler r2 bucket create postinger-uploads
+[[r2_buckets]]
+binding = "UPLOADS"
+bucket_name = "postinger-uploads"
+preview_bucket_name = "postinger-uploads-preview"
+
+# Secrets (never in this file):
+# npx wrangler secret put GOOGLE_CLIENT_SECRET
+# npx wrangler secret put GOOGLE_CLIENT_ID
+# npx wrangler secret put SESSION_SECRET
