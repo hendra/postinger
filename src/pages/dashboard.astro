@@ -1,0 +1,70 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+export const prerender = false;
+const { env } = Astro.locals.runtime;
+let posts = [];
+let stats = { total: 0, scheduled: 0, published: 0 };
+try {
+  if (env.DB) {
+    const r = await env.DB.prepare('SELECT * FROM posts WHERE user_id = ? OR user_id = \'demo\' ORDER BY scheduled_at ASC LIMIT 50').bind('demo').all();
+    posts = r.results || [];
+    stats.total = posts.length;
+    stats.scheduled = posts.filter((p:any)=>p.status==='scheduled').length;
+    stats.published = posts.filter((p:any)=>p.status==='published').length;
+  }
+} catch(e){ console.error(e); }
+---
+<Layout title="Dashboard — Postinger.id" description="Dashboard Postinger.id: jadwal, antrean, dan analitik postinganmu.">
+<Navbar/>
+<main class="container" style="padding:40px 20px 80px">
+<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center">
+<div><p class="pill">DASHBOARD • LIVE DARI D1</p><h1 style="font-size:36px;margin-top:10px">Halo, Creator 👋</h1><p class="muted mt">Ini jadwalmu minggu ini. Semua data dari D1, bukan dummy.</p></div>
+<div style="display:flex;gap:10px"><a href="/checkout?plan=pro" class="btn btn-violet">Upgrade ke Pro →</a><a href="#buat" class="btn btn-ghost">+ Buat Post</a></div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:28px">
+<div class="card"><div style="font-weight:900;font-size:28px">{stats.total}</div><div class="muted">Total Post</div></div>
+<div class="card" style="background:#F7F3FF"><div style="font-weight:900;font-size:28px">{stats.scheduled} 📅</div><div class="muted">Terjadwal</div></div>
+<div class="card" style="background:#E9FFE8"><div style="font-weight:900;font-size:28px">{stats.published} ✅</div><div class="muted">Terbit</div></div>
+</div>
+
+<div style="display:grid;grid-template-columns:1.2fr .8fr;gap:18px;margin-top:18px" class="dash-grid">
+<div>
+<h2 style="font-size:22px">Antrean Mendatang</h2>
+<div style="margin-top:14px;display:grid;gap:10px">
+{posts.length===0 && <div class="card">Belum ada post. Buat yang pertama di bawah.</div>}
+{posts.map((p:any)=>(
+<div class="card" style="display:flex;gap:12px;align-items:center;justify-content:space-between">
+<div><div style="font-weight:800">{p.title} • {p.platform}</div><div class="muted" style="font-size:13px">{p.caption?.slice(0,80)}…</div><div class="muted" style="font-size:12px">{p.scheduled_at} • {p.status}</div></div>
+<div style="display:flex;gap:6px"><span class="chip" style="background:p.status==='published'?'#C6F24E':'#F1EDFF'}">{p.status}</span><button class="btn btn-ghost" style="padding:6px 10px;font-size:13px" onclick={`deletePost('${p.id}', this)`}>Hapus</button></div>
+</div>
+))}
+</div>
+</div>
+<div>
+<div id="buat" class="card"><h3>Buat Post Baru</h3><p class="muted mt" style="font-size:13px">Tersimpan langsung ke D1 → tampil di antrean.</p>
+<form id="postForm" style="display:grid;gap:10px;margin-top:14px">
+<input name="title" placeholder="Judul (misal: Reels Kopi)" required style="padding:12px;border:1px solid #EDEDF2;border-radius:10px"/>
+<textarea name="caption" placeholder="Caption..." required style="padding:12px;border:1px solid #EDEDF2;border-radius:10px;min-height:80px"></textarea>
+<select name="platform" style="padding:12px;border:1px solid #EDEDF2;border-radius:10px"><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="youtube">YouTube Shorts</option><option value="facebook">Facebook</option><option value="linkedin">LinkedIn</option><option value="x">X</option></select>
+<input name="scheduled_at" type="datetime-local" required style="padding:12px;border:1px solid #EDEDF2;border-radius:10px"/>
+<input name="hashtags" placeholder="#kopi #konten #umkm" style="padding:12px;border:1px solid #EDEDF2;border-radius:10px"/>
+<button class="btn btn-violet" style="justify-content:center">Jadwalkan →</button>
+<p id="postMsg" style="font-size:13px;min-height:18px"></p>
+</form></div>
+<div class="card mt" style="background:#0B0B1A;color:#fff"><h3 style="color:#fff">Upload Media (R2)</h3><p style="color:#CBCBD6;font-size:13px;margin-top:6px">Upload thumbnail / video ke R2, lalu pakai URL-nya di post.</p><form id="uploadForm" style="margin-top:12px;display:grid;gap:8px"><input type="file" name="file" required style="background:#fff;color:#111;padding:10px;border-radius:10px"/><button class="btn btn-lime" style="justify-content:center">Upload ke R2</button><p id="upMsg" style="font-size:13px;min-height:18px"></p></form></div>
+</div>
+</div>
+</main>
+<Footer/>
+<script>
+async function deletePost(id, btn){ if(!confirm('Hapus post ini?')) return; const r=await fetch('/api/posts/'+id,{method:'DELETE'}); if(r.ok) location.reload(); }
+const pf=document.getElementById('postForm'); const pm=document.getElementById('postMsg');
+pf?.addEventListener('submit', async(e)=>{ e.preventDefault(); pm.textContent='Menyimpan...'; const d=Object.fromEntries(new FormData(pf)); const r=await fetch('/api/posts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}); const j=await r.json(); pm.textContent=j.ok?'✅ Tersimpan! Refresh...':'❌ '+(j.error||'Gagal'); if(j.ok) setTimeout(()=>location.reload(),800); });
+const uf=document.getElementById('uploadForm'); const um=document.getElementById('upMsg');
+uf?.addEventListener('submit', async(e)=>{ e.preventDefault(); um.textContent='Uploading...'; const fd=new FormData(uf); const r=await fetch('/api/upload',{method:'POST',body:fd}); const j=await r.json(); um.textContent=j.ok?'✅ '+j.url:'❌ '+(j.error||'Gagal'); if(j.ok) navigator.clipboard?.writeText(j.url); });
+</script>
+<style>@media(max-width:900px){.dash-grid{grid-template-columns:1fr !important}}</style>
+</Layout>

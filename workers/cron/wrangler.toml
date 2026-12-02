@@ -1,0 +1,10 @@
+name = "postinger-cron"
+main = "index.js"
+compatibility_date = "2025-01-01"
+[vars]
+PUBLIC_SITE_URL = "https://postinger.id"
+[triggers]
+crons = ["*/5 * * * *"]
+# Secrets:
+# npx wrangler secret put CRON_SECRET --config workers/cron/wrangler.toml
+# Must match CRON_SECRET in main Worker (postinger-id)
