@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED: Use superpowers:subagent-driven-development (if subagents available) or superpowers:executing-plans to implement this plan. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace pnpm with Bun for package management and scripts across the monorepo, keeping Vitest/Vite/Astro/Wrangler/Turbo and Cloudflare workerd deploy target.
+**Goal:** Replace bun with Bun for package management and scripts across the monorepo, keeping Vitest/Vite/Astro/Wrangler/Turbo and Cloudflare workerd deploy target.
 
 **Architecture:** Bun workspaces in root `package.json`, `bun.lock` text lockfile, `packageManager` pinned to installed Bun. Turbo continues to orchestrate tasks; app tool scripts remain unchanged.
 
@@ -14,7 +14,7 @@
 
 **Files:**
 - Modify: `package.json`
-- Delete: `pnpm-workspace.yaml`, `pnpm-lock.yaml`
+- Delete: `workspaces in root package.json`, `bun.lock`
 - Create: `bun.lock` (generated)
 - Modify: `.gitignore`
 
@@ -26,10 +26,10 @@ Set `packageManager` to `bun@1.4.4`. Add workspaces:
 ```
 Add `trustedDependencies` for packages that need build scripts (at minimum `esbuild`, `workerd`; include `sharp` only if needed by deps). Keep scripts as `turbo run ...`.
 
-- [ ] **Step 2: Remove pnpm files and install**
+- [ ] **Step 2: Remove bun files and install**
 
 ```bash
-git rm pnpm-workspace.yaml pnpm-lock.yaml
+git rm workspaces in root package.json bun.lock
 bun install
 ```
 Expected: `bun.lock` created, install succeeds.
@@ -42,23 +42,23 @@ Replace/add Bun logs as appropriate (`bun-debug.log*`), keep `pnpm-debug.log*` o
 
 ```bash
 git add package.json .gitignore bun.lock
-git commit -m "chore: migrate package manager from pnpm to bun"
+git commit -m "chore: migrate package manager from bun to bun"
 ```
 
 ### Task 2: Update active docs/commands
 
 **Files:**
-- Modify: active docs/READMEs that reference pnpm commands (exclude `.superpowers/` historical artifacts unless trivial)
+- Modify: active docs/READMEs that reference bun commands (exclude `.superpowers/` historical artifacts unless trivial)
 - Check: `README.md`, `README_CRON_ADMIN_EMAIL.md`, `README_DASHBOARD_PAYMENT_SEO.md`, `docs/superpowers/plans/*.md`, `docs/superpowers/specs/*.md`
 
-- [ ] **Step 1: Replace pnpm commands in active docs**
+- [ ] **Step 1: Replace bun commands in active docs**
 
 Map:
-- `pnpm install` -> `bun install`
-- `pnpm run <x>` / `pnpm <x>` -> `bun run <x>` where appropriate
-- `pnpm --filter <pkg> ...` -> `bun run --filter <pkg> ...`
-- `pnpm exec` -> `bunx`
-- `pnpm turbo ...` -> `bunx turbo ...` or `bun run turbo -- ...` (pick one consistent; prefer `bun run build/test/typecheck` via root scripts)
+- `bun install` -> `bun install`
+- `bun run <x>` / `bun run <x>` -> `bun run <x>` where appropriate
+- `bun --filter <pkg> ...` -> `bun run --filter <pkg> ...`
+- `bunx` -> `bunx`
+- `bun turbo ...` -> `bunx turbo ...` or `bun run turbo -- ...` (pick one consistent; prefer `bun run build/test/typecheck` via root scripts)
 
 - [ ] **Step 2: Commit**
 

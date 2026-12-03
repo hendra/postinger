@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Refactor Postinger.id in-place into a pnpm + Turborepo monorepo with 4 Cloudflare Workers (`apps/website`, `apps/app`, `apps/admin`, `apps/api`) and 3 shared packages (`packages/shared`, `packages/db`, `packages/ui`) backed by Supabase, Brevo, and Tigris on $0/month free plans.
+**Goal:** Refactor Postinger.id in-place into a bun + Turborepo monorepo with 4 Cloudflare Workers (`apps/website`, `apps/app`, `apps/admin`, `apps/api`) and 3 shared packages (`packages/shared`, `packages/db`, `packages/ui`) backed by Supabase, Brevo, and Tigris on $0/month free plans.
 
 **Architecture:** `apps/website` (Astro static), `apps/app` (Preact SPA), and `apps/admin` (Preact SPA) deploy as Workers Static Assets (`0 ms` Worker CPU). `apps/api` (Hono + Cron Trigger) handles auth verification, Tigris presigned URLs (`aws4fetch`), Brevo emails, Supabase PostgREST/RPC queries, and background publishing for YouTube, Instagram, Facebook, and TikTok.
 
-**Tech Stack:** pnpm workspaces, Turborepo, Astro 4 (`output: 'static'`), Preact + Vite, Hono, `@supabase/supabase-js`, `aws4fetch`, Zod, Vitest, Wrangler 3/4.
+**Tech Stack:** bun workspaces, Turborepo, Astro 4 (`output: 'static'`), Preact + Vite, Hono, `@supabase/supabase-js`, `aws4fetch`, Zod, Vitest, Wrangler 3/4.
 
 **Spec:** `docs/superpowers/specs/2026-12-03-monorepo-architecture-design.md`
 
@@ -29,7 +29,7 @@
 ### Task 1: Monorepo Root & Shared Packages (`packages/shared`, `packages/db`, `packages/ui`)
 
 **Files:**
-- Create: `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`
+- Create: `workspaces in root package.json`, `turbo.json`, `tsconfig.base.json`
 - Modify: `package.json` (root workspace scripts & devDependencies: `turbo`, `typescript`, `vitest`)
 - Create: `packages/shared/package.json`, `packages/shared/src/index.ts`, `packages/shared/src/schemas.ts`, `packages/shared/src/constants.ts`, `packages/shared/src/schemas.test.ts`
 - Create: `packages/db/package.json`, `packages/db/supabase/migrations/0001_init.sql`, `packages/db/src/client.ts`, `packages/db/src/types.ts`
@@ -49,12 +49,12 @@ In `packages/shared/src/schemas.test.ts`, test:
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `pnpm --filter @postinger/shared test`
+Run: `bun run --filter @postinger/shared test`
 Expected: FAIL (module/files not found).
 
 - [ ] **Step 3: Initialize root monorepo config & implement `packages/shared`, `packages/db`, `packages/ui`**
 
-- `pnpm-workspace.yaml`: `packages: ['apps/*', 'packages/*']`.
+- `workspaces in root package.json`: `packages: ['apps/*', 'packages/*']`.
 - `turbo.json`: pipeline for `build` (`dependsOn: ["^build"]`, `outputs: ["dist/**", ".astro/**"]`), `typecheck` (`dependsOn: ["^build"]`), `test`, `dev` (`cache: false`, `persistent: true`).
 - `packages/shared`: implement Zod schemas, constants, and Bahasa Indonesia messages.
 - `packages/db`: write `0001_init.sql` with all 8 tables (`profiles`, `social_accounts`, `media_assets`, `posts`, `post_targets`, `publish_logs`, `email_logs`, `newsletter_subscribers`), partial index `idx_posts_due`, composite index `idx_posts_user_cursor`, FK indexes, RLS policies, `claim_due_posts(p_limit int)` (`FOR UPDATE SKIP LOCKED`), and `get_admin_stats()`. Export typed client factories in `src/client.ts`.
@@ -62,14 +62,14 @@ Expected: FAIL (module/files not found).
 
 - [ ] **Step 4: Run tests & typecheck to verify pass**
 
-Run: `pnpm --filter @postinger/shared test && pnpm --filter @postinger/db typecheck`
+Run: `bun run --filter @postinger/shared test && bun run --filter @postinger/db typecheck`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add pnpm-workspace.yaml turbo.json tsconfig.base.json package.json packages/
-git commit -m "chore: initialize pnpm + turborepo monorepo and shared packages"
+git add workspaces in root package.json turbo.json tsconfig.base.json package.json packages/
+git commit -m "chore: initialize bun + turborepo monorepo and shared packages"
 ```
 
 ---
@@ -98,7 +98,7 @@ In `apps/api/src/lib/crypto.test.ts` and `apps/api/src/routes/api.test.ts`, test
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `pnpm --filter @postinger/api test`
+Run: `bun run --filter @postinger/api test`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement `apps/api` core libraries, middleware, and routes**
@@ -110,7 +110,7 @@ Expected: FAIL.
 
 - [ ] **Step 4: Run tests & dry-run Wrangler**
 
-Run: `pnpm --filter @postinger/api test && pnpm --filter @postinger/api exec wrangler deploy --dry-run`
+Run: `bun run --filter @postinger/api test && (cd apps/api && bunx wrangler deploy --dry-run)`
 Expected: All tests PASS and Wrangler dry-run exits 0.
 
 - [ ] **Step 5: Commit**
@@ -146,7 +146,7 @@ In `apps/api/src/cron/publisher.test.ts` and `apps/api/src/routes/admin.test.ts`
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `pnpm --filter @postinger/api test`
+Run: `bun run --filter @postinger/api test`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement publishers, OAuth routes, admin routes, and Cron handler**
@@ -159,7 +159,7 @@ Expected: FAIL.
 
 - [ ] **Step 4: Run tests & dry-run Wrangler**
 
-Run: `pnpm --filter @postinger/api test && pnpm --filter @postinger/api exec wrangler deploy --dry-run`
+Run: `bun run --filter @postinger/api test && (cd apps/api && bunx wrangler deploy --dry-run)`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -192,7 +192,7 @@ Configure `astro.config.mjs` with `output: 'static'` (no `@astrojs/cloudflare` n
 
 - [ ] **Step 3: Build `apps/website` and verify Wrangler dry-run**
 
-Run: `pnpm --filter @postinger/website build && pnpm --filter @postinger/website exec wrangler deploy --dry-run`
+Run: `bun run --filter @postinger/website build && (cd apps/website && bunx wrangler deploy --dry-run)`
 Expected: Static build + dry-run succeed with `0` errors.
 
 - [ ] **Step 4: Commit**
@@ -222,7 +222,7 @@ git commit -m "feat(website): migrate marketing site to apps/website with SEO/GE
 
 - [ ] **Step 3: Run full Turborepo build, typecheck, test, and Wrangler dry-runs**
 
-Run: `pnpm turbo build typecheck test` and `wrangler deploy --dry-run` in all 4 `apps/*` directories.
+Run: `bunx turbo build typecheck test` and `wrangler deploy --dry-run` in all 4 `apps/*` directories.
 Expected: All builds, typechecks, tests, and 4 Wrangler dry-runs PASS.
 
 - [ ] **Step 4: Commit**

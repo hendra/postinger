@@ -6,7 +6,7 @@
 
 **Architecture:** `apps/website` is a standalone Astro `output: 'static'` app deployed as Cloudflare Workers Assets (`[assets] directory="./dist"`). It contains only marketing/legal/blog pages; app/dashboard/auth/API stubs are excluded. External CTAs use `PUBLIC_APP_URL` and `PUBLIC_API_URL`.
 
-**Tech Stack:** Astro 4 static, Cloudflare Workers Assets, pnpm workspace, Turbo.
+**Tech Stack:** Astro 4 static, Cloudflare Workers Assets, bun workspace, Turbo.
 
 ---
 
@@ -164,7 +164,7 @@ Update interface to accept `jsonLd?: Record<string, unknown> | Record<string, un
 
 - [ ] **Step 2: Build check**
 
-Run: `pnpm --filter @postinger/website build`
+Run: `bun run --filter @postinger/website build`
 Expected: build succeeds.
 
 - [ ] **Step 3: Commit**
@@ -200,7 +200,7 @@ Remove `/signup`, `/signin`, `/dashboard`, `/checkout` from sitemap. Keep `/`, `
 
 - [ ] **Step 5: Build check**
 
-Run: `pnpm --filter @postinger/website build`
+Run: `bun run --filter @postinger/website build`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
@@ -232,7 +232,7 @@ Create `apps/website/public/llms.txt` with concise structured markdown: what Pos
 
 - [ ] **Step 4: Build check**
 
-Run: `pnpm --filter @postinger/website build`
+Run: `bun run --filter @postinger/website build`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -252,8 +252,8 @@ git commit -m "feat(website): update platform compliance and llms.txt"
 
 - [ ] **Step 1: Install deps and verify website builds**
 
-Run: `pnpm install`
-Run: `pnpm --filter @postinger/website build`
+Run: `bun install`
+Run: `bun run --filter @postinger/website build`
 Expected: PASS.
 
 - [ ] **Step 2: Remove legacy root files**
@@ -262,7 +262,7 @@ Expected: PASS.
 git rm -r src public astro.config.mjs wrangler.toml tsconfig.json
 ```
 
-Be careful not to delete `tsconfig.base.json`, `pnpm-workspace.yaml`, `turbo.json`, `package.json`, `migrations/`, `workers/`, `docs/`.
+Be careful not to delete `tsconfig.base.json`, `workspaces in root package.json`, `turbo.json`, `package.json`, `migrations/`, `workers/`, `docs/`.
 
 - [ ] **Step 3: Update root package.json**
 
@@ -270,10 +270,10 @@ Remove root Astro app dependencies/scripts no longer needed (`dev/start/build/pr
 
 - [ ] **Step 4: Full verification**
 
-Run: `pnpm install`
-Run: `pnpm turbo test typecheck`
-Run: `pnpm --filter @postinger/website build`
-Run: `pnpm --filter @postinger/website exec wrangler deploy --dry-run`
+Run: `bun install`
+Run: `bunx turbo test typecheck`
+Run: `bun run --filter @postinger/website build`
+Run: `(cd apps/website && bunx wrangler deploy --dry-run)`
 Expected: all pass.
 
 - [ ] **Step 5: Commit**

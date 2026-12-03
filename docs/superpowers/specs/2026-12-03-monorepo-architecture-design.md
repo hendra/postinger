@@ -3,7 +3,7 @@
 **Date:** 2026-12-03
 
 ## Intent & Why
-Refactor Postinger.id from a single Astro SSR prototype into a production-ready **pnpm + Turborepo monorepo** with clean team separation across 4 Cloudflare Workers (`website`, `app`, `admin`, `api`).
+Refactor Postinger.id from a single Astro SSR prototype into a production-ready **bun + Turborepo monorepo** with clean team separation across 4 Cloudflare Workers (`website`, `app`, `admin`, `api`).
 
 - **Market & Language:** Buffer-style social media scheduling & publishing SaaS for the Indonesian market (**Bahasa Indonesia** UI, copy, errors, and emails).
 - **Phase 1 Scope:** Focus strictly on **scheduling and publishing** for **YouTube, Instagram, Facebook, and TikTok** (single image or single video per post, max 50 MB video / 10 MB image; data model extensible to LinkedIn, X, Threads, and Pinterest in later phases). Open public signup with per-user free quotas.
@@ -42,7 +42,7 @@ Refactor Postinger.id from a single Astro SSR prototype into a production-ready 
 
 ## Architecture
 
-### 1. Monorepo Layout (`pnpm` + Turborepo)
+### 1. Monorepo Layout (`bun` + Turborepo)
 ```text
 apps/
   website/   # Astro static site (postinger.id)
@@ -118,6 +118,6 @@ packages/
 - **Client (`app` / `admin`):** Preact small bundle (~4 KB runtime), route-level code splitting, SWR-style in-memory cache.
 
 ## What's Left to the Builder
-- Exact Turborepo/pnpm configuration, Vite/Preact component structure, and Hono route file organization.
+- Exact Turborepo/bun configuration, Vite/Preact component structure, and Hono route file organization.
 - Exact Supabase SQL migration files and TypeScript types generated from the schema.
 - Platform-specific OAuth scopes and publish API payload mappers for YouTube Data API v3, Meta Graph API (Instagram & Facebook), and TikTok Content Posting API.

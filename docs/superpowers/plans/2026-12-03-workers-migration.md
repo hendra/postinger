@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Migrate Postinger.id from Cloudflare Pages to Cloudflare Workers with Static Assets and fix the `pnpm-workspace.yaml` build failure.
+**Goal:** Migrate Postinger.id from Cloudflare Pages to Cloudflare Workers with Static Assets and fix the `workspaces in root package.json` build failure.
 
-**Architecture:** Keep Astro's static build (`output: 'static'` to `./dist`), replace `pages_build_output_dir` in `wrangler.toml` with `main = "worker/index.js"` and `[assets]`, move the `/api/subscribe` handler into `worker/index.js`, and remove `functions/` and `pnpm-workspace.yaml`.
+**Architecture:** Keep Astro's static build (`output: 'static'` to `./dist`), replace `pages_build_output_dir` in `wrangler.toml` with `main = "worker/index.js"` and `[assets]`, move the `/api/subscribe` handler into `worker/index.js`, and remove `functions/` and `workspaces in root package.json`.
 
-**Tech Stack:** Astro 7.4.14 (`output: 'static'`), Cloudflare Workers + Static Assets, Wrangler 3.114.17+, pnpm / npm.
+**Tech Stack:** Astro 7.4.14 (`output: 'static'`), Cloudflare Workers + Static Assets, Wrangler 3.114.17+, bun / npm.
 
 **Spec:** `docs/superpowers/specs/2026-12-03-workers-migration-design.md`
 
@@ -20,7 +20,7 @@
 - `POST /api/subscribe` with missing or invalid `email` (no `@`): returns `400` (`{ ok: false, error: 'Email tidak valid' }`).
 - Unsupported HTTP method on `/api/subscribe` (e.g. `PUT` or `DELETE`): returns `405` Method Not Allowed instead of falling through to `ASSETS`.
 - Non-API paths (e.g. `/`, `/favicon.svg`): fall through to `env.ASSETS.fetch(request)`.
-- `pnpm-workspace.yaml` removed so Cloudflare Builds' `pnpm install` does not fail with `ERROR packages field missing or empty`.
+- `workspaces in root package.json` removed so Cloudflare Builds' `bun install` does not fail with `ERROR packages field missing or empty`.
 
 ---
 
@@ -30,7 +30,7 @@
 - Create: `worker/index.js`
 - Modify: `wrangler.toml`
 - Delete: `functions/api/subscribe.js` (and `functions/` directory)
-- Delete: `pnpm-workspace.yaml`
+- Delete: `workspaces in root package.json`
 
 **Interfaces:**
 - Produces: `worker/index.js` exporting default `{ async fetch(request, env) }` handling `/api/subscribe` and delegating all other paths to `env.ASSETS.fetch(request)`.
@@ -58,9 +58,9 @@ directory = "./dist"
 binding = "ASSETS"
 ```
 
-- [ ] **Step 3: Remove `functions/` and `pnpm-workspace.yaml`**
+- [ ] **Step 3: Remove `functions/` and `workspaces in root package.json`**
 
-Delete `functions/api/subscribe.js` (removing the empty `functions/` directory) and delete `pnpm-workspace.yaml`.
+Delete `functions/api/subscribe.js` (removing the empty `functions/` directory) and delete `workspaces in root package.json`.
 
 - [ ] **Step 4: Build and verify Worker config with Wrangler**
 
@@ -80,7 +80,7 @@ Run a quick check against `npx wrangler dev` (or node/miniflare) for:
 
 ```bash
 git add wrangler.toml worker/index.js
-git rm -r functions pnpm-workspace.yaml
+git rm -r functions workspaces in root package.json
 git commit -m "feat: migrate from Cloudflare Pages to Workers with Static Assets"
 ```
 

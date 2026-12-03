@@ -6,7 +6,7 @@
 
 **Architecture:** OAuth connect/callback routes store encrypted tokens in Supabase. A per-target claim RPC feeds a cron Worker that publishes through four platform adapters, refreshes tokens lazily, and finalizes posts. Reconciliation, cleanup, and failure-email sweeps make the cron crash-safe.
 
-**Tech Stack:** pnpm workspaces, Turborepo, Hono, `@supabase/supabase-js`, `aws4fetch`, Zod, Vitest, Cloudflare Workers, Wrangler.
+**Tech Stack:** bun workspaces, Turborepo, Hono, `@supabase/supabase-js`, `aws4fetch`, Zod, Vitest, Cloudflare Workers, Wrangler.
 
 **Spec:** `docs/superpowers/specs/2026-12-03-task3-social-publishing-design.md`
 
@@ -139,7 +139,7 @@ describe('mediaRequirementError', () => {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `pnpm --filter @postinger/shared test`
+Run: `bun run --filter @postinger/shared test`
 
 Expected: FAIL — `PlatformOptionsSchema` and `mediaRequirementError` are not exported.
 
@@ -204,7 +204,7 @@ Add `platformOptions: PlatformOptionsSchema.optional().default({})` to `CreatePo
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `pnpm --filter @postinger/shared test`
+Run: `bun run --filter @postinger/shared test`
 
 Expected: PASS.
 
@@ -327,7 +327,7 @@ Expected: PASS — no exceptions.
 
 - [ ] **Step 5: Run typecheck**
 
-Run: `pnpm --filter @postinger/db typecheck`
+Run: `bun run --filter @postinger/db typecheck`
 
 Expected: PASS.
 
@@ -418,7 +418,7 @@ Also cover YouTube channel discovery, TikTok user info, and refresh responses.
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `pnpm --filter @postinger/api test -- src/lib/oauth.test.ts`
+Run: `bun run --filter @postinger/api test -- src/lib/oauth.test.ts`
 
 Expected: FAIL — modules not found.
 
@@ -430,7 +430,7 @@ Expected: FAIL — modules not found.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `pnpm --filter @postinger/api test -- src/lib/oauth.test.ts`
+Run: `bun run --filter @postinger/api test -- src/lib/oauth.test.ts`
 
 Expected: PASS.
 
@@ -480,7 +480,7 @@ Create `apps/api/src/routes/social-accounts.test.ts` covering:
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `pnpm --filter @postinger/api test -- src/routes/social-accounts.test.ts`
+Run: `bun run --filter @postinger/api test -- src/routes/social-accounts.test.ts`
 
 Expected: FAIL — route module not found.
 
@@ -501,7 +501,7 @@ Implementation rules:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `pnpm --filter @postinger/api test -- src/routes/social-accounts.test.ts`
+Run: `bun run --filter @postinger/api test -- src/routes/social-accounts.test.ts`
 
 Expected: PASS.
 
@@ -551,7 +551,7 @@ git commit -m "feat(api): add social account connect, callback, activation, and 
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `pnpm --filter @postinger/api test -- src/routes/posts.test.ts src/lib/tigris.test.ts`
+Run: `bun run --filter @postinger/api test -- src/routes/posts.test.ts src/lib/tigris.test.ts`
 
 Expected: FAIL.
 
@@ -573,7 +573,7 @@ Order inside `POST /v1/posts`:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `pnpm --filter @postinger/api test -- src/routes/posts.test.ts src/lib/tigris.test.ts`
+Run: `bun run --filter @postinger/api test -- src/routes/posts.test.ts src/lib/tigris.test.ts`
 
 Expected: PASS.
 
@@ -618,7 +618,7 @@ Use `vi.stubGlobal('fetch', ...)` and assert the request sequence:
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `pnpm --filter @postinger/api test -- src/publishers/publishers.test.ts`
+Run: `bun run --filter @postinger/api test -- src/publishers/publishers.test.ts`
 
 Expected: FAIL — publishers not found.
 
@@ -634,7 +634,7 @@ Expected: FAIL — publishers not found.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `pnpm --filter @postinger/api test -- src/publishers/publishers.test.ts`
+Run: `bun run --filter @postinger/api test -- src/publishers/publishers.test.ts`
 
 Expected: PASS.
 
@@ -689,7 +689,7 @@ it('returns the next midnight Pacific in UTC', () => {
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `pnpm --filter @postinger/api test -- src/cron`
+Run: `bun run --filter @postinger/api test -- src/cron`
 
 Expected: FAIL.
 
@@ -710,7 +710,7 @@ Add `scheduled` to the default export in `apps/api/src/index.ts`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `pnpm --filter @postinger/api test -- src/cron`
+Run: `bun run --filter @postinger/api test -- src/cron`
 
 Expected: PASS.
 
@@ -751,7 +751,7 @@ Cover:
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `pnpm --filter @postinger/api test -- src/routes/admin.test.ts`
+Run: `bun run --filter @postinger/api test -- src/routes/admin.test.ts`
 
 Expected: FAIL.
 
@@ -767,7 +767,7 @@ Mount `adminRoutes` at `/v1/admin` with `authMiddleware` and `adminMiddleware`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `pnpm --filter @postinger/api test -- src/routes/admin.test.ts`
+Run: `bun run --filter @postinger/api test -- src/routes/admin.test.ts`
 
 Expected: PASS.
 
@@ -825,13 +825,13 @@ FRONTEND_SITE_URL=https://postinger.id
 
 - [ ] **Step 3: Run the full test and typecheck suite**
 
-Run: `pnpm turbo test typecheck`
+Run: `bunx turbo test typecheck`
 
 Expected: all packages pass.
 
 - [ ] **Step 4: Run the API Wrangler dry-run**
 
-Run: `pnpm --filter @postinger/api exec wrangler deploy --dry-run`
+Run: `(cd apps/api && bunx wrangler deploy --dry-run)`
 
 Expected: exit 0.
 
