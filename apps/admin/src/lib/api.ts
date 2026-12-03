@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 
-const API_URL = (import.meta.env.PUBLIC_API_URL as string || 'https://api.postinger.id').replace(/\/$/, '');
+const rawApi = (import.meta.env.PUBLIC_API_URL as string || 'https://api.postinger.id').replace(/\/$/, '');
+const API_URL = /^https?:\/\//.test(rawApi) ? rawApi : `https://${rawApi}`;
 
 export class ApiError extends Error {
   status: number;
@@ -14,8 +15,13 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (session?.access_token) headers.set('Authorization', `Bearer ${session.access_token}`);
   const res = await fetch(`${API_URL}${path}`, { ...init, headers });
   const text = await res.text();
-  const json = text ? JSON.parse(text) : null;
+  let json: any = null;
+  try { json = text ? JSON.parse(text) : null; } catch { json = null; }
   if (res.status === 401) await supabase.auth.signOut();
-  if (!res.ok) throw new ApiError(json?.error || `Request gagal (${res.status})`, res.status);
+  if (!res.ok) {
+    const msg = json?.error || (text.startsWith('<') ? `Server mengembalikan respons tidak valid (${res.status}).` : `Request gagal (${res.status})`);
+    throw new ApiError(msg, res.status);
+  }
+  if (json === null && text) throw new ApiError('Respons server tidak valid.', res.status);
   return json as T;
 }
