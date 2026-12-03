@@ -54,7 +54,7 @@ postRoutes.get('/', async (c) => {
   if (statusFilter) {
     const valid = new Set(['scheduled','processing','published','partial_failed','failed','cancelled']);
     if (!valid.has(statusFilter)) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-    query = query.eq('status', statusFilter);
+    query = query.eq('status', statusFilter as any);
   }
   const { data, error } = await query;
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
@@ -156,7 +156,7 @@ postRoutes.post('/', async (c) => {
       bucket: env.TIGRIS_BUCKET,
       endpoint: env.TIGRIS_ENDPOINT,
       region: env.TIGRIS_REGION,
-      objectKey: mediaObjectKey,
+      objectKey: mediaObjectKey!,
     }).catch(() => null);
     if (exists === null) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
     if (exists === false) return c.json({ error: MESSAGES_ID.MEDIA_UPLOAD_INCOMPLETE }, 400);
@@ -249,10 +249,9 @@ postRoutes.patch('/:id', async (c) => {
     }
   }
 
-  const update: Record<string, unknown> = {};
+  const update: { caption?: string; scheduled_at?: string; updated_at: string } = { updated_at: new Date().toISOString() };
   if (parsed.data.caption !== undefined) update.caption = parsed.data.caption;
   if (parsed.data.scheduledAt !== undefined) update.scheduled_at = parsed.data.scheduledAt;
-  update.updated_at = new Date().toISOString();
 
   const { data, error } = await supabaseUser.from('posts').update(update).eq('id', postId).eq('user_id', user.id).select('id, caption, scheduled_at, status, updated_at').single();
   if (error || !data) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);

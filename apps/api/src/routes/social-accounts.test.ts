@@ -17,11 +17,11 @@ vi.mock('../lib/oauth', async (orig) => {
     ...actual,
     buildOAuthUrl: vi.fn(async () => 'https://accounts.google.com/o/oauth2/v2/auth?state=abc'),
     exchangeOAuthCode: vi.fn(async () => ({ accessToken: 'at', refreshToken: 'rt', expiresAt: '2027-01-01T00:00:00Z' })),
-    discoverAccounts: (...args: any[]) => mockDiscover(...args),
+    discoverAccounts: (...args: any[]) => (mockDiscover as any)(...args),
     generateCodeVerifier: vi.fn(() => 'verifier'),
   };
 });
-const mockDecode = vi.fn(async (_s: string, _k: string) => ({ purpose: 'oauth_state' as const, userId: USER_ID, platform: 'youtube' as const, exp: Date.now() + 60000, nonce: 'n' }));
+const mockDecode = vi.fn(async (..._args: any[]) => ({ purpose: 'oauth_state' as const, userId: USER_ID, platform: 'youtube' as 'youtube'|'instagram'|'facebook'|'tiktok', exp: Date.now() + 60000, nonce: 'n' } as any));
 vi.mock('../lib/oauth-state', async (orig) => {
   const actual = await orig<typeof import('../lib/oauth-state')>();
   return {
@@ -68,7 +68,7 @@ describe('social account routes', () => {
   });
 
   it('callback with bad state redirects to oauth_state_invalid', async () => {
-    mockDecode.mockResolvedValueOnce(null);
+    mockDecode.mockResolvedValueOnce(null as any);
     mockFrom.mockImplementation(() => createBuilder({ data: null, error: null }));
     const res = await app.request('http://localhost/v1/social-accounts/callback/youtube?state=bad&code=x', {}, TEST_ENV);
     expect(res.status).toBe(302);
@@ -125,7 +125,7 @@ describe('social account routes', () => {
   });
 
   it('callback single candidate connects and redirects', async () => {
-    mockDiscover.mockResolvedValueOnce([{ platformAccountId: 'yt-1', accountName: 'Channel', avatarUrl: null, accessToken: 'at', refreshToken: 'rt', expiresAt: null }]);
+    mockDiscover.mockResolvedValueOnce([{ platformAccountId: 'yt-1', accountName: 'Channel', avatarUrl: null, accessToken: 'at', refreshToken: 'rt', expiresAt: null as any }]);
     mockFrom.mockImplementation((table: string) => {
       if (table === 'social_accounts') return createBuilder({ data: [], error: null });
       return createBuilder({ data: null, error: null });
@@ -136,10 +136,10 @@ describe('social account routes', () => {
   });
 
   it('callback multiple candidates redirect to connect_group', async () => {
-    mockDecode.mockResolvedValueOnce({ purpose: 'oauth_state' as const, userId: USER_ID, platform: 'facebook' as const, exp: Date.now() + 60000, nonce: 'n' });
+    mockDecode.mockResolvedValueOnce({ purpose: 'oauth_state' as const, userId: USER_ID, platform: 'facebook' as const, exp: Date.now() + 60000, nonce: 'n' } as any);
     mockDiscover.mockResolvedValueOnce([
-      { platformAccountId: 'p1', accountName: 'P1', avatarUrl: null, accessToken: 'a1', refreshToken: null, expiresAt: null },
-      { platformAccountId: 'p2', accountName: 'P2', avatarUrl: null, accessToken: 'a2', refreshToken: null, expiresAt: null },
+      { platformAccountId: 'p1', accountName: 'P1', avatarUrl: null, accessToken: 'a1', refreshToken: null as any, expiresAt: null as any },
+      { platformAccountId: 'p2', accountName: 'P2', avatarUrl: null, accessToken: 'a2', refreshToken: null as any, expiresAt: null as any },
     ]);
     mockFrom.mockImplementation((table: string) => {
       if (table === 'social_accounts') return createBuilder({ data: [], error: null });

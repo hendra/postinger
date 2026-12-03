@@ -432,7 +432,7 @@ describe('apps/api core routes', () => {
       }
       if (table === 'posts') {
         const builder = createBuilder({
-          data: { id: POST_ID, scheduled_at: '2026-12-15T10:00:00Z' },
+          data: { id: POST_ID, status: 'scheduled', scheduled_at: '2026-12-15T10:00:00Z' },
           count: FREE_TIER_QUOTAS.maxScheduledPostsPerMonth,
           error: null,
         });
@@ -496,7 +496,7 @@ describe('apps/api core routes', () => {
       }
       if (table === 'social_accounts') {
         return createBuilder({
-          data: [{ id: ACCOUNT_ID, platform: 'instagram', status: 'connected' }],
+          data: [{ id: ACCOUNT_ID, platform: 'facebook', status: 'connected' }],
           error: null,
         });
       }

@@ -1,0 +1,179 @@
+import { createSupabaseAdmin } from '@postinger/db';
+import { decryptToken, encryptToken } from '../lib/crypto';
+import { getPublisher, PublisherError } from '../publishers';
+import { createPresignedGetUrl, deleteTigrisObject } from '../lib/tigris';
+import { sendBrevoEmail } from '../lib/brevo';
+import { MESSAGES_ID } from '@postinger/shared';
+import { nextPacificMidnight } from './time';
+import type { Env } from '../types';
+
+const BACKOFF_MIN = [1, 5, 15];
+
+async function mapWithConcurrency<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) { const idx = i++; out[idx] = await fn(items[idx]); }
+  }));
+  return out;
+}
+
+export async function runScheduledPublisher(env: Env): Promise<{ claimed: number; published: number; failed: number; deferred: number; cleaned: number }> {
+  const db = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+  const stats = { claimed: 0, published: 0, failed: 0, deferred: 0, cleaned: 0 };
+
+  const { data: claimed } = await db.rpc('claim_due_targets', { p_limit: 20 });
+  const targets = (claimed ?? []) as any[];
+  stats.claimed = targets.length;
+
+  if (targets.length > 0) {
+    // fetch full target rows with relations
+    const ids = targets.map((t) => t.id);
+    const { data: full } = await db
+      .from('post_targets')
+      .select('*, posts(*), social_accounts(id, platform, platform_account_id, status, encrypted_access_token, encrypted_refresh_token, token_expires_at)')
+      .in('id', ids);
+    const rows = (full ?? []) as any[];
+
+    // build media map
+    const postIds = [...new Set(rows.map(r => r.post_id))];
+    const { data: posts } = await db.from('posts').select('id, media_asset_ids').in('id', postIds);
+    const allAssetIds = [...new Set((posts ?? []).flatMap((p: any) => p.media_asset_ids ?? []))];
+    const { data: assets } = allAssetIds.length ? await db.from('media_assets').select('id, object_key, content_type, size_bytes, status').in('id', allAssetIds) : { data: [] as any[] };
+    const assetMap = new Map((assets ?? []).map((a: any) => [a.id, a]));
+
+    await mapWithConcurrency(rows, 4, async (row) => {
+      const post = row.posts;
+      const acc = row.social_accounts;
+      if (!post || !acc) return;
+
+      // resolve media
+      let media: any = null;
+      const mediaId = (post.media_asset_ids ?? [])[0];
+      if (mediaId) {
+        const asset = assetMap.get(mediaId);
+        if (asset) {
+          const url = await createPresignedGetUrl({
+            accessKeyId: env.TIGRIS_ACCESS_KEY_ID, secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
+            bucket: env.TIGRIS_BUCKET, endpoint: env.TIGRIS_ENDPOINT, region: env.TIGRIS_REGION,
+            objectKey: asset.object_key, contentType: asset.content_type, expiresIn: 3600,
+          });
+          media = { url, contentType: asset.content_type, sizeBytes: Number(asset.size_bytes) };
+        }
+      }
+
+      // refresh token if needed
+      let accessToken = '';
+      try { accessToken = await decryptToken(acc.encrypted_access_token, env.TOKEN_ENCRYPTION_KEY); } catch { accessToken = ''; }
+      const expiresAt = acc.token_expires_at ? new Date(acc.token_expires_at).getTime() : null;
+      if (expiresAt && expiresAt <= Date.now() + 5 * 60 * 1000 && acc.encrypted_refresh_token) {
+        try {
+          const rt = await decryptToken(acc.encrypted_refresh_token, env.TOKEN_ENCRYPTION_KEY);
+          const { refreshOAuthToken } = await import('../lib/oauth');
+          const refreshed = await refreshOAuthToken(acc.platform, rt, env as any);
+          accessToken = refreshed.accessToken;
+          await db.from('social_accounts').update({
+            encrypted_access_token: await encryptToken(refreshed.accessToken, env.TOKEN_ENCRYPTION_KEY),
+            encrypted_refresh_token: refreshed.refreshToken ? await encryptToken(refreshed.refreshToken, env.TOKEN_ENCRYPTION_KEY) : acc.encrypted_refresh_token,
+            token_expires_at: refreshed.expiresAt,
+            updated_at: new Date().toISOString(),
+          }).eq('id', acc.id);
+        } catch (e) {
+          await db.from('social_accounts').update({ status: 'expired', encrypted_access_token: null, updated_at: new Date().toISOString() }).eq('id', acc.id);
+          await failTarget(db, row, 'Token kedaluwarsa. Silakan hubungkan ulang akun.', false);
+          stats.failed++;
+          return;
+        }
+      }
+
+      try {
+        const publisher = getPublisher(row.platform);
+        const result = await publisher.publish({
+          platform: row.platform,
+          accessToken,
+          platformAccountId: acc.platform_account_id,
+          caption: post.caption,
+          options: row.platform_options ?? {},
+          media,
+        });
+        await db.from('post_targets').update({
+          status: 'published', published_at: new Date().toISOString(), external_post_id: result.externalPostId,
+          attempts: row.attempts + 1, locked_at: null, updated_at: new Date().toISOString(), last_error: null,
+        }).eq('id', row.id);
+        await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'success', attempt: row.attempts + 1, response_code: 200, error_message: null });
+        stats.published++;
+      } catch (e: any) {
+        if (e instanceof PublisherError && e.deferral === 'youtube_quota') {
+          await db.from('post_targets').update({ status: 'pending', next_retry_at: nextPacificMidnight(), locked_at: null, updated_at: new Date().toISOString() }).eq('id', row.id);
+          await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: e.status ?? null, error_message: e.message });
+          stats.deferred++;
+          return;
+        }
+        const retryable = e instanceof PublisherError ? e.retryable : true;
+        const attempts = row.attempts + 1;
+        if (retryable && attempts < 3) {
+          const delayMin = BACKOFF_MIN[Math.min(attempts - 1, 2)] ?? 15;
+          await db.from('post_targets').update({ status: 'pending', attempts, next_retry_at: new Date(Date.now() + delayMin * 60000).toISOString(), locked_at: null, last_error: String(e?.message ?? 'error'), updated_at: new Date().toISOString() }).eq('id', row.id);
+        } else {
+          await db.from('post_targets').update({ status: 'failed', attempts, locked_at: null, last_error: String(e?.message ?? 'error'), updated_at: new Date().toISOString() }).eq('id', row.id);
+          stats.failed++;
+        }
+        await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'failed', attempt: attempts, response_code: e?.status ?? null, error_message: String(e?.message ?? 'error') });
+      }
+    });
+
+    for (const pid of postIds) {
+      await db.rpc('finalize_post', { p_post_id: pid });
+    }
+  }
+
+  await reconcileAndSweep(db, env, stats);
+  return stats;
+}
+
+async function failTarget(db: any, row: any, msg: string, retryable: boolean) {
+  await db.from('post_targets').update({ status: 'failed', attempts: row.attempts + 1, locked_at: null, last_error: msg, updated_at: new Date().toISOString() }).eq('id', row.id);
+  await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'failed', attempt: row.attempts + 1, response_code: 401, error_message: msg });
+}
+
+async function reconcileAndSweep(db: any, env: Env, stats: any) {
+  // reconcile processing posts with all targets terminal
+  const { data: processing } = await db.from('posts').select('id').eq('status', 'processing').limit(50);
+  for (const p of processing ?? []) {
+    const { data: t } = await db.from('post_targets').select('status').eq('post_id', p.id);
+    const allTerminal = (t ?? []).length > 0 && (t ?? []).every((x: any) => ['published','failed','cancelled'].includes(x.status));
+    if (allTerminal) await db.rpc('finalize_post', { p_post_id: p.id });
+  }
+
+  // cleanup media on terminal posts
+  const { data: terminal } = await db.from('posts').select('id, status, finalized_at, failure_notified_at').in('status', ['published','failed','partial_failed','cancelled']).limit(50);
+  for (const p of terminal ?? []) {
+    const { data: mediaAssets } = await db.from('media_assets').select('id, object_key, status').eq('attached_post_id', p.id).eq('status', 'attached');
+    for (const m of mediaAssets ?? []) {
+      const fin = p.finalized_at ? new Date(p.finalized_at).getTime() : 0;
+      const age7d = fin && (Date.now() - fin > 7 * 24 * 3600000);
+      const shouldDelete = p.status === 'published' || p.status === 'cancelled' || ((p.status === 'failed' || p.status === 'partial_failed') && age7d);
+      if (shouldDelete) {
+        await deleteTigrisObject({ accessKeyId: env.TIGRIS_ACCESS_KEY_ID, secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY, bucket: env.TIGRIS_BUCKET, endpoint: env.TIGRIS_ENDPOINT, region: env.TIGRIS_REGION, objectKey: m.object_key }).catch(() => {});
+        await db.from('media_assets').update({ status: 'deleted' }).eq('id', m.id);
+        stats.cleaned++;
+      }
+    }
+    // failure email once
+    if ((p.status === 'failed' || p.status === 'partial_failed') && !p.failure_notified_at) {
+      try {
+        const { data: prof } = await db.from('posts').select('user_id, profiles(email, full_name)').eq('id', p.id).maybeSingle();
+        const email = (prof as any)?.profiles?.email;
+        if (email) {
+          await sendBrevoEmail({ apiKey: env.BREVO_API_KEY, senderEmail: env.BREVO_SENDER_EMAIL, senderName: env.BREVO_SENDER_NAME, toEmail: email, subject: 'Postingan gagal dipublikasikan', templateName: 'post_failed', htmlContent: `<p>Postingan Anda gagal dipublikasikan. Silakan cek dashboard.</p>`, supabaseAdmin: db });
+          await db.from('posts').update({ failure_notified_at: new Date().toISOString() }).eq('id', p.id);
+        }
+      } catch {}
+    }
+  }
+
+  // prune pending social accounts and media > 24h
+  const cutoff = new Date(Date.now() - 24 * 3600000).toISOString();
+  await db.from('social_accounts').delete().eq('status', 'pending').lt('created_at', cutoff);
+  await db.from('media_assets').delete().eq('status', 'pending').lt('created_at', cutoff);
+}

@@ -140,7 +140,7 @@ socialAccountRoutes.get('/callback/:platform', async (c) => {
     platform_account_id: cand.platformAccountId,
     account_name: cand.accountName,
     avatar_url: cand.avatarUrl,
-    status: candidates.length === 1 ? 'connected' : 'pending',
+    status: (candidates.length === 1 ? 'connected' : 'pending') as 'connected' | 'pending',
     pending_group_id: candidates.length === 1 ? null : crypto.randomUUID(),
     encrypted_access_token: await encryptToken(cand.accessToken, env.TOKEN_ENCRYPTION_KEY),
     encrypted_refresh_token: cand.refreshToken ? await encryptToken(cand.refreshToken, env.TOKEN_ENCRYPTION_KEY) : null,

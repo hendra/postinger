@@ -54,6 +54,12 @@ app.onError((err, c) => {
   return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
 });
 
+import { runScheduledPublisher } from './cron/publisher';
+import type { Env } from './types';
+
 export default {
   fetch: app.fetch,
+  async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(runScheduledPublisher(env));
+  },
 };
