@@ -4,9 +4,25 @@ import { MESSAGES_ID } from '@postinger/shared';
 import type { AppEnv } from '../types';
 
 /**
+ * Checks for required environment variables and returns 500 error if missing.
+ */
+function validateEnv(env: AppEnv['Bindings']) {
+  const missing = [];
+  if (!env.SUPABASE_URL) missing.push('SUPABASE_URL');
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) missing.push('SUPABASE_SERVICE_ROLE_KEY');
+  if (!env.SUPABASE_ANON_KEY) missing.push('SUPABASE_ANON_KEY');
+  return missing;
+}
+
+/**
  * Verifies Supabase JWT from Authorization Bearer header and attaches user + scoped clients.
  */
 export const authMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const missing = validateEnv(c.env);
+  if (missing.length > 0) {
+    return c.json({ error: `Server configuration error: Missing ${missing.join(', ')}` }, 500);
+  }
+  
   const authHeader = c.req.header('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return c.json({ error: MESSAGES_ID.UNAUTHORIZED }, 401);
