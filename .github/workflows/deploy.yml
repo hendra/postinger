@@ -41,9 +41,9 @@ jobs:
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           BREVO_SENDER_EMAIL: ${{ vars.BREVO_SENDER_EMAIL }}
           BREVO_SENDER_NAME: ${{ vars.BREVO_SENDER_NAME }}
-          FRONTEND_SITE_URL: ${{ vars.FRONTEND_SITE_URL }}
-          FRONTEND_APP_URL: ${{ vars.FRONTEND_APP_URL }}
-          FRONTEND_ADMIN_URL: ${{ vars.FRONTEND_ADMIN_URL }}
+          FRONTEND_SITE_URL: ${{ vars.SITE_URL }}
+          FRONTEND_APP_URL: ${{ vars.APP_URL }}
+          FRONTEND_ADMIN_URL: ${{ vars.ADMIN_URL }}
           MEDIA_PUBLIC_BASE_URL: ${{ vars.MEDIA_PUBLIC_BASE_URL }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
