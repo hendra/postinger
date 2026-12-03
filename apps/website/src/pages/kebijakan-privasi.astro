@@ -2,48 +2,52 @@
 import Layout from '../layouts/Layout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
-const jsonLd={"@context":"https://schema.org","@type":"WebPage","name":"Kebijakan Privasi — Postinger.id","description":"Kebijakan Privasi Postinger.id, termasuk penggunaan data Google OAuth, penyimpanan, dan penghapusan data."};
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Kebijakan Privasi — Postinger.id',
+  description: 'Kebijakan Privasi Postinger.id, termasuk penggunaan data Google/YouTube, Meta, dan TikTok.',
+};
 ---
-<Layout title="Kebijakan Privasi — Postinger.id" description="Kebijakan Privasi Postinger.id: data yang kami kumpulkan, penggunaan Google OAuth, penyimpanan, keamanan, dan cara meminta penghapusan data." jsonLd={jsonLd}>
+<Layout title="Kebijakan Privasi — Postinger.id" description="Kebijakan Privasi Postinger.id: data yang kami kumpulkan, penggunaan Google/YouTube, Meta, TikTok, penyimpanan, keamanan, dan cara meminta penghapusan data." jsonLd={jsonLd}>
 <Navbar/>
 <main class="container" style="max-width:820px;padding:48px 20px 80px">
 <p class="pill">LEGAL • TERAKHIR DIPERBARUI: 3 DESEMBER 2026</p>
 <h1 style="font-size:44px;margin-top:14px">Kebijakan Privasi</h1>
-<p class="muted mt">Dokumen ini menjelaskan data apa yang kami kumpulkan, kenapa, dan hak kamu. Ini adalah halaman yang wajib kamu cantumkan di Google Cloud Console → OAuth Consent Screen → Privacy Policy URL: <b>https://postinger.id/kebijakan-privasi</b></p>
+<p class="muted mt">Dokumen ini menjelaskan data apa yang kami kumpulkan, kenapa, dan hak kamu. Kontak privasi: <a href="mailto:halo@postinger.id"><b>halo@postinger.id</b></a>.</p>
 
 <h2 style="font-size:24px;margin-top:36px">1. Siapa Kami</h2>
-<p class="mt">Postinger.id (“kami”, “Postinger”) adalah layanan scheduling media sosial yang dioperasikan dari Bandung, Indonesia. Kontak: <a href="mailto:halo@postinger.id"><b>halo@postinger.id</b></a> • Pengendali data: Postinger.id.</p>
+<p class="mt">Postinger.id (“kami”, “Postinger”) adalah layanan penjadwalan media sosial yang dioperasikan dari Bandung, Indonesia. Pengendali data: Postinger.id.</p>
 
 <h2 style="font-size:24px;margin-top:28px">2. Data yang Kami Kumpulkan</h2>
-<ul class="mt" style="display:grid;gap:8px"><li><b>Data Akun:</b> nama, email, foto profil, password ter-hash (jika daftar via email).</li><li><b>Data Konten:</b> caption, media, jadwal posting, dan analitik yang kamu buat / hubungkan.</li><li><b>Data Teknis:</b> IP, perangkat, log, dan cookie sesi yang diperlukan untuk keamanan.</li><li><b>Data Pembayaran:</b> kami TIDAK menyimpan nomor kartu. Pembayaran diproses via payment gateway (QRIS / transfer / e-wallet).</li></ul>
+<ul class="mt" style="display:grid;gap:8px"><li><b>Data Akun:</b> nama, email, foto profil, dan data autentikasi yang diperlukan.</li><li><b>Data Konten:</b> caption, media, jadwal posting, status publikasi, dan log yang kamu buat.</li><li><b>Data Teknis:</b> IP, perangkat, log, dan cookie sesi yang diperlukan untuk keamanan.</li><li><b>Data Pembayaran:</b> kami tidak menyimpan nomor kartu. Pembayaran, bila ada, diproses oleh penyedia pembayaran.</li></ul>
 
-<h2 style="font-size:24px;margin-top:28px">3. Google OAuth — Data Google yang Kami Akses</h2>
-<p class="mt">Jika kamu memilih “Lanjutkan dengan Google”, kami meminta izin terbatas berikut melalui Google OAuth 2.0:</p>
-<div class="card mt"><b>Scope yang kami minta:</b><ul style="margin-top:10px;display:grid;gap:6px"><li><code>openid</code> — verifikasi identitas kamu</li><li><code>email</code> — alamat email untuk akun & notifikasi</li><li><code>profile</code> — nama & foto profil untuk menampilkan akun</li></ul><p class="muted mt" style="font-size:14px">Kami <b>TIDAK</b> meminta akses Gmail, Google Drive, Google Calendar, atau data YouTube kamu di luar yang diperlukan untuk login, kecuali kamu secara eksplisit menghubungkan channel YouTube di dashboard (scope tambahan akan diminta terpisah dan bisa ditolak).</p></div>
-<p class="mt"><b>Bagaimana kami menggunakan data Google:</b> Hanya untuk (1) membuat / masuk ke akun Postinger, (2) menampilkan nama & foto di dashboard, (3) mengirim email transaksional (verifikasi, reset, notifikasi posting). Kami <b>TIDAK</b> menjual, menyewakan, atau membagikan data Google kamu untuk iklan. Kami mematuhi <b>Google API Services User Data Policy</b>, termasuk <b>Limited Use</b>: data Google hanya digunakan untuk fitur yang diminta pengguna.</p>
-<p class="mt"><b>Pencabutan akses:</b> Kamu bisa mencabut kapan saja di <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> → Postinger.id → Remove Access. Pencabutan akan menghentikan login Google, tapi akun Postinger tetap bisa diakses via email jika kamu sudah set password.</p>
+<h2 style="font-size:24px;margin-top:28px">3. Google OAuth & YouTube API Services</h2>
+<p class="mt">Jika kamu menghubungkan akun Google/YouTube, Postinger menggunakan <b>YouTube API Services</b>. Dengan menggunakan fitur YouTube di Postinger, kamu juga menyetujui untuk terikat oleh <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener"><b>YouTube Terms of Service</b></a>.</p>
+<p class="mt">Data Google/YouTube yang dapat kami akses bergantung pada izin yang kamu berikan, termasuk informasi akun/channel dan izin upload yang diperlukan untuk menjadwalkan/mempublikasikan konten atas perintahmu. Kami menggunakan data tersebut hanya untuk menyediakan fitur yang kamu minta (autentikasi, menampilkan akun terhubung, upload/publikasi terjadwal).</p>
+<p class="mt">Penggunaan dan transfer informasi yang diterima dari Google API ke aplikasi lain akan mematuhi <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener"><b>Google API Services User Data Policy</b></a>, termasuk persyaratan Limited Use.</p>
+<p class="mt">Kebijakan privasi Google dapat kamu baca di <a href="http://www.google.com/policies/privacy" target="_blank" rel="noopener"><b>Google Privacy Policy</b></a>. Kamu dapat mencabut akses Postinger ke data Google kamu kapan saja melalui <a href="https://security.google.com/settings/security/permissions" target="_blank" rel="noopener"><b>Google Security Settings</b></a>. Kamu juga dapat mencabut koneksi dari dashboard Postinger.</p>
 
-<h2 style="font-size:24px;margin-top:28px">4. Data Platform Sosial (Instagram, TikTok, dll)</h2>
-<p class="mt">Jika kamu menghubungkan akun sosial, kami menyimpan token akses terenkripsi (OAuth resmi platform tersebut) hanya untuk memposting sesuai jadwal yang kamu buat. Token bisa dicabut kapan saja dari dashboard Postinger atau dari pengaturan platform tersebut.</p>
+<h2 style="font-size:24px;margin-top:28px">4. Meta (Facebook & Instagram)</h2>
+<p class="mt">Jika kamu menghubungkan akun Facebook/Instagram, kami meminta izin melalui Meta OAuth untuk menampilkan akun/Page/Instagram Business yang kamu kelola dan mempublikasikan konten sesuai jadwal yang kamu buat. Penggunaan data tunduk pada izin yang kamu berikan dan <a href="https://developers.facebook.com/terms/" target="_blank" rel="noopener"><b>Meta Platform Terms</b></a> serta kebijakan Meta yang berlaku. Token akses disimpan terenkripsi dan dapat dicabut dari Postinger atau pengaturan Meta.</p>
 
-<h2 style="font-size:24px;margin-top:28px">5. Penyimpanan & Keamanan</h2>
-<p class="mt">Data disimpan di Cloudflare (D1, KV, R2) dengan enkripsi transit (TLS) dan at-rest. Akses internal dibatasi. Kami menyimpan data selama akun aktif, dan menghapus / menganonimkan dalam 30 hari setelah penghapusan akun, kecuali wajib hukum.</p>
+<h2 style="font-size:24px;margin-top:28px">5. TikTok</h2>
+<p class="mt">Jika kamu menghubungkan akun TikTok, kami meminta izin TikTok yang diperlukan untuk autentikasi dan publikasi/upload video sesuai instruksi kamu. Penggunaan data tunduk pada <a href="https://developers.tiktok.com/doc/tiktok-developer-terms-of-service" target="_blank" rel="noopener"><b>TikTok Developer Terms of Service</b></a> dan kebijakan TikTok yang berlaku. Token akses disimpan terenkripsi dan dapat dicabut dari Postinger atau pengaturan TikTok.</p>
 
-<h2 style="font-size:24px;margin-top:28px">6. Berbagi Data</h2>
-<p class="mt">Kami hanya berbagi data dengan (a) penyedia infrastruktur (Cloudflare), (b) payment gateway untuk memproses pembayaran, (c) jika diwajibkan hukum. Tidak ada penjualan data ke broker iklan.</p>
+<h2 style="font-size:24px;margin-top:28px">6. Penyimpanan & Keamanan</h2>
+<p class="mt">Data disimpan di infrastruktur cloud (termasuk Cloudflare, Supabase, dan penyimpanan media) dengan enkripsi saat transit (TLS) dan kontrol akses internal. Kami menyimpan data selama akun aktif, dan menghapus/menganonimkan dalam waktu wajar setelah penghapusan akun, kecuali wajib hukum.</p>
 
-<h2 style="font-size:24px;margin-top:28px">7. Hak Kamu</h2>
-<p class="mt">Kamu bisa meminta: akses, koreksi, ekspor, dan penghapusan data via <a href="mailto:halo@postinger.id?subject=Permintaan%20Data"><b>halo@postinger.id</b></a> dengan subjek “Permintaan Data” atau tombol “Minta Hapus Data” di footer. Kami merespons dalam 30 hari. Untuk data Google, penghapusan di Postinger juga menghapus salinan nama/email/foto Google yang kami simpan.</p>
+<h2 style="font-size:24px;margin-top:28px">7. Berbagi Data</h2>
+<p class="mt">Kami hanya berbagi data dengan penyedia infrastruktur/pemroses yang diperlukan untuk menjalankan layanan, platform sosial yang kamu hubungkan atas perintahmu, atau jika diwajibkan hukum. Kami tidak menjual data pribadi ke broker iklan.</p>
 
-<h2 style="font-size:24px;margin-top:28px">8. Cookie</h2>
-<p class="mt">Kami memakai cookie sesi (postinger_session, oauth_state) yang esensial, HttpOnly & Secure. Tanpa cookie ini login tidak bisa berjalan. Kami tidak memakai cookie iklan pihak ketiga.</p>
+<h2 style="font-size:24px;margin-top:28px">8. Hak Kamu & Penghapusan Data</h2>
+<p class="mt">Kamu bisa meminta akses, koreksi, ekspor, atau penghapusan data via <a href="mailto:halo@postinger.id?subject=Permintaan%20Data"><b>halo@postinger.id</b></a> dengan subjek “Permintaan Data”. Kami merespons dalam 30 hari. Untuk data Google, kamu juga dapat mencabut akses lewat <a href="https://security.google.com/settings/security/permissions" target="_blank" rel="noopener"><b>Google Security Settings</b></a>.</p>
 
-<h2 style="font-size:24px;margin-top:28px">9. Anak-anak</h2>
-<p class="mt">Layanan ini untuk pengguna 17+ / sesuai ketentuan platform sosial. Kami tidak sengaja mengumpulkan data anak di bawah umur.</p>
+<h2 style="font-size:24px;margin-top:28px">9. Cookie</h2>
+<p class="mt">Kami memakai cookie/sesi yang esensial untuk autentikasi dan keamanan. Tanpa cookie ini, login tidak bisa berjalan. Kami tidak memakai cookie iklan pihak ketiga.</p>
 
 <h2 style="font-size:24px;margin-top:28px">10. Perubahan & Kontak</h2>
-<p class="mt">Jika kebijakan berubah material, kami akan memberi tahu via email / banner dashboard 7 hari sebelumnya. Pertanyaan: <b>halo@postinger.id</b> — Bandung, Indonesia.</p>
-<div class="card mt" style="background:#F7F3FF"><b>Untuk verifikasi Google OAuth:</b><br/>Homepage: https://postinger.id<br/>Privacy Policy: https://postinger.id/kebijakan-privasi<br/>Terms: https://postinger.id/syarat-ketentuan<br/>Contact: halo@postinger.id</div>
+<p class="mt">Jika kebijakan berubah material, kami akan memberi tahu via email atau pemberitahuan di produk. Pertanyaan: <b>halo@postinger.id</b> — Bandung, Indonesia.</p>
 </main>
 <Footer/>
 </Layout>
