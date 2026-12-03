@@ -14,16 +14,16 @@ const appUrl = import.meta.env.PUBLIC_APP_URL || 'https://app.postinger.id';
     <p class="center muted mt" style="font-size:13px">Harga dapat berubah. Fitur fase 1: penjadwalan & publikasi YouTube, Instagram, Facebook, TikTok.</p>
   </div>
   <script>
-    const bTabs = document.querySelectorAll('#billingTabs .tab');
+    const bTabs = document.querySelectorAll<HTMLElement>('#billingTabs .tab');
     bTabs.forEach(t => t.addEventListener('click', () => {
       bTabs.forEach(x=>x.classList.remove('active')); t.classList.add('active');
       const yearly = t.dataset.billing === 'yearly';
-      document.querySelectorAll('[data-price-monthly]').forEach(e=>e.style.display = yearly ? 'none':'inline');
-      document.querySelectorAll('[data-price-yearly]').forEach(e=>e.style.display = yearly ? 'inline':'none');
-      document.querySelectorAll('[data-price-monthly-b]').forEach(e=>e.style.display = yearly ? 'none':'inline');
-      document.querySelectorAll('[data-price-yearly-b]').forEach(e=>e.style.display = yearly ? 'inline':'none');
-      document.querySelectorAll('[data-billing-note-monthly]').forEach(e=>e.style.display = yearly ? 'none':'inline');
-      document.querySelectorAll('[data-billing-note-yearly]').forEach(e=>e.style.display = yearly ? 'inline':'none');
+      document.querySelectorAll<HTMLElement>('[data-price-monthly]').forEach(e=>e.style.display = yearly ? 'none':'inline');
+      document.querySelectorAll<HTMLElement>('[data-price-yearly]').forEach(e=>e.style.display = yearly ? 'inline':'none');
+      document.querySelectorAll<HTMLElement>('[data-price-monthly-b]').forEach(e=>e.style.display = yearly ? 'none':'inline');
+      document.querySelectorAll<HTMLElement>('[data-price-yearly-b]').forEach(e=>e.style.display = yearly ? 'inline':'none');
+      document.querySelectorAll<HTMLElement>('[data-billing-note-monthly]').forEach(e=>e.style.display = yearly ? 'none':'inline');
+      document.querySelectorAll<HTMLElement>('[data-billing-note-yearly]').forEach(e=>e.style.display = yearly ? 'inline':'none');
     }));
   </script>
 </section>

@@ -6,6 +6,7 @@ interface Props {
   description?: string;
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   image?: string;
+  canonical?: string;
 }
 
 const {
@@ -13,10 +14,11 @@ const {
   description = 'Postinger.id bantu creator, UMKM, dan agency di Indonesia menjadwalkan posting ke YouTube, Instagram, Facebook, dan TikTok dari satu dashboard. Coba gratis.',
   jsonLd,
   image = '/og-image.jpg',
+  canonical: canonicalProp,
 } = Astro.props;
 
 const site = Astro.site?.toString().replace(/\/$/, '') || import.meta.env.PUBLIC_SITE_URL || 'https://postinger.id';
-const canonical = new URL(Astro.url.pathname, site).toString();
+const canonical = canonicalProp || new URL(Astro.url.pathname, site).toString();
 const imageUrl = new URL(image, site).toString();
 
 const defaultJsonLd = [

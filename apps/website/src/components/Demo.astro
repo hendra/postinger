@@ -36,7 +36,7 @@
     </div>
   </div>
   <script>
-    const tabs = document.querySelectorAll('#tabs .tab');
+    const tabs = document.querySelectorAll<HTMLElement>('#tabs .tab');
     tabs.forEach(t => t.addEventListener('click', () => {
       tabs.forEach(x => x.classList.remove('active'));
       t.classList.add('active');
