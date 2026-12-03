@@ -1,0 +1,276 @@
+import { Hono } from 'hono';
+import { MESSAGES_ID, PHASE1_PLATFORMS, type Phase1Platform } from '@postinger/shared';
+import { encryptToken } from '../lib/crypto';
+import { authMiddleware } from '../middleware/auth';
+import { createSupabaseAdmin } from '@postinger/db';
+import {
+  buildOAuthUrl,
+  exchangeOAuthCode,
+  discoverAccounts,
+  generateCodeVerifier,
+  codeChallengeS256,
+  type OAuthTokens,
+} from '../lib/oauth';
+import { encodeOAuthState, decodeOAuthState, type OAuthStatePayload } from '../lib/oauth-state';
+import type { AppEnv } from '../types';
+
+export const socialAccountRoutes = new Hono<AppEnv>();
+
+function parsePlatform(c: any): Phase1Platform | null {
+  const p = String(c.req.param('platform') ?? '').toLowerCase();
+  return PHASE1_PLATFORMS.includes(p as Phase1Platform) ? (p as Phase1Platform) : null;
+}
+
+// GET / - list accounts (safe fields only)
+socialAccountRoutes.get('/', authMiddleware, async (c) => {
+  const user = c.get('user');
+  const supabaseUser = c.get('supabaseUser');
+  const status = c.req.query('status');
+  const group = c.req.query('group');
+
+  let q = supabaseUser
+    .from('social_accounts')
+    .select('id, platform, platform_account_id, account_name, avatar_url, status, token_expires_at, created_at, updated_at, pending_group_id')
+    .eq('user_id', user.id);
+
+  if (status === 'pending' && group) {
+    q = q.eq('status', 'pending').eq('pending_group_id', group);
+  } else {
+    q = q.in('status', ['connected', 'expired', 'error']);
+  }
+
+  const { data, error } = await q.order('created_at', { ascending: false });
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  return c.json({ accounts: data ?? [] });
+});
+
+// GET /connect/:platform - returns OAuth URL
+socialAccountRoutes.get('/connect/:platform', authMiddleware, async (c) => {
+  const platform = parsePlatform(c);
+  if (!platform) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  const user = c.get('user');
+  const supabaseUser = c.get('supabaseUser');
+  const env = c.env;
+
+  const { data: active, error } = await supabaseUser
+    .from('social_accounts')
+    .select('id')
+    .eq('user_id', user.id)
+    .eq('platform', platform)
+    .in('status', ['connected', 'expired', 'error'])
+    .limit(1);
+
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (active && active.length > 0) {
+    return c.json({ error: MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED }, 409);
+  }
+
+  const nonce = crypto.randomUUID();
+  const exp = Date.now() + 10 * 60 * 1000;
+  const payload: OAuthStatePayload = { purpose: 'oauth_state', userId: user.id, platform, exp, nonce };
+
+  let codeVerifier: string | undefined;
+  if (platform === 'tiktok') {
+    codeVerifier = generateCodeVerifier();
+    payload.codeVerifier = codeVerifier;
+  }
+
+  const state = await encodeOAuthState(payload, env.TOKEN_ENCRYPTION_KEY);
+  const origin = new URL(c.req.url).origin;
+  const redirectUri = `${origin}/v1/social-accounts/callback/${platform}`;
+  const url = await buildOAuthUrl(platform, state, env as unknown as Record<string, string>, redirectUri, codeVerifier);
+
+  return c.json({ url });
+});
+
+function appRedirect(env: AppEnv['Bindings'], params: Record<string, string>): Response {
+  const base = env.FRONTEND_APP_URL ?? 'https://app.postinger.id';
+  const u = new URL('/accounts', base);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  return Response.redirect(u.toString(), 302);
+}
+
+// GET /callback/:platform - public OAuth callback
+socialAccountRoutes.get('/callback/:platform', async (c) => {
+  const platform = parsePlatform(c);
+  if (!platform) return appRedirect(c.env, { error: 'oauth_state_invalid' });
+  const env = c.env;
+  const errorParam = c.req.query('error');
+  if (errorParam) {
+    return appRedirect(env, { error: 'oauth_denied' });
+  }
+
+  const code = c.req.query('code');
+  const stateRaw = c.req.query('state');
+  if (!code || !stateRaw) {
+    return appRedirect(env, { error: 'oauth_state_invalid' });
+  }
+
+  const state = await decodeOAuthState(stateRaw, env.TOKEN_ENCRYPTION_KEY);
+  if (!state || state.platform !== platform) {
+    return appRedirect(env, { error: 'oauth_state_invalid' });
+  }
+
+  const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+  const origin = new URL(c.req.url).origin;
+  const redirectUri = `${origin}/v1/social-accounts/callback/${platform}`;
+
+  let tokens: OAuthTokens;
+  try {
+    tokens = await exchangeOAuthCode(platform, code, env as unknown as Record<string, string>, redirectUri, state.codeVerifier);
+  } catch {
+    return appRedirect(env, { error: 'oauth_exchange_failed' });
+  }
+
+  let candidates;
+  try {
+    candidates = await discoverAccounts(platform, tokens, env as unknown as Record<string, string>);
+  } catch {
+    return appRedirect(env, { error: 'oauth_exchange_failed' });
+  }
+
+  if (!candidates || candidates.length === 0) {
+    return appRedirect(env, { error: 'no_accounts' });
+  }
+
+  const now = new Date().toISOString();
+  const rows = await Promise.all(candidates.map(async (cand) => ({
+    user_id: state.userId,
+    platform,
+    platform_account_id: cand.platformAccountId,
+    account_name: cand.accountName,
+    avatar_url: cand.avatarUrl,
+    status: candidates.length === 1 ? 'connected' : 'pending',
+    pending_group_id: candidates.length === 1 ? null : crypto.randomUUID(),
+    encrypted_access_token: await encryptToken(cand.accessToken, env.TOKEN_ENCRYPTION_KEY),
+    encrypted_refresh_token: cand.refreshToken ? await encryptToken(cand.refreshToken, env.TOKEN_ENCRYPTION_KEY) : null,
+    token_expires_at: cand.expiresAt,
+    updated_at: now,
+  })));
+
+  // Single group id for multi-candidate case
+  if (rows.length > 1) {
+    const groupId = crypto.randomUUID();
+    for (const r of rows) r.pending_group_id = groupId;
+  }
+
+  // Check quota before activating single candidate
+  if (rows.length === 1) {
+    const { data: active } = await supabaseAdmin
+      .from('social_accounts')
+      .select('id')
+      .eq('user_id', state.userId)
+      .eq('platform', platform)
+      .in('status', ['connected', 'expired', 'error'])
+      .limit(1);
+    if (active && active.length > 0) {
+      return appRedirect(env, { error: 'quota_exceeded' });
+    }
+  }
+
+  const { error: upsertError } = await supabaseAdmin
+    .from('social_accounts')
+    .upsert(rows, { onConflict: 'user_id,platform,platform_account_id' });
+
+  if (upsertError) {
+    return appRedirect(env, { error: 'oauth_exchange_failed' });
+  }
+
+  if (rows.length === 1) {
+    return appRedirect(env, { connected: platform });
+  }
+  return appRedirect(env, { connect_group: rows[0].pending_group_id as string });
+});
+
+// POST /:id/activate - activate a pending candidate
+socialAccountRoutes.post('/:id/activate', authMiddleware, async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
+  const id = c.req.param('id');
+
+  const { data: candidate, error: fetchError } = await supabaseAdmin
+    .from('social_accounts')
+    .select('id, user_id, platform, pending_group_id, status')
+    .eq('id', id)
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (fetchError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!candidate || candidate.status !== 'pending') {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+  }
+
+  const { data: active } = await supabaseAdmin
+    .from('social_accounts')
+    .select('id')
+    .eq('user_id', user.id)
+    .eq('platform', candidate.platform)
+    .in('status', ['connected', 'expired', 'error'])
+    .limit(1);
+
+  if (active && active.length > 0) {
+    return c.json({ error: MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED }, 409);
+  }
+
+  const { data: updated, error: updateError } = await supabaseAdmin
+    .from('social_accounts')
+    .update({ status: 'connected', pending_group_id: null, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select('id, platform, platform_account_id, account_name, avatar_url, status, token_expires_at, created_at, updated_at')
+    .single();
+
+  if (updateError || !updated) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+
+  if (candidate.pending_group_id) {
+    await supabaseAdmin
+      .from('social_accounts')
+      .delete()
+      .eq('pending_group_id', candidate.pending_group_id)
+      .eq('status', 'pending')
+      .neq('id', id);
+  }
+
+  return c.json({ account: updated });
+});
+
+// DELETE /:id - soft revoke
+socialAccountRoutes.delete('/:id', authMiddleware, async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
+  const id = c.req.param('id');
+
+  const { data: account } = await supabaseAdmin
+    .from('social_accounts')
+    .select('id, user_id')
+    .eq('id', id)
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (!account) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+
+  const { data: busy } = await supabaseAdmin
+    .from('post_targets')
+    .select('id')
+    .eq('social_account_id', id)
+    .in('status', ['pending', 'processing'])
+    .limit(1);
+
+  if (busy && busy.length > 0) {
+    return c.json({ error: MESSAGES_ID.ACCOUNT_IN_USE }, 409);
+  }
+
+  const { error } = await supabaseAdmin
+    .from('social_accounts')
+    .update({
+      status: 'revoked',
+      encrypted_access_token: null,
+      encrypted_refresh_token: null,
+      token_expires_at: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+    .eq('user_id', user.id);
+
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  return c.json({ ok: true });
+});

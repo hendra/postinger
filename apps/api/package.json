@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@hono/zod-validator": "^0.9.1",
     "@postinger/db": "workspace:*",
     "@postinger/shared": "workspace:*",
     "aws4fetch": "^1.0.20",
