@@ -1,4 +1,4 @@
-name: Deploy
+name: Deployment
 
 on:
   push:
@@ -39,6 +39,12 @@ jobs:
           TIGRIS_ENDPOINT: ${{ vars.TIGRIS_ENDPOINT }}
           TIGRIS_REGION: ${{ vars.TIGRIS_REGION }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          BREVO_SENDER_EMAIL: ${{ vars.BREVO_SENDER_EMAIL }}
+          BREVO_SENDER_NAME: ${{ vars.BREVO_SENDER_NAME }}
+          FRONTEND_SITE_URL: ${{ vars.FRONTEND_SITE_URL }}
+          FRONTEND_APP_URL: ${{ vars.FRONTEND_APP_URL }}
+          FRONTEND_ADMIN_URL: ${{ vars.FRONTEND_ADMIN_URL }}
+          MEDIA_PUBLIC_BASE_URL: ${{ vars.MEDIA_PUBLIC_BASE_URL }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           META_APP_ID: ${{ secrets.META_APP_ID }}
@@ -57,6 +63,12 @@ jobs:
             --arg TIGRIS_ENDPOINT "$TIGRIS_ENDPOINT" \
             --arg TIGRIS_REGION "$TIGRIS_REGION" \
             --arg BREVO_API_KEY "$BREVO_API_KEY" \
+            --arg BREVO_SENDER_EMAIL "$BREVO_SENDER_EMAIL" \
+            --arg BREVO_SENDER_NAME "$BREVO_SENDER_NAME" \
+            --arg FRONTEND_SITE_URL "$FRONTEND_SITE_URL" \
+            --arg FRONTEND_APP_URL "$FRONTEND_APP_URL" \
+            --arg FRONTEND_ADMIN_URL "$FRONTEND_ADMIN_URL" \
+            --arg MEDIA_PUBLIC_BASE_URL "$MEDIA_PUBLIC_BASE_URL" \
             --arg GOOGLE_CLIENT_ID "$GOOGLE_CLIENT_ID" \
             --arg GOOGLE_CLIENT_SECRET "$GOOGLE_CLIENT_SECRET" \
             --arg META_APP_ID "$META_APP_ID" \
@@ -81,9 +93,9 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Build website
         env:
-          PUBLIC_SITE_URL: ${{ vars.FRONTEND_SITE_URL }}
-          PUBLIC_API_URL: ${{ vars.FRONTEND_API_URL }}
-          PUBLIC_APP_URL: ${{ vars.FRONTEND_APP_URL }}
+          PUBLIC_SITE_URL: ${{ vars.SITE_URL }}
+          PUBLIC_API_URL: ${{ vars.API_URL }}
+          PUBLIC_APP_URL: ${{ vars.APP_URL }}
         run: bun run --filter @postinger/website build
       - name: Deploy website
         run: bunx wrangler deploy --config apps/website/wrangler.toml
@@ -101,7 +113,7 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Build app
         env:
-          PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+          PUBLIC_API_URL: ${{ vars.API_URL }}
           PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: bun run --filter @postinger/app build
@@ -121,7 +133,7 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Build admin
         env:
-          PUBLIC_API_URL: ${{ secrets.PUBLIC_API_URL }}
+          PUBLIC_API_URL: ${{ secrets.API_URL }}
           PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: bun run --filter @postinger/admin build
