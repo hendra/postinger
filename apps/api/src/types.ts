@@ -1,0 +1,38 @@
+import type { ProfileRole, TypedSupabaseClient } from '@postinger/db';
+
+export interface Env {
+  SUPABASE_URL: string;
+  SUPABASE_ANON_KEY: string;
+  SUPABASE_SERVICE_ROLE_KEY: string;
+  TOKEN_ENCRYPTION_KEY: string;
+  TIGRIS_ACCESS_KEY_ID: string;
+  TIGRIS_SECRET_ACCESS_KEY: string;
+  TIGRIS_BUCKET: string;
+  TIGRIS_ENDPOINT?: string;
+  TIGRIS_REGION?: string;
+  MEDIA_PUBLIC_BASE_URL?: string;
+  BREVO_API_KEY: string;
+  BREVO_SENDER_EMAIL?: string;
+  BREVO_SENDER_NAME?: string;
+  FRONTEND_APP_URL?: string;
+  FRONTEND_ADMIN_URL?: string;
+  FRONTEND_SITE_URL?: string;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  role: ProfileRole;
+}
+
+export interface AppVariables {
+  user: AuthUser;
+  jwt: string;
+  supabaseUser: TypedSupabaseClient;
+  supabaseAdmin: TypedSupabaseClient;
+}
+
+export interface AppEnv {
+  Bindings: Env;
+  Variables: AppVariables;
+}
