@@ -179,10 +179,31 @@ create policy "profiles_select_own" on public.profiles
   for select using (auth.uid() = id);
 
 create policy "profiles_update_own" on public.profiles
-  for update using (auth.uid() = id);
+  for update using (auth.uid() = id) with check (auth.uid() = id);
 
-create policy "social_accounts_own_all" on public.social_accounts
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+revoke update on public.profiles from anon, authenticated;
+grant update (full_name, updated_at) on public.profiles to authenticated;
+
+create policy "social_accounts_select_own" on public.social_accounts
+  for select using (auth.uid() = user_id);
+
+create policy "social_accounts_delete_own" on public.social_accounts
+  for delete using (auth.uid() = user_id);
+
+revoke all on public.social_accounts from anon, authenticated;
+grant select (
+  id,
+  user_id,
+  platform,
+  platform_account_id,
+  account_name,
+  avatar_url,
+  status,
+  token_expires_at,
+  created_at,
+  updated_at
+) on public.social_accounts to authenticated;
+grant delete on public.social_accounts to authenticated;
 
 create policy "media_assets_own_all" on public.media_assets
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
@@ -230,6 +251,9 @@ begin
 end;
 $$;
 
+revoke all on function public.claim_due_posts(int) from public, anon, authenticated;
+grant execute on function public.claim_due_posts(int) to service_role;
+
 -- RPC: Aggregate platform stats for admin dashboard
 create or replace function public.get_admin_stats()
 returns jsonb
@@ -248,3 +272,6 @@ as $$
     'emails_sent_30d', (select count(*) from public.email_logs where status = 'sent' and created_at >= now() - interval '30 days')
   );
 $$;
+
+revoke all on function public.get_admin_stats() from public, anon, authenticated;
+grant execute on function public.get_admin_stats() to service_role;
