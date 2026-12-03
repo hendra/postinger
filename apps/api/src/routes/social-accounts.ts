@@ -156,13 +156,14 @@ socialAccountRoutes.get('/callback/:platform', async (c) => {
 
   // Check quota before activating single candidate
   if (rows.length === 1) {
-    const { data: active } = await supabaseAdmin
+    const { data: active, error: quotaErr } = await supabaseAdmin
       .from('social_accounts')
       .select('id')
       .eq('user_id', state.userId)
       .eq('platform', platform)
       .in('status', ['connected', 'expired', 'error'])
       .limit(1);
+    if (quotaErr) return appRedirect(env, { error: 'oauth_exchange_failed' });
     if (active && active.length > 0) {
       return appRedirect(env, { error: 'quota_exceeded' });
     }
@@ -200,14 +201,14 @@ socialAccountRoutes.post('/:id/activate', authMiddleware, async (c) => {
     return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
   }
 
-  const { data: active } = await supabaseAdmin
+  const { data: active, error: quotaErr } = await supabaseAdmin
     .from('social_accounts')
     .select('id')
     .eq('user_id', user.id)
     .eq('platform', candidate.platform)
     .in('status', ['connected', 'expired', 'error'])
     .limit(1);
-
+  if (quotaErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   if (active && active.length > 0) {
     return c.json({ error: MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED }, 409);
   }
@@ -248,13 +249,13 @@ socialAccountRoutes.delete('/:id', authMiddleware, async (c) => {
 
   if (!account) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
 
-  const { data: busy } = await supabaseAdmin
+  const { data: busy, error: busyErr } = await supabaseAdmin
     .from('post_targets')
     .select('id')
     .eq('social_account_id', id)
     .in('status', ['pending', 'processing'])
     .limit(1);
-
+  if (busyErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   if (busy && busy.length > 0) {
     return c.json({ error: MESSAGES_ID.ACCOUNT_IN_USE }, 409);
   }
