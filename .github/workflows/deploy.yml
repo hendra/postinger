@@ -52,8 +52,13 @@ jobs:
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
         run: |
-          VARS=$(jq -n \
+          JSON=$(jq -n \
             --arg SUPABASE_URL "$SUPABASE_URL" \
+            --arg SUPABASE_ANON_KEY "$SUPABASE_ANON_KEY" \
+            --arg SUPABASE_SERVICE_ROLE_KEY "$SUPABASE_SERVICE_ROLE_KEY" \
+            --arg TOKEN_ENCRYPTION_KEY "$TOKEN_ENCRYPTION_KEY" \
+            --arg TIGRIS_ACCESS_KEY_ID "$TIGRIS_ACCESS_KEY_ID" \
+            --arg TIGRIS_SECRET_ACCESS_KEY "$TIGRIS_SECRET_ACCESS_KEY" \
             --arg TIGRIS_BUCKET "$TIGRIS_BUCKET" \
             --arg TIGRIS_ENDPOINT "$TIGRIS_ENDPOINT" \
             --arg TIGRIS_REGION "$TIGRIS_REGION" \
@@ -64,17 +69,6 @@ jobs:
             --arg FRONTEND_APP_URL "$FRONTEND_APP_URL" \
             --arg FRONTEND_ADMIN_URL "$FRONTEND_ADMIN_URL" \
             --arg MEDIA_PUBLIC_BASE_URL "$MEDIA_PUBLIC_BASE_URL" \
-            '$ARGS.named | with_entries(select(.value != ""))')
-          if [ -n "$VARS" ] && [ "$VARS" != "{}" ]; then
-            echo "$VARS" | bunx wrangler vars bulk --config apps/api/wrangler.toml
-          fi
-
-          SECRETS=$(jq -n \
-            --arg SUPABASE_ANON_KEY "$SUPABASE_ANON_KEY" \
-            --arg SUPABASE_SERVICE_ROLE_KEY "$SUPABASE_SERVICE_ROLE_KEY" \
-            --arg TOKEN_ENCRYPTION_KEY "$TOKEN_ENCRYPTION_KEY" \
-            --arg TIGRIS_ACCESS_KEY_ID "$TIGRIS_ACCESS_KEY_ID" \
-            --arg TIGRIS_SECRET_ACCESS_KEY "$TIGRIS_SECRET_ACCESS_KEY" \
             --arg GOOGLE_CLIENT_ID "$GOOGLE_CLIENT_ID" \
             --arg GOOGLE_CLIENT_SECRET "$GOOGLE_CLIENT_SECRET" \
             --arg META_APP_ID "$META_APP_ID" \
@@ -82,8 +76,8 @@ jobs:
             --arg TIKTOK_CLIENT_KEY "$TIKTOK_CLIENT_KEY" \
             --arg TIKTOK_CLIENT_SECRET "$TIKTOK_CLIENT_SECRET" \
             '$ARGS.named | with_entries(select(.value != ""))')
-          if [ -n "$SECRETS" ] && [ "$SECRETS" != "{}" ]; then
-            echo "$SECRETS" | bunx wrangler secret bulk --config apps/api/wrangler.toml
+          if [ -n "$JSON" ] && [ "$JSON" != "{}" ]; then
+            echo "$JSON" | bunx wrangler secret bulk --config apps/api/wrangler.toml
           fi
 
   deploy-website:
