@@ -6,12 +6,12 @@ compatibility_flags = ["nodejs_compat"]
 [triggers]
 crons = ["* * * * *"]
 
-[vars]
-TIGRIS_ENDPOINT = "https://fly.storage.tigris.dev"
-TIGRIS_REGION = "auto"
-MEDIA_PUBLIC_BASE_URL = "https://media.postinger.id"
-BREVO_SENDER_EMAIL = "noreply@postinger.id"
-BREVO_SENDER_NAME = "Postinger.id"
-FRONTEND_SITE_URL = "https://postinger-website.nicholash3ndra.workers.dev"
-FRONTEND_APP_URL = "https://postinger-app.nicholash3ndra.workers.dev"
-FRONTEND_ADMIN_URL = "https://postinger-admin.nicholash3ndra.workers.dev"
+# [vars]
+# TIGRIS_ENDPOINT = "https://fly.storage.tigris.dev"
+# TIGRIS_REGION = "auto"
+# MEDIA_PUBLIC_BASE_URL = "https://media.postinger.id"
+# BREVO_SENDER_EMAIL = "noreply@postinger.id"
+# BREVO_SENDER_NAME = "Postinger.id"
+# FRONTEND_SITE_URL = "https://postinger-website.nicholash3ndra.workers.dev"
+# FRONTEND_APP_URL = "https://postinger-app.nicholash3ndra.workers.dev"
+# FRONTEND_ADMIN_URL = "https://postinger-admin.nicholash3ndra.workers.dev"
