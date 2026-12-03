@@ -32,6 +32,22 @@ export const MESSAGES_ID = {
   QUOTA_ACCOUNTS_EXCEEDED:
     'Paket Gratis maksimal menghubungkan 1 akun per platform sosial media.',
   MEDIA_OWNERSHIP_INVALID: 'Media yang dipilih tidak ditemukan atau bukan milik akun Anda.',
+  MEDIA_REQUIRED: 'Platform yang dipilih memerlukan media. Unggah satu foto atau video.',
+  MEDIA_TYPE_MISMATCH: 'Jenis media tidak cocok untuk platform yang dipilih.',
+  MEDIA_UPLOAD_INCOMPLETE: 'Unggahan media belum selesai. Silakan unggah ulang.',
+  MEDIA_ALREADY_ATTACHED: 'Media ini sudah dipakai pada postingan lain.',
+  MEDIA_EXPIRED: 'Media sudah kedaluwarsa. Silakan unggah ulang.',
+  PLATFORM_OPTIONS_REQUIRED:
+    'Lengkapi pengaturan khusus untuk setiap platform yang dipilih.',
+  TIKTOK_PRIVACY_REQUIRED: 'Pilih tingkat privasi untuk postingan TikTok.',
+  ACCOUNT_IN_USE: 'Akun sosial media ini sedang dipakai pada postingan lain.',
+  POST_IN_PROGRESS: 'Postingan sedang diproses dan tidak dapat diubah.',
+  POST_NOT_CANCELLABLE: 'Postingan ini tidak dapat dibatalkan.',
+  OAUTH_DENIED: 'Izin akses ke akun sosial media ditolak.',
+  OAUTH_STATE_INVALID:
+    'Sesi koneksi akun tidak valid atau sudah berakhir. Silakan coba lagi.',
+  OAUTH_EXCHANGE_FAILED: 'Gagal menghubungkan akun sosial media. Silakan coba lagi.',
+  NO_SOCIAL_ACCOUNTS: 'Belum ada akun sosial media yang terhubung.',
   SUBSCRIBE_SUCCESS: 'Terima kasih! Email Anda telah terdaftar.',
   INTERNAL_ERROR: 'Terjadi kesalahan pada server. Silakan coba beberapa saat lagi.',
 } as const;

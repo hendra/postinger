@@ -5,6 +5,7 @@ import {
   ALLOWED_VIDEO_MIME_TYPES,
   FREE_TIER_QUOTAS,
   MESSAGES_ID,
+  type Phase1Platform,
 } from './constants';
 
 const imageMimeSet = new Set<string>(ALLOWED_IMAGE_MIME_TYPES);
@@ -37,14 +38,68 @@ export const PresignUploadSchema = z
 
 export type PresignUploadInput = z.infer<typeof PresignUploadSchema>;
 
-export const CreatePostSchema = z.object({
-  caption: z.string().max(2200).default(''),
-  scheduledAt: z.string().datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT }),
-  targetAccountIds: z
-    .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))
-    .min(1, MESSAGES_ID.TARGET_ACCOUNTS_REQUIRED),
-  mediaAssetIds: z.array(z.string().uuid(MESSAGES_ID.INVALID_INPUT)).max(1).optional().default([]),
+export const YouTubeOptionsSchema = z.object({
+  title: z.string().trim().min(1).max(100),
+  description: z.string().max(5000).optional(),
+  privacyStatus: z.enum(['public', 'unlisted', 'private']).default('private'),
 });
+
+export const TikTokOptionsSchema = z.object({
+  privacyLevel: z.enum([
+    'PUBLIC_TO_EVERYONE',
+    'MUTUAL_FOLLOW_FRIENDS',
+    'FOLLOWER_OF_CREATOR',
+    'SELF_ONLY',
+  ]),
+  disableComment: z.boolean().default(false),
+  disableDuet: z.boolean().default(false),
+  disableStitch: z.boolean().default(false),
+});
+
+export const PlatformOptionsSchema = z
+  .object({
+    youtube: YouTubeOptionsSchema.optional(),
+    tiktok: TikTokOptionsSchema.optional(),
+    instagram: z.object({}).optional(),
+    facebook: z.object({}).optional(),
+  })
+  .strict();
+
+export type YouTubeOptions = z.infer<typeof YouTubeOptionsSchema>;
+export type TikTokOptions = z.infer<typeof TikTokOptionsSchema>;
+export type PlatformOptions = z.infer<typeof PlatformOptionsSchema>;
+
+export function mediaRequirementError(
+  platforms: readonly Phase1Platform[],
+  contentType: string | null
+): string | null {
+  const needsVideo = platforms.some((p) => p === 'youtube' || p === 'tiktok');
+  const needsMedia = needsVideo || platforms.includes('instagram');
+  const isVideo = contentType !== null && videoMimeSet.has(contentType);
+  const isImage = contentType !== null && imageMimeSet.has(contentType);
+
+  if (needsMedia && contentType === null) return MESSAGES_ID.MEDIA_REQUIRED;
+  if (needsVideo && !isVideo) return MESSAGES_ID.MEDIA_TYPE_MISMATCH;
+  if (platforms.includes('instagram') && !isVideo && !isImage) {
+    return MESSAGES_ID.MEDIA_TYPE_MISMATCH;
+  }
+  return null;
+}
+
+export const CreatePostSchema = z
+  .object({
+    caption: z.string().max(2200).default(''),
+    scheduledAt: z.string().datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT }),
+    targetAccountIds: z
+      .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))
+      .min(1, MESSAGES_ID.TARGET_ACCOUNTS_REQUIRED),
+    mediaAssetIds: z.array(z.string().uuid(MESSAGES_ID.INVALID_INPUT)).max(1).optional().default([]),
+    platformOptions: PlatformOptionsSchema.optional().default({}),
+  })
+  .refine((data) => new Set(data.targetAccountIds).size === data.targetAccountIds.length, {
+    path: ['targetAccountIds'],
+    message: MESSAGES_ID.INVALID_INPUT,
+  });
 
 export type CreatePostInput = z.infer<typeof CreatePostSchema>;
 

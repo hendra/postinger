@@ -4,8 +4,10 @@ import {
   FREE_TIER_QUOTAS,
   MESSAGES_ID,
   PHASE1_PLATFORMS,
+  PlatformOptionsSchema,
   PresignUploadSchema,
   SubscribeSchema,
+  mediaRequirementError,
 } from './index';
 
 describe('FREE_TIER_QUOTAS & PHASE1_PLATFORMS', () => {
@@ -117,5 +119,83 @@ describe('SubscribeSchema', () => {
   it('rejects invalid email', () => {
     const res = SubscribeSchema.safeParse({ email: 'not-an-email' });
     expect(res.success).toBe(false);
+  });
+});
+
+const UUID = '550e8400-e29b-41d4-a716-446655440000';
+
+describe('PlatformOptionsSchema', () => {
+  it('rejects youtube options without a title', () => {
+    expect(PlatformOptionsSchema.safeParse({ youtube: {} }).success).toBe(false);
+  });
+
+  it('rejects tiktok options without privacyLevel', () => {
+    expect(PlatformOptionsSchema.safeParse({ tiktok: {} }).success).toBe(false);
+  });
+
+  it('accepts the Phase 1 option set', () => {
+    expect(
+      PlatformOptionsSchema.safeParse({
+        youtube: { title: 'Cara bikin konten', privacyStatus: 'private' },
+        tiktok: { privacyLevel: 'SELF_ONLY', disableComment: true },
+      }).success
+    ).toBe(true);
+  });
+});
+
+describe('CreatePostSchema platform options and uniqueness', () => {
+  it('rejects duplicate targetAccountIds', () => {
+    const res = CreatePostSchema.safeParse({
+      caption: 'Halo',
+      scheduledAt: '2026-12-10T10:00:00Z',
+      targetAccountIds: [UUID, UUID],
+    });
+    expect(res.success).toBe(false);
+  });
+
+  it('rejects more than one media asset', () => {
+    const res = CreatePostSchema.safeParse({
+      caption: 'Halo',
+      scheduledAt: '2026-12-10T10:00:00Z',
+      targetAccountIds: [UUID],
+      mediaAssetIds: [UUID, '550e8400-e29b-41d4-a716-446655440001'],
+    });
+    expect(res.success).toBe(false);
+  });
+
+  it('accepts platformOptions keyed by platform', () => {
+    const res = CreatePostSchema.safeParse({
+      caption: 'Halo',
+      scheduledAt: '2026-12-10T10:00:00Z',
+      targetAccountIds: [UUID],
+      platformOptions: { youtube: { title: 'Judul', privacyStatus: 'public' } },
+    });
+    expect(res.success).toBe(true);
+  });
+});
+
+describe('mediaRequirementError', () => {
+  it('rejects YouTube with an image', () => {
+    expect(mediaRequirementError(['youtube'], 'image/jpeg')).toBe(
+      MESSAGES_ID.MEDIA_TYPE_MISMATCH
+    );
+  });
+
+  it('rejects Instagram with no media', () => {
+    expect(mediaRequirementError(['instagram'], null)).toBe(MESSAGES_ID.MEDIA_REQUIRED);
+  });
+
+  it('allows Facebook with no media', () => {
+    expect(mediaRequirementError(['facebook'], null)).toBeNull();
+  });
+
+  it('allows a video for mixed YouTube and Instagram', () => {
+    expect(mediaRequirementError(['youtube', 'instagram'], 'video/mp4')).toBeNull();
+  });
+
+  it('rejects an image for mixed YouTube and Instagram', () => {
+    expect(mediaRequirementError(['youtube', 'instagram'], 'image/png')).toBe(
+      MESSAGES_ID.MEDIA_TYPE_MISMATCH
+    );
   });
 });
