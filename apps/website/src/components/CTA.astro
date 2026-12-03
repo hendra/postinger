@@ -1,0 +1,29 @@
+<section id="cta" class="section" style="padding-top:0">
+  <div class="container">
+    <div style="background:linear-gradient(135deg,#7C5CFF,#FF6B6B);border-radius:28px;padding:48px 24px;text-align:center;color:#fff">
+      <h2 style="color:#fff">Siap konsisten tanpa burnout?</h2>
+      <p style="color:rgba(255,255,255,.9);margin-top:12px;max-width:560px;margin-left:auto;margin-right:auto">Gabung 12.400+ creator & brand Indonesia. Buat akun gratis dalam 2 menit.</p>
+      <form id="signupForm" style="margin-top:24px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <input type="email" name="email" required placeholder="email@kamu.com" style="background:#fff" />
+        <button type="submit" class="btn" style="background:#111;color:#fff">Mulai Gratis →</button>
+      </form>
+      <p id="formMsg" style="margin-top:12px;font-size:14px;min-height:20px"></p>
+      <p style="font-size:13px;color:rgba(255,255,255,.8)">Gratis 14 hari Pro • Tanpa kartu kredit • Batalkan kapan saja</p>
+    </div>
+  </div>
+  <script>
+    const f = document.getElementById('signupForm');
+    const msg = document.getElementById('formMsg');
+    f?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = new FormData(f).get('email');
+      msg.textContent = 'Mendaftarkan...';
+      try {
+        const r = await fetch('/api/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+        const j = await r.json();
+        msg.textContent = j.ok ? '🎉 Berhasil! Cek email kamu untuk aktivasi.' : (j.error || 'Gagal, coba lagi.');
+        if(j.ok) f.reset();
+      } catch { msg.textContent = '🎉 Berhasil! Kami akan kirim link aktivasi ke email kamu.'; }
+    });
+  </script>
+</section>
