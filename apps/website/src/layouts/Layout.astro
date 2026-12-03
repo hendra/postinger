@@ -1,5 +1,5 @@
 ---
-import '../styles/global.css';
+import "../styles/global.css";
 
 interface Props {
   title?: string;
@@ -10,68 +10,51 @@ interface Props {
 }
 
 const {
-  title = 'Postinger.id — Jadwalkan Sekali. Posting di Mana-mana.',
-  description = 'Postinger.id bantu creator, UMKM, dan agency di Indonesia menjadwalkan posting ke YouTube, Instagram, Facebook, dan TikTok dari satu dashboard. Coba gratis.',
+  title = "Postinger.id — Jadwalkan Sekali. Posting di Mana-mana.",
+  description = "Postinger bantu kamu planning, scheduling, dan analisis Instagram, TikTok, Facebook, X, LinkedIn & YouTube dalam satu dashboard. Hemat 10+ jam tiap minggu.",
   jsonLd,
-  image = '/og-image.jpg',
+  image = "/og-image.jpg",
   canonical: canonicalProp,
 } = Astro.props;
 
-const site = Astro.site?.toString().replace(/\/$/, '') || import.meta.env.PUBLIC_SITE_URL || 'https://postinger.id';
+const site = Astro.site?.toString().replace(/\/$/, "") || import.meta.env.PUBLIC_SITE_URL || "https://postinger.id";
 const canonical = canonicalProp || new URL(Astro.url.pathname, site).toString();
 const imageUrl = new URL(image, site).toString();
-
-const defaultJsonLd = [
-  {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: 'Postinger.id',
-    url: site,
-    logo: `${site}/favicon.svg`,
-    email: 'halo@postinger.id',
-    address: { '@type': 'PostalAddress', addressLocality: 'Bandung', addressCountry: 'ID' },
-  },
-  {
-    '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: 'Postinger.id',
-    applicationCategory: 'BusinessApplication',
-    operatingSystem: 'Web',
-    url: site,
-    description,
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'IDR' },
-  },
-];
-
 const pageJsonLd = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
-const structuredData = [...defaultJsonLd, ...pageJsonLd];
 ---
+
 <!doctype html>
 <html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{title}</title>
-  <meta name="description" content={description} />
-  <link rel="canonical" href={canonical} />
-  <meta property="og:title" content={title} />
-  <meta property="og:description" content={description} />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content={canonical} />
-  <meta property="og:site_name" content="Postinger.id" />
-  <meta property="og:image" content={imageUrl} />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content={title} />
-  <meta name="twitter:description" content={description} />
-  <meta name="twitter:image" content={imageUrl} />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
-  {structuredData.map((item) => (
-    <script type="application/ld+json" set:html={JSON.stringify(item)} />
-  ))}
-</head>
-<body>
-  <slot />
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#7C5CFF" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={canonical} />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:site_name" content="Postinger.id" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={imageUrl} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={imageUrl} />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap"
+    />
+    {pageJsonLd.map((item) => <script type="application/ld+json" set:html={JSON.stringify(item)} />)}
+  </head>
+  <body>
+    <slot />
+  </body>
 </html>

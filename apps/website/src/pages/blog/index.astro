@@ -1,5 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro';
+import Announcement from '../../components/Announcement.astro';
 import Navbar from '../../components/Navbar.astro';
 import Footer from '../../components/Footer.astro';
 const posts=[
@@ -11,22 +12,25 @@ const posts=[
 const jsonLd={"@context":"https://schema.org","@type":"Blog","name":"Blog Postinger.id","url":"https://postinger.id/blog","description":"Panduan scheduling, TikTok, Instagram, dan AI Caption Bahasa Indonesia."};
 ---
 <Layout title="Blog — Postinger.id | Panduan TikTok, Instagram & Scheduling" description="Blog Postinger.id: cara jadwalkan TikTok, Instagram Reels, jam terbaik posting 2026, dan AI Caption Bahasa Indonesia. Panduan praktis untuk creator & UMKM." jsonLd={jsonLd}>
+<div class="min-h-dvh overflow-x-clip bg-white font-sans text-[#0B0B1A]">
+<Announcement />
 <Navbar/>
-<main class="container" style="padding:48px 20px 80px">
-<p class="pill">BLOG • SEO • AEO • GEO</p>
-<h1 style="font-size:44px;margin-top:14px">Panduan biar<br/>konsisten posting.</h1>
-<p class="muted mt" style="max-width:640px">Artikel praktis, bukan teori. Setiap artikel punya jawaban langsung, langkah, dan template yang bisa dipakai hari ini.</p>
-<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:36px">
+<main class="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+<p class="inline-flex rounded-full bg-[#E9E5FF] px-3 py-1 text-xs font-extrabold text-[#5B3DF5]">BLOG • SEO • AEO • GEO</p>
+<h1 class="mt-4 font-display text-[clamp(2rem,5vw,3rem)] font-extrabold tracking-tight">Panduan biar<br/>konsisten posting.</h1>
+<p class="mt-4 max-w-2xl text-[15px] leading-relaxed text-[#5B5B72]">Artikel praktis, bukan teori. Setiap artikel punya jawaban langsung, langkah, dan template yang bisa dipakai hari ini.</p>
+<div class="mt-10 grid gap-5 sm:grid-cols-2">
 {posts.map(p=>(
 <a href={`/blog/${p.slug}`} class="card" style="display:block">
-<span class="chip" style="background:#F1EDFF">{p.tag} • {p.read}</span>
-<h2 style="font-size:22px;margin-top:12px">{p.title}</h2>
-<p class="muted mt" style="font-size:14px">{p.desc}</p>
-<p class="mt" style="font-size:13px;font-weight:700">Baca artikel → <span class="muted">{p.date}</span></p>
+<span class="inline-flex rounded-full bg-[#E9E5FF] px-3 py-1 text-[11px] font-extrabold text-[#5B3DF5]">{p.tag} • {p.read}</span>
+<h2 class="mt-3 font-display text-xl font-bold">{p.title}</h2>
+<p class="mt-3 text-sm leading-relaxed text-[#5B5B72]">{p.desc}</p>
+<p class="mt-4 text-sm font-bold text-[#7C5CFF]">Baca artikel → <span class="text-[#5B5B72] font-normal">{p.date}</span></p>
 </a>
 ))}
 </div>
-<div class="card mt3" style="background:#0B0B1A;color:#fff"><h3 style="color:#fff">Mau langsung praktik?</h3><p style="color:#CBCBD6;margin-top:8px">Coba jadwalkan 30 post sebulan dalam 1 hari pakai Postinger — gratis 14 hari.</p><a href="/signup" class="btn btn-lime mt" style="margin-top:16px">Coba Gratis →</a></div>
+<div class="mt-10 rounded-[24px] bg-[#0B0B1A] p-6 text-white"><h3 style="color:#fff">Mau langsung praktik?</h3><p style="color:#CBCBD6;margin-top:8px">Coba jadwalkan 30 post sebulan dalam 1 hari pakai Postinger — gratis 14 hari.</p><a href="https://app.postinger.id/signup" class="mt-4 inline-flex rounded-full bg-[#C6F24E] px-5 py-3 text-sm font-bold text-[#0B0B1A]">Coba Gratis →</a></div>
 </main>
 <Footer/>
+</div>
 </Layout>

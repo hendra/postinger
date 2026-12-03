@@ -1,0 +1,39 @@
+---
+import { Check, X } from "@lucide/astro";
+import { comparison } from "../data/site";
+---
+
+<section class="bg-[#F7F5FF] py-16 lg:py-20">
+  <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+    <h2 class="text-center font-display text-[clamp(1.9rem,4.5vw,3rem)] font-extrabold tracking-tight">Kenapa tim Indonesia pindah ke Postinger?</h2>
+
+    <div class="mt-10 overflow-x-auto rounded-[24px] border border-[#E7E3FF] bg-white shadow-xs">
+      <table class="w-full min-w-[640px] border-collapse text-left text-sm">
+        <thead>
+          <tr class="border-b border-[#E7E3FF]">
+            <th scope="col" class="px-5 py-4 font-bold">Perbandingan</th>
+            <th scope="col" class="bg-[#7C5CFF] px-5 py-4 font-extrabold text-white">Postinger.id</th>
+            <th scope="col" class="px-5 py-4 font-semibold text-[#5B5B72]">Cara Manual</th>
+            <th scope="col" class="px-5 py-4 font-semibold text-[#5B5B72]">Tools Luar</th>
+          </tr>
+        </thead>
+        <tbody>
+          {comparison.map(([label, external]) => (
+            <tr class="border-b border-[#F0EDFF] last:border-0">
+              <th scope="row" class="px-5 py-4 text-left font-semibold">{label}</th>
+              <td class="bg-[#F7F5FF] px-5 py-4"><span class="inline-flex items-center gap-2 font-bold text-[#5B3DF5]"><Check class="h-4 w-4" /> Ya</span></td>
+              <td class="px-5 py-4 text-[#5B5B72]"><span class="inline-flex items-center gap-2"><X class="h-4 w-4 text-[#FF6B6B]" /> Tidak</span></td>
+              <td class="px-5 py-4 text-[#5B5B72]">
+                <span class="inline-flex items-center gap-2">
+                  {external
+                    ? <><Check class="h-4 w-4 text-emerald-500" /> Ya</>
+                    : <><X class="h-4 w-4 text-[#FF6B6B]" /> Tidak</>}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

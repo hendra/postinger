@@ -1,0 +1,20 @@
+---
+import { stats } from "../data/site";
+
+// Final values are rendered at build time (good for SEO / no-JS);
+// main.ts animates them from 0 when scrolled into view.
+const fmt = (n: number, decimals: number) => n.toFixed(decimals).replace(".", ",");
+---
+
+<div class="relative mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8">
+  <div class="grid grid-cols-2 gap-6 rounded-[24px] border border-[#E7E3FF] bg-white px-5 py-6 shadow-xs sm:grid-cols-4 sm:px-8">
+    {stats.map((s) => (
+      <div data-stat class="min-w-0">
+        <div class="font-display text-[clamp(1.7rem,5vw,2.8rem)] font-extrabold leading-none tracking-tight text-[#0B0B1A]">
+          <span data-count data-value={s.value} data-decimals={s.decimals}>{fmt(s.value, s.decimals)}</span><span class="text-[#7C5CFF]">{s.suffix}</span>
+        </div>
+        <p class="mt-2 text-[13px] font-medium leading-snug text-[#5B5B72]">{s.label}</p>
+      </div>
+    ))}
+  </div>
+</div>

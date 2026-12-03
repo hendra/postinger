@@ -1,20 +1,42 @@
 ---
-const appUrl = import.meta.env.PUBLIC_APP_URL || 'https://app.postinger.id';
+import { Menu, X, Zap } from "@lucide/astro";
+import { navLinks } from "../data/site";
+const appUrl = import.meta.env.PUBLIC_APP_URL || "https://app.postinger.id";
 ---
-<header class="nav">
-  <div class="container nav-inner">
-    <a href="/" class="logo">Postinger<span>.id</span></a>
-    <nav class="nav-links">
-      <a href="/#fitur">Fitur</a>
-      <a href="/#demo">Demo</a>
-      <a href="/#cara-kerja">Cara Kerja</a>
-      <a href="/harga">Harga</a>
-      <a href="/#testimoni">Testimoni</a>
-      <a href="/#faq">FAQ</a>
-    </nav>
-    <div style="display:flex;gap:10px;align-items:center">
-      <a href={`${appUrl}/signin`} style="font-weight:700;font-size:14px">Masuk</a>
-      <a href={`${appUrl}/signup`} class="btn btn-primary" style="padding:10px 16px">Coba Gratis →</a>
+
+<header class="sticky top-0 z-40 border-b border-[#E7E3FF]/80 bg-white/85 backdrop-blur-xl">
+  <nav class="mx-auto flex h-[68px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8" aria-label="Navigasi utama">
+    <a href="/" class="flex items-center gap-1.5 text-[22px] font-extrabold tracking-tight">
+      <span class="grid h-9 w-9 place-items-center rounded-xl bg-[#7C5CFF] text-white shadow-lg shadow-violet-300"><Zap class="h-5 w-5" fill="currentColor" /></span>
+      <span>Postinger<span class="text-[#FF6B6B]">.</span>id</span>
+    </a>
+
+    <div class="hidden items-center gap-7 text-[14px] font-semibold text-[#3B3B55] lg:flex">
+      {navLinks.map(([label, href]) => <a class="hover:text-[#7C5CFF]" href={href}>{label}</a>)}
     </div>
+
+    <div class="hidden items-center gap-2 lg:flex">
+      <a href={`${appUrl}/signin`} class="rounded-full px-4 py-2.5 text-sm font-bold hover:bg-[#F7F5FF]">Masuk</a>
+      <a href={`${appUrl}/signup`} class="rounded-full bg-[#0B0B1A] px-5 py-2.5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-[#7C5CFF]">Coba Gratis</a>
+    </div>
+
+    <button
+      id="menu-btn"
+      type="button"
+      class="grid h-10 w-10 place-items-center rounded-full border border-[#E7E3FF] lg:hidden"
+      aria-expanded="false"
+      aria-controls="mobile-menu"
+      aria-label="Buka menu"
+    >
+      <Menu data-icon-open />
+      <X data-icon-close class="hidden" />
+    </button>
+  </nav>
+
+  <div id="mobile-menu" class="hidden border-t border-[#E7E3FF] bg-white px-5 pb-5 pt-3 lg:hidden">
+    <div class="grid gap-1 text-[15px] font-semibold">
+      {navLinks.map(([label, href]) => <a href={href} data-close-menu class="rounded-xl px-3 py-3 hover:bg-[#F7F5FF]">{label}</a>)}
+    </div>
+    <a href={`${appUrl}/signup`} class="mt-4 block w-full rounded-full bg-[#0B0B1A] py-3 text-center text-sm font-bold text-white">Coba Gratis</a>
   </div>
 </header>

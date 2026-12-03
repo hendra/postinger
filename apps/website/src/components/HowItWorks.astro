@@ -1,14 +1,25 @@
-<section id="cara-kerja" class="section">
-  <div class="container">
-    <div class="section-dark" style="padding:48px">
-      <p class="pill" style="color:#C6F24E">CARA KERJA</p>
-      <h2 class="mt" style="color:#fff">Dari chaos jadi konsisten<br/>dalam 3 langkah.</h2>
-      <div class="grid3 mt3">
-        <div style="background:rgba(255,255,255,.08);padding:22px;border-radius:18px"><div style="font-size:28px">1️⃣</div><h3 style="color:#fff;margin-top:12px">Hubungkan Akun</h3><p style="color:#CBCBD6;font-size:14px;margin-top:8px">Hubungkan IG, TikTok, FB, X, LinkedIn, YouTube dalam 2 menit. Aman, pakai login resmi.</p></div>
-        <div style="background:rgba(255,255,255,.08);padding:22px;border-radius:18px"><div style="font-size:28px">2️⃣</div><h3 style="color:#fff;margin-top:12px">Buat & Jadwalkan</h3><p style="color:#CBCBD6;font-size:14px;margin-top:8px">Tulis sekali, AI bantu caption + hashtag. Drag ke kalender, selesai.</p></div>
-        <div style="background:#C6F24E;padding:22px;border-radius:18px"><div style="font-size:28px">3️⃣</div><h3 style="color:#111;margin-top:12px">Posting Otomatis</h3><p style="color:#333;font-size:14px;margin-top:8px">Postinger posting otomatis. Kamu pantau insight & balas komentar dari satu tempat.</p></div>
-      </div>
-      <div style="margin-top:28px;display:flex;gap:16px;flex-wrap:wrap;align-items:center"><a href="#cta" class="btn btn-lime">Mulai Sekarang — Gratis →</a><span style="color:#CBCBD6;font-size:14px">Rata-rata setup: 4 menit 32 detik</span></div>
-    </div>
+---
+import { steps } from "../data/site";
+---
+
+<section id="cara-kerja" class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+  <div class="text-center">
+    <span class="rounded-full bg-[#E9E5FF] px-3 py-1 text-xs font-extrabold text-[#5B3DF5]">CARA KERJA</span>
+    <h2 class="mx-auto mt-4 max-w-2xl font-display text-[clamp(2rem,5vw,3.2rem)] font-extrabold leading-[1.05] tracking-tight">Dari nol ke konsisten dalam 3 langkah</h2>
+  </div>
+
+  <div class="relative mt-12 grid gap-5 md:grid-cols-3">
+    {steps.map((s) => {
+      const Icon = s.icon;
+      return (
+        <article class="card-hover relative overflow-hidden rounded-[24px] border border-[#E7E3FF] bg-[#F7F5FF] p-6">
+          <span class="absolute right-4 top-3 font-display text-6xl font-extrabold text-[#7C5CFF]/10" aria-hidden="true">{s.n}</span>
+          <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0B0B1A] text-white"><Icon class="h-6 w-6" /></div>
+          <h3 class="mt-5 font-display text-xl font-bold">{s.t}</h3>
+          <p class="mt-2 text-[14px] leading-relaxed text-[#5B5B72]">{s.d}</p>
+          <span class="mt-5 inline-block rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#7C5CFF]">{s.tag}</span>
+        </article>
+      );
+    })}
   </div>
 </section>
