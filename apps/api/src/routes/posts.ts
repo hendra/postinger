@@ -237,7 +237,7 @@ postRoutes.post('/', async (c) => {
   if (uniqueMediaIds.length > 0) {
     await supabaseUser
       .from('media_assets')
-      .update({ status: 'uploaded' })
+      .update({ status: 'pending' })
       .eq('user_id', user.id)
       .in('id', uniqueMediaIds);
   }
