@@ -40,11 +40,17 @@ export type PresignUploadInput = z.infer<typeof PresignUploadSchema>;
 
 export const YouTubeOptionsSchema = z.object({
   title: z
-    .string()
+    .string({
+      required_error: MESSAGES_ID.YOUTUBE_TITLE_INVALID,
+      invalid_type_error: MESSAGES_ID.INVALID_INPUT,
+    })
     .trim()
     .min(1, MESSAGES_ID.YOUTUBE_TITLE_INVALID)
     .max(100, MESSAGES_ID.YOUTUBE_TITLE_INVALID),
-  description: z.string().max(5000, MESSAGES_ID.YOUTUBE_DESCRIPTION_TOO_LONG).optional(),
+  description: z
+    .string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+    .max(5000, MESSAGES_ID.YOUTUBE_DESCRIPTION_TOO_LONG)
+    .optional(),
   privacyStatus: z
     .enum(['public', 'unlisted', 'private'], {
       errorMap: () => ({ message: MESSAGES_ID.YOUTUBE_PRIVACY_INVALID }),
@@ -57,9 +63,9 @@ export const TikTokOptionsSchema = z.object({
     ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'],
     { errorMap: () => ({ message: MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED }) }
   ),
-  disableComment: z.boolean().default(false),
-  disableDuet: z.boolean().default(false),
-  disableStitch: z.boolean().default(false),
+  disableComment: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).default(false),
+  disableDuet: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).default(false),
+  disableStitch: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).default(false),
 });
 
 export const PlatformOptionsSchema = z
@@ -69,7 +75,7 @@ export const PlatformOptionsSchema = z
     instagram: z.object({}).optional(),
     facebook: z.object({}).optional(),
   })
-  .strict();
+  .strict(MESSAGES_ID.INVALID_INPUT);
 
 export type YouTubeOptions = z.infer<typeof YouTubeOptionsSchema>;
 export type TikTokOptions = z.infer<typeof TikTokOptionsSchema>;

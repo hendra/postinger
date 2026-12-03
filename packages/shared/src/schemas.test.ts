@@ -143,16 +143,23 @@ describe('PlatformOptionsSchema', () => {
   });
 
   it('returns Bahasa Indonesia messages for invalid option values', () => {
-    const messagesFor = (input: Parameters<typeof PlatformOptionsSchema.safeParse>[0]) => {
-      const res = PlatformOptionsSchema.safeParse(input);
+    const messagesFor = (input: unknown) => {
+      const res = PlatformOptionsSchema.safeParse(
+        input as Parameters<typeof PlatformOptionsSchema.safeParse>[0]
+      );
       return res.success ? [] : res.error.issues.map((issue) => issue.message);
     };
 
+    expect(messagesFor({ youtube: {} })).toEqual([MESSAGES_ID.YOUTUBE_TITLE_INVALID]);
+    expect(messagesFor({ youtube: { title: 123 } })).toEqual([MESSAGES_ID.INVALID_INPUT]);
     expect(messagesFor({ youtube: { title: '' } })).toEqual([
       MESSAGES_ID.YOUTUBE_TITLE_INVALID,
     ]);
     expect(messagesFor({ youtube: { title: 'a'.repeat(101) } })).toEqual([
       MESSAGES_ID.YOUTUBE_TITLE_INVALID,
+    ]);
+    expect(messagesFor({ youtube: { title: 'Judul', description: 123 } })).toEqual([
+      MESSAGES_ID.INVALID_INPUT,
     ]);
     expect(messagesFor({ youtube: { title: 'Judul', description: 'a'.repeat(5001) } })).toEqual([
       MESSAGES_ID.YOUTUBE_DESCRIPTION_TOO_LONG,
@@ -163,6 +170,11 @@ describe('PlatformOptionsSchema', () => {
     expect(messagesFor({ tiktok: { privacyLevel: 'ENEMIES' } })).toEqual([
       MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED,
     ]);
+    expect(messagesFor({ tiktok: { disableComment: 'yes' } })).toEqual([
+      MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED,
+      MESSAGES_ID.INVALID_INPUT,
+    ]);
+    expect(messagesFor({ foo: 1 })).toEqual([MESSAGES_ID.INVALID_INPUT]);
   });
 });
 
