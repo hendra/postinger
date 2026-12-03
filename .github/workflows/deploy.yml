@@ -25,6 +25,8 @@ jobs:
           bun-version: 1.4.4
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Deploy API
+        run: bunx wrangler deploy --config apps/api/wrangler.toml
       - name: Sync API secrets to Cloudflare
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -58,9 +60,9 @@ jobs:
             --arg TIKTOK_CLIENT_KEY "$TIKTOK_CLIENT_KEY" \
             --arg TIKTOK_CLIENT_SECRET "$TIKTOK_CLIENT_SECRET" \
             '$ARGS.named | with_entries(select(.value != ""))')
-          echo "$JSON" | bunx wrangler secret bulk --config apps/api/wrangler.toml
-      - name: Deploy API
-        run: bunx wrangler deploy --config apps/api/wrangler.toml
+          if [ -n "$JSON" ] && [ "$JSON" != "{}" ]; then
+            echo "$JSON" | bunx wrangler secret bulk --config apps/api/wrangler.toml
+          fi
 
   deploy-website:
     name: Deploy Website
