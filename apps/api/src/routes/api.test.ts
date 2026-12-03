@@ -389,4 +389,135 @@ describe('apps/api core routes', () => {
     expect(account).not.toHaveProperty('encrypted_access_token');
     expect(account).not.toHaveProperty('encrypted_refresh_token');
   });
+
+  it('GET /v1/posts rejects malformed or injection-attempt cursor with 400', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') {
+        return createBuilder({ data: { role: 'user' }, error: null });
+      }
+      return createBuilder({ data: null, error: null });
+    });
+
+    const maliciousCursor = btoa(
+      JSON.stringify({
+        scheduled_at: '2026-12-01T00:00:00Z,id.eq.1',
+        id: 'not-a-uuid',
+      })
+    );
+
+    const res = await app.request(
+      `http://localhost/v1/posts?cursor=${encodeURIComponent(maliciousCursor)}`,
+      {
+        method: 'GET',
+        headers: { Authorization: 'Bearer valid-jwt' },
+      },
+      TEST_ENV
+    );
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe(MESSAGES_ID.INVALID_INPUT);
+  });
+
+  it('PATCH /v1/posts/:id enforces 15-post monthly quota when moving to a different UTC month', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') {
+        return createBuilder({ data: { role: 'user' }, error: null });
+      }
+      if (table === 'posts') {
+        const builder = createBuilder({
+          data: { id: POST_ID, scheduled_at: '2026-12-15T10:00:00Z' },
+          count: FREE_TIER_QUOTAS.maxScheduledPostsPerMonth,
+          error: null,
+        });
+        return builder;
+      }
+      return createBuilder({ data: null, error: null });
+    });
+
+    const res = await app.request(
+      `http://localhost/v1/posts/${POST_ID}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer valid-jwt',
+        },
+        body: JSON.stringify({
+          scheduledAt: '2027-01-10T10:00:00Z',
+        }),
+      },
+      TEST_ENV
+    );
+
+    expect(res.status).toBe(429);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe(MESSAGES_ID.QUOTA_POSTS_EXCEEDED);
+  });
+
+  it('POST /v1/posts rolls back created post if post_targets insert fails', async () => {
+    const deleteSpy = vi.fn(() => createBuilder({ data: null, error: null }));
+    let postsCallIndex = 0;
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') {
+        return createBuilder({ data: { role: 'user' }, error: null });
+      }
+      if (table === 'posts') {
+        postsCallIndex += 1;
+        if (postsCallIndex === 1) {
+          // Monthly quota check
+          return createBuilder({ count: 0, error: null });
+        }
+        if (postsCallIndex === 2) {
+          // Insert post
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: USER_ID,
+              caption: 'Rollback test',
+              media_asset_ids: [],
+              scheduled_at: '2026-12-15T10:00:00Z',
+              status: 'scheduled',
+            },
+            error: null,
+          });
+        }
+        // Rollback delete
+        const rollbackChain = createBuilder({ data: null, error: null });
+        rollbackChain.delete = deleteSpy;
+        return rollbackChain;
+      }
+      if (table === 'social_accounts') {
+        return createBuilder({
+          data: [{ id: ACCOUNT_ID, platform: 'instagram', status: 'connected' }],
+          error: null,
+        });
+      }
+      if (table === 'post_targets') {
+        return createBuilder({ data: null, error: { message: 'insert failed' } });
+      }
+      return createBuilder({ data: null, error: null });
+    });
+
+    const res = await app.request(
+      'http://localhost/v1/posts',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer valid-jwt',
+        },
+        body: JSON.stringify({
+          caption: 'Rollback test',
+          scheduledAt: '2026-12-15T10:00:00Z',
+          targetAccountIds: [ACCOUNT_ID],
+        }),
+      },
+      TEST_ENV
+    );
+
+    expect(res.status).toBe(500);
+    expect(deleteSpy).toHaveBeenCalledTimes(1);
+  });
 });

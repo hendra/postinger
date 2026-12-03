@@ -24,10 +24,12 @@ const UpdatePostSchema = z.object({
     .optional(),
 });
 
-interface PostsCursor {
-  scheduled_at: string;
-  id: string;
-}
+const CursorSchema = z.object({
+  scheduled_at: z.string().datetime({ offset: true }),
+  id: z.string().uuid(),
+});
+
+type PostsCursor = z.infer<typeof CursorSchema>;
 
 function encodeCursor(cursor: PostsCursor): string {
   return btoa(JSON.stringify(cursor))
@@ -39,11 +41,8 @@ function encodeCursor(cursor: PostsCursor): string {
 function decodeCursor(raw: string): PostsCursor | null {
   try {
     const padded = raw.replace(/-/g, '+').replace(/_/g, '/');
-    const parsed = JSON.parse(atob(padded)) as Partial<PostsCursor>;
-    if (typeof parsed.scheduled_at === 'string' && typeof parsed.id === 'string') {
-      return { scheduled_at: parsed.scheduled_at, id: parsed.id };
-    }
-    return null;
+    const parsed = CursorSchema.safeParse(JSON.parse(atob(padded)));
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }
@@ -54,6 +53,23 @@ function getMonthBoundsUtc(isoDate: string): { start: string; end: string } {
   const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1, 0, 0, 0, 0));
   const end = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1, 0, 0, 0, 0));
   return { start: start.toISOString(), end: end.toISOString() };
+}
+
+async function countMonthlyScheduledPosts(
+  supabaseUser: AppEnv['Variables']['supabaseUser'],
+  userId: string,
+  isoDate: string
+): Promise<{ count: number; error: unknown }> {
+  const { start, end } = getMonthBoundsUtc(isoDate);
+  const { count, error } = await supabaseUser
+    .from('posts')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .neq('status', 'cancelled')
+    .gte('scheduled_at', start)
+    .lt('scheduled_at', end);
+
+  return { count: count ?? 0, error };
 }
 
 export const postRoutes = new Hono<AppEnv>();
@@ -140,20 +156,17 @@ postRoutes.post('/', async (c) => {
   const uniqueAccountIds = [...new Set(targetAccountIds)];
   const uniqueMediaIds = [...new Set(mediaAssetIds)];
 
-  const { start, end } = getMonthBoundsUtc(scheduledAt);
-  const { count: monthlyCount, error: quotaError } = await supabaseUser
-    .from('posts')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-    .neq('status', 'cancelled')
-    .gte('scheduled_at', start)
-    .lt('scheduled_at', end);
+  const { count: monthlyCount, error: quotaError } = await countMonthlyScheduledPosts(
+    supabaseUser,
+    user.id,
+    scheduledAt
+  );
 
   if (quotaError) {
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   }
 
-  if ((monthlyCount ?? 0) >= FREE_TIER_QUOTAS.maxScheduledPostsPerMonth) {
+  if (monthlyCount >= FREE_TIER_QUOTAS.maxScheduledPostsPerMonth) {
     return c.json({ error: MESSAGES_ID.QUOTA_POSTS_EXCEEDED }, 429);
   }
 
@@ -217,6 +230,7 @@ postRoutes.post('/', async (c) => {
     .select('id, post_id, social_account_id, platform, status, created_at');
 
   if (targetsError) {
+    await supabaseUser.from('posts').delete().eq('id', post.id).eq('user_id', user.id);
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   }
 
@@ -244,6 +258,39 @@ postRoutes.patch('/:id', async (c) => {
 
   const user = c.get('user');
   const supabaseUser = c.get('supabaseUser');
+
+  if (parsed.data.scheduledAt !== undefined) {
+    const { data: existing, error: fetchError } = await supabaseUser
+      .from('posts')
+      .select('id, scheduled_at')
+      .eq('id', postId)
+      .eq('user_id', user.id)
+      .eq('status', 'scheduled')
+      .maybeSingle();
+
+    if (fetchError) {
+      return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+    }
+    if (!existing) {
+      return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+    }
+
+    const oldMonth = getMonthBoundsUtc(existing.scheduled_at).start;
+    const newMonth = getMonthBoundsUtc(parsed.data.scheduledAt).start;
+    if (oldMonth !== newMonth) {
+      const { count: monthlyCount, error: quotaError } = await countMonthlyScheduledPosts(
+        supabaseUser,
+        user.id,
+        parsed.data.scheduledAt
+      );
+      if (quotaError) {
+        return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+      }
+      if (monthlyCount >= FREE_TIER_QUOTAS.maxScheduledPostsPerMonth) {
+        return c.json({ error: MESSAGES_ID.QUOTA_POSTS_EXCEEDED }, 429);
+      }
+    }
+  }
 
   const updates: Database['public']['Tables']['posts']['Update'] = {
     updated_at: new Date().toISOString(),
