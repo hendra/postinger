@@ -2,9 +2,9 @@ export type Platform = 'youtube' | 'instagram' | 'facebook' | 'tiktok';
 
 export type ProfileRole = 'user' | 'admin';
 
-export type SocialAccountStatus = 'connected' | 'expired' | 'revoked' | 'error';
+export type SocialAccountStatus = 'connected' | 'expired' | 'revoked' | 'error' | 'pending';
 
-export type MediaAssetStatus = 'pending' | 'uploaded' | 'deleted';
+export type MediaAssetStatus = 'pending' | 'attached' | 'deleted';
 
 export type PostStatus =
   | 'scheduled'
@@ -25,6 +25,13 @@ export interface AdminStats {
   total_social_accounts: number;
   total_subscribers: number;
   emails_sent_30d: number;
+}
+
+export interface FinalizePostResult {
+  status: PostStatus;
+  terminal: boolean;
+  transitioned: boolean;
+  media_asset_ids: string[];
 }
 
 export interface Database {
@@ -66,9 +73,10 @@ export interface Database {
           account_name: string;
           avatar_url: string | null;
           status: SocialAccountStatus;
-          encrypted_access_token: string;
+          encrypted_access_token: string | null;
           encrypted_refresh_token: string | null;
           token_expires_at: string | null;
+          pending_group_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -80,9 +88,10 @@ export interface Database {
           account_name: string;
           avatar_url?: string | null;
           status?: SocialAccountStatus;
-          encrypted_access_token: string;
+          encrypted_access_token?: string | null;
           encrypted_refresh_token?: string | null;
           token_expires_at?: string | null;
+          pending_group_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -94,9 +103,10 @@ export interface Database {
           account_name?: string;
           avatar_url?: string | null;
           status?: SocialAccountStatus;
-          encrypted_access_token?: string;
+          encrypted_access_token?: string | null;
           encrypted_refresh_token?: string | null;
           token_expires_at?: string | null;
+          pending_group_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -110,6 +120,7 @@ export interface Database {
           content_type: string;
           size_bytes: number;
           status: MediaAssetStatus;
+          attached_post_id: string | null;
           created_at: string;
         };
         Insert: {
@@ -119,6 +130,7 @@ export interface Database {
           content_type: string;
           size_bytes: number;
           status?: MediaAssetStatus;
+          attached_post_id?: string | null;
           created_at?: string;
         };
         Update: {
@@ -128,6 +140,7 @@ export interface Database {
           content_type?: string;
           size_bytes?: number;
           status?: MediaAssetStatus;
+          attached_post_id?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -143,6 +156,8 @@ export interface Database {
           locked_at: string | null;
           created_at: string;
           updated_at: string;
+          finalized_at: string | null;
+          failure_notified_at: string | null;
         };
         Insert: {
           id?: string;
@@ -154,6 +169,8 @@ export interface Database {
           locked_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          finalized_at?: string | null;
+          failure_notified_at?: string | null;
         };
         Update: {
           id?: string;
@@ -165,6 +182,8 @@ export interface Database {
           locked_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          finalized_at?: string | null;
+          failure_notified_at?: string | null;
         };
         Relationships: [];
       };
@@ -183,6 +202,8 @@ export interface Database {
           published_at: string | null;
           created_at: string;
           updated_at: string;
+          platform_options: Record<string, unknown>;
+          locked_at: string | null;
         };
         Insert: {
           id?: string;
@@ -198,6 +219,8 @@ export interface Database {
           published_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          platform_options?: Record<string, unknown>;
+          locked_at?: string | null;
         };
         Update: {
           id?: string;
@@ -213,6 +236,8 @@ export interface Database {
           published_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          platform_options?: Record<string, unknown>;
+          locked_at?: string | null;
         };
         Relationships: [];
       };
@@ -222,7 +247,7 @@ export interface Database {
           post_id: string;
           post_target_id: string;
           platform: string;
-          status: 'success' | 'failed';
+          status: 'success' | 'failed' | 'deferred';
           attempt: number;
           response_code: number | null;
           error_message: string | null;
@@ -233,7 +258,7 @@ export interface Database {
           post_id: string;
           post_target_id: string;
           platform: string;
-          status: 'success' | 'failed';
+          status: 'success' | 'failed' | 'deferred';
           attempt: number;
           response_code?: number | null;
           error_message?: string | null;
@@ -244,7 +269,7 @@ export interface Database {
           post_id?: string;
           post_target_id?: string;
           platform?: string;
-          status?: 'success' | 'failed';
+          status?: 'success' | 'failed' | 'deferred';
           attempt?: number;
           response_code?: number | null;
           error_message?: string | null;
@@ -315,6 +340,14 @@ export interface Database {
       claim_due_posts: {
         Args: { p_limit?: number };
         Returns: Database['public']['Tables']['posts']['Row'][];
+      };
+      claim_due_targets: {
+        Args: { p_limit?: number };
+        Returns: Database['public']['Tables']['post_targets']['Row'][];
+      };
+      finalize_post: {
+        Args: { p_post_id: string };
+        Returns: FinalizePostResult;
       };
       get_admin_stats: {
         Args: Record<string, never>;
