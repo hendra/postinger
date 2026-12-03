@@ -1,0 +1,11 @@
+---
+// Lucide removed brand icons, so social glyphs are drawn from raw SVG paths
+// (24x24 viewBox, e.g. from `simple-icons`).
+interface Props {
+  path: string;
+  class?: string;
+}
+const { path, class: className } = Astro.props;
+---
+
+<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class={className}><path d={path} /></svg>

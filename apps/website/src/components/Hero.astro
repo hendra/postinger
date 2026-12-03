@@ -1,0 +1,115 @@
+---
+import { ArrowRight, CalendarDays, Play, Sparkles } from "@lucide/astro";
+import { heroWeek, weekDays } from "../data/site";
+import Stats from "./Stats.astro";
+const appUrl = import.meta.env.PUBLIC_APP_URL || "https://app.postinger.id";
+
+const mobileBars = [42, 68, 50, 82, 58, 92, 74];
+const engagementBars = [30, 55, 42, 70, 58, 88, 66];
+---
+
+<section class="hero-grid relative overflow-hidden bg-[#F7F5FF]">
+  <div class="absolute -left-24 top-16 h-64 w-64 rounded-full bg-[#C6F24E]/50 blur-3xl" aria-hidden="true"></div>
+  <div class="absolute right-0 top-40 h-72 w-72 rounded-full bg-[#FF6B6B]/25 blur-3xl" aria-hidden="true"></div>
+
+  <div class="relative mx-auto grid max-w-7xl gap-10 px-4 pb-14 pt-10 sm:px-6 lg:grid-cols-[1.02fr_.98fr] lg:items-center lg:gap-8 lg:px-8 lg:pb-20 lg:pt-16">
+    <div class="min-w-0">
+      <div class="reveal reveal-1 inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-[#D9D1FF] bg-white px-3 py-1.5 text-[12px] font-bold shadow-xs">
+        <span class="flex -space-x-1.5" aria-hidden="true">
+          {["A", "B", "S"].map((x) => <span class="grid h-5 w-5 place-items-center rounded-full border-2 border-white bg-[#7C5CFF] text-[9px] text-white">{x}</span>)}
+        </span>
+        Dipercaya 12.000+ creator &amp; brand Indonesia
+        <span class="text-[#FFB800]">★★★★★</span>
+      </div>
+
+      <h1 class="reveal reveal-2 mt-6 font-display text-[clamp(2.55rem,8vw,4.85rem)] font-extrabold leading-[.98] tracking-[-0.04em]">
+        Jadwalkan <span class="text-[#7C5CFF]">Sekali.</span><br />Posting di <span class="relative inline-block">Mana-mana.<span class="absolute -bottom-1 left-0 -z-10 h-3 w-full rounded-full bg-[#C6F24E]" aria-hidden="true"></span></span>
+      </h1>
+
+      <p class="reveal reveal-3 mt-5 max-w-xl text-[16px] leading-relaxed text-[#5B5B72] sm:text-lg">
+        Postinger bantu kamu planning, scheduling, dan analisis Instagram, TikTok, Facebook, X, LinkedIn &amp; YouTube dalam satu dashboard. Hemat 10+ jam tiap minggu.
+      </p>
+
+      <div class="mt-7 flex flex-col gap-3 sm:flex-row">
+        <a href={`${appUrl}/signup`} class="group inline-flex items-center justify-center gap-2 rounded-full bg-[#7C5CFF] px-6 py-3.5 font-bold text-white shadow-xl shadow-violet-300 transition hover:-translate-y-0.5 hover:bg-[#5B3DF5]">
+          Mulai Gratis <ArrowRight class="h-4 w-4 transition group-hover:translate-x-1" />
+        </a>
+        <a href="#demo" class="inline-flex items-center justify-center gap-2 rounded-full border border-[#0B0B1A]/15 bg-white px-6 py-3.5 font-bold transition hover:border-[#7C5CFF] hover:text-[#7C5CFF]">
+          <span class="grid h-7 w-7 place-items-center rounded-full bg-[#FF6B6B] text-white"><Play class="ml-0.5 h-3.5 w-3.5" fill="currentColor" /></span> Lihat Demo 2 Menit
+        </a>
+      </div>
+      <p class="mt-4 text-[13px] font-medium text-[#5B5B72]">Tanpa kartu kredit <span class="mx-1 text-[#7C5CFF]">•</span> Batalkan kapan saja</p>
+
+      {/* Dashboard mockup (mobile) */}
+      <div class="relative mt-10 lg:hidden">
+        <div class="rounded-[24px] border border-[#E7E3FF] bg-white p-4 shadow-2xl shadow-violet-200">
+          <div class="flex items-center justify-between">
+            <div><p class="text-xs font-semibold text-[#5B5B72]">Minggu ini</p><p class="font-display text-xl font-bold">12 post terjadwal</p></div>
+            <span class="rounded-full bg-[#C6F24E] px-3 py-1 text-xs font-extrabold">+38%</span>
+          </div>
+          <div class="mt-4 flex h-24 items-end gap-2">
+            {mobileBars.map((h, i) => (
+              <div class="bar-grow flex-1 rounded-t-lg bg-[#7C5CFF]" style={`height:${h}%;animation-delay:${i * 70}ms;${i === 5 ? "background:#FF6B6B;" : ""}`}></div>
+            ))}
+          </div>
+          <div class="mt-4 flex items-center gap-3 rounded-2xl bg-[#F7F5FF] p-3">
+            <Sparkles class="h-5 w-5 text-[#7C5CFF]" />
+            <p class="text-[13px] font-semibold leading-snug">AI Caption: “3 cara kopi pagi jadi lebih nikmat…”</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {/* Dashboard mockup (desktop) */}
+    <div class="relative hidden lg:block" aria-label="Pratinjau dashboard Postinger">
+      <div class="animate-floaty relative z-10 rounded-[28px] border border-white/70 bg-white/90 p-5 shadow-2xl shadow-violet-300 backdrop-blur-sm">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="grid h-10 w-10 place-items-center rounded-xl bg-[#0B0B1A] text-white"><CalendarDays class="h-5 w-5" /></div>
+            <div><p class="text-xs font-semibold text-[#5B5B72]">Kalender Konten</p><p class="font-bold">Minggu ini • 12 post</p></div>
+          </div>
+          <span class="flex items-center gap-1.5 rounded-full bg-[#EAF9D2] px-3 py-1 text-xs font-bold"><span class="pulse-dot h-2 w-2 rounded-full bg-[#5BA300]"></span> Live</span>
+        </div>
+
+        <div class="mt-5 grid grid-cols-7 gap-2 text-center text-[11px] font-bold text-[#5B5B72]">
+          {weekDays.map((d) => <span>{d}</span>)}
+        </div>
+        <div class="mt-2 grid grid-cols-7 gap-2">
+          {heroWeek.map((d) => (
+            <div class="rounded-xl bg-[#F7F5FF] p-2 text-left">
+              <span class="text-xs font-bold">{d.n}</span>
+              <span class={`mt-2 block rounded-md ${d.c} px-1.5 py-1 text-[10px] font-bold text-white`}>{d.l}</span>
+            </div>
+          ))}
+        </div>
+
+        <div class="mt-4 grid grid-cols-2 gap-3">
+          <div class="rounded-2xl bg-[#F7F5FF] p-3">
+            <p class="text-xs font-semibold text-[#5B5B72]">Engagement</p>
+            <p class="mt-1 font-display text-xl font-extrabold">+38%</p>
+            <div class="mt-2 flex h-9 items-end gap-1">
+              {engagementBars.map((h) => <div class="flex-1 rounded-t bg-[#7C5CFF]" style={`height:${h}%`}></div>)}
+            </div>
+          </div>
+          <div class="rounded-2xl border border-[#E9E5FF] p-3">
+            <div class="flex items-center gap-2 text-[#7C5CFF]"><Sparkles class="h-4 w-4" /><span class="text-xs font-extrabold">AI CAPTION</span></div>
+            <p class="mt-2 text-[13px] font-semibold leading-snug">“Pagi yang pelan, kopi yang pas…”</p>
+            <div class="mt-2 flex gap-1.5">
+              <span class="rounded-full bg-[#E9E5FF] px-2 py-0.5 text-[10px] font-bold">#kopipagi</span>
+              <span class="rounded-full bg-[#E9E5FF] px-2 py-0.5 text-[10px] font-bold">#umkm</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="animate-floaty2 absolute -left-6 -top-6 z-20 rounded-2xl bg-[#0B0B1A] px-4 py-3 text-white shadow-xl">
+        <p class="text-[11px] text-white/60">Post terkirim</p><p class="font-bold">TikTok • 09.00 WIB ✓</p>
+      </div>
+      <div class="animate-floaty absolute -bottom-5 -right-3 z-20 rounded-2xl bg-white px-4 py-3 shadow-xl">
+        <p class="text-[11px] font-semibold text-[#5B5B72]">Waktu terbaik besok</p><p class="font-bold text-[#7C5CFF]">19.30 WIB • Reels</p>
+      </div>
+    </div>
+  </div>
+
+  <Stats />
+</section>

@@ -1,0 +1,68 @@
+---
+import { CreditCard, Globe, MessageCircle, ShieldCheck, Zap } from "@lucide/astro";
+import { siFacebook, siInstagram, siX, siYoutube } from "simple-icons";
+import BrandIcon from "./BrandIcon.astro";
+const linkedInPath =
+  "M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452z";
+
+const socials = [
+  { label: "Instagram", path: siInstagram.path },
+  { label: "Facebook", path: siFacebook.path },
+  { label: "X", path: siX.path },
+  { label: "YouTube", path: siYoutube.path },
+  { label: "LinkedIn", path: linkedInPath },
+];
+
+const columns = [
+  { title: "Produk", links: [["Fitur", "/#fitur"], ["Harga", "/harga"], ["Demo", "/#demo"], ["Blog", "/blog"]] },
+  { title: "Perusahaan", links: [["Testimoni", "/#testimoni"], ["Cara Kerja", "/#cara-kerja"], ["Kontak", "mailto:halo@postinger.id"]] },
+] as const;
+
+const legal = [["FAQ", "/#faq"], ["Kebijakan Privasi", "/kebijakan-privasi"], ["Syarat & Ketentuan", "/syarat-ketentuan"]] as const;
+---
+
+<footer class="bg-[#0B0B1A] text-white">
+  <div class="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.3fr_1fr_1fr_1fr] lg:px-8">
+    <div>
+      <a href="/" class="flex items-center gap-1.5 text-2xl font-extrabold">
+        <span class="grid h-9 w-9 place-items-center rounded-xl bg-[#7C5CFF]"><Zap class="h-5 w-5" fill="currentColor" /></span><span>Postinger<span class="text-[#FF6B6B]">.</span>id</span>
+      </a>
+      <p class="mt-4 max-w-xs text-sm leading-relaxed text-white/60">Jadwalkan sekali. Posting di mana-mana. Dibuat untuk creator, UMKM, dan agensi Indonesia.</p>
+      <div class="mt-5 flex gap-2">
+        {socials.map(({ label, path }) => (
+          <span aria-label={label} class="grid h-9 w-9 place-items-center rounded-full bg-white/10">
+            <BrandIcon path={path} class="h-4 w-4" />
+          </span>
+        ))}
+      </div>
+    </div>
+
+    {columns.map((col) => (
+      <nav aria-label={col.title}>
+        <h3 class="text-sm font-extrabold uppercase tracking-wider text-white/50">{col.title}</h3>
+        <ul class="mt-4 space-y-3 text-sm font-medium text-white/75">
+          {col.links.map(([label, href]) => <li><a href={href} class="hover:text-white">{label}</a></li>)}
+        </ul>
+      </nav>
+    ))}
+
+    <div>
+      <h3 class="text-sm font-extrabold uppercase tracking-wider text-white/50">Legal</h3>
+      <ul class="mt-4 space-y-3 text-sm font-medium text-white/75">
+        {legal.map(([label, href]) => <li><a href={href} class="hover:text-white">{label}</a></li>)}
+      </ul>
+      <p class="mt-5 flex items-center gap-2 rounded-full bg-white/10 px-3 py-2 text-xs font-bold"><Globe class="h-4 w-4" /> Bahasa Indonesia • IDR</p>
+    </div>
+  </div>
+
+  <div class="border-t border-white/10">
+    <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 text-xs font-medium text-white/50 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+      <span>© 2026 Postinger.id. Semua hak dilindungi.</span>
+      <span class="flex flex-wrap gap-4">
+        <span class="flex items-center gap-1"><ShieldCheck class="h-4 w-4 text-[#C6F24E]" /> Koneksi resmi platform</span>
+        <span class="flex items-center gap-1"><CreditCard class="h-4 w-4 text-[#C6F24E]" /> QRIS &amp; Transfer</span>
+        <span class="flex items-center gap-1"><MessageCircle class="h-4 w-4 text-[#C6F24E]" /> Support Indonesia</span>
+      </span>
+    </div>
+  </div>
+</footer>

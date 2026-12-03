@@ -1,0 +1,28 @@
+---
+import { Star } from "@lucide/astro";
+import { testimonials } from "../data/site";
+---
+
+<section id="testimoni" class="bg-[#F7F5FF] py-16 lg:py-24">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="max-w-2xl">
+      <span class="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#5B3DF5]">TESTIMONI</span>
+      <h2 class="mt-4 font-display text-[clamp(2rem,5vw,3.2rem)] font-extrabold leading-[1.05] tracking-tight">Cerita dari yang sudah konsisten.</h2>
+    </div>
+
+    <div class="mt-10 grid gap-5 md:grid-cols-3">
+      {testimonials.map((t) => (
+        <figure class="card-hover flex flex-col rounded-[24px] border border-[#E7E3FF] bg-white p-6">
+          <div class="flex gap-1 text-[#FFB800]" role="img" aria-label={`Rating ${t.stars} dari 5`}>
+            {Array.from({ length: t.stars }).map(() => <Star class="h-4 w-4" fill="currentColor" />)}
+          </div>
+          <blockquote class="mt-4 flex-1 text-[15px] leading-relaxed text-[#3B3B55]">“{t.quote}”</blockquote>
+          <figcaption class="mt-6 flex items-center gap-3 border-t border-[#F0EDFF] pt-5">
+            <span class="grid h-11 w-11 place-items-center rounded-full bg-[#7C5CFF] font-display text-sm font-extrabold text-white">{t.initials}</span>
+            <div><p class="font-bold">{t.name}</p><p class="text-xs font-semibold text-[#5B5B72]">{t.role}</p></div>
+          </figcaption>
+        </figure>
+      ))}
+    </div>
+  </div>
+</section>

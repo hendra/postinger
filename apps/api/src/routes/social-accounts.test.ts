@@ -1,0 +1,160 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MESSAGES_ID } from '@postinger/shared';
+import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
+
+const mockGetUser = vi.fn();
+const mockFrom = vi.fn();
+
+vi.mock('@postinger/db', () => ({
+  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
+  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
+}));
+
+const mockDiscover = vi.fn(async () => [{ platformAccountId: 'yt-1', accountName: 'Channel', avatarUrl: null, accessToken: 'at', refreshToken: 'rt', expiresAt: '2027-01-01T00:00:00Z' }]);
+vi.mock('../lib/oauth', async (orig) => {
+  const actual = await orig<typeof import('../lib/oauth')>();
+  return {
+    ...actual,
+    buildOAuthUrl: vi.fn(async () => 'https://accounts.google.com/o/oauth2/v2/auth?state=abc'),
+    exchangeOAuthCode: vi.fn(async () => ({ accessToken: 'at', refreshToken: 'rt', expiresAt: '2027-01-01T00:00:00Z' })),
+    discoverAccounts: (...args: any[]) => (mockDiscover as any)(...args),
+    generateCodeVerifier: vi.fn(() => 'verifier'),
+  };
+});
+const mockDecode = vi.fn(async (..._args: any[]) => ({ purpose: 'oauth_state' as const, userId: USER_ID, platform: 'youtube' as 'youtube'|'instagram'|'facebook'|'tiktok', exp: Date.now() + 60000, nonce: 'n' } as any));
+vi.mock('../lib/oauth-state', async (orig) => {
+  const actual = await orig<typeof import('../lib/oauth-state')>();
+  return {
+    ...actual,
+    decodeOAuthState: (...args: any[]) => mockDecode(...args),
+    encodeOAuthState: vi.fn(async () => 'enc-state'),
+  };
+});
+
+const { app } = await import('../index');
+
+function authHeaders() {
+  return { Authorization: 'Bearer jwt-test' };
+}
+
+describe('social account routes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: 'u@test.id' } }, error: null });
+  });
+
+  it('GET /connect/youtube returns url', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request('http://localhost/v1/social-accounts/connect/youtube', { headers: authHeaders() }, TEST_ENV);
+    expect(res.status).toBe(200);
+    const body = await res.json() as any;
+    expect(body.url).toContain('accounts.google.com');
+  });
+
+  it('GET /connect/youtube returns 409 when active account exists', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: 'acc-1' }], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request('http://localhost/v1/social-accounts/connect/youtube', { headers: authHeaders() }, TEST_ENV);
+    expect(res.status).toBe(409);
+    const body = await res.json() as any;
+    expect(body.error).toBe(MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED);
+  });
+
+  it('callback with bad state redirects to oauth_state_invalid', async () => {
+    mockDecode.mockResolvedValueOnce(null as any);
+    mockFrom.mockImplementation(() => createBuilder({ data: null, error: null }));
+    const res = await app.request('http://localhost/v1/social-accounts/callback/youtube?state=bad&code=x', {}, TEST_ENV);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toContain('error=oauth_state_invalid');
+  });
+
+  it('POST /:id/activate returns 409 when active account exists', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'social_accounts') {
+        const b: any = createBuilder({ data: { id: 'acc-1', user_id: USER_ID, platform: 'youtube', pending_group_id: 'g1', status: 'pending' }, error: null });
+        // first call fetches candidate, second checks active
+        b.maybeSingle = vi.fn()
+          .mockResolvedValueOnce({ data: { id: 'acc-1', user_id: USER_ID, platform: 'youtube', pending_group_id: 'g1', status: 'pending' }, error: null });
+        b.limit = vi.fn().mockResolvedValueOnce({ data: [{ id: 'active-1' }], error: null });
+        return b;
+      }
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request('http://localhost/v1/social-accounts/acc-1/activate', { method: 'POST', headers: authHeaders() }, TEST_ENV);
+    expect(res.status).toBe(409);
+  });
+
+  it('DELETE /:id returns 409 when targets are active', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: { id: 'acc-1', user_id: USER_ID }, error: null });
+      if (table === 'post_targets') return createBuilder({ data: [{ id: 't1' }], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request('http://localhost/v1/social-accounts/acc-1', { method: 'DELETE', headers: authHeaders() }, TEST_ENV);
+    expect(res.status).toBe(409);
+  });
+
+  it('DELETE /:id revokes account and clears tokens', async () => {
+    const updates: any[] = [];
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'post_targets') return createBuilder({ data: [], error: null });
+      if (table === 'social_accounts') {
+        const b: any = createBuilder({ data: null, error: null });
+        b.maybeSingle = vi.fn().mockResolvedValue({ data: { id: 'acc-1', user_id: USER_ID }, error: null });
+        b.update = vi.fn((payload: any) => { updates.push(payload); return b; });
+        b.eq = vi.fn(() => b);
+        b.then = (resolve: any) => Promise.resolve({ data: null, error: null }).then(resolve);
+        return b;
+      }
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request('http://localhost/v1/social-accounts/acc-1', { method: 'DELETE', headers: authHeaders() }, TEST_ENV);
+    expect(res.status).toBe(200);
+    expect(updates[0].status).toBe('revoked');
+    expect(updates[0].encrypted_access_token).toBeNull();
+  });
+
+  it('callback single candidate connects and redirects', async () => {
+    mockDiscover.mockResolvedValueOnce([{ platformAccountId: 'yt-1', accountName: 'Channel', avatarUrl: null, accessToken: 'at', refreshToken: 'rt', expiresAt: null as any }]);
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'social_accounts') return createBuilder({ data: [], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request('http://localhost/v1/social-accounts/callback/youtube?state=ok&code=x', {}, TEST_ENV);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toContain('connected=youtube');
+  });
+
+  it('callback multiple candidates redirect to connect_group', async () => {
+    mockDecode.mockResolvedValueOnce({ purpose: 'oauth_state' as const, userId: USER_ID, platform: 'facebook' as const, exp: Date.now() + 60000, nonce: 'n' } as any);
+    mockDiscover.mockResolvedValueOnce([
+      { platformAccountId: 'p1', accountName: 'P1', avatarUrl: null, accessToken: 'a1', refreshToken: null as any, expiresAt: null as any },
+      { platformAccountId: 'p2', accountName: 'P2', avatarUrl: null, accessToken: 'a2', refreshToken: null as any, expiresAt: null as any },
+    ]);
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'social_accounts') return createBuilder({ data: [], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request('http://localhost/v1/social-accounts/callback/facebook?state=ok&code=x', {}, TEST_ENV);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toContain('connect_group=');
+  });
+
+  it('callback zero candidates redirects no_accounts', async () => {
+    mockDiscover.mockResolvedValueOnce([]);
+    mockFrom.mockImplementation(() => createBuilder({ data: null, error: null }));
+    const res = await app.request('http://localhost/v1/social-accounts/callback/youtube?state=ok&code=x', {}, TEST_ENV);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toContain('error=no_accounts');
+  });
+});

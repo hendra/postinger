@@ -1,0 +1,40 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Announcement from "../components/Announcement.astro";
+import Navbar from "../components/Navbar.astro";
+import Hero from "../components/Hero.astro";
+import Marquee from "../components/Marquee.astro";
+import Features from "../components/Features.astro";
+import Demo from "../components/Demo.astro";
+import HowItWorks from "../components/HowItWorks.astro";
+import Comparison from "../components/Comparison.astro";
+import Pricing from "../components/Pricing.astro";
+import Testimonials from "../components/Testimonials.astro";
+import Faq from "../components/Faq.astro";
+import FinalCta from "../components/FinalCta.astro";
+import Footer from "../components/Footer.astro";
+---
+
+<Layout>
+  <div class="min-h-dvh overflow-x-clip bg-white font-sans text-[#0B0B1A]">
+    <Announcement />
+    <Navbar />
+    <main id="atas">
+      <Hero />
+      <Marquee />
+      <Features />
+      <Demo />
+      <HowItWorks />
+      <Comparison />
+      <Pricing />
+      <Testimonials />
+      <Faq />
+      <FinalCta />
+    </main>
+    <Footer />
+  </div>
+</Layout>
+
+<script>
+  import "../scripts/main.ts";
+</script>

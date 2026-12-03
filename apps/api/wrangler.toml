@@ -1,0 +1,14 @@
+name = "postinger-api"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+TIGRIS_ENDPOINT = "https://fly.storage.tigris.dev"
+TIGRIS_REGION = "auto"
+MEDIA_PUBLIC_BASE_URL = "https://media.postinger.id"
+BREVO_SENDER_EMAIL = "noreply@postinger.id"
+BREVO_SENDER_NAME = "Postinger.id"

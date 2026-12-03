@@ -1,0 +1,28 @@
+---
+import { ChevronDown } from "@lucide/astro";
+import { faqs } from "../data/site";
+---
+
+{/* Native <details> accordion: no JS needed. Shared `name` = only one item open at a time. */}
+<section id="faq" class="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:py-24">
+  <div class="text-center">
+    <span class="rounded-full bg-[#E9E5FF] px-3 py-1 text-xs font-extrabold text-[#5B3DF5]">FAQ</span>
+    <h2 class="mt-4 font-display text-[clamp(2rem,5vw,3.2rem)] font-extrabold tracking-tight">Pertanyaan yang sering ditanyakan</h2>
+  </div>
+
+  <div class="mt-10 space-y-3">
+    {faqs.map((f, i) => (
+      <details
+        name="faq"
+        open={i === 0}
+        class="group overflow-hidden rounded-2xl border border-[#E7E3FF] bg-white transition open:border-[#7C5CFF] open:bg-[#F7F5FF]"
+      >
+        <summary class="flex w-full cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-left font-bold sm:px-6">
+          {f.q}
+          <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0B0B1A] text-white transition-transform group-open:rotate-180"><ChevronDown class="h-4 w-4" /></span>
+        </summary>
+        <p class="px-5 pb-5 text-[14px] leading-relaxed text-[#5B5B72] sm:px-6">{f.a}</p>
+      </details>
+    ))}
+  </div>
+</section>

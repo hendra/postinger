@@ -1,0 +1,45 @@
+export type Platform = 'youtube' | 'instagram' | 'facebook' | 'tiktok';
+
+export interface SocialAccount {
+  id: string;
+  platform: Platform;
+  platform_account_id: string;
+  account_name: string | null;
+  avatar_url: string | null;
+  status: 'pending' | 'connected' | 'expired' | 'error' | 'revoked';
+  token_expires_at: string | null;
+  pending_group_id?: string | null;
+}
+
+export interface PostTarget {
+  id: string;
+  post_id: string;
+  social_account_id: string;
+  platform: Platform;
+  status: 'pending' | 'processing' | 'published' | 'failed' | 'cancelled';
+  attempts: number;
+  next_retry_at: string | null;
+  external_post_id: string | null;
+  last_error: string | null;
+  published_at: string | null;
+  platform_options?: Record<string, unknown>;
+  social_accounts?: SocialAccount;
+}
+
+export interface Post {
+  id: string;
+  caption: string;
+  media_asset_ids: string[];
+  scheduled_at: string;
+  status: 'scheduled' | 'processing' | 'published' | 'partial_failed' | 'failed' | 'cancelled';
+  created_at: string;
+  updated_at: string;
+  post_targets: PostTarget[];
+}
+
+export interface PresignResponse {
+  asset: { id: string; object_key: string; content_type: string; size_bytes: number; status: string };
+  uploadUrl: string;
+  publicUrl: string;
+  expiresIn: number;
+}

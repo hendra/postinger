@@ -1,0 +1,14 @@
+---
+import { logos } from "../data/site";
+---
+
+<section class="overflow-hidden border-y border-[#E7E3FF] bg-white py-7" aria-label="Brand yang memakai Postinger">
+  <p class="mb-5 text-center text-xs font-extrabold uppercase tracking-[0.18em] text-[#5B5B72]">Dipercaya tim dari</p>
+  <div class="relative [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
+    <div class="animate-marquee flex w-max items-center gap-14 pr-14">
+      {[...logos, ...logos].map((logo, i) => (
+        <span class="whitespace-nowrap font-display text-lg font-extrabold tracking-tight text-[#0B0B1A]/45" aria-hidden={i >= logos.length ? "true" : undefined}>{logo}</span>
+      ))}
+    </div>
+  </div>
+</section>

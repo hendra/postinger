@@ -1,0 +1,56 @@
+export const PHASE1_PLATFORMS = ['youtube', 'instagram', 'facebook', 'tiktok'] as const;
+
+export type Phase1Platform = (typeof PHASE1_PLATFORMS)[number];
+
+export const FREE_TIER_QUOTAS = {
+  maxAccountsPerPlatform: 1,
+  maxScheduledPostsPerMonth: 15,
+  maxVideoBytes: 52428800, // 50 MB
+  maxImageBytes: 10485760, // 10 MB
+} as const;
+
+export const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const ALLOWED_VIDEO_MIME_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'] as const;
+export const ALLOWED_MEDIA_MIME_TYPES = [
+  ...ALLOWED_IMAGE_MIME_TYPES,
+  ...ALLOWED_VIDEO_MIME_TYPES,
+] as const;
+
+export const MESSAGES_ID = {
+  UNAUTHORIZED: 'Sesi tidak valid atau sudah berakhir. Silakan masuk kembali.',
+  FORBIDDEN: 'Anda tidak memiliki izin untuk mengakses sumber daya ini.',
+  INVALID_INPUT: 'Data yang dikirim tidak valid.',
+  INVALID_EMAIL: 'Format alamat email tidak valid.',
+  INVALID_SCHEDULED_AT: 'Format waktu jadwal harus berupa tanggal ISO 8601 yang valid.',
+  TARGET_ACCOUNTS_REQUIRED: 'Pilih minimal satu akun sosial media tujuan.',
+  UNSUPPORTED_MIME_TYPE:
+    'Format file tidak didukung. Gunakan JPG, PNG, WebP, MP4, MOV, atau WebM.',
+  FILE_TOO_LARGE_IMAGE: 'Ukuran gambar maksimal 10 MB untuk paket Gratis.',
+  FILE_TOO_LARGE_VIDEO: 'Ukuran video maksimal 50 MB untuk paket Gratis.',
+  QUOTA_POSTS_EXCEEDED:
+    'Kuota 15 postingan terjadwal bulan ini sudah habis. Hapus jadwal yang ada atau tunggu bulan depan.',
+  QUOTA_ACCOUNTS_EXCEEDED:
+    'Paket Gratis maksimal menghubungkan 1 akun per platform sosial media.',
+  MEDIA_OWNERSHIP_INVALID: 'Media yang dipilih tidak ditemukan atau bukan milik akun Anda.',
+  MEDIA_REQUIRED: 'Platform yang dipilih memerlukan media. Unggah satu foto atau video.',
+  MEDIA_TYPE_MISMATCH: 'Jenis media tidak cocok untuk platform yang dipilih.',
+  MEDIA_UPLOAD_INCOMPLETE: 'Unggahan media belum selesai. Silakan unggah ulang.',
+  MEDIA_ALREADY_ATTACHED: 'Media ini sudah dipakai pada postingan lain.',
+  MEDIA_EXPIRED: 'Media sudah kedaluwarsa. Silakan unggah ulang.',
+  PLATFORM_OPTIONS_REQUIRED:
+    'Lengkapi pengaturan khusus untuk setiap platform yang dipilih.',
+  YOUTUBE_TITLE_INVALID: 'Judul video wajib diisi, maksimal 100 karakter.',
+  YOUTUBE_DESCRIPTION_TOO_LONG: 'Deskripsi video maksimal 5000 karakter.',
+  YOUTUBE_PRIVACY_INVALID: 'Status privasi video tidak valid.',
+  TIKTOK_PRIVACY_REQUIRED: 'Pilih tingkat privasi untuk postingan TikTok.',
+  ACCOUNT_IN_USE: 'Akun sosial media ini sedang dipakai pada postingan lain.',
+  POST_IN_PROGRESS: 'Postingan sedang diproses dan tidak dapat diubah.',
+  POST_NOT_CANCELLABLE: 'Postingan ini tidak dapat dibatalkan.',
+  OAUTH_DENIED: 'Izin akses ke akun sosial media ditolak.',
+  OAUTH_STATE_INVALID:
+    'Sesi koneksi akun tidak valid atau sudah berakhir. Silakan coba lagi.',
+  OAUTH_EXCHANGE_FAILED: 'Gagal menghubungkan akun sosial media. Silakan coba lagi.',
+  NO_SOCIAL_ACCOUNTS: 'Belum ada akun sosial media yang terhubung.',
+  SUBSCRIBE_SUCCESS: 'Terima kasih! Email Anda telah terdaftar.',
+  INTERNAL_ERROR: 'Terjadi kesalahan pada server. Silakan coba beberapa saat lagi.',
+} as const;

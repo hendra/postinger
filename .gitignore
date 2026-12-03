@@ -1,5 +1,6 @@
 # Build output
 dist/
+.turbo/
 
 # Generated types & content collection files
 .astro/
@@ -12,6 +13,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+bun-debug.log*
 
 # Environment variables
 .env

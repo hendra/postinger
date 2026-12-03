@@ -1,0 +1,27 @@
+---
+import { features } from "../data/site";
+---
+
+<section id="fitur" class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+  <div class="max-w-2xl">
+    <span class="rounded-full bg-[#E9E5FF] px-3 py-1 text-xs font-extrabold text-[#5B3DF5]">FITUR UTAMA</span>
+    <h2 class="mt-4 font-display text-[clamp(2rem,5vw,3.2rem)] font-extrabold leading-[1.05] tracking-tight">Semua yang kamu butuhkan, <span class="text-[#7C5CFF]">tanpa pusing.</span></h2>
+    <p class="mt-4 text-[16px] leading-relaxed text-[#5B5B72]">Dari ide sampai laporan, satu alur kerja yang cepat untuk creator, UMKM, dan agensi.</p>
+  </div>
+
+  <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    {features.map((f) => {
+      const Icon = f.icon;
+      return (
+        <article class="card-hover rounded-[24px] border border-[#E7E3FF] bg-white p-6">
+          <div class="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-lg" style={`background:${f.color}`}><Icon class="h-6 w-6" /></div>
+          <h3 class="mt-5 font-display text-xl font-bold">{f.title}</h3>
+          <p class="mt-2 text-[14px] leading-relaxed text-[#5B5B72]">{f.desc}</p>
+          <div class="mt-5 flex items-center gap-2 rounded-xl bg-[#F7F5FF] px-3 py-2.5 text-[12px] font-bold text-[#3B3B55]">
+            <span class="h-2 w-2 rounded-full" style={`background:${f.color}`}></span>{f.visual}
+          </div>
+        </article>
+      );
+    })}
+  </div>
+</section>

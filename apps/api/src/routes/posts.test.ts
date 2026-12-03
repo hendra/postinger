@@ -1,0 +1,97 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MESSAGES_ID } from '@postinger/shared';
+import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
+
+const mockGetUser = vi.fn();
+const mockFrom = vi.fn();
+
+vi.mock('@postinger/db', () => ({
+  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
+  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
+}));
+vi.mock('../lib/tigris', async (orig) => {
+  const a = await orig<typeof import('../lib/tigris')>();
+  return { ...a, headTigrisObject: vi.fn(async () => true) };
+});
+
+const { app } = await import('../index');
+const auth = { Authorization: 'Bearer jwt', 'Content-Type': 'application/json' };
+const ACC = '22222222-2222-4222-8222-222222222222';
+const ASSET = '33333333-3333-4333-8333-333333333333';
+
+describe('posts task5', () => {
+  beforeEach(() => { vi.clearAllMocks(); mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: 'u@test.id' } }, error: null }); });
+
+  function baseMocks(overrides: Record<string, any> = {}) {
+    mockFrom.mockImplementation((table: string) => {
+      if (overrides[table]) return overrides[table](table);
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'c', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [], created_at:'',updated_at:'' }, error: null, count: 0 });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, platform: 'facebook', status: 'connected' }], error: null });
+      if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', post_id:'p1', social_account_id:ACC, platform:'facebook', status:'pending', platform_options:{}, created_at:'' }], error: null });
+      if (table === 'media_assets') return createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'video/mp4', status:'pending' }, error: null });
+      return createBuilder({ data: null, error: null });
+    });
+  }
+
+  it('rejects YouTube target without title', async () => {
+    baseMocks({ social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'youtube', status: 'connected' }], error: null }) });
+    const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], platformOptions:{} }) }, TEST_ENV);
+    expect(res.status).toBe(400);
+    expect((await res.json() as any).error).toBe(MESSAGES_ID.PLATFORM_OPTIONS_REQUIRED);
+  });
+
+  it('rejects TikTok target without privacyLevel', async () => {
+    baseMocks({ social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'tiktok', status: 'connected' }], error: null }) });
+    const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], platformOptions:{ tiktok:{} } }) }, TEST_ENV);
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects YouTube with image', async () => {
+    baseMocks({
+      social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'youtube', status: 'connected' }], error: null }),
+      media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/jpeg', status:'pending' }, error: null }),
+    });
+    const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET], platformOptions:{ youtube:{ title:'T', privacyStatus:'private' } } }) }, TEST_ENV);
+    expect(res.status).toBe(400);
+    expect((await res.json() as any).error).toBe(MESSAGES_ID.MEDIA_TYPE_MISMATCH);
+  });
+
+  it('allows Facebook with no media', async () => {
+    baseMocks();
+    const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC] }) }, TEST_ENV);
+    expect(res.status).toBe(201);
+  });
+
+  it('rejects asset status != pending', async () => {
+    baseMocks({
+      media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/jpeg', status:'attached' }, error: null }),
+    });
+    const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET] }) }, TEST_ENV);
+    expect(res.status).toBe(409);
+  });
+
+  it('DELETE processing with in-flight target returns 409', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'processing', finalized_at: null }, error: null });
+      if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', status: 'processing' }], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request('http://localhost/v1/posts/p1', { method:'DELETE', headers: { Authorization: 'Bearer jwt' } }, TEST_ENV);
+    expect(res.status).toBe(409);
+    expect((await res.json() as any).error).toBe(MESSAGES_ID.POST_IN_PROGRESS);
+  });
+
+  it('DELETE published returns 409 POST_NOT_CANCELLABLE', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'published', finalized_at: 'x' }, error: null });
+      if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', status: 'published' }], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request('http://localhost/v1/posts/p1', { method:'DELETE', headers: { Authorization: 'Bearer jwt' } }, TEST_ENV);
+    expect(res.status).toBe(409);
+    expect((await res.json() as any).error).toBe(MESSAGES_ID.POST_NOT_CANCELLABLE);
+  });
+});
