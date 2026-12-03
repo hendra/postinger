@@ -33,6 +33,12 @@ const TEST_ENV: Env = {
   BREVO_API_KEY: 'xkeysib-test',
   BREVO_SENDER_EMAIL: 'noreply@postinger.id',
   BREVO_SENDER_NAME: 'Postinger.id',
+  GOOGLE_CLIENT_ID: 'test-google-client-id',
+  GOOGLE_CLIENT_SECRET: 'test-google-secret',
+  META_APP_ID: 'test-meta-app-id',
+  META_APP_SECRET: 'test-meta-app-secret',
+  TIKTOK_CLIENT_KEY: 'test-tiktok-client-key',
+  TIKTOK_CLIENT_SECRET: 'test-tiktok-secret',
 };
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';

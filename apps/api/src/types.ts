@@ -17,6 +17,12 @@ export interface Env {
   FRONTEND_APP_URL?: string;
   FRONTEND_ADMIN_URL?: string;
   FRONTEND_SITE_URL?: string;
+  GOOGLE_CLIENT_ID: string;
+  GOOGLE_CLIENT_SECRET: string;
+  META_APP_ID: string;
+  META_APP_SECRET: string;
+  TIKTOK_CLIENT_KEY: string;
+  TIKTOK_CLIENT_SECRET: string;
 }
 
 export interface AuthUser {
