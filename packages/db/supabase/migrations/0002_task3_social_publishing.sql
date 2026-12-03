@@ -89,7 +89,7 @@ begin
       )
       or (
         t.status = 'processing'
-        and t.locked_at < now() - interval '15 minutes'
+        and t.locked_at < now() - interval '20 minutes'
       )
     )
     order by coalesce(t.next_retry_at, p.scheduled_at), t.id

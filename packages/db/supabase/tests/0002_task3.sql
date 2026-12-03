@@ -59,4 +59,45 @@ do $$ declare claimed int; polled text; final jsonb; begin
   end if;
 end $$;
 
+-- Stale lease threshold is 20 minutes: 21 min is reclaimed, 19 min is not.
+insert into public.posts (id, user_id, caption, scheduled_at, status)
+values
+  ('44444444-4444-4444-8444-444444444444',
+   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'Stale lease', now() - interval '1 minute', 'processing'),
+  ('55555555-5555-4555-8555-555555555555',
+   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   'Fresh lease', now() - interval '1 minute', 'processing');
+
+insert into public.post_targets
+  (id, post_id, user_id, social_account_id, platform, status, locked_at)
+values
+  ('66666666-6666-4666-8666-666666666666',
+   '44444444-4444-4444-8444-444444444444',
+   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   '11111111-1111-4111-8111-111111111111',
+   'instagram', 'processing', now() - interval '21 minutes'),
+  ('77777777-7777-4777-8777-777777777777',
+   '55555555-5555-4555-8555-555555555555',
+   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+   '11111111-1111-4111-8111-111111111111',
+   'instagram', 'processing', now() - interval '19 minutes');
+
+do $$ declare claimed int; stale_lock timestamptz; fresh_lock timestamptz; begin
+  select count(*) into claimed from public.claim_due_targets(10);
+  if claimed <> 1 then raise exception 'stale lease claimed % targets, expected 1', claimed; end if;
+
+  select locked_at into stale_lock from public.post_targets
+   where id = '66666666-6666-4666-8666-666666666666';
+  if stale_lock < now() - interval '1 minute' then
+    raise exception '21-minute lease was not reclaimed: %', stale_lock;
+  end if;
+
+  select locked_at into fresh_lock from public.post_targets
+   where id = '77777777-7777-4777-8777-777777777777';
+  if fresh_lock > now() - interval '18 minutes' then
+    raise exception '19-minute lease was reclaimed: %', fresh_lock;
+  end if;
+end $$;
+
 rollback;
