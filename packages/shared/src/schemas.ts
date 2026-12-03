@@ -39,18 +39,24 @@ export const PresignUploadSchema = z
 export type PresignUploadInput = z.infer<typeof PresignUploadSchema>;
 
 export const YouTubeOptionsSchema = z.object({
-  title: z.string().trim().min(1).max(100),
-  description: z.string().max(5000).optional(),
-  privacyStatus: z.enum(['public', 'unlisted', 'private']).default('private'),
+  title: z
+    .string()
+    .trim()
+    .min(1, MESSAGES_ID.YOUTUBE_TITLE_INVALID)
+    .max(100, MESSAGES_ID.YOUTUBE_TITLE_INVALID),
+  description: z.string().max(5000, MESSAGES_ID.YOUTUBE_DESCRIPTION_TOO_LONG).optional(),
+  privacyStatus: z
+    .enum(['public', 'unlisted', 'private'], {
+      errorMap: () => ({ message: MESSAGES_ID.YOUTUBE_PRIVACY_INVALID }),
+    })
+    .default('private'),
 });
 
 export const TikTokOptionsSchema = z.object({
-  privacyLevel: z.enum([
-    'PUBLIC_TO_EVERYONE',
-    'MUTUAL_FOLLOW_FRIENDS',
-    'FOLLOWER_OF_CREATOR',
-    'SELF_ONLY',
-  ]),
+  privacyLevel: z.enum(
+    ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'],
+    { errorMap: () => ({ message: MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED }) }
+  ),
   disableComment: z.boolean().default(false),
   disableDuet: z.boolean().default(false),
   disableStitch: z.boolean().default(false),

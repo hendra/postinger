@@ -141,6 +141,29 @@ describe('PlatformOptionsSchema', () => {
       }).success
     ).toBe(true);
   });
+
+  it('returns Bahasa Indonesia messages for invalid option values', () => {
+    const messagesFor = (input: Parameters<typeof PlatformOptionsSchema.safeParse>[0]) => {
+      const res = PlatformOptionsSchema.safeParse(input);
+      return res.success ? [] : res.error.issues.map((issue) => issue.message);
+    };
+
+    expect(messagesFor({ youtube: { title: '' } })).toEqual([
+      MESSAGES_ID.YOUTUBE_TITLE_INVALID,
+    ]);
+    expect(messagesFor({ youtube: { title: 'a'.repeat(101) } })).toEqual([
+      MESSAGES_ID.YOUTUBE_TITLE_INVALID,
+    ]);
+    expect(messagesFor({ youtube: { title: 'Judul', description: 'a'.repeat(5001) } })).toEqual([
+      MESSAGES_ID.YOUTUBE_DESCRIPTION_TOO_LONG,
+    ]);
+    expect(messagesFor({ youtube: { title: 'Judul', privacyStatus: 'secret' } })).toEqual([
+      MESSAGES_ID.YOUTUBE_PRIVACY_INVALID,
+    ]);
+    expect(messagesFor({ tiktok: { privacyLevel: 'ENEMIES' } })).toEqual([
+      MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED,
+    ]);
+  });
 });
 
 describe('CreatePostSchema platform options and uniqueness', () => {

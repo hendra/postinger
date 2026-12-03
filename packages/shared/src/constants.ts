@@ -39,6 +39,9 @@ export const MESSAGES_ID = {
   MEDIA_EXPIRED: 'Media sudah kedaluwarsa. Silakan unggah ulang.',
   PLATFORM_OPTIONS_REQUIRED:
     'Lengkapi pengaturan khusus untuk setiap platform yang dipilih.',
+  YOUTUBE_TITLE_INVALID: 'Judul video wajib diisi, maksimal 100 karakter.',
+  YOUTUBE_DESCRIPTION_TOO_LONG: 'Deskripsi video maksimal 5000 karakter.',
+  YOUTUBE_PRIVACY_INVALID: 'Status privasi video tidak valid.',
   TIKTOK_PRIVACY_REQUIRED: 'Pilih tingkat privasi untuk postingan TikTok.',
   ACCOUNT_IN_USE: 'Akun sosial media ini sedang dipakai pada postingan lain.',
   POST_IN_PROGRESS: 'Postingan sedang diproses dan tidak dapat diubah.',
