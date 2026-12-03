@@ -1,9 +1,0 @@
-packages:
-  - 'apps/*'
-  - 'packages/*'
-allowBuilds:
-  esbuild: true
-  sharp: false
-  workerd: true
-minimumReleaseAgeExclude:
-  - '@lucide/astro@1.87.0'
