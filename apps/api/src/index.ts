@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { MESSAGES_ID } from '@postinger/shared';
+import { adminRoutes } from './routes/admin';
 import { healthRoutes } from './routes/health';
 import { postRoutes } from './routes/posts';
 import { socialAccountRoutes } from './routes/social-accounts';
@@ -46,6 +47,7 @@ app.route('/v1/subscribe', subscribeRoutes);
 app.route('/v1/uploads', uploadRoutes);
 app.route('/v1/posts', postRoutes);
 app.route('/v1/social-accounts', socialAccountRoutes);
+app.route('/v1/admin', adminRoutes);
 
 app.notFound((c) => c.json({ error: 'Endpoint tidak ditemukan.' }, 404));
 
