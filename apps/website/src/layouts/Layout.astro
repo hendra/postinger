@@ -1,7 +1,48 @@
 ---
-interface Props { title?: string; description?: string; }
-const { title = "Postinger.id — Jadwalkan Sekali. Posting di Mana-mana.", description = "Postinger.id bantu creator, UMKM & agency jadwalkan Instagram, TikTok, Facebook, X, LinkedIn & YouTube dalam satu dashboard. AI Caption Bahasa Indonesia, analitik, kolaborasi tim. Coba gratis 14 hari." } = Astro.props;
 import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  image?: string;
+}
+
+const {
+  title = 'Postinger.id — Jadwalkan Sekali. Posting di Mana-mana.',
+  description = 'Postinger.id bantu creator, UMKM, dan agency di Indonesia menjadwalkan posting ke YouTube, Instagram, Facebook, dan TikTok dari satu dashboard. Coba gratis.',
+  jsonLd,
+  image = '/og-image.jpg',
+} = Astro.props;
+
+const site = Astro.site?.toString().replace(/\/$/, '') || import.meta.env.PUBLIC_SITE_URL || 'https://postinger.id';
+const canonical = new URL(Astro.url.pathname, site).toString();
+const imageUrl = new URL(image, site).toString();
+
+const defaultJsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'Postinger.id',
+    url: site,
+    logo: `${site}/favicon.svg`,
+    email: 'halo@postinger.id',
+    address: { '@type': 'PostalAddress', addressLocality: 'Bandung', addressCountry: 'ID' },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Postinger.id',
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web',
+    url: site,
+    description,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'IDR' },
+  },
+];
+
+const pageJsonLd = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+const structuredData = [...defaultJsonLd, ...pageJsonLd];
 ---
 <!doctype html>
 <html lang="id">
@@ -10,18 +51,23 @@ import '../styles/global.css';
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{title}</title>
   <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://postinger.id" />
+  <meta property="og:url" content={canonical} />
   <meta property="og:site_name" content="Postinger.id" />
+  <meta property="og:image" content={imageUrl} />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={imageUrl} />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
-  <script type="application/ld+json">
-  { "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Postinger.id", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "offers": { "@type": "Offer", "price": "99000", "priceCurrency": "IDR" }, "aggregateRating": { "@type": "AggregateRating", "ratingValue": "4.9", "ratingCount": "12400" } }
-  </script>
+  {structuredData.map((item) => (
+    <script type="application/ld+json" set:html={JSON.stringify(item)} />
+  ))}
 </head>
 <body>
   <slot />
