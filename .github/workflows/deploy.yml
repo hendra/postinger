@@ -1,0 +1,123 @@
+name: Deploy to Cloudflare Workers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+jobs:
+  deploy-api:
+    name: Deploy API
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Sync API secrets to Cloudflare
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
+          TIGRIS_ACCESS_KEY_ID: ${{ secrets.TIGRIS_ACCESS_KEY_ID }}
+          TIGRIS_SECRET_ACCESS_KEY: ${{ secrets.TIGRIS_SECRET_ACCESS_KEY }}
+          TIGRIS_BUCKET: ${{ secrets.TIGRIS_BUCKET }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          META_APP_ID: ${{ secrets.META_APP_ID }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+        run: |
+          JSON=$(jq -n \
+            --arg SUPABASE_URL "$SUPABASE_URL" \
+            --arg SUPABASE_ANON_KEY "$SUPABASE_ANON_KEY" \
+            --arg SUPABASE_SERVICE_ROLE_KEY "$SUPABASE_SERVICE_ROLE_KEY" \
+            --arg TOKEN_ENCRYPTION_KEY "$TOKEN_ENCRYPTION_KEY" \
+            --arg TIGRIS_ACCESS_KEY_ID "$TIGRIS_ACCESS_KEY_ID" \
+            --arg TIGRIS_SECRET_ACCESS_KEY "$TIGRIS_SECRET_ACCESS_KEY" \
+            --arg TIGRIS_BUCKET "$TIGRIS_BUCKET" \
+            --arg BREVO_API_KEY "$BREVO_API_KEY" \
+            --arg GOOGLE_CLIENT_ID "$GOOGLE_CLIENT_ID" \
+            --arg GOOGLE_CLIENT_SECRET "$GOOGLE_CLIENT_SECRET" \
+            --arg META_APP_ID "$META_APP_ID" \
+            --arg META_APP_SECRET "$META_APP_SECRET" \
+            --arg TIKTOK_CLIENT_KEY "$TIKTOK_CLIENT_KEY" \
+            --arg TIKTOK_CLIENT_SECRET "$TIKTOK_CLIENT_SECRET" \
+            '$ARGS.named | with_entries(select(.value != ""))')
+          echo "$JSON" | bunx wrangler secret bulk --config apps/api/wrangler.toml
+      - name: Deploy API
+        run: bunx wrangler deploy --config apps/api/wrangler.toml
+
+  deploy-website:
+    name: Deploy Website
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build website
+        env:
+          PUBLIC_SITE_URL: ${{ secrets.PUBLIC_SITE_URL }}
+          PUBLIC_API_URL: ${{ secrets.PUBLIC_API_URL }}
+          PUBLIC_APP_URL: ${{ secrets.PUBLIC_APP_URL }}
+        run: bun run --filter @postinger/website build
+      - name: Deploy website
+        run: bunx wrangler deploy --config apps/website/wrangler.toml
+
+  deploy-app:
+    name: Deploy App
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build app
+        env:
+          PUBLIC_API_URL: ${{ secrets.PUBLIC_API_URL }}
+          PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL }}
+          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY }}
+        run: bun run --filter @postinger/app build
+      - name: Deploy app
+        run: bunx wrangler deploy --config apps/app/wrangler.toml
+
+  deploy-admin:
+    name: Deploy Admin
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build admin
+        env:
+          PUBLIC_API_URL: ${{ secrets.PUBLIC_API_URL }}
+          PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL }}
+          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY }}
+        run: bun run --filter @postinger/admin build
+      - name: Deploy admin
+        run: bunx wrangler deploy --config apps/admin/wrangler.toml
