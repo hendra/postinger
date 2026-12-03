@@ -1,142 +1,68 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { Database, PostStatus } from '@postinger/db';
-import { CreatePostSchema, FREE_TIER_QUOTAS, MESSAGES_ID } from '@postinger/shared';
+import { createPresignedPutUrl, headTigrisObject } from '../lib/tigris';
 import { authMiddleware } from '../middleware/auth';
-import type { AppEnv } from '../types';
-
-const DEFAULT_PAGE_LIMIT = 20;
-const MAX_PAGE_LIMIT = 50;
-const VALID_POST_STATUSES = new Set<PostStatus>([
-  'scheduled',
-  'processing',
-  'published',
-  'partial_failed',
-  'failed',
-  'cancelled',
-]);
+import { MESSAGES_ID, CreatePostSchema, FREE_TIER_QUOTAS, type Platform } from '@postinger/shared';
 
 const UpdatePostSchema = z.object({
   caption: z.string().max(2200).optional(),
-  scheduledAt: z
-    .string()
-    .datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT })
-    .optional(),
+  scheduledAt: z.string().datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT }).optional(),
 });
-
-const CursorSchema = z.object({
-  scheduled_at: z.string().datetime({ offset: true }),
-  id: z.string().uuid(),
-});
-
-type PostsCursor = z.infer<typeof CursorSchema>;
-
-function encodeCursor(cursor: PostsCursor): string {
-  return btoa(JSON.stringify(cursor))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-}
-
-function decodeCursor(raw: string): PostsCursor | null {
-  try {
-    const padded = raw.replace(/-/g, '+').replace(/_/g, '/');
-    const parsed = CursorSchema.safeParse(JSON.parse(atob(padded)));
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
-}
-
-function getMonthBoundsUtc(isoDate: string): { start: string; end: string } {
-  const date = new Date(isoDate);
-  const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1, 0, 0, 0, 0));
-  const end = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1, 0, 0, 0, 0));
-  return { start: start.toISOString(), end: end.toISOString() };
-}
-
-async function countMonthlyScheduledPosts(
-  supabaseUser: AppEnv['Variables']['supabaseUser'],
-  userId: string,
-  isoDate: string
-): Promise<{ count: number; error: unknown }> {
-  const { start, end } = getMonthBoundsUtc(isoDate);
-  const { count, error } = await supabaseUser
-    .from('posts')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId)
-    .neq('status', 'cancelled')
-    .gte('scheduled_at', start)
-    .lt('scheduled_at', end);
-
-  return { count: count ?? 0, error };
-}
+import { mediaRequirementError } from '@postinger/shared';
+import { createSupabaseAdmin } from '@postinger/db';
+import type { AppEnv } from '../types';
 
 export const postRoutes = new Hono<AppEnv>();
 
 postRoutes.use('*', authMiddleware);
 
+const DEFAULT_PAGE_LIMIT = 20;
+const MAX_PAGE_LIMIT = 50;
+const CursorSchema = z.object({ scheduled_at: z.string().datetime({ offset: true }), id: z.string().uuid() });
+function encodeCursor(cur: { scheduled_at: string; id: string }) {
+  return btoa(JSON.stringify(cur)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeCursor(raw: string) {
+  try {
+    const padded = raw.replace(/-/g, '+').replace(/_/g, '/');
+    const p = CursorSchema.safeParse(JSON.parse(atob(padded)));
+    return p.success ? p.data : null;
+  } catch { return null; }
+}
+
 postRoutes.get('/', async (c) => {
   const user = c.get('user');
   const supabaseUser = c.get('supabaseUser');
-
   const rawLimit = Number(c.req.query('limit') ?? DEFAULT_PAGE_LIMIT);
-  const limit = Number.isFinite(rawLimit)
-    ? Math.min(Math.max(1, Math.trunc(rawLimit)), MAX_PAGE_LIMIT)
-    : DEFAULT_PAGE_LIMIT;
-
+  const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.trunc(rawLimit)), MAX_PAGE_LIMIT) : DEFAULT_PAGE_LIMIT;
   const cursorParam = c.req.query('cursor');
   const cursor = cursorParam ? decodeCursor(cursorParam) : null;
-  if (cursorParam && !cursor) {
-    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-  }
+  if (cursorParam && !cursor) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
 
   let query = supabaseUser
     .from('posts')
-    .select(
-      `
-      id, user_id, caption, media_asset_ids, scheduled_at, status, locked_at, created_at, updated_at,
-      post_targets (
-        id, post_id, social_account_id, platform, status, attempts, next_retry_at, external_post_id, last_error, published_at,
-        social_accounts (
-          id, platform, platform_account_id, account_name, avatar_url, status
-        )
-      )
-    `
-    )
+    .select(`id, user_id, caption, media_asset_ids, scheduled_at, status, locked_at, created_at, updated_at,
+      post_targets (id, post_id, social_account_id, platform, status, attempts, next_retry_at, external_post_id, last_error, published_at,
+        social_accounts (id, platform, platform_account_id, account_name, avatar_url, status))`)
     .eq('user_id', user.id)
     .order('scheduled_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(limit + 1);
 
-  if (cursor) {
-    query = query.or(
-      `scheduled_at.lt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.lt.${cursor.id})`
-    );
-  }
-
+  if (cursor) query = query.or(`scheduled_at.lt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.lt.${cursor.id})`);
   const statusFilter = c.req.query('status');
   if (statusFilter) {
-    if (!VALID_POST_STATUSES.has(statusFilter as PostStatus)) {
-      return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-    }
-    query = query.eq('status', statusFilter as PostStatus);
+    const valid = new Set(['scheduled','processing','published','partial_failed','failed','cancelled']);
+    if (!valid.has(statusFilter)) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+    query = query.eq('status', statusFilter);
   }
-
   const { data, error } = await query;
-  if (error) {
-    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  }
-
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   const rows = data ?? [];
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
-  const lastItem = items[items.length - 1] as { scheduled_at?: string; id?: string } | undefined;
-  const nextCursor =
-    hasMore && lastItem?.scheduled_at && lastItem?.id
-      ? encodeCursor({ scheduled_at: lastItem.scheduled_at, id: lastItem.id })
-      : null;
-
+  const last = items[items.length - 1] as any;
+  const nextCursor = hasMore && last?.scheduled_at && last?.id ? encodeCursor({ scheduled_at: last.scheduled_at, id: last.id }) : null;
   return c.json({ items, nextCursor }, 200);
 });
 
@@ -144,62 +70,102 @@ postRoutes.post('/', async (c) => {
   const rawBody = await c.req.json().catch(() => null);
   const parsed = CreatePostSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return c.json(
-      { error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT },
-      400
-    );
+    return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
   }
 
   const user = c.get('user');
   const supabaseUser = c.get('supabaseUser');
-  const { caption, scheduledAt, targetAccountIds, mediaAssetIds } = parsed.data;
-  const uniqueAccountIds = [...new Set(targetAccountIds)];
-  const uniqueMediaIds = [...new Set(mediaAssetIds)];
+  const env = c.env;
+  const { caption, scheduledAt, targetAccountIds, mediaAssetIds, platformOptions } = parsed.data;
 
-  const { count: monthlyCount, error: quotaError } = await countMonthlyScheduledPosts(
-    supabaseUser,
-    user.id,
-    scheduledAt
-  );
+  // Quota check
+  const startOfMonth = new Date();
+  startOfMonth.setUTCDate(1); startOfMonth.setUTCHours(0, 0, 0, 0);
+  const nextMonth = new Date(startOfMonth); nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
 
-  if (quotaError) {
-    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  }
-
-  if (monthlyCount >= FREE_TIER_QUOTAS.maxScheduledPostsPerMonth) {
+  const { count, error: countError } = await supabaseUser
+    .from('posts')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id)
+    .neq('status', 'cancelled')
+    .gte('scheduled_at', startOfMonth.toISOString())
+    .lt('scheduled_at', nextMonth.toISOString());
+  if (countError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if ((count ?? 0) >= FREE_TIER_QUOTAS.maxScheduledPostsPerMonth) {
     return c.json({ error: MESSAGES_ID.QUOTA_POSTS_EXCEEDED }, 429);
   }
 
-  const { data: accounts, error: accountsError } = await supabaseUser
+  // Fetch target accounts
+  const uniqueTargetIds = [...new Set(targetAccountIds)];
+  const { data: accounts, error: accError } = await supabaseUser
     .from('social_accounts')
     .select('id, platform, status')
     .eq('user_id', user.id)
-    .in('id', uniqueAccountIds);
+    .in('id', uniqueTargetIds);
 
-  if (accountsError) {
-    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  }
-
-  if (!accounts || accounts.length !== uniqueAccountIds.length) {
+  if (accError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!accounts || accounts.length !== uniqueTargetIds.length) {
     return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
   }
-
-  if (uniqueMediaIds.length > 0) {
-    const { data: assets, error: assetsError } = await supabaseUser
-      .from('media_assets')
-      .select('id')
-      .eq('user_id', user.id)
-      .in('id', uniqueMediaIds);
-
-    if (assetsError) {
-      return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-    }
-
-    if (!assets || assets.length !== uniqueMediaIds.length) {
-      return c.json({ error: MESSAGES_ID.MEDIA_OWNERSHIP_INVALID }, 400);
-    }
+  for (const a of accounts) {
+    if (a.status !== 'connected') return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
   }
 
+  const platforms = accounts.map((a) => a.platform as Platform);
+
+  // Validate platform option relevance and presence
+  const optKeys = Object.keys(platformOptions ?? {});
+  for (const k of optKeys) {
+    if (!platforms.includes(k as Platform)) {
+      return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+    }
+  }
+  if (platforms.includes('youtube') && !platformOptions?.youtube?.title) {
+    return c.json({ error: MESSAGES_ID.PLATFORM_OPTIONS_REQUIRED }, 400);
+  }
+  if (platforms.includes('tiktok') && !platformOptions?.tiktok?.privacyLevel) {
+    return c.json({ error: MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED }, 400);
+  }
+
+  // Media validation
+  const uniqueMediaIds = [...new Set(mediaAssetIds ?? [])];
+  let mediaContentType: string | null = null;
+  let mediaObjectKey: string | null = null;
+
+  if (uniqueMediaIds.length > 0) {
+    const assetId = uniqueMediaIds[0];
+    const { data: assetRaw, error: assetError } = await supabaseUser
+      .from('media_assets')
+      .select('id, user_id, object_key, content_type, status')
+      .eq('id', assetId)
+      .eq('user_id', user.id)
+      .maybeSingle();
+    const asset = Array.isArray(assetRaw) ? assetRaw[0] : assetRaw;
+    if (assetError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+    if (!asset) return c.json({ error: MESSAGES_ID.MEDIA_OWNERSHIP_INVALID }, 400);
+    if ((asset as any).status !== 'pending') return c.json({ error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED }, 409);
+    mediaContentType = asset.content_type;
+    mediaObjectKey = asset.object_key;
+
+    const mediaErr = mediaRequirementError(platforms, mediaContentType);
+    if (mediaErr) return c.json({ error: mediaErr }, 400);
+
+    const exists = await headTigrisObject({
+      accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
+      secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
+      bucket: env.TIGRIS_BUCKET,
+      endpoint: env.TIGRIS_ENDPOINT,
+      region: env.TIGRIS_REGION,
+      objectKey: mediaObjectKey,
+    }).catch(() => null);
+    if (exists === null) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+    if (exists === false) return c.json({ error: MESSAGES_ID.MEDIA_UPLOAD_INCOMPLETE }, 400);
+  } else {
+    const mediaErr = mediaRequirementError(platforms, null);
+    if (mediaErr) return c.json({ error: mediaErr }, 400);
+  }
+
+  // Insert post
   const { data: post, error: postError } = await supabaseUser
     .from('posts')
     .insert({
@@ -212,8 +178,23 @@ postRoutes.post('/', async (c) => {
     .select('id, user_id, caption, media_asset_ids, scheduled_at, status, created_at, updated_at')
     .single();
 
-  if (postError || !post) {
-    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (postError || !post) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+
+  // Atomically attach media
+  if (uniqueMediaIds.length > 0) {
+    const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+    const { data: attached } = await supabaseAdmin
+      .from('media_assets')
+      .update({ status: 'attached', attached_post_id: post.id })
+      .eq('id', uniqueMediaIds[0])
+      .eq('user_id', user.id)
+      .eq('status', 'pending')
+      .select('id')
+      .maybeSingle();
+    if (!attached) {
+      await supabaseUser.from('posts').delete().eq('id', post.id).eq('user_id', user.id);
+      return c.json({ error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED }, 409);
+    }
   }
 
   const targetInserts = accounts.map((acc) => ({
@@ -222,24 +203,21 @@ postRoutes.post('/', async (c) => {
     social_account_id: acc.id,
     platform: acc.platform,
     status: 'pending' as const,
+    platform_options: (platformOptions as any)?.[acc.platform] ?? {},
   }));
 
   const { data: targets, error: targetsError } = await supabaseUser
     .from('post_targets')
     .insert(targetInserts)
-    .select('id, post_id, social_account_id, platform, status, created_at');
+    .select('id, post_id, social_account_id, platform, status, platform_options, created_at');
 
   if (targetsError) {
+    if (uniqueMediaIds.length > 0) {
+      const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+      await supabaseAdmin.from('media_assets').update({ status: 'pending', attached_post_id: null }).eq('id', uniqueMediaIds[0]).eq('user_id', user.id);
+    }
     await supabaseUser.from('posts').delete().eq('id', post.id).eq('user_id', user.id);
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  }
-
-  if (uniqueMediaIds.length > 0) {
-    await supabaseUser
-      .from('media_assets')
-      .update({ status: 'pending' })
-      .eq('user_id', user.id)
-      .in('id', uniqueMediaIds);
   }
 
   return c.json({ post, targets: targets ?? [] }, 201);
@@ -250,104 +228,76 @@ postRoutes.patch('/:id', async (c) => {
   const rawBody = await c.req.json().catch(() => null);
   const parsed = UpdatePostSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return c.json(
-      { error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT },
-      400
-    );
+    return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
   }
-
   const user = c.get('user');
   const supabaseUser = c.get('supabaseUser');
+  const { data: existing } = await supabaseUser.from('posts').select('id, status, scheduled_at').eq('id', postId).eq('user_id', user.id).maybeSingle();
+  if (!existing) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+  if (existing.status !== 'scheduled') return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 409);
 
   if (parsed.data.scheduledAt !== undefined) {
-    const { data: existing, error: fetchError } = await supabaseUser
-      .from('posts')
-      .select('id, scheduled_at')
-      .eq('id', postId)
-      .eq('user_id', user.id)
-      .eq('status', 'scheduled')
-      .maybeSingle();
-
-    if (fetchError) {
-      return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-    }
-    if (!existing) {
-      return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
-    }
-
-    const oldMonth = getMonthBoundsUtc(existing.scheduled_at).start;
-    const newMonth = getMonthBoundsUtc(parsed.data.scheduledAt).start;
-    if (oldMonth !== newMonth) {
-      const { count: monthlyCount, error: quotaError } = await countMonthlyScheduledPosts(
-        supabaseUser,
-        user.id,
-        parsed.data.scheduledAt
-      );
-      if (quotaError) {
-        return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-      }
-      if (monthlyCount >= FREE_TIER_QUOTAS.maxScheduledPostsPerMonth) {
-        return c.json({ error: MESSAGES_ID.QUOTA_POSTS_EXCEEDED }, 429);
-      }
+    const oldD = new Date(existing.scheduled_at);
+    const newD = new Date(parsed.data.scheduledAt);
+    const moved = oldD.getUTCMonth() !== newD.getUTCMonth() || oldD.getUTCFullYear() !== newD.getUTCFullYear();
+    if (moved) {
+      const start = new Date(Date.UTC(newD.getUTCFullYear(), newD.getUTCMonth(), 1));
+      const end = new Date(Date.UTC(newD.getUTCFullYear(), newD.getUTCMonth() + 1, 1));
+      const { count, error: countErr } = await supabaseUser.from('posts').select('id', { count: 'exact', head: true }).eq('user_id', user.id).neq('status', 'cancelled').gte('scheduled_at', start.toISOString()).lt('scheduled_at', end.toISOString());
+      if (countErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+      if ((count ?? 0) >= FREE_TIER_QUOTAS.maxScheduledPostsPerMonth) return c.json({ error: MESSAGES_ID.QUOTA_POSTS_EXCEEDED }, 429);
     }
   }
 
-  const updates: Database['public']['Tables']['posts']['Update'] = {
-    updated_at: new Date().toISOString(),
-  };
-  if (parsed.data.caption !== undefined) {
-    updates.caption = parsed.data.caption;
-  }
-  if (parsed.data.scheduledAt !== undefined) {
-    updates.scheduled_at = parsed.data.scheduledAt;
-  }
+  const update: Record<string, unknown> = {};
+  if (parsed.data.caption !== undefined) update.caption = parsed.data.caption;
+  if (parsed.data.scheduledAt !== undefined) update.scheduled_at = parsed.data.scheduledAt;
+  update.updated_at = new Date().toISOString();
 
-  const { data: updated, error } = await supabaseUser
-    .from('posts')
-    .update(updates)
-    .eq('id', postId)
-    .eq('user_id', user.id)
-    .eq('status', 'scheduled')
-    .select('id, user_id, caption, media_asset_ids, scheduled_at, status, updated_at')
-    .maybeSingle();
-
-  if (error) {
-    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  }
-  if (!updated) {
-    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
-  }
-
-  return c.json({ post: updated }, 200);
+  const { data, error } = await supabaseUser.from('posts').update(update).eq('id', postId).eq('user_id', user.id).select('id, caption, scheduled_at, status, updated_at').single();
+  if (error || !data) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  return c.json({ post: data });
 });
 
 postRoutes.delete('/:id', async (c) => {
   const postId = c.req.param('id');
   const user = c.get('user');
   const supabaseUser = c.get('supabaseUser');
-  const now = new Date().toISOString();
 
-  const { data: cancelled, error } = await supabaseUser
+  const { data: post } = await supabaseUser
     .from('posts')
-    .update({ status: 'cancelled', updated_at: now })
+    .select('id, status, finalized_at')
     .eq('id', postId)
     .eq('user_id', user.id)
-    .eq('status', 'scheduled')
-    .select('id, status')
     .maybeSingle();
+  if (!post) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
 
-  if (error) {
-    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  }
-  if (!cancelled) {
-    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
-  }
-
-  await supabaseUser
+  const { data: targets } = await supabaseUser
     .from('post_targets')
-    .update({ status: 'cancelled', updated_at: now })
+    .select('id, status')
     .eq('post_id', postId)
     .eq('user_id', user.id);
 
-  return c.json({ ok: true, id: cancelled.id, status: cancelled.status }, 200);
+  const targetList = targets ?? [];
+  const hasInFlight = targetList.some((t) => t.status === 'processing');
+
+  if (post.status === 'published') return c.json({ error: MESSAGES_ID.POST_NOT_CANCELLABLE }, 409);
+  if (post.status === 'processing' && hasInFlight) return c.json({ error: MESSAGES_ID.POST_IN_PROGRESS }, 409);
+  if (post.status === 'cancelled') return c.json({ error: MESSAGES_ID.POST_NOT_CANCELLABLE }, 409);
+
+  const now = new Date().toISOString();
+  const { error: postErr } = await supabaseUser
+    .from('posts')
+    .update({ status: 'cancelled', finalized_at: post.finalized_at ?? now, updated_at: now })
+    .eq('id', postId)
+    .eq('user_id', user.id);
+  if (postErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+
+  // Cancel non-published targets only
+  const nonPublished = targetList.filter((t) => t.status !== 'published').map((t) => t.id);
+  if (nonPublished.length > 0) {
+    await supabaseUser.from('post_targets').update({ status: 'cancelled', updated_at: now }).in('id', nonPublished);
+  }
+
+  return c.json({ ok: true });
 });

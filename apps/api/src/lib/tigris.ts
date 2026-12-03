@@ -67,3 +67,27 @@ export async function deleteTigrisObject(params: DeleteObjectParams): Promise<vo
     throw new Error(`Tigris DELETE failed with status ${res.status}`);
   }
 }
+
+/**
+ * HEAD an object in Tigris. Returns true if exists, false if 404.
+ */
+export async function headTigrisObject(params: DeleteObjectParams): Promise<boolean> {
+  const client = createTigrisClient(params);
+  const res = await client.fetch(buildObjectUrl(params, params.objectKey), { method: 'HEAD' });
+  if (res.status === 404) return false;
+  if (!res.ok) throw new Error(`Tigris HEAD failed with status ${res.status}`);
+  return true;
+}
+
+/**
+ * Generates a short-lived S3 presigned GET URL for publisher media fetch.
+ */
+export async function createPresignedGetUrl(
+  params: PresignPutParams,
+  expiresIn = 3600
+): Promise<string> {
+  const client = createTigrisClient(params);
+  const url = `${buildObjectUrl(params, params.objectKey)}?X-Amz-Expires=${expiresIn}`;
+  const signed = await client.sign(new Request(url, { method: 'GET' }), { aws: { signQuery: true } });
+  return signed.url;
+}

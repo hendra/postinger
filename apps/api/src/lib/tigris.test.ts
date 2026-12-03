@@ -1,0 +1,25 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+
+const mockFetch = vi.fn();
+vi.mock('aws4fetch', () => ({
+  AwsClient: class { fetch = mockFetch; sign = vi.fn(async (r: Request) => r); },
+}));
+
+const { headTigrisObject } = await import('./tigris');
+const cfg = { accessKeyId: 'a', secretAccessKey: 's', bucket: 'b', endpoint: 'https://e.test', objectKey: 'k' };
+
+describe('headTigrisObject', () => {
+  beforeEach(() => mockFetch.mockReset());
+  it('returns true for 200', async () => {
+    mockFetch.mockResolvedValue({ ok: true, status: 200 });
+    await expect(headTigrisObject(cfg)).resolves.toBe(true);
+  });
+  it('returns false for 404', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 404 });
+    await expect(headTigrisObject(cfg)).resolves.toBe(false);
+  });
+  it('throws for 500', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 500 });
+    await expect(headTigrisObject(cfg)).rejects.toThrow('500');
+  });
+});
