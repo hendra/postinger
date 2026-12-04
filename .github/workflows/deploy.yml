@@ -10,6 +10,19 @@ on:
         type: choice
         options: [staging, production]
         default: staging
+      target:
+        description: App to deploy
+        type: choice
+        options: [all, api, website, app, admin]
+        default: all
+      run_migrations:
+        description: Run Supabase migrations before deploy
+        type: boolean
+        default: false
+      health_check:
+        description: Run health checks after deploy
+        type: boolean
+        default: true
 
 concurrency:
   group: deploy-${{ github.event.inputs.environment || 'staging' }}
@@ -22,11 +35,41 @@ env:
   # via workflow_dispatch once the postinger.id domain is registered and its zone
   # is on the Cloudflare account.
   DEPLOY_ENV: ${{ github.event.inputs.environment || 'staging' }}
+  DEPLOY_TARGET: ${{ github.event.inputs.target || 'all' }}
 
 jobs:
+  migrate:
+    name: Run migrations
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_migrations == true }}
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Push Supabase migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -n "${SUPABASE_DB_URL:-}" ]; then
+            supabase db push --db-url "$SUPABASE_DB_URL" --workdir packages/db
+          elif [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] && [ -n "${SUPABASE_PROJECT_ID:-}" ]; then
+            supabase link --project-ref "$SUPABASE_PROJECT_ID" --workdir packages/db
+            supabase db push --workdir packages/db
+          else
+            echo "Missing SUPABASE_DB_URL or (SUPABASE_ACCESS_TOKEN + SUPABASE_PROJECT_ID)." >&2
+            exit 1
+          fi
+
   deploy-api:
     name: Deploy API
     runs-on: ubuntu-latest
+    needs: [migrate]
+    if: ${{ always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'api') }}
     # Secrets and vars are defined on the `production` GitHub environment for both
     # staging and production deploys.
     environment: production
@@ -55,6 +98,7 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           META_APP_ID: ${{ secrets.META_APP_ID }}
           META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          META_INSTAGRAM_LOGIN_CONFIG_ID: ${{ secrets.META_INSTAGRAM_LOGIN_CONFIG_ID }}
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
         run: |
@@ -71,6 +115,7 @@ jobs:
             --arg GOOGLE_CLIENT_SECRET "$GOOGLE_CLIENT_SECRET" \
             --arg META_APP_ID "$META_APP_ID" \
             --arg META_APP_SECRET "$META_APP_SECRET" \
+            --arg META_INSTAGRAM_LOGIN_CONFIG_ID "$META_INSTAGRAM_LOGIN_CONFIG_ID" \
             --arg TIKTOK_CLIENT_KEY "$TIKTOK_CLIENT_KEY" \
             --arg TIKTOK_CLIENT_SECRET "$TIKTOK_CLIENT_SECRET" \
             '$ARGS.named | with_entries(select(.value != ""))')
@@ -81,6 +126,8 @@ jobs:
   deploy-website:
     name: Deploy Website
     runs-on: ubuntu-latest
+    needs: [migrate]
+    if: ${{ always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'website') }}
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -97,6 +144,8 @@ jobs:
   deploy-app:
     name: Deploy App
     runs-on: ubuntu-latest
+    needs: [migrate]
+    if: ${{ always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'app') }}
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -113,6 +162,8 @@ jobs:
   deploy-admin:
     name: Deploy Admin
     runs-on: ubuntu-latest
+    needs: [migrate]
+    if: ${{ always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'admin') }}
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -125,3 +176,64 @@ jobs:
         run: bun run --filter @postinger/admin "build:$DEPLOY_ENV"
       - name: Deploy admin
         run: bunx wrangler deploy --config apps/admin/wrangler.toml --env "$DEPLOY_ENV"
+
+  health-check:
+    name: Health check
+    runs-on: ubuntu-latest
+    needs: [deploy-api, deploy-website, deploy-app, deploy-admin]
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.health_check == true) && (needs.deploy-api.result == 'success' || needs.deploy-api.result == 'skipped' || needs.deploy-website.result == 'success' || needs.deploy-website.result == 'skipped' || needs.deploy-app.result == 'success' || needs.deploy-app.result == 'skipped' || needs.deploy-admin.result == 'success' || needs.deploy-admin.result == 'skipped') }}
+    steps:
+      - name: Check deployed app health
+        env:
+          DEPLOY_ENV: ${{ github.event.inputs.environment || 'staging' }}
+          DEPLOY_TARGET: ${{ github.event.inputs.target || 'all' }}
+        run: |
+          set -euo pipefail
+
+          check() {
+            local name="$1" url="$2" expect_json="$3"
+            echo "Checking $name: $url"
+            local code
+            code=$(curl -sS -o /tmp/health_body -w '%{http_code}' --max-time 20 "$url" || true)
+            echo "  status=$code"
+            if [ "$code" -lt 200 ] || [ "$code" -ge 400 ]; then
+              echo "  FAIL: unexpected status" >&2
+              cat /tmp/health_body >&2 || true
+              return 1
+            fi
+            if [ "$expect_json" = "true" ]; then
+              cat /tmp/health_body
+              grep -q '"ok":true' /tmp/health_body || { echo "  FAIL: missing ok:true" >&2; return 1; }
+            fi
+            echo "  OK"
+          }
+
+          if [ "$DEPLOY_ENV" = "production" ]; then
+            API_URL="https://api.postinger.id/v1/health"
+            WEBSITE_URL="https://postinger.id/"
+            APP_URL="https://app.postinger.id/"
+            ADMIN_URL="https://admin.postinger.id/"
+          else
+            API_URL="https://postinger-api.nicholash3ndra.workers.dev/v1/health"
+            WEBSITE_URL="https://postinger-website.nicholash3ndra.workers.dev/"
+            APP_URL="https://postinger-app.nicholash3ndra.workers.dev/"
+            ADMIN_URL="https://postinger-admin.nicholash3ndra.workers.dev/"
+          fi
+
+          failed=0
+          should() { [ "$DEPLOY_TARGET" = "all" ] || [ "$DEPLOY_TARGET" = "$1" ]; }
+
+          if should api && { [ "${{ needs.deploy-api.result }}" = "success" ] || [ "${{ github.event_name }}" != "workflow_dispatch" ]; }; then
+            check "api" "$API_URL" "true" || failed=1
+          fi
+          if should website && { [ "${{ needs.deploy-website.result }}" = "success" ] || [ "${{ github.event_name }}" != "workflow_dispatch" ]; }; then
+            check "website" "$WEBSITE_URL" "false" || failed=1
+          fi
+          if should app && { [ "${{ needs.deploy-app.result }}" = "success" ] || [ "${{ github.event_name }}" != "workflow_dispatch" ]; }; then
+            check "app" "$APP_URL" "false" || failed=1
+          fi
+          if should admin && { [ "${{ needs.deploy-admin.result }}" = "success" ] || [ "${{ github.event_name }}" != "workflow_dispatch" ]; }; then
+            check "admin" "$ADMIN_URL" "false" || failed=1
+          fi
+
+          exit $failed
