@@ -60,7 +60,7 @@ jobs:
             printf 'machine api.supabase.com login api.supabase.com password %s\n' "$SUPABASE_ACCESS_TOKEN" > ~/.netrc
             chmod 600 ~/.netrc
             supabase link --project-ref "$SUPABASE_PROJECT_ID" --workdir packages/db
-            supabase db push --workdir packages/db --yes
+            supabase db push --linked --workdir packages/db --yes
           elif [ -n "${SUPABASE_DB_URL:-}" ]; then
             # Fallback: direct/pooler Postgres URL. Use the Supabase *session pooler* (IPv4) URL, not db.<ref>.supabase.co.
             supabase db push --db-url "$SUPABASE_DB_URL" --workdir packages/db --yes
