@@ -4,19 +4,31 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [staging, production]
+        default: staging
 
 concurrency:
-  group: deploy-production
+  group: deploy-${{ github.event.inputs.environment || 'staging' }}
   cancel-in-progress: false
 
 env:
   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  # Pushes to main deploy staging (workers.dev). Production is deployed manually
+  # via workflow_dispatch once the postinger.id domain is registered and its zone
+  # is on the Cloudflare account.
+  DEPLOY_ENV: ${{ github.event.inputs.environment || 'staging' }}
 
 jobs:
   deploy-api:
     name: Deploy API
     runs-on: ubuntu-latest
+    # Secrets and vars are defined on the `production` GitHub environment for both
+    # staging and production deploys.
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -26,8 +38,10 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Deploy API
-        run: bunx wrangler deploy --config apps/api/wrangler.toml
+        run: bunx wrangler deploy --config apps/api/wrangler.toml --env "$DEPLOY_ENV"
       - name: Sync API secrets to Cloudflare
+        # Only values that are NOT defined in apps/api/wrangler.toml per-environment
+        # [vars]. Public config (URLs, sender identity, TIGRIS_ENDPOINT/REGION) lives there.
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
@@ -36,15 +50,7 @@ jobs:
           TIGRIS_ACCESS_KEY_ID: ${{ secrets.TIGRIS_ACCESS_KEY_ID }}
           TIGRIS_SECRET_ACCESS_KEY: ${{ secrets.TIGRIS_SECRET_ACCESS_KEY }}
           TIGRIS_BUCKET: ${{ vars.TIGRIS_BUCKET }}
-          TIGRIS_ENDPOINT: ${{ vars.TIGRIS_ENDPOINT }}
-          TIGRIS_REGION: ${{ vars.TIGRIS_REGION }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
-          BREVO_SENDER_EMAIL: ${{ vars.BREVO_SENDER_EMAIL }}
-          BREVO_SENDER_NAME: ${{ vars.BREVO_SENDER_NAME }}
-          FRONTEND_SITE_URL: ${{ vars.SITE_URL }}
-          FRONTEND_APP_URL: ${{ vars.APP_URL }}
-          FRONTEND_ADMIN_URL: ${{ vars.ADMIN_URL }}
-          MEDIA_PUBLIC_BASE_URL: ${{ vars.MEDIA_PUBLIC_BASE_URL }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           META_APP_ID: ${{ secrets.META_APP_ID }}
@@ -60,15 +66,7 @@ jobs:
             --arg TIGRIS_ACCESS_KEY_ID "$TIGRIS_ACCESS_KEY_ID" \
             --arg TIGRIS_SECRET_ACCESS_KEY "$TIGRIS_SECRET_ACCESS_KEY" \
             --arg TIGRIS_BUCKET "$TIGRIS_BUCKET" \
-            --arg TIGRIS_ENDPOINT "$TIGRIS_ENDPOINT" \
-            --arg TIGRIS_REGION "$TIGRIS_REGION" \
             --arg BREVO_API_KEY "$BREVO_API_KEY" \
-            --arg BREVO_SENDER_EMAIL "$BREVO_SENDER_EMAIL" \
-            --arg BREVO_SENDER_NAME "$BREVO_SENDER_NAME" \
-            --arg FRONTEND_SITE_URL "$FRONTEND_SITE_URL" \
-            --arg FRONTEND_APP_URL "$FRONTEND_APP_URL" \
-            --arg FRONTEND_ADMIN_URL "$FRONTEND_ADMIN_URL" \
-            --arg MEDIA_PUBLIC_BASE_URL "$MEDIA_PUBLIC_BASE_URL" \
             --arg GOOGLE_CLIENT_ID "$GOOGLE_CLIENT_ID" \
             --arg GOOGLE_CLIENT_SECRET "$GOOGLE_CLIENT_SECRET" \
             --arg META_APP_ID "$META_APP_ID" \
@@ -77,7 +75,7 @@ jobs:
             --arg TIKTOK_CLIENT_SECRET "$TIKTOK_CLIENT_SECRET" \
             '$ARGS.named | with_entries(select(.value != ""))')
           if [ -n "$JSON" ] && [ "$JSON" != "{}" ]; then
-            echo "$JSON" | bunx wrangler secret bulk --config apps/api/wrangler.toml
+            echo "$JSON" | bunx wrangler secret bulk --config apps/api/wrangler.toml --env "$DEPLOY_ENV"
           fi
 
   deploy-website:
@@ -92,13 +90,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Build website
-        env:
-          PUBLIC_SITE_URL: ${{ vars.SITE_URL }}
-          PUBLIC_API_URL: ${{ vars.API_URL }}
-          PUBLIC_APP_URL: ${{ vars.APP_URL }}
-        run: bun run --filter @postinger/website build
+        run: bun run --filter @postinger/website "build:$DEPLOY_ENV"
       - name: Deploy website
-        run: bunx wrangler deploy --config apps/website/wrangler.toml
+        run: bunx wrangler deploy --config apps/website/wrangler.toml --env "$DEPLOY_ENV"
 
   deploy-app:
     name: Deploy App
@@ -112,13 +106,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Build app
-        env:
-          PUBLIC_API_URL: ${{ vars.API_URL }}
-          PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: bun run --filter @postinger/app build
+        run: bun run --filter @postinger/app "build:$DEPLOY_ENV"
       - name: Deploy app
-        run: bunx wrangler deploy --config apps/app/wrangler.toml
+        run: bunx wrangler deploy --config apps/app/wrangler.toml --env "$DEPLOY_ENV"
 
   deploy-admin:
     name: Deploy Admin
@@ -132,10 +122,6 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Build admin
-        env:
-          PUBLIC_API_URL: ${{ vars.API_URL }}
-          PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: bun run --filter @postinger/admin build
+        run: bun run --filter @postinger/admin "build:$DEPLOY_ENV"
       - name: Deploy admin
-        run: bunx wrangler deploy --config apps/admin/wrangler.toml
+        run: bunx wrangler deploy --config apps/admin/wrangler.toml --env "$DEPLOY_ENV"
