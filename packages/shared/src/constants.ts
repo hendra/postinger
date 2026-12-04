@@ -5,6 +5,7 @@ export type Phase1Platform = (typeof PHASE1_PLATFORMS)[number];
 export const FREE_TIER_QUOTAS = {
   maxAccountsPerPlatform: 1,
   maxScheduledPostsPerMonth: 15,
+  maxUploadsPending: 5,  // Max pending (unattached) uploads per user
   maxVideoBytes: 52428800, // 50 MB
   maxImageBytes: 10485760, // 10 MB
 } as const;
@@ -29,6 +30,8 @@ export const MESSAGES_ID = {
   FILE_TOO_LARGE_VIDEO: 'Ukuran video maksimal 50 MB untuk paket Gratis.',
   QUOTA_POSTS_EXCEEDED:
     'Kuota 15 postingan terjadwal bulan ini sudah habis. Hapus jadwal yang ada atau tunggu bulan depan.',
+  QUOTA_UPLOADS_EXCEEDED:
+    'Kuota upload tercapai. Hapus media yang tidak terpakai atau buat postingan dahulu.',
   QUOTA_ACCOUNTS_EXCEEDED:
     'Paket Gratis maksimal menghubungkan 1 akun per platform sosial media.',
   MEDIA_OWNERSHIP_INVALID: 'Media yang dipilih tidak ditemukan atau bukan milik akun Anda.',

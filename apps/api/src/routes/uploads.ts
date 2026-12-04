@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { MESSAGES_ID, PresignUploadSchema } from '@postinger/shared';
+import { MESSAGES_ID, PresignUploadSchema, FREE_TIER_QUOTAS } from '@postinger/shared';
 import { createPresignedPutUrl } from '../lib/tigris';
 import { authMiddleware } from '../middleware/auth';
 import type { AppEnv } from '../types';
@@ -28,6 +28,19 @@ uploadRoutes.post('/presign', async (c) => {
 
   const user = c.get('user');
   const supabaseUser = c.get('supabaseUser');
+
+  // Check pending upload quota
+  const { count: pendingCount, error: pendingError } = await supabaseUser
+    .from('media_assets')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id)
+    .eq('status', 'pending');
+
+  if (pendingError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if ((pendingCount ?? 0) >= FREE_TIER_QUOTAS.maxUploadsPending) {
+    return c.json({ error: MESSAGES_ID.QUOTA_UPLOADS_EXCEEDED }, 429);
+  }
+
   const { filename, contentType, sizeBytes } = parsed.data;
 
   const objectKey = `uploads/${user.id}/${crypto.randomUUID()}-${sanitizeFilename(filename)}`;

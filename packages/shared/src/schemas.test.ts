@@ -15,6 +15,7 @@ describe('FREE_TIER_QUOTAS & PHASE1_PLATFORMS', () => {
     expect(FREE_TIER_QUOTAS).toEqual({
       maxAccountsPerPlatform: 1,
       maxScheduledPostsPerMonth: 15,
+      maxUploadsPending: 5,
       maxVideoBytes: 52428800,
       maxImageBytes: 10485760,
     });
@@ -26,6 +27,7 @@ describe('FREE_TIER_QUOTAS & PHASE1_PLATFORMS', () => {
 
   it('exposes Bahasa Indonesia messages', () => {
     expect(MESSAGES_ID.QUOTA_POSTS_EXCEEDED).toBeTypeOf('string');
+    expect(MESSAGES_ID.QUOTA_UPLOADS_EXCEEDED).toBeTypeOf('string');
     expect(MESSAGES_ID.FILE_TOO_LARGE_VIDEO).toBeTypeOf('string');
     expect(MESSAGES_ID.FILE_TOO_LARGE_IMAGE).toBeTypeOf('string');
   });
