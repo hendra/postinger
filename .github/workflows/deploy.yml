@@ -55,15 +55,28 @@ jobs:
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
         run: |
           set -euo pipefail
+          # Build a temp Supabase workdir from root migrations/ so version names
+          # match remote migration history (remote tracks 20261204* versions).
+          TMP=$(mktemp -d)
+          mkdir -p "$TMP/supabase/migrations"
+          for f in migrations/*.sql; do
+            base=$(basename "$f")
+            case "$base" in
+              *seed*super*admin*) echo "Skipping $base"; continue ;;
+            esac
+            cp "$f" "$TMP/supabase/migrations/$base"
+          done
+          cp packages/db/supabase/config.toml "$TMP/supabase/config.toml"
+
           if [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] && [ -n "${SUPABASE_PROJECT_ID:-}" ]; then
             # Preferred: uses Supabase management API (no direct DB socket / IPv6 issues).
             printf 'machine api.supabase.com login api.supabase.com password %s\n' "$SUPABASE_ACCESS_TOKEN" > ~/.netrc
             chmod 600 ~/.netrc
-            supabase link --project-ref "$SUPABASE_PROJECT_ID" --workdir packages/db
-            supabase db push --linked --workdir packages/db --yes
+            supabase link --project-ref "$SUPABASE_PROJECT_ID" --workdir "$TMP"
+            supabase db push --linked --workdir "$TMP" --yes
           elif [ -n "${SUPABASE_DB_URL:-}" ]; then
             # Fallback: direct/pooler Postgres URL. Use the Supabase *session pooler* (IPv4) URL, not db.<ref>.supabase.co.
-            supabase db push --db-url "$SUPABASE_DB_URL" --workdir packages/db --yes
+            supabase db push --db-url "$SUPABASE_DB_URL" --workdir "$TMP" --yes
           else
             echo "Missing SUPABASE_ACCESS_TOKEN+SUPABASE_PROJECT_ID (preferred) or SUPABASE_DB_URL." >&2
             exit 1
