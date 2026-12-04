@@ -23,6 +23,7 @@ export interface Env {
   GOOGLE_CLIENT_SECRET: string;
   META_APP_ID: string;
   META_APP_SECRET: string;
+  META_INSTAGRAM_LOGIN_CONFIG_ID: string;
   TIKTOK_CLIENT_KEY: string;
   TIKTOK_CLIENT_SECRET: string;
 }

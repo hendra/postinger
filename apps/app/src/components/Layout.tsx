@@ -12,11 +12,15 @@ export function Layout({ children }: { children: ComponentChildren }) {
     { href: '/', label: 'Antrian' },
     { href: '/composer', label: 'Buat Post' },
     { href: '/accounts', label: 'Akun Sosial' },
+    { href: '/settings', label: 'Pengaturan' },
   ];
   return (
     <div class="shell">
       <aside class="sidebar">
-        <div class="brand">Postinger<span>.id</span></div>
+        <div>
+          <div class="brand">Postinger<span>.id</span></div>
+          <div class="small" style="margin-top:4px">Social scheduler</div>
+        </div>
         <nav>
           {nav.map((n) => <Link key={n.href} href={n.href} class={loc === n.href ? 'nav-link active' : 'nav-link'}>{n.label}</Link>)}
         </nav>

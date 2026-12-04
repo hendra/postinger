@@ -1,5 +1,15 @@
 export type Platform = 'youtube' | 'instagram' | 'facebook' | 'tiktok';
 
+export interface Profile {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: 'user' | 'admin';
+  timezone: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface SocialAccount {
   id: string;
   platform: Platform;

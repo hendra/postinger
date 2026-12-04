@@ -29,6 +29,7 @@ const ENV: OAuthProviderEnv = {
   GOOGLE_CLIENT_SECRET: 'google-client-secret',
   META_APP_ID: 'meta-app-id',
   META_APP_SECRET: 'meta-app-secret',
+  META_INSTAGRAM_LOGIN_CONFIG_ID: 'test-ig-config-id',
   TIKTOK_CLIENT_KEY: 'tiktok-client-key',
   TIKTOK_CLIENT_SECRET: 'tiktok-client-secret',
 };
@@ -165,16 +166,23 @@ describe('buildOAuthUrl', () => {
     expect(url.searchParams.get('scope')).toContain('https://www.googleapis.com/auth/youtube.readonly');
   });
 
-  it('builds the Meta dialog URL for Facebook and Instagram', () => {
-    for (const platform of ['facebook', 'instagram'] as const) {
-      const url = new URL(buildOAuthUrl(platform, 'state-1', ENV, 'https://api.test/cb'));
-      expect(url.origin).toBe('https://www.facebook.com');
-      expect(url.pathname).toBe('/v21.0/dialog/oauth');
-      expect(url.searchParams.get('client_id')).toBe('meta-app-id');
-      expect(url.searchParams.get('scope')).toBe(
-        'pages_show_list,pages_manage_posts,pages_read_engagement,instagram_basic,instagram_content_publish'
-      );
-    }
+  it('builds the Facebook Page OAuth URL (legacy Page flow)', () => {
+    const url = new URL(buildOAuthUrl('facebook', 'state-1', ENV, 'https://api.test/cb'));
+    expect(url.origin).toBe('https://www.facebook.com');
+    expect(url.pathname).toBe('/v21.0/dialog/oauth');
+    expect(url.searchParams.get('client_id')).toBe('meta-app-id');
+    expect(url.searchParams.get('config_id')).toBeNull();
+    expect(url.searchParams.get('scope')).toBe('pages_show_list,pages_manage_posts,pages_read_engagement');
+  });
+
+  it('builds the Instagram Unified Login URL (FB Login for Business config)', () => {
+    const url = new URL(buildOAuthUrl('instagram', 'state-1', ENV, 'https://api.test/cb'));
+    expect(url.origin).toBe('https://www.facebook.com');
+    expect(url.pathname).toBe('/v21.0/dialog/oauth');
+    expect(url.searchParams.get('client_id')).toBe('meta-app-id');
+    expect(url.searchParams.get('config_id')).toBe('test-ig-config-id');
+    expect(url.searchParams.get('scope')).toBeNull();
+    expect(url.searchParams.get('response_type')).toBe('code');
   });
 
   it('builds a TikTok PKCE URL', async () => {
@@ -328,26 +336,32 @@ describe('refreshOAuthToken', () => {
 });
 
 describe('discoverAccounts', () => {
-  it('discovers multiple Meta Pages and Instagram accounts', async () => {
+  it('discovers Facebook Pages (legacy Page flow)', async () => {
     mockFetch({ data: [pageWithIg, pageWithoutIg] });
-    await expect(discoverAccounts('facebook', tokens, ENV)).resolves.toHaveLength(2);
-    await expect(discoverAccounts('instagram', tokens, ENV)).resolves.toEqual([
-      expect.objectContaining({ platformAccountId: 'ig-1', accountName: 'ig-name' }),
+    await expect(discoverAccounts('facebook', tokens, ENV)).resolves.toEqual([
+      expect.objectContaining({ platformAccountId: 'page-1', accountName: 'Page One', accessToken: 'page-token-1', refreshToken: null, expiresAt: null }),
+      expect.objectContaining({ platformAccountId: 'page-2', accountName: 'Page Two', accessToken: 'page-token-2', refreshToken: null, expiresAt: null }),
     ]);
   });
 
-  it('uses the Page token and long-lived null expiry for Meta candidates', async () => {
-    mockFetch({ data: [pageWithIg, pageWithoutIg] });
-    const facebook = await discoverAccounts('facebook', tokens, ENV);
-    expect(facebook).toEqual([
-      expect.objectContaining({ platformAccountId: 'page-1', accessToken: 'page-token-1', refreshToken: null, expiresAt: null }),
-      expect.objectContaining({ platformAccountId: 'page-2', accessToken: 'page-token-2', refreshToken: null, expiresAt: null }),
+  it('discovers Instagram professional accounts (Unified Login assigned accounts)', async () => {
+    const fetchMock = mockFetch({
+      data: [
+        { id: 'ig-1', username: 'ig-name', profile_picture_url: 'https://img.example/ig1.png' },
+        { id: 'ig-2', username: 'ig-two' },
+      ],
+    });
+    const result = await discoverAccounts('instagram', tokens, ENV);
+    expect(result).toEqual([
+      expect.objectContaining({ platformAccountId: 'ig-1', accountName: 'ig-name', avatarUrl: 'https://img.example/ig1.png', accessToken: 'user-token', refreshToken: null, expiresAt: null }),
+      expect.objectContaining({ platformAccountId: 'ig-2', accountName: 'ig-two', accessToken: 'user-token', refreshToken: null, expiresAt: null }),
     ]);
-    const instagram = await discoverAccounts('instagram', tokens, ENV);
-    expect(instagram[0]).toMatchObject({ accessToken: 'page-token-1', refreshToken: null, expiresAt: null });
+    const [url] = fetchMock.mock.calls[0] as unknown as [string];
+    expect(url).toContain('/me/assigned_instagram_accounts');
+    expect(url).toContain('fields=');
   });
 
-  it('never returns broken Meta candidates', async () => {
+  it('never returns broken Facebook Page candidates', async () => {
     mockFetch({
       data: [
         { id: 'no-token-page', name: 'No Token' }, // missing page access token
@@ -356,6 +370,11 @@ describe('discoverAccounts', () => {
       ],
     });
     await expect(discoverAccounts('facebook', tokens, ENV)).resolves.toEqual([]);
+  });
+
+  it('never returns broken Instagram candidates', async () => {
+    mockFetch({ data: [{ username: 'missing-id' }, { id: '', username: 'empty-id' }] });
+    await expect(discoverAccounts('instagram', tokens, ENV)).resolves.toEqual([]);
   });
 
   it('returns empty array when there are no candidates', async () => {

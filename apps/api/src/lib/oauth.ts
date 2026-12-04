@@ -25,18 +25,19 @@ export const GOOGLE_YOUTUBE_SCOPES = [
   'https://www.googleapis.com/auth/youtube.readonly',
 ] as const;
 
-export const META_SCOPES = [
+export const META_FACEBOOK_SCOPES = [
   'pages_show_list',
   'pages_manage_posts',
   'pages_read_engagement',
-  'instagram_basic',
-  'instagram_content_publish',
 ] as const;
 
 export const TIKTOK_SCOPES = ['user.info.basic', 'video.publish', 'video.upload'] as const;
 
 export const META_ACCOUNTS_FIELDS =
   'id,name,access_token,picture,instagram_business_account{id,username,profile_picture_url}';
+
+export const META_IG_ACCOUNTS_ENDPOINT = `https://graph.facebook.com/${META_GRAPH_VERSION}/me/assigned_instagram_accounts`;
+export const META_IG_ACCOUNTS_FIELDS = 'id,username,profile_picture_url';
 
 export const TIKTOK_USER_INFO_FIELDS = 'open_id,union_id,avatar_url,display_name';
 
@@ -46,6 +47,7 @@ export interface OAuthProviderEnv {
   GOOGLE_CLIENT_SECRET?: string;
   META_APP_ID?: string;
   META_APP_SECRET?: string;
+  META_INSTAGRAM_LOGIN_CONFIG_ID?: string;
   TIKTOK_CLIENT_KEY?: string;
   TIKTOK_CLIENT_SECRET?: string;
 }
@@ -226,10 +228,17 @@ export function buildOAuthUrl(
       params.set('prompt', 'consent');
       return `${GOOGLE_AUTH_ENDPOINT}?${params.toString()}`;
     }
-    case 'instagram':
     case 'facebook': {
       params.set('client_id', env.META_APP_ID ?? '');
-      params.set('scope', META_SCOPES.join(','));
+      params.set('scope', META_FACEBOOK_SCOPES.join(','));
+      return `${META_OAUTH_ENDPOINT}?${params.toString()}`;
+    }
+    case 'instagram': {
+      // Unified Login (FB Login for Business config). Config owns permissions/assets.
+      const configId = env.META_INSTAGRAM_LOGIN_CONFIG_ID;
+      if (!configId) throw new Error('META_INSTAGRAM_LOGIN_CONFIG_ID is not configured');
+      params.set('client_id', env.META_APP_ID ?? '');
+      params.set('config_id', configId);
       return `${META_OAUTH_ENDPOINT}?${params.toString()}`;
     }
     case 'tiktok': {
@@ -552,7 +561,6 @@ export async function discoverAccounts(
         })
         .filter((c) => c.platformAccountId !== '');
     }
-    case 'instagram':
     case 'facebook': {
       const params = new URLSearchParams({ fields: META_ACCOUNTS_FIELDS });
       const body = await getJson(`${META_ME_ACCOUNTS_ENDPOINT}?${params.toString()}`, authHeader, 'oauth_exchange_failed');
@@ -565,33 +573,33 @@ export async function discoverAccounts(
         const pageToken = readString(page.access_token);
         // A page without id or usable page token can never publish -> never return it.
         if (!pageId || !pageToken) continue;
-        const pageName = readString(page.name) ?? '';
-        const pictureUrl = readPictureUrl(page.picture);
-
-        if (platform === 'facebook') {
-          candidates.push({
-            platformAccountId: pageId,
-            accountName: pageName,
-            avatarUrl: pictureUrl,
-            accessToken: pageToken,
-            refreshToken: null,
-            expiresAt: null, // page token from a long-lived user token is long-lived
-          });
-        } else {
-          const ig = isRecord(page.instagram_business_account) ? page.instagram_business_account : null;
-          const igId = ig ? readString(ig.id) : null;
-          if (!ig || !igId) continue;
-          candidates.push({
-            platformAccountId: igId, // IG user ID
-            accountName: (ig ? readString(ig.username) : null) ?? pageName,
-            avatarUrl: (ig ? readString(ig.profile_picture_url) : null) ?? pictureUrl,
-            accessToken: pageToken, // stored token is the Page token
-            refreshToken: null,
-            expiresAt: null,
-          });
-        }
+        candidates.push({
+          platformAccountId: pageId,
+          accountName: readString(page.name) ?? '',
+          avatarUrl: readPictureUrl(page.picture),
+          accessToken: pageToken,
+          refreshToken: null,
+          expiresAt: null, // page token from a long-lived user token is long-lived
+        });
       }
       return candidates;
+    }
+    case 'instagram': {
+      // Unified Login: assets are assigned to the business integration, not discovered via Pages.
+      const params = new URLSearchParams({ fields: META_IG_ACCOUNTS_FIELDS });
+      const body = await getJson(`${META_IG_ACCOUNTS_ENDPOINT}?${params.toString()}`, authHeader, 'oauth_exchange_failed');
+      const accounts = isRecord(body) && Array.isArray(body.data) ? body.data : [];
+      return accounts
+        .filter(isRecord)
+        .map((account) => ({
+          platformAccountId: readString(account.id) ?? '',
+          accountName: readString(account.username) ?? '',
+          avatarUrl: readString(account.profile_picture_url),
+          accessToken: tokens.accessToken, // Business Integration System User Access Token
+          refreshToken: null,
+          expiresAt: null,
+        }))
+        .filter((c) => c.platformAccountId !== '');
     }
     case 'tiktok': {
       const params = new URLSearchParams({ fields: TIKTOK_USER_INFO_FIELDS });
