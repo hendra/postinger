@@ -3,16 +3,14 @@ import useSWR from 'swr';
 import { useLocation } from 'wouter-preact';
 import { Layout } from '../components/Layout';
 import { api } from '../lib/api';
-import type { Platform, PresignResponse, SocialAccount } from '../lib/types';
+import { datetimeLocalToIso, tzConfig } from '../lib/timezone';
+import type { Platform, PresignResponse, Profile, SocialAccount } from '../lib/types';
 
 const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const VIDEO_TYPES = new Set(['video/mp4', 'video/quicktime', 'video/webm']);
 
-function toIsoOffset(local: string) {
-  const d = new Date(local);
-  return d.toISOString();
-}
+
 
 function uploadWithProgress(url: string, file: File, onProgress: (pct: number) => void) {
   return new Promise<void>((resolve, reject) => {
@@ -29,6 +27,9 @@ function uploadWithProgress(url: string, file: File, onProgress: (pct: number) =
 export function Composer() {
   const [, setLocation] = useLocation();
   const { data } = useSWR('/v1/social-accounts', (p) => api<{ accounts: SocialAccount[] }>(p));
+  const { data: meData } = useSWR('/v1/me', (p) => api<{ profile: Profile }>(p));
+  const tz = meData?.profile?.timezone;
+  const tzLabel = tzConfig(tz).label;
   const accounts = (data?.accounts ?? []).filter((a) => a.status === 'connected');
 
   const [caption, setCaption] = useState('');
@@ -103,7 +104,7 @@ export function Composer() {
         method: 'POST',
         body: JSON.stringify({
           caption,
-          scheduledAt: toIsoOffset(scheduledLocal),
+          scheduledAt: datetimeLocalToIso(scheduledLocal, tz),
           targetAccountIds: selected,
           mediaAssetIds,
           platformOptions,
@@ -129,9 +130,10 @@ export function Composer() {
           <textarea value={caption} onInput={(e) => setCaption((e.target as HTMLTextAreaElement).value)} maxLength={2200} placeholder="Tulis caption..." />
         </label>
 
-        <label>Waktu Jadwal
+        <label>Waktu Jadwal ({tzLabel})
           <input type="datetime-local" value={scheduledLocal} onInput={(e) => setScheduledLocal((e.target as HTMLInputElement).value)} required />
         </label>
+        <p class="small muted" style="margin-top:-4px">Waktu diinterpretasikan sebagai {tzLabel}. Ubah di <a href="/settings">Pengaturan</a>.</p>
 
         <div>
           <div style="font-weight:600;font-size:14px;margin-bottom:8px">Akun Tujuan</div>

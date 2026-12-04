@@ -3,6 +3,7 @@ import { cors } from 'hono/cors';
 import { MESSAGES_ID } from '@postinger/shared';
 import { adminRoutes } from './routes/admin';
 import { healthRoutes } from './routes/health';
+import { meRoutes } from './routes/me';
 import { postRoutes } from './routes/posts';
 import { socialAccountRoutes } from './routes/social-accounts';
 import { subscribeRoutes } from './routes/subscribe';
@@ -49,6 +50,7 @@ function createApp(env: Env): Hono<AppEnv> {
   app.route('/v1/uploads', uploadRoutes);
   app.route('/v1/posts', postRoutes);
   app.route('/v1/social-accounts', socialAccountRoutes);
+  app.route('/v1/me', meRoutes);
   app.route('/v1/admin', adminRoutes);
 
   app.notFound((c) => c.json({ error: 'Endpoint tidak ditemukan.' }, 404));
@@ -80,6 +82,7 @@ export const app = createApp({
   GOOGLE_CLIENT_SECRET: '',
   META_APP_ID: '',
   META_APP_SECRET: '',
+  META_INSTAGRAM_LOGIN_CONFIG_ID: '',
   TIKTOK_CLIENT_KEY: '',
   TIKTOK_CLIENT_SECRET: '',
 });

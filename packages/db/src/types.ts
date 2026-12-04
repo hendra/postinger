@@ -43,6 +43,7 @@ export interface Database {
           email: string;
           full_name: string | null;
           role: ProfileRole;
+          timezone: string;
           created_at: string;
           updated_at: string;
         };
@@ -51,6 +52,7 @@ export interface Database {
           email: string;
           full_name?: string | null;
           role?: ProfileRole;
+          timezone?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -59,6 +61,7 @@ export interface Database {
           email?: string;
           full_name?: string | null;
           role?: ProfileRole;
+          timezone?: string;
           created_at?: string;
           updated_at?: string;
         };

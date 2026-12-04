@@ -6,6 +6,7 @@ import { AuthCallback } from './pages/AuthCallback';
 import { Dashboard } from './pages/Dashboard';
 import { Composer } from './pages/Composer';
 import { Accounts } from './pages/Accounts';
+import { Settings } from './pages/Settings';
 
 export function App() {
   return (
@@ -16,6 +17,7 @@ export function App() {
       <ProtectedRoute path="/" component={Dashboard} />
       <ProtectedRoute path="/composer" component={Composer} />
       <ProtectedRoute path="/accounts" component={Accounts} />
+      <ProtectedRoute path="/settings" component={Settings} />
       <Route><Redirect to="/" /></Route>
     </Switch>
   );

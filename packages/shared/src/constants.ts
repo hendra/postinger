@@ -17,6 +17,15 @@ export const ALLOWED_MEDIA_MIME_TYPES = [
   ...ALLOWED_VIDEO_MIME_TYPES,
 ] as const;
 
+export const TIMEZONES = {
+  'Asia/Jakarta': { label: 'WIB', name: 'WIB — Jakarta (UTC+7)', offset: '+07:00' },
+  'Asia/Makassar': { label: 'WITA', name: 'WITA — Makassar (UTC+8)', offset: '+08:00' },
+  'Asia/Jayapura': { label: 'WIT', name: 'WIT — Jayapura (UTC+9)', offset: '+09:00' },
+} as const;
+export type TimezoneId = keyof typeof TIMEZONES;
+export const DEFAULT_TIMEZONE: TimezoneId = 'Asia/Jakarta';
+export const TIMEZONE_IDS = Object.keys(TIMEZONES) as TimezoneId[];
+
 export const MESSAGES_ID = {
   UNAUTHORIZED: 'Sesi tidak valid atau sudah berakhir. Silakan masuk kembali.',
   FORBIDDEN: 'Anda tidak memiliki izin untuk mengakses sumber daya ini.',

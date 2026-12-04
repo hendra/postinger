@@ -37,6 +37,7 @@ const TEST_ENV: Env = {
   GOOGLE_CLIENT_SECRET: 'test-google-secret',
   META_APP_ID: 'test-meta-app-id',
   META_APP_SECRET: 'test-meta-app-secret',
+  META_INSTAGRAM_LOGIN_CONFIG_ID: 'test-ig-config-id',
   TIKTOK_CLIENT_KEY: 'test-tiktok-client-key',
   TIKTOK_CLIENT_SECRET: 'test-tiktok-secret',
 };
