@@ -15,3 +15,8 @@ TIKTOK_CLIENT_SECRET=
 FRONTEND_APP_URL=https://app.postinger.id
 FRONTEND_ADMIN_URL=https://admin.postinger.id
 FRONTEND_SITE_URL=https://postinger.id
+# Public base URL of this API, used to build OAuth redirect URIs.
+# development: http://localhost:8789
+# staging:     https://postinger-api.nicholash3ndra.workers.dev
+# production:  https://api.postinger.id
+API_PUBLIC_URL=http://localhost:8789

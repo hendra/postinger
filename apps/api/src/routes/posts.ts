@@ -57,7 +57,10 @@ postRoutes.get('/', async (c) => {
     query = query.eq('status', statusFilter as any);
   }
   const { data, error } = await query;
-  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (error) {
+    console.error('GET /v1/posts query failed:', error);
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
   const rows = data ?? [];
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;

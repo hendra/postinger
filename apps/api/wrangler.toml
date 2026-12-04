@@ -1,17 +1,61 @@
-name = "postinger-api"
+name = "postinger-api-development"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
 compatibility_flags = ["nodejs_compat"]
 
-[triggers]
-crons = ["*/5 * * * *"]  # Every 5 minutes for auto-publishing
+# ---------------------------------------------------------------------------
+# Environments: development (local) / staging (workers.dev) / production (postinger.id)
+#
+#   development : wrangler dev              (vars below, secrets in .dev.vars)
+#   staging     : wrangler deploy --env staging
+#   production  : wrangler deploy --env production
+#
+# `vars` are NOT inherited by environments, so each environment lists the
+# complete public variable set. Secrets are set per environment with
+# `wrangler secret put <NAME> --env <environment>`.
+# ---------------------------------------------------------------------------
 
-# [vars]
-# TIGRIS_ENDPOINT = "https://t3.storage.dev"
-# TIGRIS_REGION = "sin"
-# MEDIA_PUBLIC_BASE_URL = "https://media.postinger.id"
-# BREVO_SENDER_EMAIL = "noreply@postinger.id"
-# BREVO_SENDER_NAME = "No Reply"
-# FRONTEND_SITE_URL = "https://postinger-website.nicholash3ndra.workers.dev"
-# FRONTEND_APP_URL = "https://postinger-app.nicholash3ndra.workers.dev"
-# FRONTEND_ADMIN_URL = "https://postinger-admin.nicholash3ndra.workers.dev"
+[vars]
+TIGRIS_ENDPOINT = "https://t3.storage.dev"
+TIGRIS_REGION = "sin"
+MEDIA_PUBLIC_BASE_URL = "https://media.postinger.id"
+BREVO_SENDER_EMAIL = "noreply@postinger.id"
+BREVO_SENDER_NAME = "No Reply"
+FRONTEND_SITE_URL = "http://localhost:4321"
+FRONTEND_APP_URL = "http://localhost:5173"
+FRONTEND_ADMIN_URL = "http://localhost:5174"
+API_PUBLIC_URL = "http://localhost:8789"
+
+[env.staging]
+name = "postinger-api"
+
+[env.staging.vars]
+TIGRIS_ENDPOINT = "https://t3.storage.dev"
+TIGRIS_REGION = "sin"
+MEDIA_PUBLIC_BASE_URL = "https://media.postinger.id"
+BREVO_SENDER_EMAIL = "noreply@postinger.id"
+BREVO_SENDER_NAME = "No Reply"
+FRONTEND_SITE_URL = "https://postinger-website.nicholash3ndra.workers.dev"
+FRONTEND_APP_URL = "https://postinger-app.nicholash3ndra.workers.dev"
+FRONTEND_ADMIN_URL = "https://postinger-admin.nicholash3ndra.workers.dev"
+API_PUBLIC_URL = "https://postinger-api.nicholash3ndra.workers.dev"
+
+[env.production]
+name = "postinger-api-production"
+workers_dev = false
+routes = [{ pattern = "api.postinger.id", custom_domain = true }]
+
+[env.production.vars]
+TIGRIS_ENDPOINT = "https://t3.storage.dev"
+TIGRIS_REGION = "sin"
+MEDIA_PUBLIC_BASE_URL = "https://media.postinger.id"
+BREVO_SENDER_EMAIL = "noreply@postinger.id"
+BREVO_SENDER_NAME = "No Reply"
+FRONTEND_SITE_URL = "https://postinger.id"
+FRONTEND_APP_URL = "https://app.postinger.id"
+FRONTEND_ADMIN_URL = "https://admin.postinger.id"
+API_PUBLIC_URL = "https://api.postinger.id"
+
+# Publishing cron runs in production only, so staging never posts to real accounts.
+[env.production.triggers]
+crons = ["*/5 * * * *"]  # Every 5 minutes for auto-publishing

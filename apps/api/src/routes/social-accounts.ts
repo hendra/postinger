@@ -21,6 +21,11 @@ function parsePlatform(c: any): Phase1Platform | null {
   return PHASE1_PLATFORMS.includes(p as Phase1Platform) ? (p as Phase1Platform) : null;
 }
 
+function oauthRedirectUri(env: AppEnv['Bindings'], requestUrl: string, platform: Phase1Platform): string {
+  const base = (env.API_PUBLIC_URL || new URL(requestUrl).origin).replace(/\/+$/, '');
+  return `${base}/v1/social-accounts/callback/${platform}`;
+}
+
 // GET / - list accounts (safe fields only)
 socialAccountRoutes.get('/', authMiddleware, async (c) => {
   const user = c.get('user');
@@ -76,8 +81,7 @@ socialAccountRoutes.get('/connect/:platform', authMiddleware, async (c) => {
   }
 
   const state = await encodeOAuthState(payload, env.TOKEN_ENCRYPTION_KEY);
-  const origin = new URL(c.req.url).origin;
-  const redirectUri = `${origin}/v1/social-accounts/callback/${platform}`;
+  const redirectUri = oauthRedirectUri(env, c.req.url, platform);
   const url = await buildOAuthUrl(platform, state, env as unknown as Record<string, string>, redirectUri, codeVerifier);
 
   return c.json({ url });
@@ -112,8 +116,7 @@ socialAccountRoutes.get('/callback/:platform', async (c) => {
   }
 
   const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-  const origin = new URL(c.req.url).origin;
-  const redirectUri = `${origin}/v1/social-accounts/callback/${platform}`;
+  const redirectUri = oauthRedirectUri(env, c.req.url, platform);
 
   let tokens: OAuthTokens;
   try {
