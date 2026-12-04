@@ -17,6 +17,8 @@ export interface Env {
   FRONTEND_APP_URL?: string;
   FRONTEND_ADMIN_URL?: string;
   FRONTEND_SITE_URL?: string;
+  /** Public base URL of this API, used to build OAuth redirect URIs. Defaults to the request origin. */
+  API_PUBLIC_URL?: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   META_APP_ID: string;

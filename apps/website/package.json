@@ -5,9 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build --mode production",
+    "build:staging": "astro build --mode staging",
+    "build:production": "astro build --mode production",
     "preview": "wrangler dev",
-    "deploy": "astro build && wrangler deploy",
+    "deploy": "astro build --mode production && wrangler deploy --env production",
+    "deploy:staging": "astro build --mode staging && wrangler deploy --env staging",
+    "deploy:production": "astro build --mode production && wrangler deploy --env production",
     "typecheck": "astro check"
   },
   "dependencies": {

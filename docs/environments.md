@@ -1,0 +1,63 @@
+# Environments
+
+Three environments: **development** (local), **staging** (Cloudflare `workers.dev`), **production** (`postinger.id`).
+
+## URL matrix
+
+| Surface | Development | Staging | Production |
+|---|---|---|---|
+| Website | `http://localhost:4321` | `https://postinger-website.nicholash3ndra.workers.dev` | `https://postinger.id` / `https://www.postinger.id` |
+| App | `http://localhost:5173` | `https://postinger-app.nicholash3ndra.workers.dev` | `https://app.postinger.id` |
+| Admin | `http://localhost:5174` | `https://postinger-admin.nicholash3ndra.workers.dev` | `https://admin.postinger.id` |
+| API | `http://localhost:8789` | `https://postinger-api.nicholash3ndra.workers.dev` | `https://api.postinger.id` |
+
+Worker names: top-level config is `postinger-*-development`, `--env staging` targets the existing `postinger-*` workers, `--env production` targets `postinger-*-production` with the `postinger.id` custom domains.
+
+## Where config lives
+
+- **API** — `apps/api/wrangler.toml` (`[vars]` for development, `[env.staging.vars]`, `[env.production.vars]`). `API_PUBLIC_URL` sets the OAuth redirect base. Secrets: `.dev.vars` locally, `wrangler secret put <NAME> --env <env>` for staging/production.
+- **Website / app / admin** — `PUBLIC_*` values are baked in at build time by Vite/Astro:
+  - `.env.development`, `.env.staging`, `.env.production`
+  - `.env*` files contain only public values (URLs + Supabase anon key). Never put service-role keys there.
+
+## Commands
+
+```bash
+# development
+npm run dev -w @postinger/api
+npm run dev -w @postinger/app
+npm run dev -w @postinger/admin
+npm run dev -w @postinger/website
+
+# build for an environment
+npm run build:staging    -w @postinger/app
+npm run build:production -w @postinger/app
+
+# build + deploy
+npm run deploy:staging    -w @postinger/api
+npm run deploy:production -w @postinger/api
+npm run deploy:staging    -w @postinger/app
+npm run deploy:production -w @postinger/app
+# same for @postinger/admin and @postinger/website
+```
+
+`npm run build` / `npm run deploy` default to **production**.
+
+## One-time setup per environment
+
+1. **API secrets** for `staging` and `production`:
+   `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_ENCRYPTION_KEY`,
+   `TIGRIS_ACCESS_KEY_ID`, `TIGRIS_SECRET_ACCESS_KEY`, `TIGRIS_BUCKET`, `BREVO_API_KEY`,
+   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `META_APP_ID`, `META_APP_SECRET`,
+   `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`.
+2. **OAuth redirect URIs** registered with each provider:
+   - Google: `{API_PUBLIC_URL}/v1/social-accounts/callback/youtube`
+   - Meta: `.../callback/instagram`, `.../callback/facebook`
+   - TikTok: `.../callback/tiktok`
+   for both the staging and production API URLs (development already registered for localhost).
+3. **Supabase Auth**: add the app origins (`http://localhost:5173`, staging app URL, `https://app.postinger.id`) to Site URL / redirect allow list.
+4. **DNS**: the `postinger.id` zone must be on the same Cloudflare account; `wrangler deploy --env production` creates the custom domains.
+
+## Shared resources (current limitation)
+
+Staging currently uses the **same Supabase project and Tigris bucket** as production. Before running staging against real users, provision separate staging resources and set them via `wrangler secret put ... --env staging`. The API publishing cron is enabled only in production, so staging will not publish posts.

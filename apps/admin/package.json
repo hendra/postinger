@@ -5,8 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build --mode production",
+    "build:staging": "vite build --mode staging",
+    "build:production": "vite build --mode production",
     "preview": "vite preview",
+    "deploy:staging": "vite build --mode staging && wrangler deploy --env staging",
+    "deploy:production": "vite build --mode production && wrangler deploy --env production",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

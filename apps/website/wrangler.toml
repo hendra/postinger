@@ -1,15 +1,25 @@
-name = "postinger-website"
+name = "postinger-website-development"
 compatibility_date = "2025-01-01"
 workers_dev = true
 
+# Public URLs are baked in at build time. Use the matching Astro mode:
+#   development : astro dev (loads .env.development)
+#   staging     : astro build --mode staging
+#   production  : astro build --mode production
 [assets]
 directory = "./dist"
 not_found_handling = "single-page-application"
 
-# [vars]
-# PUBLIC_SITE_URL = "https://postinger-website.nicholash3ndra.workers.dev"
-# PUBLIC_API_URL = "https://postinger-api.nicholash3ndra.workers.dev"
-# PUBLIC_APP_URL = "https://postinger-app.nicholash3ndra.workers.dev"
+[env.staging]
+name = "postinger-website"
+
+[env.production]
+name = "postinger-website-production"
+workers_dev = false
+routes = [
+  { pattern = "postinger.id", custom_domain = true },
+  { pattern = "www.postinger.id", custom_domain = true },
+]
 
 [observability]
 enabled = true

@@ -11,11 +11,15 @@ vi.mock('@postinger/db', () => ({
 }));
 
 const mockDiscover = vi.fn(async () => [{ platformAccountId: 'yt-1', accountName: 'Channel', avatarUrl: null, accessToken: 'at', refreshToken: 'rt', expiresAt: '2027-01-01T00:00:00Z' }]);
+let buildOAuthArgs: any[] = [];
 vi.mock('../lib/oauth', async (orig) => {
   const actual = await orig<typeof import('../lib/oauth')>();
   return {
     ...actual,
-    buildOAuthUrl: vi.fn(async () => 'https://accounts.google.com/o/oauth2/v2/auth?state=abc'),
+    buildOAuthUrl: vi.fn(async (...args: any[]) => {
+      buildOAuthArgs = args;
+      return 'https://accounts.google.com/o/oauth2/v2/auth?state=abc';
+    }),
     exchangeOAuthCode: vi.fn(async () => ({ accessToken: 'at', refreshToken: 'rt', expiresAt: '2027-01-01T00:00:00Z' })),
     discoverAccounts: (...args: any[]) => (mockDiscover as any)(...args),
     generateCodeVerifier: vi.fn(() => 'verifier'),
@@ -40,6 +44,7 @@ function authHeaders() {
 describe('social account routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    buildOAuthArgs = [];
     mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: 'u@test.id' } }, error: null });
   });
 
@@ -53,6 +58,28 @@ describe('social account routes', () => {
     expect(res.status).toBe(200);
     const body = await res.json() as any;
     expect(body.url).toContain('accounts.google.com');
+  });
+
+  it('GET /connect/youtube uses API_PUBLIC_URL for the redirect URI', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request('http://localhost/v1/social-accounts/connect/youtube', { headers: authHeaders() }, { ...TEST_ENV, API_PUBLIC_URL: 'https://api.postinger.test/' });
+    expect(res.status).toBe(200);
+    expect(buildOAuthArgs[3]).toBe('https://api.postinger.test/v1/social-accounts/callback/youtube');
+  });
+
+  it('GET /connect/youtube falls back to the request origin', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request('http://localhost:8789/v1/social-accounts/connect/youtube', { headers: authHeaders() }, TEST_ENV);
+    expect(res.status).toBe(200);
+    expect(buildOAuthArgs[3]).toBe('http://localhost:8789/v1/social-accounts/callback/youtube');
   });
 
   it('GET /connect/youtube returns 409 when active account exists', async () => {
