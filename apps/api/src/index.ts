@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { logger } from 'hono/logger';
 import { MESSAGES_ID } from '@postinger/shared';
 import { adminRoutes } from './routes/admin';
 import { healthRoutes } from './routes/health';
@@ -20,6 +21,8 @@ const ALLOWED_ORIGINS = new Set([
 
 function createApp(env: Env): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
+
+  app.use('*', logger());
 
   app.use(
     '*',

@@ -55,6 +55,7 @@ export const MESSAGES_ID = {
   YOUTUBE_DESCRIPTION_TOO_LONG: 'Deskripsi video maksimal 5000 karakter.',
   YOUTUBE_PRIVACY_INVALID: 'Status privasi video tidak valid.',
   TIKTOK_PRIVACY_REQUIRED: 'Pilih tingkat privasi untuk postingan TikTok.',
+  CAPTION_REQUIRED: 'Caption wajib diisi.',
   ACCOUNT_IN_USE: 'Akun sosial media ini sedang dipakai pada postingan lain.',
   POST_IN_PROGRESS: 'Postingan sedang diproses dan tidak dapat diubah.',
   POST_NOT_CANCELLABLE: 'Postingan ini tidak dapat dibatalkan.',

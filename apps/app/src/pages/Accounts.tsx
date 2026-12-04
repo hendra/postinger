@@ -5,11 +5,11 @@ import { Layout } from '../components/Layout';
 import { api } from '../lib/api';
 import type { Platform, SocialAccount } from '../lib/types';
 
-const PLATFORMS: { id: Platform; label: string }[] = [
-  { id: 'youtube', label: 'YouTube' },
-  { id: 'instagram', label: 'Instagram' },
-  { id: 'facebook', label: 'Facebook' },
-  { id: 'tiktok', label: 'TikTok' },
+const PLATFORMS: { id: Platform; label: string; hint: string }[] = [
+  { id: 'youtube', label: 'YouTube', hint: 'Channel video' },
+  { id: 'instagram', label: 'Instagram', hint: 'Akun profesional' },
+  { id: 'facebook', label: 'Facebook', hint: 'Halaman Facebook' },
+  { id: 'tiktok', label: 'TikTok', hint: 'Akun TikTok' },
 ];
 
 const statusLabel: Record<string, string> = {
@@ -93,7 +93,7 @@ export function Accounts() {
       <div class="page-header">
         <div>
           <h1>Akun Sosial</h1>
-          <p class="muted">Hubungkan satu akun per platform untuk mulai menjadwalkan posting.</p>
+          <p class="muted">Hubungkan akun tujuan agar bisa menjadwalkan dan menerbitkan posting.</p>
         </div>
       </div>
 
@@ -102,16 +102,23 @@ export function Accounts() {
 
       {pending.length > 0 && (
         <div class="card" style="margin-bottom:16px">
-          <h2>Pilih akun yang akan dihubungkan</h2>
-          <p class="muted">Kami menemukan beberapa akun. Pilih satu untuk paket Gratis.</p>
-          <div class="list" style="margin-top:12px">
+          <div class="section-head">
+            <div>
+              <h2>Pilih akun yang akan dihubungkan</h2>
+              <p class="muted small">Kami menemukan beberapa akun. Pilih satu untuk paket Gratis.</p>
+            </div>
+          </div>
+          <div class="list" style="margin-top:14px">
             {pending.map((a) => (
               <div class="item row" style="justify-content:space-between" key={a.id}>
-                <div class="row">
-                  {a.avatar_url && <img src={a.avatar_url} alt="" width="36" height="36" style="border-radius:50%" />}
-                  <div><strong>{a.account_name || a.platform_account_id}</strong><div class="small">{a.platform}</div></div>
+                <div class="account-main">
+                  {a.avatar_url ? <img src={a.avatar_url} alt="" class="account-avatar" /> : <div class="account-avatar" />}
+                  <div>
+                    <div class="account-name">{a.account_name || a.platform_account_id}</div>
+                    <div class="account-sub">{a.platform}</div>
+                  </div>
                 </div>
-                <button class="btn primary" onClick={() => activate(a.id)}>Pilih</button>
+                <button class="btn primary" onClick={() => activate(a.id)}>Pilih akun ini</button>
               </div>
             ))}
           </div>
@@ -119,36 +126,57 @@ export function Accounts() {
       )}
 
       <div class="card" style="margin-bottom:16px">
-        <h2>Hubungkan platform</h2>
-        <p class="muted small" style="margin-top:4px">Paket gratis mendukung 1 akun per platform.</p>
-        <div class="row" style="margin-top:12px">
+        <div class="section-head">
+          <div>
+            <h2>Hubungkan platform</h2>
+            <p class="muted small">Paket gratis mendukung 1 akun per platform.</p>
+          </div>
+        </div>
+        <div class="accounts-grid">
           {PLATFORMS.map((p) => {
             const isConnected = connectedPlatforms.has(p.id);
             return (
-              <button class="btn" key={p.id} onClick={() => connect(p.id)} disabled={isConnected}>
-                {isConnected ? `${p.label} terhubung` : `Hubungkan ${p.label}`}
-              </button>
+              <div class={`platform-card ${isConnected ? 'connected' : ''}`} key={p.id}>
+                <div class="platform-meta">
+                  <div class="platform-name">{p.label}</div>
+                  <div class="small muted">{isConnected ? 'Sudah terhubung' : p.hint}</div>
+                </div>
+                <button class={`btn ${isConnected ? '' : 'primary'}`} onClick={() => connect(p.id)} disabled={isConnected}>
+                  {isConnected ? 'Terhubung' : 'Hubungkan'}
+                </button>
+              </div>
             );
           })}
         </div>
       </div>
 
       <div class="card">
-        <h2>Akun terhubung</h2>
-        {isLoading ? <p class="muted">Memuat...</p> : accounts.length === 0 ? <p class="muted">Belum ada akun terhubung.</p> : (
-          <table style="margin-top:12px">
-            <thead><tr><th>Platform</th><th>Nama Akun</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {accounts.map((a) => (
-                <tr key={a.id}>
-                  <td>{a.platform}</td>
-                  <td><div class="row">{a.avatar_url && <img src={a.avatar_url} alt="" width="28" height="28" style="border-radius:50%" />}<span>{a.account_name || a.platform_account_id}</span></div></td>
-                  <td><span class={`badge ${statusClass[a.status] || 'muted'}`}>{statusLabel[a.status] || a.status}</span></td>
-                  <td><button class="btn danger" onClick={() => revoke(a.id)}>Cabut</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div class="section-head">
+          <div>
+            <h2>Akun terhubung</h2>
+            <p class="muted small">Kelola akun yang aktif untuk penjadwalan posting.</p>
+          </div>
+        </div>
+        {isLoading ? <p class="muted" style="margin-top:12px">Memuat...</p> : accounts.length === 0 ? (
+          <div class="empty" style="margin-top:14px">
+            <strong>Belum ada akun terhubung</strong>
+            <p class="muted small" style="margin:6px 0 0">Hubungkan platform di atas untuk mulai menjadwalkan posting.</p>
+          </div>
+        ) : (
+          <div style="margin-top:14px">
+            {accounts.map((a) => (
+              <div class="account-row" key={a.id}>
+                <div class="account-main">
+                  {a.avatar_url ? <img src={a.avatar_url} alt="" class="account-avatar" /> : <div class="account-avatar" />}
+                  <div>
+                    <div class="account-name">{a.account_name || a.platform_account_id}</div>
+                    <div class="account-sub">{a.platform} · <span class={`badge ${statusClass[a.status] || 'muted'}`}>{statusLabel[a.status] || a.status}</span></div>
+                  </div>
+                </div>
+                <button class="btn danger" onClick={() => revoke(a.id)}>Cabut</button>
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </Layout>
