@@ -30,42 +30,48 @@ export function Dashboard() {
   return (
     <Layout>
       <div class="page-header">
-        <div><h1>Antrian Posting</h1><p class="muted">Lihat dan kelola postingan terjadwal kamu.</p></div>
+        <div>
+          <h1>Antrian Posting</h1>
+          <p class="muted">Pantau jadwal, status, dan hasil posting kamu.</p>
+        </div>
         <Link href="/composer" class="btn primary">Buat Postingan</Link>
       </div>
 
       {error && <div class="alert error" style="margin-bottom:16px">{(error as any).message}</div>}
-      {isLoading ? <div class="card"><p class="muted">Memuat antrian posting...</p></div> : items.length === 0 ? (
-        <div class="card empty">
+
+      {isLoading ? (
+        <div class="card"><p class="muted">Memuat antrian posting...</p></div>
+      ) : items.length === 0 ? (
+        <div class="card queue-empty">
           <h2>Belum ada postingan</h2>
-          <p class="muted">Jadwalkan posting pertamamu ke akun sosial yang sudah terhubung.</p>
-          <Link href="/composer" class="btn primary">Buat Postingan</Link>
+          <p class="muted" style="margin:6px 0 0">Mulai dengan membuat postingan pertama untuk akun sosial yang sudah terhubung.</p>
+          <div style="margin-top:14px"><Link href="/composer" class="btn primary">Buat Postingan</Link></div>
         </div>
       ) : (
-        <div class="list">
+        <div class="queue-list">
           {items.map((p) => {
             const st = STATUS[p.status] || { label: p.status, cls: 'muted' };
             const canCancel = !['published', 'cancelled'].includes(p.status);
             return (
-              <div class="item" key={p.id}>
-                <div class="row" style="justify-content:space-between;align-items:flex-start">
+              <article class="queue-card" key={p.id}>
+                <div class="queue-top">
                   <div style="min-width:0;flex:1">
-                    <div class="row" style="margin-bottom:6px">
+                    <div class="queue-meta">
                       <span class={`badge ${st.cls}`}>{st.label}</span>
-                      <span class="small">{formatDateTime(p.scheduled_at, tz)}</span>
+                      <span class="queue-time">{formatDateTime(p.scheduled_at, tz)}</span>
                     </div>
-                    <div style="font-weight:600;margin-bottom:6px">{p.caption?.slice(0, 120) || '(Tanpa caption)'}</div>
-                    <div class="row">
+                    <div class="queue-caption">{p.caption?.slice(0, 140) || '(Tanpa caption)'}</div>
+                    <div class="queue-targets">
                       {(p.post_targets || []).map((t) => (
-                        <span class="badge muted" key={t.id}>{t.platform}: {t.status}{t.last_error ? ' ⚠' : ''}</span>
+                        <span class="badge muted" key={t.id}>{t.platform} · {t.status}{t.last_error ? ' ⚠' : ''}</span>
                       ))}
                     </div>
                   </div>
-                  <div class="row">
+                  <div class="queue-actions">
                     {canCancel && <button class="btn danger" onClick={() => cancel(p.id)}>Batalkan</button>}
                   </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

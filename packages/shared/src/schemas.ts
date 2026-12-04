@@ -100,7 +100,7 @@ export function mediaRequirementError(
 
 export const CreatePostSchema = z
   .object({
-    caption: z.string().max(2200).default(''),
+    caption: z.string().trim().min(1, MESSAGES_ID.CAPTION_REQUIRED).max(2200, 'Caption maksimal 2200 karakter.'),
     scheduledAt: z.string().datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT }),
     targetAccountIds: z
       .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))

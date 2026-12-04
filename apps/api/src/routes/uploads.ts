@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { MESSAGES_ID, PresignUploadSchema, FREE_TIER_QUOTAS } from '@postinger/shared';
-import { createPresignedPutUrl } from '../lib/tigris';
+import { createPresignedPutUrl, deleteTigrisObject } from '../lib/tigris';
 import { authMiddleware } from '../middleware/auth';
 import type { AppEnv } from '../types';
 
@@ -86,4 +86,44 @@ uploadRoutes.post('/presign', async (c) => {
     },
     201
   );
+});
+
+// DELETE /pending - clean up unattached uploads so the user can upload again.
+uploadRoutes.delete('/pending', async (c) => {
+  const user = c.get('user');
+  const supabaseUser = c.get('supabaseUser');
+  const env = c.env;
+
+  const { data, error } = await supabaseUser
+    .from('media_assets')
+    .select('id, object_key')
+    .eq('user_id', user.id)
+    .eq('status', 'pending');
+
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  const items = data ?? [];
+  if (items.length === 0) return c.json({ deleted: 0 });
+
+  // Best-effort object cleanup; DB cleanup is the source of truth for quota.
+  await Promise.allSettled(
+    items.map((item) =>
+      deleteTigrisObject({
+        accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
+        secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
+        bucket: env.TIGRIS_BUCKET,
+        endpoint: env.TIGRIS_ENDPOINT,
+        region: env.TIGRIS_REGION,
+        objectKey: item.object_key,
+      })
+    )
+  );
+
+  const { error: delError } = await supabaseUser
+    .from('media_assets')
+    .delete()
+    .eq('user_id', user.id)
+    .eq('status', 'pending');
+
+  if (delError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  return c.json({ deleted: items.length });
 });

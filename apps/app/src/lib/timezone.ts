@@ -41,3 +41,7 @@ export function isoToDatetimeLocal(iso: string, tz?: string | null): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}T${pad(shifted.getUTCHours())}:${pad(shifted.getUTCMinutes())}`;
 }
+
+export function nowDatetimeLocal(tz?: string | null): string {
+  return isoToDatetimeLocal(new Date().toISOString(), tz);
+}
