@@ -43,10 +43,7 @@ function mockPostCreation(platform: 'facebook' | 'instagram' = 'facebook'): Capt
     }
     if (table === 'posts') {
       postsCalls += 1;
-      if (postsCalls === 1) {
-        // Monthly quota count.
-        return createBuilder({ count: 0, error: null });
-      }
+      // (No monthly quota count query; first posts call is the insert.)
       const builder = createBuilder({
         data: {
           id: POST_ID,

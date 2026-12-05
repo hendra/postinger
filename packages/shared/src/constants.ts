@@ -3,12 +3,28 @@ export const PHASE1_PLATFORMS = ['youtube', 'instagram', 'facebook', 'tiktok'] a
 export type Phase1Platform = (typeof PHASE1_PLATFORMS)[number];
 
 export const FREE_TIER_QUOTAS = {
-  maxAccountsPerPlatform: 1,
-  maxScheduledPostsPerMonth: 15,
+  maxAccountsPerPlatform: 3,
+  /** null = unlimited scheduled content (no monthly quota). */
+  maxScheduledPostsPerMonth: null as number | null,
   maxUploadsPending: 5,  // Max pending (unattached) uploads per user
   maxVideoBytes: 52428800, // 50 MB
   maxImageBytes: 10485760, // 10 MB
 } as const;
+
+export const DAILY_PUBLISH_LIMITS: Record<Phase1Platform, number> = {
+  youtube: 2,
+  instagram: 5,
+  facebook: 5,
+  tiktok: 3,
+} as const;
+
+export function getDailyPublishLimit(platform: Phase1Platform): number {
+  return DAILY_PUBLISH_LIMITS[platform];
+}
+
+export function getMaxAccountsPerPlatform(_platform: Phase1Platform): number {
+  return FREE_TIER_QUOTAS.maxAccountsPerPlatform;
+}
 
 export const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const ALLOWED_VIDEO_MIME_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'] as const;
@@ -37,12 +53,16 @@ export const MESSAGES_ID = {
     'Format file tidak didukung. Gunakan JPG, PNG, WebP, MP4, MOV, atau WebM.',
   FILE_TOO_LARGE_IMAGE: 'Ukuran gambar maksimal 10 MB untuk paket Gratis.',
   FILE_TOO_LARGE_VIDEO: 'Ukuran video maksimal 50 MB untuk paket Gratis.',
-  QUOTA_POSTS_EXCEEDED:
-    'Kuota 15 postingan terjadwal bulan ini sudah habis. Hapus jadwal yang ada atau tunggu bulan depan.',
   QUOTA_UPLOADS_EXCEEDED:
     'Kuota upload tercapai. Hapus media yang tidak terpakai atau buat postingan dahulu.',
   QUOTA_ACCOUNTS_EXCEEDED:
-    'Paket Gratis maksimal menghubungkan 1 akun per platform sosial media.',
+    'Batas akun gratis untuk platform ini sudah tercapai (maks. 3 akun per platform).',
+  DAILY_PUBLISH_LIMIT_REACHED:
+    'Batas publikasi harian untuk akun ini sudah tercapai. Coba lagi setelah kuota harian reset.',
+  PROVIDER_RATE_LIMITED:
+    'Platform tujuan sedang membatasi permintaan. Postingan akan dicoba lagi nanti.',
+  PROVIDER_QUOTA_EXHAUSTED:
+    'Kuota API platform tujuan sedang habis. Postingan akan dicoba lagi setelah kuota tersedia.',
   MEDIA_OWNERSHIP_INVALID: 'Media yang dipilih tidak ditemukan atau bukan milik akun Anda.',
   MEDIA_REQUIRED: 'Platform yang dipilih memerlukan media. Unggah satu foto atau video.',
   MEDIA_TYPE_MISMATCH: 'Jenis media tidak cocok untuk platform yang dipilih.',

@@ -236,37 +236,20 @@ describe('apps/api core routes', () => {
     expect(body.asset.id).toBe(ASSET_ID);
   });
 
-  it('POST /v1/posts enforces the 15-post monthly quota', async () => {
+  it('POST /v1/posts allows scheduling beyond the old monthly quota', async () => {
     mockFrom.mockImplementation((table: string) => {
-      if (table === 'profiles') {
-        return createBuilder({ data: { role: 'user' }, error: null });
-      }
-      if (table === 'posts') {
-        return createBuilder({ count: FREE_TIER_QUOTAS.maxScheduledPostsPerMonth, error: null });
-      }
+      if (table === 'profiles') return createBuilder({ data: { role: 'user' }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: POST_ID, user_id: USER_ID, caption: 'Promo akhir bulan!', scheduled_at: '2026-12-15T10:00:00Z', status: 'scheduled', media_asset_ids: [], created_at:'',updated_at:'' }, count: 999, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: ACCOUNT_ID, platform: 'facebook', status: 'connected' }], error: null });
+      if (table === 'post_targets') return createBuilder({ data: [{ id: 't1' }], error: null });
       return createBuilder({ data: null, error: null });
     });
-
-    const res = await app.request(
-      'http://localhost/v1/posts',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer valid-jwt',
-        },
-        body: JSON.stringify({
-          caption: 'Promo akhir bulan!',
-          scheduledAt: '2026-12-15T10:00:00Z',
-          targetAccountIds: [ACCOUNT_ID],
-        }),
-      },
-      TEST_ENV
-    );
-
-    expect(res.status).toBe(429);
-    const body = (await res.json()) as { error: string };
-    expect(body.error).toBe(MESSAGES_ID.QUOTA_POSTS_EXCEEDED);
+    const res = await app.request('http://localhost/v1/posts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid-jwt' },
+      body: JSON.stringify({ caption: 'Promo akhir bulan!', scheduledAt: '2026-12-15T10:00:00Z', targetAccountIds: [ACCOUNT_ID] }),
+    }, TEST_ENV);
+    expect(res.status).toBe(201);
   });
 
   it('POST /v1/posts rejects mediaAssetIds not owned by user', async () => {
@@ -426,40 +409,18 @@ describe('apps/api core routes', () => {
     expect(body.error).toBe(MESSAGES_ID.INVALID_INPUT);
   });
 
-  it('PATCH /v1/posts/:id enforces 15-post monthly quota when moving to a different UTC month', async () => {
+  it('PATCH /v1/posts/:id allows moving schedule across months without monthly quota', async () => {
     mockFrom.mockImplementation((table: string) => {
-      if (table === 'profiles') {
-        return createBuilder({ data: { role: 'user' }, error: null });
-      }
-      if (table === 'posts') {
-        const builder = createBuilder({
-          data: { id: POST_ID, status: 'scheduled', scheduled_at: '2026-12-15T10:00:00Z' },
-          count: FREE_TIER_QUOTAS.maxScheduledPostsPerMonth,
-          error: null,
-        });
-        return builder;
-      }
+      if (table === 'profiles') return createBuilder({ data: { role: 'user' }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: POST_ID, status: 'scheduled', scheduled_at: '2026-12-15T10:00:00Z', caption: 'c', updated_at: '' }, count: 999, error: null });
       return createBuilder({ data: null, error: null });
     });
-
-    const res = await app.request(
-      `http://localhost/v1/posts/${POST_ID}`,
-      {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer valid-jwt',
-        },
-        body: JSON.stringify({
-          scheduledAt: '2027-01-10T10:00:00Z',
-        }),
-      },
-      TEST_ENV
-    );
-
-    expect(res.status).toBe(429);
-    const body = (await res.json()) as { error: string };
-    expect(body.error).toBe(MESSAGES_ID.QUOTA_POSTS_EXCEEDED);
+    const res = await app.request(`http://localhost/v1/posts/${POST_ID}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid-jwt' },
+      body: JSON.stringify({ scheduledAt: '2027-01-10T10:00:00Z' }),
+    }, TEST_ENV);
+    expect(res.status).toBe(200);
   });
 
   it('POST /v1/posts rolls back created post if post_targets insert fails', async () => {
@@ -473,11 +434,7 @@ describe('apps/api core routes', () => {
       if (table === 'posts') {
         postsCallIndex += 1;
         if (postsCallIndex === 1) {
-          // Monthly quota check
-          return createBuilder({ count: 0, error: null });
-        }
-        if (postsCallIndex === 2) {
-          // Insert post
+          // Insert post (no monthly quota check)
           return createBuilder({
             data: {
               id: POST_ID,

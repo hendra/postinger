@@ -18,8 +18,8 @@ import {
 describe('FREE_TIER_QUOTAS & PHASE1_PLATFORMS', () => {
   it('matches exact free tier quota constants', () => {
     expect(FREE_TIER_QUOTAS).toEqual({
-      maxAccountsPerPlatform: 1,
-      maxScheduledPostsPerMonth: 15,
+      maxAccountsPerPlatform: 3,
+      maxScheduledPostsPerMonth: null,
       maxUploadsPending: 5,
       maxVideoBytes: 52428800,
       maxImageBytes: 10485760,
@@ -31,8 +31,9 @@ describe('FREE_TIER_QUOTAS & PHASE1_PLATFORMS', () => {
   });
 
   it('exposes Bahasa Indonesia messages', () => {
-    expect(MESSAGES_ID.QUOTA_POSTS_EXCEEDED).toBeTypeOf('string');
     expect(MESSAGES_ID.QUOTA_UPLOADS_EXCEEDED).toBeTypeOf('string');
+    expect(MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED).toBeTypeOf('string');
+    expect(MESSAGES_ID.DAILY_PUBLISH_LIMIT_REACHED).toBeTypeOf('string');
     expect(MESSAGES_ID.FILE_TOO_LARGE_VIDEO).toBeTypeOf('string');
     expect(MESSAGES_ID.FILE_TOO_LARGE_IMAGE).toBeTypeOf('string');
   });

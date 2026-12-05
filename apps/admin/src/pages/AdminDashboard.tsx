@@ -197,6 +197,26 @@ export function AdminDashboard() {
           ))}
         </section>
 
+        <section class="panel" style="margin-bottom:16px" aria-label="Konfigurasi limit paket gratis">
+          <div class="panel-header">
+            <div>
+              <h2>Limit Paket Gratis (aktif)</h2>
+              <p class="small">Konfigurasi dibaca dari kode/deploy saat ini. Batas internal Postinger tidak menggantikan batas resmi platform.</p>
+            </div>
+          </div>
+          <div class="table-wrap" tabIndex={0}>
+            <table>
+              <thead><tr><th>Platform</th><th>Maks akun/user</th><th>Batas publikasi/akun/hari</th><th>Jadwal bulanan</th></tr></thead>
+              <tbody>
+                <tr><td>YouTube</td><td>3</td><td>2</td><td>Tanpa batas</td></tr>
+                <tr><td>Instagram</td><td>3</td><td>5</td><td>Tanpa batas</td></tr>
+                <tr><td>Facebook</td><td>3</td><td>5</td><td>Tanpa batas</td></tr>
+                <tr><td>TikTok</td><td>3</td><td>3</td><td>Tanpa batas</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <div class="tabs" role="tablist" aria-label="Bagian admin">
           {([
             ['posts', 'Postingan'],

@@ -97,7 +97,7 @@ export function Accounts() {
   }
 
   const accounts = data?.accounts ?? [];
-  const connectedPlatforms = new Set(accounts.map((a) => a.platform));
+
 
   return (
     <Layout>
@@ -117,7 +117,7 @@ export function Accounts() {
           <div class="section-head">
             <div>
               <h2>Pilih akun yang akan dihubungkan</h2>
-              <p class="muted small">Kami menemukan beberapa akun. Pilih satu untuk paket Gratis. Akun yang tidak dipilih tidak akan dihubungkan.</p>
+              <p class="muted small">Kami menemukan beberapa akun. Pilih satu akun untuk dihubungkan sekarang. Akun yang tidak dipilih tidak akan dihubungkan.</p>
             </div>
           </div>
           <div class="list" style="margin-top:14px">
@@ -141,20 +141,22 @@ export function Accounts() {
         <div class="section-head">
           <div>
             <h2>Hubungkan platform</h2>
-            <p class="muted small">Paket gratis mendukung 1 akun per platform. Kamu akan diarahkan ke halaman izin resmi platform.</p>
+            <p class="muted small">Paket Gratis mendukung hingga 3 akun per platform (batas terpisah per platform). Kamu akan diarahkan ke halaman izin resmi platform.</p>
           </div>
         </div>
         <div class="accounts-grid">
           {PLATFORMS.map((p) => {
-            const isConnected = connectedPlatforms.has(p.id);
+            const count = accounts.filter((a) => a.platform === p.id).length;
+            const limit = 3;
+            const isFull = count >= limit;
             return (
-              <div class={`platform-card ${isConnected ? 'connected' : ''}`} key={p.id}>
+              <div class={`platform-card ${count > 0 ? 'connected' : ''}`} key={p.id}>
                 <div class="platform-meta">
                   <div class="platform-name">{p.label}</div>
-                  <div class="small muted">{isConnected ? 'Sudah terhubung' : p.hint}</div>
+                  <div class="small muted">{count}/{limit} akun terhubung · {p.hint}</div>
                 </div>
-                <button class={`btn ${isConnected ? '' : 'primary'}`} type="button" onClick={() => connect(p.id)} disabled={isConnected}>
-                  {isConnected ? 'Terhubung' : 'Hubungkan'}
+                <button class={`btn ${isFull ? '' : 'primary'}`} type="button" onClick={() => connect(p.id)} disabled={isFull} title={isFull ? 'Batas akun platform ini sudah tercapai.' : undefined}>
+                  {isFull ? 'Batas tercapai' : count > 0 ? 'Tambah akun' : 'Hubungkan'}
                 </button>
               </div>
             );
@@ -186,6 +188,9 @@ export function Accounts() {
                       {a.platform} · <span class={`badge ${statusClass[a.status] || 'muted'}`}>{statusLabel[a.status] || a.status}</span>
                       {a.status === 'expired' || a.status === 'error' ? <span class="small muted"> · Hubungkan ulang dari kartu platform</span> : null}
                     </div>
+                    {typeof a.daily_publish_limit === 'number' && (
+                      <div class="small muted" style="margin-top:4px">Publikasi hari ini: {a.daily_published_today ?? 0}/{a.daily_publish_limit} (reset 00:00 UTC)</div>
+                    )}
                   </div>
                 </div>
                 <button class="btn danger" type="button" onClick={() => { setMsg(''); setRevokeTarget(a); }}>Cabut</button>

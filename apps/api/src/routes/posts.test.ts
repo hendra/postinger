@@ -87,48 +87,16 @@ describe('posts task5', () => {
     expect(res.status).toBe(201);
   });
 
-  it('maps a concurrent database quota rejection to 429', async () => {
-    // Both requests pass the application-side count (14/15), then race at the
-    // insert. The database trigger serializes them; this mock models the loser.
-    let insertAttempts = 0;
-    let releaseFirst!: () => void;
-    const firstInsertCanFinish = new Promise<void>((resolve) => { releaseFirst = resolve; });
-    const createdPost = {
-      id: 'p1', user_id: USER_ID, caption: 'c', media_asset_ids: [],
-      scheduled_at: '2026-12-15T10:00:00Z', status: 'scheduled', created_at: '', updated_at: '',
-    };
-
+  it('allows creating scheduled posts without a monthly quota limit', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'c', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [], created_at:'',updated_at:'' }, error: null, count: 999 });
       if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, platform: 'facebook', status: 'connected' }], error: null });
-      if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', post_id:'p1', social_account_id:ACC, platform:'facebook', status:'pending', platform_options:{}, created_at:'' }], error: null });
-      if (table === 'posts') {
-        const builder = createBuilder({ data: createdPost, error: null, count: FREE_TIER_QUOTAS.maxScheduledPostsPerMonth - 1 });
-        builder.single = vi.fn(async () => {
-          insertAttempts += 1;
-          if (insertAttempts === 1) {
-            await firstInsertCanFinish;
-            return { data: createdPost, error: null };
-          }
-          releaseFirst();
-          return { data: null, error: { code: 'PT429', message: 'monthly post quota exceeded' } };
-        });
-        return builder;
-      }
+      if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', post_id: 'p1', social_account_id: ACC, platform: 'facebook', status: 'pending', platform_options: {} }], error: null });
       return createBuilder({ data: null, error: null });
     });
-
-    const send = () => app.request('http://localhost/v1/posts', {
-      method:'POST', headers: auth,
-      body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC] }),
-    }, TEST_ENV);
-
-    const [first, second] = await Promise.all([send(), send()]);
-    expect(insertAttempts).toBe(2);
-    expect([first.status, second.status].sort()).toEqual([201, 429]);
-
-    const rejected = first.status === 429 ? first : second;
-    expect((await rejected.json() as any).error).toBe(MESSAGES_ID.QUOTA_POSTS_EXCEEDED);
+    const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC] }) }, TEST_ENV);
+    expect(res.status).toBe(201);
   });
 
   it('rejects asset status != pending', async () => {
