@@ -50,7 +50,8 @@ npm run deploy:production -w @postinger/app
    `TIGRIS_ACCESS_KEY_ID`, `TIGRIS_SECRET_ACCESS_KEY`, `TIGRIS_BUCKET`, `BREVO_API_KEY`,
    `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `META_APP_ID`, `META_APP_SECRET`,
    `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`,
-   `THREADS_APP_ID`, `THREADS_APP_SECRET`, `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET`.
+   `THREADS_APP_ID`, `THREADS_APP_SECRET`, `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET`,
+   `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_ID`, `SUPABASE_SIGNUP_WEBHOOK_SECRET`.
 2. **OAuth redirect URIs** registered with each provider:
    - Google: `{API_PUBLIC_URL}/v1/social-accounts/callback/youtube`
    - Meta: `.../callback/instagram`, `.../callback/facebook`
@@ -130,6 +131,46 @@ supabase db reset --linked
 # then confirm migrations are clean
 supabase migration list --linked
 ```
+
+## Slack notifications (server-only)
+
+Slack notifications are optional. Missing `SLACK_BOT_TOKEN` or `SLACK_CHANNEL_ID` disables notifications safely (no-op) without affecting signup/API behavior.
+
+### Environment variables (API secrets, per environment)
+- `SLACK_BOT_TOKEN` — Slack bot token (`xoxb-...`) with `chat:postMessage` scope. Server-only; never expose to frontend.
+- `SLACK_CHANNEL_ID` — target channel ID (e.g. `C01234567`).
+- `SUPABASE_SIGNUP_WEBHOOK_SECRET` — shared secret used to authenticate Supabase signup webhook calls.
+
+### Slack app setup
+1. Create a Slack app in the target workspace.
+2. Add bot scope `chat:postMessage`.
+3. Install the app to workspace and copy the Bot User OAuth Token (`SLACK_BOT_TOKEN`).
+4. Invite the bot to the target channel and copy the channel ID (`SLACK_CHANNEL_ID`).
+5. Set secrets per environment:
+   ```bash
+   wrangler secret put SLACK_BOT_TOKEN --config apps/api/wrangler.toml --env staging
+   wrangler secret put SLACK_CHANNEL_ID --config apps/api/wrangler.toml --env staging
+   wrangler secret put SUPABASE_SIGNUP_WEBHOOK_SECRET --config apps/api/wrangler.toml --env staging
+   # repeat with --env production
+   ```
+   For local dev, put values in `apps/api/.dev.vars`.
+
+### Supabase signup webhook (Database Webhook on `auth.users` INSERT)
+Create a Supabase Database Webhook for each environment/project:
+- Table: `auth.users`
+- Events: `INSERT`
+- Type: `HTTP Request` (POST)
+- URL:
+  - development: `http://localhost:8789/v1/internal/notifications/signup` (local only; use a reachable tunnel if Supabase cloud cannot reach localhost)
+  - staging: `https://postinger-api.nicholash3ndra.workers.dev/v1/internal/notifications/signup`
+  - production: `https://api.postinger.id/v1/internal/notifications/signup`
+- HTTP Header: `x-signup-webhook-secret: <SUPABASE_SIGNUP_WEBHOOK_SECRET>`
+- Payload: default record payload (must include `record.id`, `record.email`, `record.created_at`).
+
+Notes:
+- Webhook delivery is at-least-once; endpoint is safe to retry.
+- Slack delivery failure is logged safely and does not fail the webhook.
+- No passwords, OAuth tokens, request bodies, or stack traces are sent to Slack.
 
 ## Shared resources (current limitation)
 

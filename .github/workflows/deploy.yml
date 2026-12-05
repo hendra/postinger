@@ -119,6 +119,9 @@ jobs:
           THREADS_APP_SECRET: ${{ secrets.THREADS_APP_SECRET }}
           PINTEREST_APP_ID: ${{ secrets.PINTEREST_APP_ID }}
           PINTEREST_APP_SECRET: ${{ secrets.PINTEREST_APP_SECRET }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_ID }}
+          SUPABASE_SIGNUP_WEBHOOK_SECRET: ${{ secrets.SUPABASE_SIGNUP_WEBHOOK_SECRET }}
         run: |
           JSON=$(jq -n \
             --arg SUPABASE_URL "$SUPABASE_URL" \
@@ -142,6 +145,9 @@ jobs:
             --arg THREADS_APP_SECRET "$THREADS_APP_SECRET" \
             --arg PINTEREST_APP_ID "$PINTEREST_APP_ID" \
             --arg PINTEREST_APP_SECRET "$PINTEREST_APP_SECRET" \
+            --arg SLACK_BOT_TOKEN "$SLACK_BOT_TOKEN" \
+            --arg SLACK_CHANNEL_ID "$SLACK_CHANNEL_ID" \
+            --arg SUPABASE_SIGNUP_WEBHOOK_SECRET "$SUPABASE_SIGNUP_WEBHOOK_SECRET" \
             '$ARGS.named | with_entries(select(.value != ""))')
           if [ -n "$JSON" ] && [ "$JSON" != "{}" ]; then
             echo "$JSON" | bunx wrangler secret bulk --config apps/api/wrangler.toml --env "$DEPLOY_ENV"

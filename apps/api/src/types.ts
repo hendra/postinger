@@ -34,6 +34,9 @@ export interface Env {
   THREADS_APP_SECRET: string;
   PINTEREST_APP_ID: string;
   PINTEREST_APP_SECRET: string;
+  SLACK_BOT_TOKEN?: string;
+  SLACK_CHANNEL_ID?: string;
+  SUPABASE_SIGNUP_WEBHOOK_SECRET?: string;
 }
 
 export interface AuthUser {
