@@ -145,6 +145,18 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
   if (platforms.includes('tiktok') && !platformOptions?.tiktok?.privacyLevel) {
     return c.json({ error: MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED }, 400);
   }
+  if (platforms.includes('pinterest')) {
+    const p = platformOptions?.pinterest;
+    if (!p?.boardId?.trim()) return c.json({ error: MESSAGES_ID.PINTEREST_BOARD_REQUIRED }, 400);
+    const link = p?.link?.trim() ?? '';
+    if (!link) return c.json({ error: MESSAGES_ID.PINTEREST_LINK_REQUIRED }, 400);
+    try {
+      const u = new URL(link);
+      if (u.protocol !== 'https:') return c.json({ error: MESSAGES_ID.PINTEREST_LINK_INVALID }, 400);
+    } catch {
+      return c.json({ error: MESSAGES_ID.PINTEREST_LINK_INVALID }, 400);
+    }
+  }
 
   // Media validation
   const uniqueMediaIds = [...new Set(mediaAssetIds ?? [])];

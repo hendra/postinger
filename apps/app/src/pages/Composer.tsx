@@ -10,7 +10,7 @@ import { validateComposerInput, type ComposerField } from '../lib/composer-valid
 import { suggestBestTimes, type BestTimeRecommendation } from '../lib/best-time';
 import type { CaptionTemplate, MediaAsset, Platform, PresignResponse, Profile, SocialAccount } from '../lib/types';
 
-const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
+const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', threads: 'Threads', pinterest: 'Pinterest' };
 const MEDIA_ACCEPT = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm';
 
 function uploadWithProgress(url: string, file: File, onProgress: (pct: number) => void) {
@@ -105,6 +105,12 @@ export function Composer() {
   const [ttDuet, setTtDuet] = useState(false);
   const [ttStitch, setTtStitch] = useState(false);
 
+  // Pinterest
+  const [pinterestBoardId, setPinterestBoardId] = useState('');
+  const [pinterestLink, setPinterestLink] = useState('');
+  const [pinterestBoards, setPinterestBoards] = useState<{id:string;name:string}[]>([]);
+  const [boardsLoading, setBoardsLoading] = useState(false);
+
   // Default and minimum schedule are now + 5 minutes in the user's timezone.
   // Recomputed on mount and whenever the timezone changes (never at module load).
   useEffect(() => {
@@ -117,6 +123,27 @@ export function Composer() {
   const platforms = useMemo(() => [...new Set(selectedAccounts.map((a) => a.platform))], [selectedAccounts]);
   const hasYouTube = platforms.includes('youtube');
   const hasTikTok = platforms.includes('tiktok');
+  const hasPinterest = platforms.includes('pinterest');
+  const hasThreads = platforms.includes('threads');
+  const selectedPinterestAccount = useMemo(() => accounts.find((a) => selected.includes(a.id) && a.platform === 'pinterest') ?? null, [accounts, selected]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      if (!selectedPinterestAccount) { setPinterestBoards([]); return; }
+      setBoardsLoading(true);
+      try {
+        const res = await api<{ boards: {id:string;name:string}[] }>(`/v1/social-accounts/${selectedPinterestAccount.id}/pinterest-boards`);
+        if (!cancelled) setPinterestBoards(res.boards ?? []);
+      } catch {
+        if (!cancelled) setPinterestBoards([]);
+      } finally {
+        if (!cancelled) setBoardsLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, [selectedPinterestAccount?.id]);
 
   const validation = validateComposerInput({
     caption,
@@ -130,6 +157,8 @@ export function Composer() {
     existingMedia: existingAsset ? { contentType: existingAsset.content_type, sizeBytes: existingAsset.size_bytes } : null,
     youtubeTitle: ytTitle,
     tiktokPrivacy: ttPrivacy,
+    pinterestBoardId,
+    pinterestLink,
   });
 
   function fieldError(field: ComposerField) {
@@ -207,6 +236,8 @@ export function Composer() {
       const platformOptions: Record<string, unknown> = {};
       if (hasYouTube) platformOptions.youtube = { title: ytTitle.trim(), description: ytDesc, privacyStatus: ytPrivacy };
       if (hasTikTok) platformOptions.tiktok = { privacyLevel: ttPrivacy, disableComment: ttComment, disableDuet: ttDuet, disableStitch: ttStitch };
+      if (platforms.includes('threads')) platformOptions.threads = {};
+      if (platforms.includes('pinterest')) platformOptions.pinterest = { boardId: pinterestBoardId.trim(), link: pinterestLink.trim() };
 
       const scheduledAt = publishNow
         ? new Date().toISOString()
@@ -446,8 +477,8 @@ export function Composer() {
           </section>
         </div>
 
-        {(hasYouTube || hasTikTok) && (
-          <div class={`composer-grid options-grid ${hasYouTube && hasTikTok ? '' : 'single'}`}>
+        {(hasYouTube || hasTikTok || hasPinterest || hasThreads) && (
+          <div class={`composer-grid options-grid ${[hasYouTube, hasTikTok, hasPinterest, hasThreads].filter(Boolean).length > 1 ? '' : 'single'}`}>
             {hasYouTube && (
               <section class="form-section">
                 <div class="section-head"><div><h2>Opsi YouTube</h2><p class="muted small">Wajib untuk YouTube.</p></div></div>
@@ -489,6 +520,32 @@ export function Composer() {
                   <label class="choice"><input type="checkbox" checked={ttDuet} onChange={(e) => setTtDuet((e.target as HTMLInputElement).checked)} /><span class="choice-main"><span class="choice-title">Nonaktifkan duet</span></span></label>
                   <label class="choice"><input type="checkbox" checked={ttStitch} onChange={(e) => setTtStitch((e.target as HTMLInputElement).checked)} /><span class="choice-main"><span class="choice-title">Nonaktifkan stitch</span></span></label>
                 </div>
+              </section>
+            )}
+
+            {hasPinterest && (
+              <section class="form-section">
+                <div class="section-head"><div><h2>Opsi Pinterest</h2><p class="muted small">Pilih board dan link tujuan (wajib).</p></div></div>
+                <Field label="Board" required error={fieldError('pinterestBoard')}>
+                  {pinterestBoards.length > 0 ? (
+                    <select value={pinterestBoardId} onChange={(e) => setPinterestBoardId((e.target as HTMLSelectElement).value)} onBlur={() => markTouched('pinterestBoard')}>
+                      <option value="">Pilih board...</option>
+                      {pinterestBoards.map((b) => <option key={b.id} value={b.id}>{b.name || b.id}</option>)}
+                    </select>
+                  ) : (
+                    <input value={pinterestBoardId} onInput={(e) => setPinterestBoardId((e.target as HTMLInputElement).value)} onBlur={() => markTouched('pinterestBoard')} placeholder={boardsLoading ? 'Memuat board...' : 'ID board Pinterest'} />
+                  )}
+                </Field>
+                <Field label="Link tujuan" required error={fieldError('pinterestLink')}>
+                  <input value={pinterestLink} onInput={(e) => setPinterestLink((e.target as HTMLInputElement).value)} onBlur={() => markTouched('pinterestLink')} placeholder="https://..." />
+                </Field>
+              </section>
+            )}
+
+            {hasThreads && (
+              <section class="form-section">
+                <div class="section-head"><div><h2>Opsi Threads</h2><p class="muted small">Threads memakai caption dan media yang sama.</p></div></div>
+                <p class="small muted">Tidak ada opsi tambahan. Pastikan caption/media sesuai aturan Threads.</p>
               </section>
             )}
           </div>

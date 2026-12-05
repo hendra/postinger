@@ -102,17 +102,34 @@ export const TikTokOptionsSchema = z.object({
   disableStitch: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).default(false),
 });
 
+export const ThreadsOptionsSchema = z.object({}).strict(MESSAGES_ID.INVALID_INPUT);
+
+export const PinterestOptionsSchema = z.object({
+  boardId: z.string({ required_error: MESSAGES_ID.PINTEREST_BOARD_REQUIRED, invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+    .trim()
+    .min(1, MESSAGES_ID.PINTEREST_BOARD_REQUIRED),
+  link: z.string({ required_error: MESSAGES_ID.PINTEREST_LINK_REQUIRED, invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+    .trim()
+    .url(MESSAGES_ID.PINTEREST_LINK_INVALID)
+    .refine((v) => v.toLowerCase().startsWith('https://'), MESSAGES_ID.PINTEREST_LINK_INVALID),
+  title: z.string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).trim().max(100).optional(),
+});
+
 export const PlatformOptionsSchema = z
   .object({
     youtube: YouTubeOptionsSchema.optional(),
     tiktok: TikTokOptionsSchema.optional(),
     instagram: z.object({}).optional(),
     facebook: z.object({}).optional(),
+    threads: ThreadsOptionsSchema.optional(),
+    pinterest: PinterestOptionsSchema.optional(),
   })
   .strict(MESSAGES_ID.INVALID_INPUT);
 
 export type YouTubeOptions = z.infer<typeof YouTubeOptionsSchema>;
 export type TikTokOptions = z.infer<typeof TikTokOptionsSchema>;
+export type ThreadsOptions = z.infer<typeof ThreadsOptionsSchema>;
+export type PinterestOptions = z.infer<typeof PinterestOptionsSchema>;
 export type PlatformOptions = z.infer<typeof PlatformOptionsSchema>;
 
 /**
@@ -130,14 +147,16 @@ export function mediaRequirementError(
   platforms: readonly Phase1Platform[],
   contentType: string | null
 ): string | null {
-  const needsMedia = platforms.some((p) => p === 'youtube' || p === 'tiktok' || p === 'instagram');
+  const needsMedia = platforms.some((p) =>
+    p === 'youtube' || p === 'tiktok' || p === 'instagram' || p === 'pinterest'
+  );
   const isVideo = contentType !== null && videoMimeSet.has(contentType);
   const isImage = contentType !== null && imageMimeSet.has(contentType);
 
   if (needsMedia && contentType === null) {
-    // Name the most restrictive missing requirement.
     if (platforms.includes('youtube')) return MESSAGES_ID.YOUTUBE_VIDEO_REQUIRED;
     if (platforms.includes('tiktok')) return MESSAGES_ID.TIKTOK_VIDEO_REQUIRED;
+    if (platforms.includes('pinterest')) return MESSAGES_ID.PINTEREST_MEDIA_REQUIRED;
     return MESSAGES_ID.INSTAGRAM_MEDIA_REQUIRED;
   }
 
@@ -156,6 +175,14 @@ export function mediaRequirementError(
   // Instagram requires image or video.
   if (platforms.includes('instagram') && !isVideo && !isImage) {
     return MESSAGES_ID.MEDIA_TYPE_MISMATCH;
+  }
+  // Pinterest requires supported image or video.
+  if (platforms.includes('pinterest') && !isVideo && !isImage) {
+    return MESSAGES_ID.PINTEREST_IMAGE_NOT_SUPPORTED;
+  }
+  // Threads accepts text/image/video; if media is present it must be supported.
+  if (platforms.includes('threads') && contentType !== null && !isVideo && !isImage) {
+    return MESSAGES_ID.THREADS_IMAGE_NOT_SUPPORTED;
   }
   return null;
 }

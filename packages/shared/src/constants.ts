@@ -1,4 +1,4 @@
-export const PHASE1_PLATFORMS = ['youtube', 'instagram', 'facebook', 'tiktok'] as const;
+export const PHASE1_PLATFORMS = ['youtube', 'instagram', 'facebook', 'tiktok', 'threads', 'pinterest'] as const;
 
 export type Phase1Platform = (typeof PHASE1_PLATFORMS)[number];
 
@@ -16,6 +16,9 @@ export const DAILY_PUBLISH_LIMITS: Record<Phase1Platform, number> = {
   instagram: 5,
   facebook: 5,
   tiktok: 3,
+  // Threads/Pinterest: conservative free-tier defaults; keep aligned with product policy.
+  threads: 5,
+  pinterest: 5,
 } as const;
 
 export function getDailyPublishLimit(platform: Phase1Platform): number {
@@ -80,6 +83,13 @@ export const MESSAGES_ID = {
   YOUTUBE_DESCRIPTION_TOO_LONG: 'Deskripsi video maksimal 5000 karakter.',
   YOUTUBE_PRIVACY_INVALID: 'Status privasi video tidak valid.',
   TIKTOK_PRIVACY_REQUIRED: 'Pilih tingkat privasi untuk postingan TikTok.',
+  THREADS_MEDIA_REQUIRED: 'Threads membutuhkan satu gambar atau video untuk posting media.',
+  THREADS_IMAGE_NOT_SUPPORTED: 'Threads tidak mendukung tipe media ini. Gunakan JPG, PNG, WebP, MP4, MOV, atau WebM.',
+  PINTEREST_BOARD_REQUIRED: 'Pilih board Pinterest tujuan.',
+  PINTEREST_LINK_REQUIRED: 'Link tujuan Pinterest wajib diisi.',
+  PINTEREST_LINK_INVALID: 'Link tujuan Pinterest harus berupa URL https:// yang valid.',
+  PINTEREST_MEDIA_REQUIRED: 'Pinterest membutuhkan satu gambar atau video.',
+  PINTEREST_IMAGE_NOT_SUPPORTED: 'Pinterest tidak mendukung tipe media ini. Gunakan JPG, PNG, WebP, MP4, MOV, atau WebM.',
   CAPTION_REQUIRED: 'Caption wajib diisi.',
   ACCOUNT_IN_USE: 'Akun sosial media ini sedang dipakai pada postingan lain.',
   POST_IN_PROGRESS: 'Postingan sedang diproses dan tidak dapat diubah.',
@@ -91,4 +101,5 @@ export const MESSAGES_ID = {
   NO_SOCIAL_ACCOUNTS: 'Belum ada akun sosial media yang terhubung.',
   SUBSCRIBE_SUCCESS: 'Terima kasih! Email Anda telah terdaftar.',
   INTERNAL_ERROR: 'Terjadi kesalahan pada server. Silakan coba beberapa saat lagi.',
+  OAUTH_FAILED: 'Koneksi akun gagal. Silakan coba lagi.',
 } as const;

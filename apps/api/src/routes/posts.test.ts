@@ -81,6 +81,30 @@ describe('posts task5', () => {
     expect((await res.json() as any).error).toBe(MESSAGES_ID.YOUTUBE_IMAGE_NOT_SUPPORTED);
   });
 
+  it('rejects Pinterest target without boardId/link and invalid link', async () => {
+    baseMocks({
+      social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'pinterest', status: 'connected' }], error: null }),
+      media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/jpeg', status:'pending' }, error: null }),
+    });
+    const bodyBase = { caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET] };
+    let res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ ...bodyBase, platformOptions:{ pinterest:{ link:'https://postinger.id' } } }) }, TEST_ENV);
+    expect(res.status).toBe(400);
+    res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ ...bodyBase, platformOptions:{ pinterest:{ boardId:'b1' } } }) }, TEST_ENV);
+    expect(res.status).toBe(400);
+    res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ ...bodyBase, platformOptions:{ pinterest:{ boardId:'b1', link:'http://postinger.id' } } }) }, TEST_ENV);
+    expect(res.status).toBe(400);
+  });
+
+  it('allows Threads text post without media', async () => {
+    baseMocks({
+      social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'threads', status: 'connected' }], error: null }),
+      posts: () => createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'c', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [], created_at:'',updated_at:'' }, error: null, count: 0 }),
+      post_targets: () => createBuilder({ data: [{ id: 't1', post_id:'p1', social_account_id:ACC, platform:'threads', status:'pending', platform_options:{}, created_at:'' }], error: null }),
+    });
+    const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], platformOptions:{ threads:{} } }) }, TEST_ENV);
+    expect(res.status).toBe(201);
+  });
+
   it('allows Facebook with no media', async () => {
     baseMocks();
     const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC] }) }, TEST_ENV);

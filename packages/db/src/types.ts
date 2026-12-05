@@ -1,4 +1,4 @@
-export type Platform = 'youtube' | 'instagram' | 'facebook' | 'tiktok';
+export type Platform = 'youtube' | 'instagram' | 'facebook' | 'tiktok' | 'threads' | 'pinterest';
 
 export type ProfileRole = 'user' | 'admin';
 

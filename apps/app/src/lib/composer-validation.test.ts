@@ -181,4 +181,19 @@ describe('composer platform option validation', () => {
       ).errors.tiktokPrivacy
     ).toBeUndefined();
   });
+
+  it('requires Pinterest board and https link', () => {
+    const base = input({ platforms: ['pinterest'], file: { type: 'image/png', size: 1024 } });
+    expect(validateComposerInput(base).errors.pinterestBoard).toBe(MESSAGES_ID.PINTEREST_BOARD_REQUIRED);
+    expect(validateComposerInput({ ...base, pinterestBoardId: 'board-1' }).errors.pinterestLink).toBe(MESSAGES_ID.PINTEREST_LINK_REQUIRED);
+    expect(validateComposerInput({ ...base, pinterestBoardId: 'board-1', pinterestLink: 'http://x.com' }).errors.pinterestLink).toBe(MESSAGES_ID.PINTEREST_LINK_INVALID);
+    expect(validateComposerInput({ ...base, pinterestBoardId: 'board-1', pinterestLink: 'https://postinger.id' }).errors.pinterestLink).toBeUndefined();
+  });
+
+  it('allows Threads text post without extra options', () => {
+    const r = validateComposerInput(input({ platforms: ['threads'], file: null }));
+    expect(r.errors.media).toBeUndefined();
+    expect(r.errors.youtubeTitle).toBeUndefined();
+    expect(r.errors.tiktokPrivacy).toBeUndefined();
+  });
 });

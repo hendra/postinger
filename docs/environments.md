@@ -49,15 +49,48 @@ npm run deploy:production -w @postinger/app
    `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_ENCRYPTION_KEY`,
    `TIGRIS_ACCESS_KEY_ID`, `TIGRIS_SECRET_ACCESS_KEY`, `TIGRIS_BUCKET`, `BREVO_API_KEY`,
    `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `META_APP_ID`, `META_APP_SECRET`,
-   `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`.
+   `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`,
+   `THREADS_APP_ID`, `THREADS_APP_SECRET`, `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET`.
 2. **OAuth redirect URIs** registered with each provider:
    - Google: `{API_PUBLIC_URL}/v1/social-accounts/callback/youtube`
    - Meta: `.../callback/instagram`, `.../callback/facebook`
    - TikTok: `.../callback/tiktok`
+   - Threads: `{API_PUBLIC_URL}/v1/social-accounts/callback/threads`
+   - Pinterest: `{API_PUBLIC_URL}/v1/social-accounts/callback/pinterest`
    for both the staging and production API URLs (development already registered for localhost).
    For Instagram (Unified Login) also create a Facebook Login for Business configuration in the Meta app and set `META_INSTAGRAM_LOGIN_CONFIG_ID` (the `config_id`) per environment; the redirect URI must match the one saved in that configuration. Facebook Page connect uses the legacy Page OAuth flow (no config id).
 3. **Supabase Auth**: add the app origins (`http://localhost:5173`, staging app URL, `https://app.postinger.id`) to Site URL / redirect allow list.
 4. **DNS**: the `postinger.id` zone must be on the same Cloudflare account; `wrangler deploy --env production` creates the custom domains.
+
+## Threads / Pinterest provider setup
+
+### Threads (Meta Threads API)
+- Create/use a Meta app with Threads use case enabled.
+- Configure OAuth redirect URI: `{API_PUBLIC_URL}/v1/social-accounts/callback/threads` (register for dev/staging/production).
+- Required scopes: `threads_basic`, `threads_content_publish`.
+- Secrets (per env, never commit): `THREADS_APP_ID`, `THREADS_APP_SECRET`.
+- Token behavior: short-lived code -> long-lived token exchange; long-lived token refreshed via Threads refresh endpoint. Expired/revoked tokens surface as reconnect-required.
+- Production: complete Meta app review/permissions required for non-tester users before public launch.
+
+### Pinterest (Pinterest API v5)
+- Create a Pinterest app in the Pinterest developer portal.
+- Configure OAuth redirect URI: `{API_PUBLIC_URL}/v1/social-accounts/callback/pinterest` (register for dev/staging/production).
+- Required scopes: `boards:read`, `pins:read`, `pins:write`, `user_accounts:read`.
+- Secrets (per env, never commit): `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET`.
+- Publishing requires a valid board id and HTTPS destination link. Image pins use `image_url`; video pins use Pinterest media upload/register flow (source video fetched from public media URL).
+- Production: request/complete required Pinterest API access/trial/production approval for intended scopes before public launch.
+
+### Staging smoke test (after secrets/config)
+```bash
+# migrations (canonical)
+bun run validate:migrations
+# local focused checks
+bun run --filter @postinger/shared test
+bun run --filter @postinger/api test -- src/publishers/publishers.test.ts src/routes/posts.test.ts src/routes/social-accounts.test.ts
+bun run typecheck
+bun run build
+```
+Manual staging checks (requires real connected test accounts): connect one Threads and one Pinterest account, create/publish one valid post to each, confirm external id/status in post targets, submit one invalid Pinterest post (missing board/link) and confirm clear 4xx, verify no token appears in logs.
 
 ## Website ↔ app session hand-off
 

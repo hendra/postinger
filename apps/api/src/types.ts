@@ -30,6 +30,10 @@ export interface Env {
   META_INSTAGRAM_LOGIN_CONFIG_ID: string;
   TIKTOK_CLIENT_KEY: string;
   TIKTOK_CLIENT_SECRET: string;
+  THREADS_APP_ID: string;
+  THREADS_APP_SECRET: string;
+  PINTEREST_APP_ID: string;
+  PINTEREST_APP_SECRET: string;
 }
 
 export interface AuthUser {

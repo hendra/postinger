@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { MESSAGES_ID, PHASE1_PLATFORMS, FREE_TIER_QUOTAS, DAILY_PUBLISH_LIMITS, type Phase1Platform } from '@postinger/shared';
-import { encryptToken } from '../lib/crypto';
+import { encryptToken, decryptToken } from '../lib/crypto';
 import { authMiddleware } from '../middleware/auth';
 import { userRateLimit } from '../middleware/rate-limit';
 import { createSupabaseAdmin } from '@postinger/db';
@@ -10,6 +10,7 @@ import {
   discoverAccounts,
   generateCodeVerifier,
   codeChallengeS256,
+  listPinterestBoards,
   type OAuthTokens,
 } from '../lib/oauth';
 import { encodeOAuthState, decodeOAuthState, type OAuthStatePayload } from '../lib/oauth-state';
@@ -267,6 +268,31 @@ socialAccountRoutes.post('/:id/activate', authMiddleware, async (c) => {
   }
 
   return c.json({ account: updated });
+});
+
+// GET /:id/pinterest-boards - list boards for a connected Pinterest account
+socialAccountRoutes.get('/:id/pinterest-boards', authMiddleware, async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
+  const id = c.req.param('id');
+  const { data: account } = await supabaseAdmin
+    .from('social_accounts')
+    .select('id, user_id, platform, status, encrypted_access_token')
+    .eq('id', id)
+    .eq('user_id', user.id)
+    .maybeSingle();
+  if (!account) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+  if (account.platform !== 'pinterest' || account.status !== 'connected') {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+  if (!account.encrypted_access_token) return c.json({ error: MESSAGES_ID.OAUTH_FAILED }, 400);
+  try {
+    const token = await decryptToken(account.encrypted_access_token, c.env.TOKEN_ENCRYPTION_KEY);
+    const boards = await listPinterestBoards(token);
+    return c.json({ boards });
+  } catch {
+    return c.json({ error: MESSAGES_ID.OAUTH_FAILED }, 502);
+  }
 });
 
 // DELETE /:id - soft revoke
