@@ -1,0 +1,104 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('cara-menjadwalkan-postingan-instagram')!;
+const toc = [
+  { id: 'ringkasan-cepat', label: 'Ringkasan cepat' },
+  { id: 'syarat-sebelum-menjadwalkan', label: 'Syarat sebelum menjadwalkan' },
+  { id: 'metode-1-aplikasi-instagram', label: 'Metode 1: App Instagram' },
+  { id: 'metode-2-meta-business-suite', label: 'Metode 2: Meta Business Suite' },
+  { id: 'metode-3-scheduler-resmi', label: 'Metode 3: Scheduler API resmi' },
+  { id: 'troubleshooting', label: 'Troubleshooting' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apakah bisa menjadwalkan postingan Instagram gratis?', a: 'Bisa. kamu bisa memakai fitur schedule bawaan Instagram (untuk akun profesional) atau Meta Business Suite. Alternatifnya, gunakan scheduler yang punya free plan dan koneksi resmi ke Instagram.' },
+  { q: 'Kenapa fitur schedule post Instagram tidak muncul?', a: 'Penyebab umum: akun belum Professional/Business/Creator, aplikasi belum update, jenis konten tidak didukung, atau akun belum terhubung dengan benar. Coba ganti ke akun profesional dan update aplikasi Instagram.' },
+  { q: 'Apakah menjadwalkan Instagram lewat pihak ketiga aman?', a: 'Aman jika tool memakai OAuth/API resmi Meta dan tidak meminta password Instagram kamu. Hindari layanan yang minta username/password mentah atau menjanjikan auto-post dengan cara tidak resmi.' },
+  { q: 'Berapa lama posting Instagram bisa dijadwalkan?', a: 'Di fitur bawaan Instagram, jadwal umumnya bisa diatur hingga 30 hari ke depan dengan batas jumlah posting terjadwal per hari. Batas bisa berubah, jadi cek tampilan terbaru di aplikasi kamu.' },
+  { q: 'Apakah Story Instagram bisa dijadwalkan?', a: 'Fitur bawaan Instagram tidak selalu mendukung semua jenis konten untuk penjadwalan (misalnya Story atau format tertentu). Untuk kebutuhan lintas format/platform, cek kemampuan tool yang kamu pakai dan batasan resmi Meta.' },
+];
+const howTo = {
+  name: 'Cara Menjadwalkan Postingan Instagram',
+  steps: [
+    { name: 'Ubah ke akun profesional', text: 'Pastikan akun Instagram kamu adalah akun Professional/Business/Creator dan sudah login dengan benar.' },
+    { name: 'Buat konten', text: 'Siapkan foto/video, caption, hashtag, dan lokasi. Pastikan format sesuai (Feed/Reels).' },
+    { name: 'Buka opsi jadwal', text: 'Di layar posting, buka pengaturan lanjutan dan aktifkan opsi Schedule/Jadwalkan.' },
+    { name: 'Pilih tanggal dan jam', text: 'Tentukan waktu tayang sesuai zona waktu audiens kamu (misalnya WIB).' },
+    { name: 'Konfirmasi jadwal', text: 'Tekan Schedule/Jadwalkan dan cek kembali di daftar konten terjadwal.' },
+  ],
+};
+---
+<BlogArticle post={post} toc={toc} tldr="Ada 3 cara aman menjadwalkan postingan Instagram: pakai fitur Schedule bawaan aplikasi Instagram (untuk akun profesional), pakai Meta Business Suite di desktop, atau pakai scheduler pihak ketiga yang terhubung lewat API resmi Meta. Hindari tool yang meminta password mentah. Untuk workflow lintas platform, scheduler resmi lebih hemat waktu." faqs={faqs} howTo={howTo}
+  ctaTitle="Jadwalkan Instagram bareng platform lain"
+  ctaText="Postinger membantu kamu menjadwalkan Instagram bersama YouTube, Facebook, dan TikTok dari satu dashboard. Gratis MVP, tanpa kartu kredit."
+  ctaHref="/harga"
+  ctaLabel="Lihat Paket Postinger →"
+>
+  <p>Posting Instagram tepat waktu itu penting, tapi tidak realistis kalau kamu harus online terus. Kabar baiknya, sekarang ada beberapa cara aman untuk <strong>menjadwalkan postingan Instagram</strong>—baik dari HP, PC, maupun lewat scheduler.</p>
+  <p>Panduan ini fokus ke cara yang aman (resmi), supaya akun kamu tidak kena risiko akibat tool abal-abal.</p>
+
+  <h2 id="ringkasan-cepat" class="blog-h2">Ringkasan Cepat</h2>
+  <p>Gunakan salah satu dari 3 metode ini: <strong>(1) Fitur Schedule di aplikasi Instagram</strong> untuk kebutuhan cepat dari HP, <strong>(2) Meta Business Suite</strong> untuk kerja dari desktop, atau <strong>(3) scheduler pihak ketiga via API resmi Meta</strong> jika kamu juga posting ke TikTok/YouTube/Facebook dan ingin satu antrean. Jangan gunakan layanan yang meminta password Instagram kamu.</p>
+
+  <h2 id="syarat-sebelum-menjadwalkan" class="blog-h2">Syarat Sebelum Menjadwalkan</h2>
+  <ul class="blog-ul">
+    <li><strong>Akun profesional:</strong> fitur schedule bawaan umumnya tersedia untuk akun Professional (Business/Creator).</li>
+    <li><strong>Aplikasi terbaru:</strong> update Instagram ke versi terbaru.</li>
+    <li><strong>Konten sesuai format:</strong> tidak semua format/fitur selalu bisa dijadwalkan.</li>
+    <li><strong>Koneksi aman:</strong> jika pakai tool pihak ketiga, pastikan login via OAuth resmi.</li>
+  </ul>
+  <p>Catatan praktis: berdasarkan panduan umum fitur bawaan Instagram, jadwal bisa diatur hingga <strong>30 hari ke depan</strong> dan ada batas jumlah post terjadwal per hari (misalnya hingga 25). Karena batas ini bisa berubah, selalu cek info terbaru di aplikasi.</p>
+
+  <h2 id="metode-1-aplikasi-instagram" class="blog-h2">Metode 1: Jadwalkan dari Aplikasi Instagram (HP)</h2>
+  <p>Ini cara paling langsung kalau kamu posting dari HP.</p>
+  <ol class="blog-ol">
+    <li>Buka Instagram, tap tombol buat posting seperti biasa.</li>
+    <li>Pilih foto/video, edit, lalu tulis caption.</li>
+    <li>Masuk ke <strong>Advanced settings / Pengaturan lanjutan</strong>.</li>
+    <li>Aktifkan <strong>Schedule</strong>, lalu pilih tanggal dan jam.</li>
+    <li>Kembali, lalu tekan <strong>Schedule</strong> untuk konfirmasi.</li>
+  </ol>
+  <p><strong>Keterbatasan yang perlu diketahui:</strong> beberapa fitur mungkin tidak tersedia untuk konten terjadwal (tergantung pembaruan Instagram), seperti Story tertentu, product tags, collab, atau sponsored tags. Selalu cek layar konfirmasi sebelum mengandalkan jadwal.</p>
+
+  <h2 id="metode-2-meta-business-suite" class="blog-h2">Metode 2: Jadwalkan via Meta Business Suite (Desktop)</h2>
+  <p>Cocok kalau kamu kerja dari laptop dan ingin mengelola IG + Facebook sekaligus.</p>
+  <ol class="blog-ol">
+    <li>Buka Meta Business Suite dan pilih akun bisnis yang benar.</li>
+    <li>Klik <strong>Create post</strong>.</li>
+    <li>Pilih penempatan ke Instagram (dan Facebook jika perlu).</li>
+    <li>Upload media, isi caption, hashtag, dan lokasi.</li>
+    <li>Pilih <strong>Schedule</strong>, atur tanggal/jam, lalu simpan.</li>
+  </ol>
+  <p>Metode ini nyaman untuk tim kecil yang fokus di ekosistem Meta. Tapi kalau kamu juga perlu posting ke TikTok/YouTube, workflow akan terpecah. Baca perbandingannya di <a href="/blog/meta-business-suite-vs-aplikasi-scheduler">Meta Business Suite vs aplikasi scheduler</a>.</p>
+
+  <h2 id="metode-3-scheduler-resmi" class="blog-h2">Metode 3: Pakai Scheduler Pihak Ketiga (API Resmi)</h2>
+  <p>Ini pilihan terbaik saat kamu ingin satu dashboard untuk banyak platform. Contohnya, Postinger mendukung penjadwalan ke Instagram, YouTube, Facebook, dan TikTok dengan koneksi OAuth resmi.</p>
+  <ol class="blog-ol">
+    <li>Hubungkan akun Instagram lewat OAuth resmi (tanpa bagi password).</li>
+    <li>Upload media (gambar/video sesuai aturan platform) dan tulis caption.</li>
+    <li>Pilih akun tujuan dan waktu tayang (WIB/WITA/WIT).</li>
+    <li>Klik jadwalkan, lalu pantau status antrian/error per target.</li>
+  </ol>
+
+  <div class="blog-callout">
+    <p class="blog-callout-title">Peringatan keamanan</p>
+    <p>Jangan pakai tool auto-post yang meminta username/password Instagram mentah. Pilih layanan dengan login resmi (OAuth). kamu bisa cek <a href="/#demo">contoh alur composer Postinger</a> untuk melihat workflow penjadwalan yang transparan.</p>
+  </div>
+
+  <p>Kalau kamu ingin menggabungkan Instagram dengan TikTok, baca juga <a href="/blog/cara-menjadwalkan-postingan-tiktok">cara menjadwalkan postingan TikTok otomatis</a>. Untuk menentukan jam tayang, gunakan panduan <a href="/blog/waktu-posting-terbaik-instagram-tiktok-indonesia">waktu posting terbaik Instagram & TikTok di Indonesia</a>.</p>
+
+  <h2 id="troubleshooting" class="blog-h2">Troubleshooting: Kenapa Schedule Post Instagram Tidak Muncul?</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Masalah</th><th>Kemungkinan penyebab</th><th>Solusi</th></tr></thead>
+      <tbody>
+        <tr><td>Tombol Schedule tidak ada</td><td>Akun masih personal / belum profesional</td><td>Ubah ke akun Professional (Business/Creator), lalu cek ulang</td></tr>
+        <tr><td>Opsi hilang setelah update</td><td>Versi app/cache bermasalah</td><td>Update Instagram, logout-login, atau clear cache</td></tr>
+        <tr><td>Konten tertentu tidak bisa dijadwalkan</td><td>Format/fitur tidak didukung</td><td>Coba format Feed/Reels standar; cek batasan fitur di app</td></tr>
+        <tr><td>Jadwal gagal di tool pihak ketiga</td><td>Koneksi akun/token bermasalah atau limit platform</td><td>Reconnect akun via OAuth, cek status error, lalu jadwalkan ulang</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Jika kamu memakai Postinger, cek status error per target platform di dashboard agar tahu apakah masalahnya dari koneksi akun, media, atau batas publikasi.</p>
+</BlogArticle>

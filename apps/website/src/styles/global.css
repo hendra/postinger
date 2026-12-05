@@ -156,9 +156,21 @@ details summary::-webkit-details-marker { display: none; }
 .blog-tldr-text { margin:10px 0 0; font-size:15px; line-height:1.8; color:#3F4A2A; }
 .blog-body { margin-top:10px; max-width:72ch; }
 .blog-h2 { margin-top:40px; scroll-margin-top:92px; font-family:var(--font-display); font-size:1.75rem; line-height:1.25; font-weight:700; color:#0B0B1A; }
-.blog-body p, .blog-body li { font-size:16px; line-height:1.85; color:#3B3B55; overflow-wrap:anywhere; }
+.blog-h3 { margin-top:28px; scroll-margin-top:92px; font-size:1.15rem; line-height:1.4; font-weight:800; color:#1F1F2B; }
+.blog-body p, .blog-body li, .blog-body td, .blog-body th { font-size:16px; line-height:1.85; color:#3B3B55; overflow-wrap:anywhere; }
 .blog-body p { margin:14px 0 0; }
 .blog-ol, .blog-ul { margin:16px 0 0; padding-left:22px; display:grid; gap:12px; }
+.blog-table-wrap { margin-top:16px; overflow-x:auto; border:1px solid #E7E3FF; border-radius:16px; background:#fff; }
+.blog-table { width:100%; border-collapse:collapse; min-width:640px; }
+.blog-table th, .blog-table td { padding:12px 14px; text-align:left; vertical-align:top; border-bottom:1px solid #EFEAFD; font-size:14px; line-height:1.7; }
+.blog-table th { background:#F7F5FF; color:#1F1F2B; font-weight:800; font-size:13px; }
+.blog-table tr:last-child td { border-bottom:none; }
+.blog-callout { margin-top:20px; border-radius:18px; border:1px solid #D9D1FF; background:#F7F5FF; padding:18px 20px; }
+.blog-callout-title { margin:0; font-weight:800; color:#2A1F66; }
+.blog-callout p { margin:8px 0 0; }
+.blog-callout a { color:#5B3DF5; font-weight:700; }
+.blog-body a { color:#5B3DF5; font-weight:700; text-underline-offset:3px; }
+.blog-faq-section { margin-top:8px; }
 .blog-faq { margin-top:12px; border-radius:18px; border:1px solid #E7E3FF; background:#fff; padding:16px 18px; }
 .blog-faq summary { cursor:pointer; font-weight:800; color:#1F1F2B; list-style:none; display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
 .blog-faq summary::-webkit-details-marker { display:none; }

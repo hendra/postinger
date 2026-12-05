@@ -1,0 +1,87 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('cara-membaca-analitik-media-sosial')!;
+const toc = [
+  { id: 'ringkasan-cepat', label: 'Ringkasan cepat' },
+  { id: 'metrik-wajib', label: 'Metrik wajib' },
+  { id: 'timeframe-7-30-90', label: 'Cara baca 7/30/90 hari' },
+  { id: 'tabel-keputusan', label: 'Tabel keputusan' },
+  { id: 'dari-insight-ke-jadwal', label: 'Dari insight ke jadwal' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Metrik media sosial paling penting untuk UMKM apa?', a: 'Mulai dari metrik yang dekat dengan tujuan bisnis: reach, engagement rate, saves/shares, CTR link, dan jumlah DM/lead. Jangan hanya fokus ke likes karena tidak selalu berdampak ke penjualan.' },
+  { q: 'Berapa engagement rate yang bagus?', a: 'Tidak ada angka tunggal untuk semua industri. Lebih berguna membandingkan performa kamu sendiri dari periode ke periode (7, 30, 90 hari) dan antar format konten, lalu cari pola yang konsisten.' },
+  { q: 'Apa bedanya reach dan impressions?', a: 'Reach adalah jumlah akun unik yang melihat konten kamu. Impressions adalah total berapa kali konten ditampilkan (termasuk tayangan berulang ke orang yang sama).' },
+  { q: 'Seberapa sering harus cek analitik media sosial?', a: 'Cek cepat mingguan (7 hari) untuk eksperimen, evaluasi bulanan (30 hari) untuk strategi konten, dan review 90 hari untuk tren pertumbuhan. Terlalu sering cek harian bisa bikin keputusan reaktif.' },
+];
+---
+<BlogArticle post={post} toc={toc} tldr="Cara membaca analitik media sosial yang efektif adalah melihat metrik sesuai timeframe: 7 hari untuk eksperimen hook/format, 30 hari untuk evaluasi konsistensi kampanye, dan 90 hari untuk tren pertumbuhan. Fokus pada reach, engagement rate, saves/shares, CTR, dan aksi bisnis—lalu ubah insight jadi rencana posting berikutnya." faqs={faqs}
+  ctaTitle="Ubah insight jadi jadwal yang konsisten"
+  ctaText="Setelah tahu konten mana yang bekerja, jadwalkan eksekusinya di Postinger. Kelola antrean YouTube, Instagram, Facebook, dan TikTok dari satu dashboard."
+  ctaHref="/harga"
+  ctaLabel="Lihat Paket Postinger →"
+>
+  <p>Banyak tim posting rutin, tapi jarang benar-benar membaca data. Akhirnya keputusan konten terasa seperti tebak-tebakan. Padahal <strong>cara membaca analitik media sosial</strong> tidak harus rumit—asal kamu tahu metrik mana yang penting dan kapan melihatnya.</p>
+  <p>Artikel ini memberi framework praktis 7/30/90 hari yang bisa dipakai UMKM, kreator, maupun admin agensi.</p>
+
+  <h2 id="ringkasan-cepat" class="blog-h2">Ringkasan Cepat</h2>
+  <p>Gunakan 3 jendela evaluasi: <strong>7 hari</strong> untuk melihat hasil eksperimen (hook, format, jam posting), <strong>30 hari</strong> untuk menilai konsistensi dan performa content pillar, <strong>90 hari</strong> untuk membaca tren pertumbuhan. Ambil data dari insight native platform (Instagram Insights, TikTok Analytics, YouTube Studio, Facebook Insights), lalu jadikan keputusan posting berikutnya.</p>
+
+  <h2 id="metrik-wajib" class="blog-h2">Metrik Wajib yang Perlu Dipahami</h2>
+  <p>Jangan ukur semuanya sekaligus. Mulai dari metrik inti ini:</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Metrik</th><th>Artinya</th><th>Rumus/cara baca</th><th>Dipakai untuk</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Reach</strong></td><td>Akun unik yang melihat konten</td><td>Jumlah akun unik</td><td>Mengukur jangkauan</td></tr>
+        <tr><td><strong>Impressions</strong></td><td>Total tayangan (bisa berulang)</td><td>Total views/tayangan</td><td>Melihat frekuensi tampil</td></tr>
+        <tr><td><strong>ER by Reach (ERR)</strong></td><td>Engagement dibanding reach</td><td>(Likes + Comments + Shares + Saves) / Reach x 100%</td><td>Membandingkan kualitas konten</td></tr>
+        <tr><td><strong>ER by Followers (ERF)</strong></td><td>Engagement dibanding follower</td><td>(Engagement total) / Followers x 100%</td><td>Melihat aktivasi audiens</td></tr>
+        <tr><td><strong>Save Rate</strong></td><td>Konten dianggap bernilai untuk disimpan</td><td>Saves / Reach x 100%</td><td>Konten edukasi/referensi</td></tr>
+        <tr><td><strong>Share Rate</strong></td><td>Konten layak dibagikan</td><td>Shares / Reach x 100%</td><td>Potensi viral/distribusi</td></tr>
+        <tr><td><strong>CTR</strong></td><td>Klik ke link/aksi</td><td>Clicks / Reach (atau Impressions) x 100%</td><td>Performa CTA/traffic</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><strong>Catatan:</strong> definisi metrik bisa sedikit berbeda antar platform. Gunakan definisi yang konsisten saat membandingkan data.</p>
+
+  <h2 id="timeframe-7-30-90" class="blog-h2">Cara Membaca Timeframe 7, 30, dan 90 Hari</h2>
+  <h3 class="blog-h3">7 hari (7D): eksperimen cepat</h3>
+  <p>Gunakan untuk menguji hook, format, caption, dan jam posting. Jangan ambil kesimpulan besar dari 1 posting. Lihat pola dari beberapa konten.</p>
+  <h3 class="blog-h3">30 hari (30D): evaluasi kampanye</h3>
+  <p>Lihat content pillar mana yang paling konsisten menghasilkan reach/engagement/saves. Cocok untuk evaluasi kalender bulanan.</p>
+  <h3 class="blog-h3">90 hari (90D): tren pertumbuhan</h3>
+  <p>Gunakan untuk melihat arah: apakah audiens tumbuh, format mana yang paling berkelanjutan, dan apakah ritme posting kamu realistis.</p>
+
+  <div class="blog-callout">
+    <p class="blog-callout-title">Dari data ke tindakan</p>
+    <p>Insight tanpa eksekusi = cuma angka. Setelah kamu tahu konten mana yang perlu diulang, masukkan ke rencana posting dan jadwalkan lewat <a href="/#demo">alur queue Postinger</a> agar konsisten jalan.</p>
+  </div>
+
+  <h2 id="tabel-keputusan" class="blog-h2">Tabel Keputusan: Metrik Turun/Naik, Harus Ngapain?</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Timeframe</th><th>Sinyal</th><th>Kemungkinan penyebab</th><th>Tindakan</th></tr></thead>
+      <tbody>
+        <tr><td>7D</td><td>Reach turun</td><td>Hook lemah / jam tayang kurang pas</td><td>Uji 2 hook baru dan 2 slot jam berbeda</td></tr>
+        <tr><td>7D</td><td>Views naik tapi engagement rendah</td><td>Konten menarik tapi CTA kurang jelas</td><td>Tambah CTA spesifik (komen/simpan/share)</td></tr>
+        <tr><td>30D</td><td>Saves/share tinggi di konten edukasi</td><td>Topik relevan dengan masalah audiens</td><td>Perbanyak seri edukasi di kalender bulan depan</td></tr>
+        <tr><td>30D</td><td>Promo sering tayang tapi CTR rendah</td><td>Offer/caption kurang tajam</td><td>Uji angle promo, visual, dan CTA</td></tr>
+        <tr><td>90D</td><td>Follower naik tapi leads stagnan</td><td>Konten awareness belum ke mid/bottom funnel</td><td>Tambah konten social proof + CTA DM/link</td></tr>
+        <tr><td>90D</td><td>Performa naik-turun ekstrem</td><td>Ritme posting tidak konsisten</td><td>Gunakan content calendar + batching</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="dari-insight-ke-jadwal" class="blog-h2">Cara Mengubah Insight Menjadi Jadwal Posting Berikutnya</h2>
+  <ol class="blog-ol">
+    <li><strong>Export/catat data.</strong> Ambil metrik dari platform native (IG/TikTok/YouTube/FB) untuk periode 7/30/90 hari.</li>
+    <li><strong>Pilih 3 pelajaran utama.</strong> Misalnya: Reels edukasi paling banyak save, posting jam 19.00 WIB lebih stabil.</li>
+    <li><strong>Tetapkan eksperimen bulan depan.</strong> 70% konten proven, 20% iterasi, 10% eksperimen baru.</li>
+    <li><strong>Masukkan ke content calendar.</strong> Gunakan <a href="/blog/template-content-calendar-media-sosial">template content calendar</a>.</li>
+    <li><strong>Jadwalkan.</strong> Eksekusi lewat scheduler agar konsisten. Postinger bisa membantu menjadwalkan dan memantau status posting lintas platform yang didukung.</li>
+  </ol>
+  <p>Kalau kamu mengelola banyak akun klien, kombinasikan dengan <a href="/blog/cara-kelola-banyak-akun-media-sosial">SOP workflow multi-akun</a> agar evaluasi data tidak berhenti di laporan, tapi benar-benar masuk ke antrean konten.</p>
+</BlogArticle>

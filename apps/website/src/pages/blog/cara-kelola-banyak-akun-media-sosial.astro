@@ -1,0 +1,88 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('cara-kelola-banyak-akun-media-sosial')!;
+const toc = [
+  { id: 'ringkasan-cepat', label: 'Ringkasan cepat' },
+  { id: 'kesalahan-umum', label: 'Kesalahan umum' },
+  { id: 'sop-mingguan', label: 'SOP mingguan' },
+  { id: 'framework-caption-lintas-platform', label: 'Framework caption' },
+  { id: 'checklist-qa', label: 'Checklist QA' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Berapa akun media sosial ideal yang bisa dikelola satu orang?', a: 'Tergantung kompleksitas konten dan target posting. Banyak freelancer mulai nyaman di 3–6 akun aktif dengan SOP jelas dan batching. Lebih dari itu biasanya butuh sistem antrian, template, dan batasan revisi.' },
+  { q: 'Bagaimana cara menghindari salah posting di akun klien?', a: 'Gunakan pemisahan akun yang jelas, nama akun yang rapi, checklist QA sebelum schedule, dan satu antrean terpusat. Hindari login/logout manual berulang karena rawan human error.' },
+  { q: 'Apakah aman mengelola banyak akun dengan scheduler?', a: 'Aman jika memakai OAuth resmi platform, bukan berbagi password mentah. Pastikan juga akses tim dikelola dengan baik dan koneksi akun bisa dicabut kapan saja.' },
+  { q: 'Tools apa yang membantu workflow social media manager?', a: 'Butuh kombinasi: dokumen kalender konten, tempat aset, dan scheduler untuk antrean. Postinger bisa dipakai untuk menjadwalkan dan memantau status posting lintas akun/platform yang didukung (YouTube, Instagram, Facebook, TikTok).' },
+];
+---
+<BlogArticle post={post} toc={toc} tldr="Kelola banyak akun media sosial tanpa burnout butuh 3 pilar: antrean terpusat, SOP mingguan yang jelas, dan eksekusi batch. Hindari kerja reaktif dengan menyiapkan kalender, template caption, dan checklist QA sebelum jadwal. Dengan sistem yang rapi, 1 orang bisa menangani lebih banyak akun tanpa mengorbankan kualitas." faqs={faqs}
+  ctaTitle="Rapikan antrean multi-akun kamu"
+  ctaText="Postinger membantu kamu menjadwalkan ke beberapa akun/platform dari satu dashboard, dengan status per target. Cocok untuk workflow yang butuh kejelasan."
+  ctaHref="/harga"
+  ctaLabel="Lihat Paket Postinger →"
+>
+  <p>Mengelola 1 akun saja bisa melelahkan. Mengelola 5–15 akun klien tanpa sistem? Itu resep burnout. Kunci <strong>cara kelola banyak akun media sosial</strong> bukan kerja lebih cepat, tapi kerja lebih terstruktur.</p>
+  <p>Panduan ini dibuat untuk social media manager, freelancer, dan tim agensi yang ingin tetap waras sambil menjaga kualitas konten.</p>
+
+  <h2 id="ringkasan-cepat" class="blog-h2">Ringkasan Cepat</h2>
+  <p>Gunakan 3 pilar: <strong>(1) Antrean terpusat</strong> agar semua jadwal terlihat, <strong>(2) SOP mingguan</strong> agar kerja tidak reaktif, <strong>(3) Batch execution</strong> agar produksi konten tidak memakan seluruh hari. Tambahkan checklist QA sebelum posting untuk mencegah salah akun, salah caption, atau salah jam.</p>
+
+  <h2 id="kesalahan-umum" class="blog-h2">Kesalahan Umum Saat Mengelola Banyak Akun</h2>
+  <ul class="blog-ul">
+    <li><strong>Login/logout manual terus-menerus.</strong> Lambat dan rawan salah akun.</li>
+    <li><strong>Brand voice tercampur.</strong> Caption klien A terasa seperti klien B.</li>
+    <li><strong>Posting mendadak.</strong> Tim baru mikir konten saat jam tayang sudah dekat.</li>
+    <li><strong>Tidak ada status jelas.</strong> Tidak tahu apakah posting benar-benar tayang atau gagal.</li>
+    <li><strong>Tidak ada batas revisi.</strong> Waktu habis untuk revisi kecil yang tidak berdampak.</li>
+  </ul>
+  <p>Masalah ini biasanya bukan karena kurang effort, tapi karena belum ada workflow.</p>
+
+  <h2 id="sop-mingguan" class="blog-h2">SOP Mingguan Social Media Manager (5 Langkah)</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Hari/Blok</th><th>Tugas</th><th>Output</th><th>Estimasi waktu</th></tr></thead>
+      <tbody>
+        <tr><td>Senin</td><td>Review performa minggu lalu + tentukan fokus</td><td>3 prioritas konten minggu ini</td><td>60–90 menit</td></tr>
+        <tr><td>Selasa</td><td>Brief & riset ide (per brand)</td><td>Daftar ide + angle</td><td>60–120 menit</td></tr>
+        <tr><td>Rabu</td><td>Produksi/batching konten</td><td>Aset visual/video siap edit</td><td>2–4 jam</td></tr>
+        <tr><td>Kamis</td><td>Caption, QA, approval</td><td>Konten final siap jadwal</td><td>90–150 menit</td></tr>
+        <tr><td>Jumat</td><td>Masukkan ke scheduler + cek antrean</td><td>Semua posting terjadwal + status jelas</td><td>45–90 menit</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Sisakan slot "reaktif" 20% untuk tren/momen, tapi jangan biarkan tren menghapus seluruh rencana. Sistem batching tetap jadi tulang punggung.</p>
+
+  <div class="blog-callout">
+    <p class="blog-callout-title">Satu dashboard, lebih sedikit tab</p>
+    <p>Kalau tim kamu masih lompat-lompat antar platform untuk cek status posting, coba <a href="/#demo">preview Postinger</a>. kamu bisa melihat alur antrian dan status per target platform dalam satu tempat.</p>
+  </div>
+
+  <h2 id="framework-caption-lintas-platform" class="blog-h2">Framework Adaptasi Caption Lintas Platform</h2>
+  <p>Satu pesan inti bisa dipakai ulang, tapi bentuknya perlu disesuaikan:</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Platform</th><th>Fokus</th><th>Contoh adaptasi</th></tr></thead>
+      <tbody>
+        <tr><td>Instagram</td><td>Visual + caption ringkas</td><td>Hook kuat, value singkat, CTA "Simpan/DM"</td></tr>
+        <tr><td>TikTok</td><td>Hook cepat + natural</td><td>Bahasa percakapan, CTA "Komen/Follow"</td></tr>
+        <tr><td>Facebook</td><td>Konteks + komunitas</td><td>Cerita lebih lengkap, ajak diskusi</td></tr>
+        <tr><td>YouTube</td><td>Judul & konteks video</td><td>Judul jelas, deskripsi ringkas, CTA subscribe/watch</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Postinger saat ini fokus pada platform YouTube, Instagram, Facebook, dan TikTok. Jika klien kamu juga butuh LinkedIn/X, catat itu sebagai kebutuhan terpisah saat memilih stack tools.</p>
+
+  <h2 id="checklist-qa" class="blog-h2">Pre-Flight QA Checklist Sebelum Klik "Jadwalkan"</h2>
+  <ul class="blog-ul">
+    <li>Akun tujuan sudah benar (bukan akun klien lain).</li>
+    <li>Caption sesuai brand voice dan tidak ada typo.</li>
+    <li>Media sesuai format/ukuran platform.</li>
+    <li>Jam tayang sudah benar (WIB/WITA/WIT).</li>
+    <li>Link/CTA sudah dicek.</li>
+    <li>Status setelah dijadwalkan dicek di antrean.</li>
+  </ul>
+
+  <p>Untuk pondasi perencanaan, gunakan <a href="/blog/template-content-calendar-media-sosial">template content calendar media sosial</a>. Untuk memilih tool yang tepat saat scale, baca <a href="/blog/alternatif-buffer-terbaik-indonesia">alternatif Buffer terbaik</a> dan <a href="/blog/cara-membaca-analitik-media-sosial">cara membaca analitik media sosial</a> agar keputusan konten berbasis data.</p>
+</BlogArticle>

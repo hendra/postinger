@@ -3,25 +3,134 @@ import BlogArticle from '../../components/BlogArticle.astro';
 import { getBlogPost } from '../../data/blog';
 const post = getBlogPost('cara-jadwalkan-instagram-reels')!;
 const toc = [
-  { id: 'jawaban-singkat', label: 'Jawaban singkat' },
-  { id: 'langkah-langkah', label: 'Langkah-langkah' },
+  { id: 'kenapa-jadwalkan-instagram', label: 'Kenapa jadwalkan Instagram' },
+  { id: 'metode-1-aplikasi-instagram', label: 'Metode 1: Aplikasi Instagram' },
+  { id: 'metode-2-meta-business-suite', label: 'Metode 2: Meta Business Suite' },
+  { id: 'metode-3-postinger', label: 'Metode 3: Postinger' },
+  { id: 'perbandingan-metode', label: 'Perbandingan metode' },
+  { id: 'troubleshooting', label: 'Kenapa jadwal tidak muncul?' },
+  { id: 'checklist-reels', label: 'Checklist sebelum jadwalkan' },
+  { id: 'tips-konsistensi-reels', label: 'Tips konsistensi' },
   { id: 'faq', label: 'FAQ' },
 ];
+const faqs = [
+  { q: 'Apakah Reels yang dijadwalkan tetap bisa masuk Explore?', a: 'Bisa. Instagram tidak membedakan konten yang dipublikasikan manual vs lewat jalur resmi/API. Yang lebih berpengaruh adalah kualitas konten, retensi, interaksi awal, dan relevansi audiens.' },
+  { q: 'Apa bedanya akun Business dan Creator untuk penjadwalan?', a: 'Keduanya termasuk akun profesional dan umumnya bisa memakai fitur penjadwalan. Bedanya lebih ke kebutuhan profil: Business cocok untuk brand/UMKM dengan fitur kontak & bisnis, Creator cocok untuk kreator/personal brand. Pilih yang sesuai tujuan akunmu.' },
+  { q: 'Apakah Story Instagram bisa dijadwalkan?', a: 'Tergantung metode dan dukungan fitur yang tersedia saat ini. Fitur bawaan Instagram punya keterbatasan untuk beberapa jenis konten. Untuk workflow yang pasti, cek jenis konten yang didukung di tool yang kamu pakai sebelum mengandalkan jadwal Story.' },
+  { q: 'Kenapa jadwal posting Instagram gagal tayang?', a: 'Penyebab umum: koneksi akun kedaluwarsa, akun belum profesional, format media tidak sesuai, atau batasan platform. Kalau pakai Postinger, cek status dan detail error di Antrian Posting lalu reconnect akun jika perlu.' },
+  { q: 'Apakah menjadwalkan Instagram di Postinger gratis?', a: 'Ya, Paket Gratis MVP Postinger bisa dipakai tanpa kartu kredit. Kamu bisa hubungkan akun via login resmi, upload media, jadwalkan/terbitkan sekarang, dan pantau status. Paket berbayar belum dibuka.' },
+];
+const howTo = {
+  name: 'Cara Jadwalkan Instagram Reels, Feed, dan Story',
+  steps: [
+    { name: 'Pastikan akun profesional', text: 'Gunakan akun Instagram Business atau Creator yang publik/aktif.' },
+    { name: 'Hubungkan akun secara resmi', text: 'Sambungkan Instagram ke Postinger lewat login resmi Meta (OAuth), tanpa password mentah.' },
+    { name: 'Siapkan konten', text: 'Upload Reels/Feed, tulis caption, pilih cover, dan cek format media.' },
+    { name: 'Atur jadwal', text: 'Pilih tanggal dan jam tayang sesuai audiens (WIB/WITA/WIT).' },
+    { name: 'Pantau hasil', text: 'Klik Jadwalkan lalu cek status posting di Antrian Posting.' },
+  ],
+};
 ---
-<BlogArticle post={post} toc={toc} tldr="Cara menjadwalkan Instagram Reels otomatis: hubungkan Instagram Business / Creator ke Postinger, upload Reels 9:16, isi caption + cover, pilih tanggal & jam, klik Jadwalkan. Reels akan terbit otomatis — kamu tidak perlu online.">
-  <h2 id="jawaban-singkat" class="blog-h2">Jawaban singkat</h2>
-  <p>Untuk menjaga konsistensi Reels, siapkan konten dalam batch lalu jadwalkan di jam yang stabil. Mulai dari jam yang mudah kamu jaga (misalnya 12.00 atau 19.00 WIB), lalu evaluasi retensi dan engagement.</p>
+<BlogArticle post={post} toc={toc} tldr="Cara jadwalkan Instagram Reels, Feed, dan konten Instagram lainnya bisa lewat 3 metode aman: fitur bawaan aplikasi Instagram (untuk akun profesional), Meta Business Suite di desktop, atau Postinger dengan login resmi Meta untuk jadwal lintas platform. Siapkan konten, pilih jam, lalu jadwalkan agar kamu tidak harus online saat jam posting." faqs={faqs} howTo={howTo}
+  ctaTitle="Jadwalkan Instagram bareng TikTok & platform lain"
+  ctaText="Pakai Postinger Gratis MVP untuk menjadwalkan Instagram, TikTok, Facebook, dan YouTube dari satu dashboard. Tanpa kartu kredit."
+  ctaHref="/harga"
+  ctaLabel="Lihat Paket Postinger →"
+>
+  <p>Kalau kamu sering lupa posting jam ramai, atau capek harus online tepat jam 19.00, solusinya adalah menjadwalkan konten. Masalahnya, banyak yang masih bingung: <strong>cara jadwalkan Instagram Reels</strong> itu dari mana, apa bisa untuk Feed dan Story juga, dan mana yang paling aman?</p>
+  <p>Panduan ini merangkum 3 metode aman (pakai jalur resmi), plus troubleshooting kalau fitur jadwal tidak muncul, dan checklist sebelum kamu klik "Jadwalkan".</p>
 
-  <h2 id="langkah-langkah" class="blog-h2">Langkah-langkah</h2>
+  <h2 id="kenapa-jadwalkan-instagram" class="blog-h2">Kenapa Menjadwalkan Instagram Itu Worth It?</h2>
+  <p>Penjadwalan membantu kamu menjaga ritme konten tanpa mengorbankan waktu fokus lain. Untuk UMKM dan kreator, manfaat paling terasa adalah:</p>
+  <ul class="blog-ul">
+    <li><strong>Konsistensi:</strong> Reels/Feed tetap tayang walau kamu lagi sibuk.</li>
+    <li><strong>Batch kerja:</strong> bikin konten sekaligus, lalu tinggal pantau.</li>
+    <li><strong>Timing lebih baik:</strong> posting di jam aktif audiens, bukan jam kosong.</li>
+    <li><strong>Lebih aman:</strong> kalau pakai metode resmi, akun tidak perlu kasih password ke tool sembarangan.</li>
+  </ul>
+  <p>Untuk menentukan jam tayangnya, pakai panduan <a href="/blog/jam-terbaik-posting-2026/">jam terbaik posting TikTok & Instagram di Indonesia</a> agar jadwalmu punya dasar data, bukan cuma feeling.</p>
+
+  <h2 id="metode-1-aplikasi-instagram" class="blog-h2">Metode 1: Fitur Bawaan Aplikasi Instagram</h2>
+  <p>Ini cara paling langsung dari HP. Cocok untuk kebutuhan cepat.</p>
+  <p><strong>Syarat & batas umum (bisa berubah sesuai update Instagram):</strong> akun harus profesional (Business/Creator), akun publik, dan fitur biasanya tersedia untuk konten tertentu. Umumnya ada batas sekitar <strong>25 post terjadwal per hari</strong> dan jadwal hingga <strong>30 hari ke depan</strong>. Beberapa jenis konten/fitur bisa tidak didukung (misalnya Story tertentu, tag produk, kolaborasi, atau konten berbayar/sponsored tertentu).</p>
   <ol class="blog-ol">
-    <li><b>Ubah ke Akun Business / Creator</b> di Instagram → Pengaturan.</li>
-    <li><b>Hubungkan ke Postinger</b> via login resmi Meta.</li>
-    <li><b>Upload Reels + cover</b> yang jelas (teks besar, wajah, kontras).</li>
-    <li><b>Caption + hashtag</b> — 5–10 hashtag relevan, bukan 30.</li>
-    <li><b>Jadwalkan</b> di jam terbaik: 12:00 &amp; 19:00 WIB.</li>
+    <li>Buka Instagram dan buat post/Reels seperti biasa.</li>
+    <li>Siapkan media, caption, cover, dan pengaturan.</li>
+    <li>Buka <strong>Advanced settings / Pengaturan lanjutan</strong>.</li>
+    <li>Aktifkan <strong>Schedule</strong>, lalu pilih tanggal dan jam.</li>
+    <li>Konfirmasi dengan menekan tombol Schedule.</li>
+  </ol>
+  <p>Metode ini praktis, tapi kalau kamu juga posting ke TikTok, Facebook, atau YouTube, kamu tetap perlu pindah-pindah platform.</p>
+
+  <h2 id="metode-2-meta-business-suite" class="blog-h2">Metode 2: Meta Business Suite (Desktop)</h2>
+  <p>Meta Business Suite cocok kalau kamu kerja dari laptop dan fokus ke Instagram + Facebook.</p>
+  <ol class="blog-ol">
+    <li>Buka Meta Business Suite dan pilih akun bisnis yang benar.</li>
+    <li>Klik <strong>Create post</strong> lalu pilih penempatan Instagram/Facebook.</li>
+    <li>Upload media, isi caption, dan cek preview.</li>
+    <li>Pilih <strong>Schedule</strong>, atur tanggal/jam, lalu simpan.</li>
+  </ol>
+  <p>Kelemahannya: tidak mencakup TikTok/YouTube, jadi workflow tetap terpecah kalau kamu multi-platform.</p>
+
+  <h2 id="metode-3-postinger" class="blog-h2">Metode 3: Postinger (Login Resmi Meta + Multi-Platform)</h2>
+  <p>Kalau targetmu adalah satu alur kerja, Postinger lebih praktis. Kamu bisa jadwalkan Instagram bersama TikTok, Facebook, dan YouTube dari satu dashboard.</p>
+  <ol class="blog-ol">
+    <li><strong>Hubungkan akun Instagram</strong> lewat login resmi Meta (OAuth). Jangan pakai tool yang minta password mentah.</li>
+    <li><strong>Upload media & tulis caption.</strong> Siapkan Reels/Feed dengan caption manual.</li>
+    <li><strong>Pilih akun tujuan & jadwal.</strong> Atur waktu tayang (WIB/WITA/WIT).</li>
+    <li><strong>Jadwalkan / terbitkan sekarang.</strong> Pantau hasilnya di Antrian Posting (status per target).</li>
   </ol>
 
-  <h2 id="faq" class="blog-h2">FAQ</h2>
-  <details class="blog-faq"><summary>Apakah Reels terjadwal masuk Explore sama seperti manual?</summary><p>Ya. Instagram tidak membedakan Reels terjadwal via API resmi vs manual. Yang menentukan adalah retention &amp; engagement 1 jam pertama.</p></details>
-  <details class="blog-faq"><summary>Apakah ini gratis?</summary><p>Paket Gratis MVP bisa dipakai tanpa kartu kredit. Paket berbayar belum dibuka.</p></details>
+  <div class="blog-callout">
+    <p class="blog-callout-title">Peringatan keamanan akun</p>
+    <p>Hindari layanan "auto post" yang meminta username/password Instagram kamu. Pakai login resmi (OAuth). Coba lihat <a href="/#demo">preview alur Postinger</a> untuk workflow yang transparan.</p>
+  </div>
+
+  <h2 id="perbandingan-metode" class="blog-h2">Perbandingan: Aplikasi Instagram vs Meta Business Suite vs Postinger</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Aspek</th><th>Aplikasi Instagram</th><th>Meta Business Suite</th><th>Postinger</th></tr></thead>
+      <tbody>
+        <tr><td>Akses</td><td>HP (mobile)</td><td>Desktop/web</td><td>Dashboard web</td></tr>
+        <tr><td>Platform</td><td>Instagram</td><td>Instagram + Facebook</td><td>Instagram, Facebook, TikTok, YouTube</td></tr>
+        <tr><td>Batas umum</td><td>~25 post/hari, ~30 hari ke depan (dapat berubah)</td><td>Mengikuti aturan Meta</td><td>Mengikuti aturan platform + batas aman sistem</td></tr>
+        <tr><td>Cocok untuk</td><td>Posting cepat dari HP</td><td>Tim IG/FB</td><td>Workflow lintas platform</td></tr>
+        <tr><td>Status antrian</td><td>Terbatas di app</td><td>Di Meta Suite</td><td>Antrian Posting + error per target</td></tr>
+        <tr><td>Keamanan</td><td>Resmi Instagram</td><td>Resmi Meta</td><td>OAuth resmi + token terenkripsi</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="troubleshooting" class="blog-h2">Troubleshooting: Kenapa Fitur Jadwal Instagram Tidak Muncul?</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Gejala</th><th>Penyebab umum</th><th>Solusi</th></tr></thead>
+      <tbody>
+        <tr><td>Tombol Schedule tidak ada</td><td>Akun masih pribadi / belum akun profesional</td><td>Ubah ke akun Business/Creator</td></tr>
+        <tr><td>Jenis konten tidak bisa dijadwalkan</td><td>Format/fitur belum didukung</td><td>Gunakan format standar (Reels/Feed) dan cek batasan fitur</td></tr>
+        <tr><td>Tidak bisa pilih tanggal jauh</td><td>Melewati batas waktu (umumnya 30 hari)</td><td>Pilih tanggal dalam rentang yang tersedia</td></tr>
+        <tr><td>Jadwal gagal di tool pihak ketiga</td><td>Token/koneksi akun bermasalah</td><td>Reconnect akun via OAuth, cek status error, lalu jadwalkan ulang</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="checklist-reels" class="blog-h2">Checklist Sebelum Klik "Jadwalkan" (Reels/Feed)</h2>
+  <ul class="blog-ul">
+    <li><strong>Format Reels:</strong> 9:16, resolusi tajam.</li>
+    <li><strong>Cover:</strong> terbaca jelas di grid/profile.</li>
+    <li><strong>Hook 3 detik pertama:</strong> langsung ke poin utama.</li>
+    <li><strong>Caption:</strong> natural, ada CTA (simpan/komen/DM).</li>
+    <li><strong>Hashtag:</strong> 3–5 hashtag relevan (bukan spam 30).</li>
+    <li><strong>Jam tayang:</strong> sesuaikan WIB/WITA/WIT dan data audiens.</li>
+  </ul>
+
+  <h2 id="tips-konsistensi-reels" class="blog-h2">Tips Agar Jadwal Reels Konsisten Jalan</h2>
+  <ul class="blog-ul">
+    <li><strong>Batch mingguan:</strong> siapkan 3–7 Reels sekaligus supaya tidak panik tiap hari.</li>
+    <li><strong>Pakai jam tetap:</strong> mulai dari 1–2 slot (mis. 12.00 dan 19.00 WIB), lalu evaluasi.</li>
+    <li><strong>Siapkan caption cadangan:</strong> simpan draft agar upload lebih cepat.</li>
+    <li><strong>Cek antrian setelah menjadwalkan:</strong> pastikan statusnya terjadwal, bukan gagal.</li>
+    <li><strong>Review 7 hari sekali:</strong> lihat konten mana yang dapat retensi dan saves paling baik.</li>
+  </ul>
+  <p>Kalau kamu juga mau cross-post ke TikTok, baca <a href="/blog/cara-jadwalkan-tiktok/">cara jadwalkan TikTok di laptop & HP</a>. Dan saat caption kamu masih kosong, gunakan <a href="/blog/ai-caption-bahasa-indonesia/">template & formula caption Bahasa Indonesia</a> supaya proses draft lebih cepat sebelum dijadwalkan.</p>
 </BlogArticle>

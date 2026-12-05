@@ -3,24 +3,118 @@ import BlogArticle from '../../components/BlogArticle.astro';
 import { getBlogPost } from '../../data/blog';
 const post = getBlogPost('jam-terbaik-posting-2026')!;
 const toc = [
-  { id: 'jawaban-singkat', label: 'Jawaban singkat' },
-  { id: 'langkah-langkah', label: 'Langkah-langkah' },
+  { id: 'ringkasan-data', label: 'Ringkasan data (WIB)' },
+  { id: 'tabel-per-platform', label: 'Tabel jam terbaik per platform' },
+  { id: 'tabel-per-niche', label: 'Rekomendasi per niche' },
+  { id: 'cara-cek-insight', label: 'Cara cek jam aktif di Insight' },
+  { id: 'eksperimen-14-hari', label: 'Eksperimen 14 hari' },
+  { id: 'kesalahan-umum-jam-posting', label: 'Kesalahan umum' },
   { id: 'faq', label: 'FAQ' },
 ];
+const faqs = [
+  { q: 'Apakah jam FYP TikTok sama untuk semua niche?', a: 'Tidak. Jam umum bisa jadi titik awal, tapi niche kuliner, edukasi, B2B, atau hiburan punya perilaku audiens berbeda. Gunakan data umum untuk mulai, lalu validasi dengan Insight akunmu sendiri.' },
+  { q: 'Bagaimana kalau audiens saya di WITA atau WIT?', a: 'Gunakan patokan WIB lalu geser sesuai zona waktu audiens: WITA = WIB +1 jam, WIT = WIB +2 jam. Kalau audiens campuran, uji 2 slot waktu dan lihat performa per zona.' },
+  { q: 'Lebih baik posting tiap hari atau 3x seminggu?', a: 'Yang paling penting adalah konsistensi. Untuk kebanyakan UMKM/kreator, 3–5x seminggu yang stabil lebih baik daripada tiap hari tapi hanya bertahan seminggu. Kualitas dan ritme menang dari frekuensi acak.' },
+  { q: 'Apakah weekend selalu sepi untuk posting?', a: 'Tidak selalu. Weekend bisa bagus untuk niche hiburan, kuliner, travel, atau konten keluarga. Tapi untuk B2B, hari kerja sering lebih kuat. Cek data akunmu, jangan asumsi.' },
+  { q: 'Bagaimana cara menjaga konsistensi jam tayang tanpa harus online?', a: 'Batch konten lalu jadwalkan. Misalnya pakai Postinger untuk menjadwalkan ke YouTube, Instagram, Facebook, dan TikTok, lalu pantau status di Antrian Posting. Ini menjaga jam tayang tetap stabil.' },
+];
 ---
-<BlogArticle post={post} toc={toc} tldr="Jam terbaik posting TikTok & Instagram di Indonesia 2026: TikTok: 12:30 & 19:00 WIB, Instagram: 12:00 & 19:00 WIB. Hari terbaik: Selasa, Jumat, dan Sabtu. Cek insight akunmu karena tiap niche bisa beda 1–2 jam.">
-  <h2 id="jawaban-singkat" class="blog-h2">Jawaban singkat</h2>
-  <p>Gunakan jam di atas sebagai titik awal, bukan aturan mutlak. Hasil terbaik biasanya datang dari kombinasi jam yang konsisten, konten yang relevan, dan evaluasi data akun sendiri.</p>
+<BlogArticle post={post} toc={toc} tldr="Jam terbaik posting TikTok & Instagram di Indonesia biasanya ada di 3 jendela: pagi 06.00–09.00 WIB, siang 12.00–13.00 WIB, dan malam 18.00–21.00 WIB. Tapi itu hanya titik awal. Cek Insight akunmu, uji 2 slot waktu selama 14 hari, lalu jadwalkan jam pemenang agar konsisten." faqs={faqs}
+  ctaTitle="Kunci jam posting terbaikmu dengan scheduler"
+  ctaText="Setelah ketemu jam yang cocok, jadwalkan kontenmu di Postinger supaya tayang konsisten di WIB/WITA/WIT tanpa harus online manual."
+  ctaHref="/harga"
+  ctaLabel="Lihat Paket Postinger →"
+>
+  <p>Banyak kreator dan UMKM posting bagus, tapi tayangnya jam yang sepi. Hasilnya: reach rendah, padahal kontennya sebenarnya layak. Karena itu, memahami <strong>jam terbaik posting TikTok dan Instagram</strong> itu penting—asal dipakai dengan benar.</p>
+  <p>Catatan penting: jam posting adalah <em>multiplier</em>, bukan tombol sulap. Konten yang kuat + jam yang tepat + konsistensi akan menang. Di artikel ini kamu dapat data awal (WIB), rekomendasi per niche, cara cek insight akunmu, dan kerangka eksperimen 14 hari.</p>
 
-  <h2 id="langkah-langkah" class="blog-h2">Langkah-langkah</h2>
+  <h2 id="ringkasan-data" class="blog-h2">Ringkasan Cepat: Jam Terbaik untuk Audiens Indonesia</h2>
+  <p>Untuk audiens Indonesia, ada 3 jendela perilaku yang paling sering muncul:</p>
+  <ul class="blog-ul">
+    <li><strong>Pagi (06.00–09.00 WIB):</strong> sebelum kerja/sekolah, cocok untuk konten ringan & motivasi.</li>
+    <li><strong>Siang (12.00–13.00 WIB):</strong> jam istirahat, cocok untuk Reels/TikTok pendek.</li>
+    <li><strong>Sore–Malam (18.00–21.00 WIB):</strong> setelah aktivitas, sering jadi slot engagement tertinggi.</li>
+  </ul>
+  <p>Kalau audiensmu dominan di <strong>WITA</strong> tambahkan +1 jam, kalau <strong>WIT</strong> tambahkan +2 jam dari patokan WIB.</p>
+
+  <h2 id="tabel-per-platform" class="blog-h2">Tabel Jam Terbaik Posting per Platform (WIB)</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Platform</th><th>Pagi</th><th>Siang</th><th>Sore–Malam</th><th>Hari yang sering stabil</th></tr></thead>
+      <tbody>
+        <tr><td><strong>TikTok</strong></td><td>06.30–08.30</td><td>12.00–13.00</td><td>19.00–21.00</td><td>Selasa–Kamis, Sabtu</td></tr>
+        <tr><td><strong>Instagram Reels</strong></td><td>07.00–09.00</td><td>12.00–13.00</td><td>18.00–21.00</td><td>Selasa–Jumat</td></tr>
+        <tr><td><strong>Instagram Feed/Carousel</strong></td><td>07.00–09.00</td><td>12.00–13.00</td><td>19.00–21.00</td><td>Selasa–Jumat</td></tr>
+        <tr><td><strong>Facebook</strong></td><td>08.00–10.00</td><td>12.00–13.00</td><td>19.00–21.00</td><td>Rabu–Jumat</td></tr>
+        <tr><td><strong>YouTube</strong></td><td>06.00–08.00</td><td>12.00–13.00</td><td>17.00–20.00</td><td>Kamis–Minggu</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><em>Catatan:</em> Ini patokan awal berbasis perilaku umum audiens Indonesia, bukan angka mutlak untuk semua akun. Selalu validasi dengan data insight akunmu.</p>
+
+  <h2 id="tabel-per-niche" class="blog-h2">Rekomendasi Berdasarkan Niche Bisnis di Indonesia</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Niche</th><th>Slot jam awal (WIB)</th><th>Format yang sering cocok</th><th>Catatan</th></tr></thead>
+      <tbody>
+        <tr><td><strong>F&B / Kuliner</strong></td><td>10.30–12.30, 17.00–20.00</td><td>Reels/TikTok menu, behind the scenes</td><td>Dekat jam lapar = niat aksi lebih tinggi</td></tr>
+        <tr><td><strong>Fashion & Beauty</strong></td><td>12.00–13.00, 19.00–21.00</td><td>Reels styling, carousel tips</td><td>Visual kuat + hook cepat</td></tr>
+        <tr><td><strong>Edukasi & Tips</strong></td><td>06.30–08.30, 19.00–21.00</td><td>Carousel, video singkat how-to</td><td>Saves/shares jadi metrik penting</td></tr>
+        <tr><td><strong>B2B / SaaS / Jasa</strong></td><td>07.00–09.00, 12.00–13.00</td><td>Carousel insight, studi kasus</td><td>Jam kerja lebih relevan</td></tr>
+        <tr><td><strong>Hiburan / Kreator</strong></td><td>12.00–13.00, 19.00–22.00</td><td>TikTok/Reels pendek</td><td>Weekend bisa sangat bagus</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="blog-callout">
+    <p class="blog-callout-title">Jangan cuma tahu jamnya—jadwalkan</p>
+    <p>Begitu kamu punya 1–2 slot pemenang, masukkan ke antrian. Lihat <a href="/#demo">preview Postinger</a> untuk alur jadwal lintas platform dengan zona waktu WIB/WITA/WIT.</p>
+  </div>
+
+  <h2 id="cara-cek-insight" class="blog-h2">Cara Cek Jam Aktif Audiens di Insight Akunmu</h2>
+  <p>Data global itu berguna, tapi data akunmu lebih akurat. Ini cara ceknya.</p>
+  <h3 class="blog-h3">Instagram (Instagram Insights)</h3>
   <ol class="blog-ol">
-    <li><b>Cek insight akunmu</b> di TikTok/Instagram untuk melihat jam audiens paling aktif.</li>
-    <li><b>Uji 2 minggu</b> dengan jam yang sama tiap hari.</li>
-    <li><b>Bandingkan</b> reach &amp; retention, bukan hanya likes.</li>
-    <li><b>Kunci jadwal</b> yang menang, lalu jadwalkan ke depan di Postinger.</li>
+    <li>Buka profil Instagram (akun Professional).</li>
+    <li>Tap <strong>Insights</strong> / Insight profesional.</li>
+    <li>Pilih <strong>Total followers</strong> (atau Audiens).</li>
+    <li>Scroll ke bagian <strong>Most active times</strong>.</li>
+    <li>Catat jam dan hari paling aktif, lalu uji di jadwal posting.</li>
   </ol>
 
-  <h2 id="faq" class="blog-h2">FAQ</h2>
-  <details class="blog-faq"><summary>Apakah jam terbaik sama untuk semua niche?</summary><p>Tidak. Data di atas adalah rata-rata Indonesia. Akun kuliner ramai jam makan, akun edukasi ramai malam. Selalu cek insight akunmu sendiri.</p></details>
-  <details class="blog-faq"><summary>Apakah ini gratis?</summary><p>Paket Gratis MVP bisa dipakai tanpa kartu kredit. Paket berbayar belum dibuka.</p></details>
+  <h3 class="blog-h3">TikTok (TikTok Studio / Analytics)</h3>
+  <ol class="blog-ol">
+    <li>Buka <strong>TikTok Studio</strong> (web) atau menu Analytics di akun.</li>
+    <li>Masuk ke tab <strong>Followers</strong>.</li>
+    <li>Cari bagian <strong>Follower activity</strong> (jam/hari audiens aktif).</li>
+    <li>Bandingkan dengan jam posting kamu saat ini.</li>
+    <li>Pilih 2 slot waktu untuk diuji selama 14 hari.</li>
+  </ol>
+  <p>Kalau kamu belum punya cukup data, pakai tabel di atas dulu selama 2 minggu, baru cek lagi.</p>
+
+  <h2 id="eksperimen-14-hari" class="blog-h2">Kerangka Eksperimen 14 Hari (A/B Test Jam Posting)</h2>
+  <p>Tujuan eksperimen ini sederhana: menemukan jam yang paling stabil untuk akunmu.</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Langkah</th><th>Aksi</th><th>Yang diukur</th></tr></thead>
+      <tbody>
+        <tr><td>Hari 1</td><td>Pilih 2 slot waktu (mis. 12.30 & 19.00 WIB)</td><td>Jadwal konsisten</td></tr>
+        <tr><td>Hari 1–14</td><td>Posting format sebanding di 2 slot bergantian</td><td>Reach, retensi/watch time, saves, shares</td></tr>
+        <tr><td>Setiap hari</td><td>Balas komentar 30–60 menit pertama</td><td>Interaksi awal</td></tr>
+        <tr><td>Hari 15</td><td>Bandingkan hasil</td><td>Slot pemenang per platform</td></tr>
+        <tr><td>Setelahnya</td><td>Kunci jam pemenang & jadwalkan</td><td>Konsistensi</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><strong>Catatan jujur:</strong> jam posting membantu distribusi awal, tapi tidak mengalahkan konten yang buruk. Hook, nilai konten, kualitas visual/audio, dan balasan komentar di jam pertama sering lebih berdampak daripada selisih 30 menit.</p>
+
+  <h2 id="kesalahan-umum-jam-posting" class="blog-h2">Kesalahan Umum Saat Menentukan Jam Posting</h2>
+  <ul class="blog-ul">
+    <li><strong>Cuma ikut "jam viral" tanpa cek niche.</strong> Jam ramai global belum tentu cocok untuk audiens lokal kamu.</li>
+    <li><strong>Ganti jam tiap hari.</strong> Data jadi kacau karena tidak ada baseline.</li>
+    <li><strong>Mengukur likes saja.</strong> Untuk video pendek, retensi dan shares sering lebih penting. Untuk edukasi, saves lebih bernilai.</li>
+    <li><strong>Tidak balas komentar.</strong> Interaksi awal membantu distribusi, jadi sempatkan 30–60 menit pertama setelah posting.</li>
+    <li><strong>Sudah tahu jam terbaik tapi masih posting manual.</strong> Solusi paling simpel: jadwalkan kontenmu setelah batch produksi.</li>
+  </ul>
+  <p>Intinya: gunakan data sebagai panduan, bukan dogma. Mulai dari jam yang masuk akal, uji 14 hari, kunci yang menang, lalu konsisten. Setelah jam terbaik ketemu, eksekusi jadi mudah kalau kamu pakai scheduler. Lihat <a href="/blog/cara-jadwalkan-tiktok/">cara jadwalkan TikTok</a> dan <a href="/blog/cara-jadwalkan-instagram-reels/">cara jadwalkan Instagram Reels</a> supaya posting tetap tayang tepat waktu tanpa harus online.</p>
 </BlogArticle>

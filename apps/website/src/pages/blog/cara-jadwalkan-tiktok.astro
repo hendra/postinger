@@ -3,37 +3,136 @@ import BlogArticle from '../../components/BlogArticle.astro';
 import { getBlogPost } from '../../data/blog';
 const post = getBlogPost('cara-jadwalkan-tiktok')!;
 const toc = [
-  { id: 'jawaban-singkat', label: 'Jawaban singkat' },
-  { id: 'langkah-langkah', label: 'Langkah-langkah' },
+  { id: 'kenapa-jadwalkan-tiktok', label: 'Kenapa jadwalkan TikTok' },
+  { id: 'cara-1-tiktok-studio', label: 'Cara 1: TikTok Studio (desktop)' },
+  { id: 'cara-2-postinger', label: 'Cara 2: Postinger (multi-platform)' },
+  { id: 'perbandingan', label: 'Perbandingan' },
   { id: 'template-jadwal-7-hari', label: 'Template jadwal 7 hari' },
-  { id: 'kesalahan-umum', label: 'Kesalahan umum' },
+  { id: 'checklist-dan-kesalahan', label: 'Checklist & kesalahan umum' },
+  { id: 'tips-setelah-terjadwal', label: 'Setelah terjadwal' },
   { id: 'faq', label: 'FAQ' },
 ];
+const faqs = [
+  { q: 'Apakah menjadwalkan TikTok mengurangi reach atau FYP?', a: 'Tidak, selama kamu memakai cara resmi. TikTok Studio adalah fitur bawaan TikTok, dan Postinger terhubung lewat login resmi (OAuth/API). Yang paling memengaruhi FYP adalah kualitas konten, hook 3 detik pertama, retensi, dan interaksi.' },
+  { q: 'Bisa jadwalkan postingan TikTok dari HP?', a: 'Penjadwalan native TikTok umumnya tersedia di TikTok Studio versi web/desktop, bukan di aplikasi HP. Kalau kamu ingin workflow yang rapi dari mana saja, siapkan video lalu jadwalkan lewat Postinger dari dashboard web dan pantau statusnya di Antrian Posting.' },
+  { q: 'Maksimal berapa hari ke depan TikTok bisa dijadwalkan di TikTok Studio?', a: 'Umumnya TikTok Studio membatasi penjadwalan sekitar 10 hari ke depan. Batas ini bisa berubah mengikuti update TikTok, jadi cek langsung di layar Schedule saat kamu menjadwalkan.' },
+  { q: 'Kenapa video TikTok yang dijadwalkan gagal terbit?', a: 'Penyebab umum: koneksi akun kedaluwarsa, file video tidak sesuai, privasi/pengaturan belum lengkap, atau batas/platform issue. Di Postinger, cek detail error di Antrian Posting, lalu perbaiki dan jadwalkan ulang.' },
+  { q: 'Apakah jadwalkan TikTok di Postinger gratis?', a: 'Ya. Paket Gratis MVP Postinger bisa dipakai tanpa kartu kredit. Kamu bisa menghubungkan akun, upload media, jadwalkan/terbitkan sekarang, dan pantau status. Paket berbayar belum dibuka.' },
+];
+const howTo = {
+  name: 'Cara Jadwalkan TikTok',
+  steps: [
+    { name: 'Hubungkan akun TikTok', text: 'Login ke Postinger lalu hubungkan akun TikTok lewat OAuth resmi.' },
+    { name: 'Upload video', text: 'Unggah video vertikal (9:16) yang sudah siap tayang.' },
+    { name: 'Tulis caption dan atur privasi', text: 'Isi caption/hashtag dan pilih opsi privasi TikTok yang sesuai.' },
+    { name: 'Pilih jadwal', text: 'Tentukan tanggal dan jam (WIB/WITA/WIT) lalu klik Jadwalkan.' },
+    { name: 'Pantau antrian', text: 'Cek status terjadwal, diproses, terbit, atau gagal di Antrian Posting.' },
+  ],
+};
 ---
-<BlogArticle post={post} toc={toc} tldr="Cara menjadwalkan TikTok di Postinger: hubungkan akun TikTok, upload video, tulis caption, pilih tanggal & jam (mis. Selasa 19:00 WIB), lalu klik Jadwalkan. Postinger akan memprosesnya sesuai jadwal.">
-  <h2 id="jawaban-singkat" class="blog-h2">Jawaban singkat</h2>
-  <p>Kalau kamu ingin konsisten tanpa begadang, siapkan video lebih dulu, lalu jadwalkan di jam yang sama. Untuk audiens Indonesia, jam yang sering dipakai sebagai titik awal adalah siang (sekitar 12.30 WIB) dan malam (sekitar 19.00 WIB), lalu sesuaikan dengan data akunmu.</p>
+<BlogArticle post={post} toc={toc} tldr="Cara jadwalkan TikTok paling aman ada dua: pakai TikTok Studio (desktop/web, umumnya bisa jadwal sampai ~10 hari ke depan) atau pakai Postinger untuk menjadwalkan TikTok lewat OAuth resmi sekaligus kelola YouTube, Instagram, dan Facebook. Siapkan video, atur caption/privasi, pilih jam (WIB/WITA/WIT), lalu pantau status di Antrian Posting." faqs={faqs} howTo={howTo}
+  ctaTitle="Jadwalkan TikTok tanpa ribet tiap hari"
+  ctaText="Paket Gratis MVP Postinger bisa dipakai untuk jadwalkan TikTok, Instagram, Facebook, dan YouTube dari satu dashboard. Tanpa kartu kredit."
+  ctaHref="/harga"
+  ctaLabel="Lihat Paket Postinger →"
+>
+  <p>Konsisten posting TikTok itu susah bukan karena kurang ide, tapi karena harus upload manual tiap hari. Kalau kamu lagi kerja, ketemu klien, atau memang tidak mau begadang, <strong>cara jadwalkan TikTok</strong> adalah solusi paling realistis.</p>
+  <p>Di panduan ini kamu dapat dua metode aman: lewat <strong>TikTok Studio</strong> (bawaan TikTok) dan lewat <strong>Postinger</strong> (untuk workflow multi-platform). Keduanya sama-sama resmi—jadi kamu tidak perlu pakai tool abu-abu yang minta password.</p>
 
-  <h2 id="langkah-langkah" class="blog-h2">Langkah-langkah</h2>
+  <h2 id="kenapa-jadwalkan-tiktok" class="blog-h2">Kenapa Perlu Menjadwalkan TikTok?</h2>
+  <p>Menjadwalkan konten bukan cuma soal "auto post". Manfaat utamanya:</p>
+  <ul class="blog-ul">
+    <li><strong>Konsisten:</strong> algoritma dan audiens lebih mudah mengenali ritme konten kamu.</li>
+    <li><strong>Fokus:</strong> kamu bisa batch produksi video sekali, lalu tidak kepikiran upload setiap hari.</li>
+    <li><strong>Timing lebih terjaga:</strong> posting di jam ramai meski kamu sedang offline.</li>
+    <li><strong>Lebih aman:</strong> pakai jalur resmi (TikTok Studio / OAuth API), bukan password sharing.</li>
+  </ul>
+  <p>Kalau kamu masih menebak jam tayang, gabungkan panduan ini dengan <a href="/blog/jam-terbaik-posting-2026/">jam terbaik posting TikTok & Instagram di Indonesia</a> supaya jadwalmu tidak asal pilih.</p>
+
+  <h2 id="cara-1-tiktok-studio" class="blog-h2">Cara 1: Jadwalkan TikTok Pakai TikTok Studio (Bawaan)</h2>
+  <p>Ini cara native dari TikTok. Cocok kalau kamu hanya fokus di TikTok.</p>
+  <p><strong>Penting:</strong> penjadwalan bawaan TikTok umumnya tersedia di <strong>TikTok Studio versi web/desktop (laptop)</strong>, bukan di aplikasi HP. TikTok Studio juga biasanya membatasi jadwal hingga sekitar <strong>10 hari ke depan</strong> (bisa berubah sesuai update TikTok).</p>
   <ol class="blog-ol">
-    <li><b>Hubungkan TikTok</b> — di Postinger, klik Hubungkan Akun → TikTok → izinkan (login resmi).</li>
-    <li><b>Upload video</b> — siapkan video sesuai kebutuhan TikTok.</li>
-    <li><b>Tulis caption</b> — tulis caption dan hashtag secara manual.</li>
-    <li><b>Pilih waktu</b> — atur tanggal/jam sesuai zona waktu (WIB/WITA/WIT).</li>
-    <li><b>Klik Jadwalkan</b> — posting masuk antrian dan statusnya bisa dipantau.</li>
+    <li><strong>Buka TikTok Studio di browser laptop.</strong> Login ke akun TikTok kamu.</li>
+    <li><strong>Klik Upload.</strong> Pilih file video dan tunggu proses upload.</li>
+    <li><strong>Isi detail video.</strong> Tulis caption, hashtag, pilih cover, atur siapa yang bisa menonton, dan pengaturan lain.</li>
+    <li><strong>Aktifkan Schedule.</strong> Nyalakan opsi jadwal, lalu pilih tanggal dan jam.</li>
+    <li><strong>Konfirmasi.</strong> Pastikan video masuk daftar scheduled posts.</li>
+  </ol>
+  <p>Kelebihan TikTok Studio: gratis dan resmi. Kekurangannya: hanya untuk TikTok, akses native-nya lebih nyaman di desktop, dan jangkauan jadwalnya terbatas.</p>
+
+  <h2 id="cara-2-postinger" class="blog-h2">Cara 2: Jadwalkan TikTok Pakai Postinger (OAuth Resmi + Multi-Platform)</h2>
+  <p>Kalau kamu juga posting ke Instagram, Facebook, atau YouTube, cara ini lebih hemat waktu karena satu dashboard untuk semua.</p>
+  <ol class="blog-ol">
+    <li><strong>Hubungkan akun TikTok.</strong> Di Postinger, klik Hubungkan Akun → TikTok → izinkan lewat login resmi (OAuth). Tanpa password mentah.</li>
+    <li><strong>Upload video.</strong> Siapkan video vertikal 9:16 sesuai kebutuhan TikTok.</li>
+    <li><strong>Tulis caption & atur privasi TikTok.</strong> Isi caption/hashtag secara manual dan pilih opsi privasi TikTok yang tersedia.</li>
+    <li><strong>Pilih tanggal & jam.</strong> Atur waktu tayang sesuai zona waktu (WIB/WITA/WIT).</li>
+    <li><strong>Klik Jadwalkan / Terbitkan Sekarang.</strong> Posting masuk Antrian Posting, dan kamu bisa pantau status (terjadwal, diproses, terbit, gagal) per target.</li>
   </ol>
 
-  <h2 id="template-jadwal-7-hari" class="blog-h2">Template Jadwal 7 Hari</h2>
-  <p>Senin: Edukasi • Selasa: Story • Rabu: Tutorial • Kamis: Behind the scenes • Jumat: Promo • Sabtu: Hiburan • Minggu: Q&A. Simpan template ini sebagai catatan konten, lalu jadwalkan postingnya di Postinger sesuai ritme akunmu.</p>
+  <div class="blog-callout">
+    <p class="blog-callout-title">Coba alur jadwalnya dulu</p>
+    <p>Kamu bisa lihat alur composer dan antrian di <a href="/#demo">preview Postinger di homepage</a>. Cocok buat ngetes workflow sebelum pindah semua konten.</p>
+  </div>
 
-  <h2 id="kesalahan-umum" class="blog-h2">Kesalahan Umum</h2>
+  <h2 id="perbandingan" class="blog-h2">Perbandingan: TikTok Studio vs Postinger</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Aspek</th><th>TikTok Studio (Bawaan)</th><th>Postinger</th></tr></thead>
+      <tbody>
+        <tr><td>Akses perangkat</td><td>Web/desktop (paling nyaman di laptop)</td><td>Dashboard web (bisa dipakai dari laptop/HP browser)</td></tr>
+        <tr><td>Batas jadwal ke depan</td><td>Umumnya ~10 hari (bisa berubah)</td><td>Jadwal diatur dari dashboard; tetap ikuti aturan/batas platform</td></tr>
+        <tr><td>Platform</td><td>TikTok saja</td><td>TikTok, Instagram, Facebook, YouTube</td></tr>
+        <tr><td>Pantau status</td><td>Di TikTok Studio</td><td>Antrian Posting + status/error per target platform</td></tr>
+        <tr><td>Keamanan</td><td>Login resmi TikTok</td><td>OAuth resmi + token terenkripsi</td></tr>
+        <tr><td>Cocok untuk</td><td>Fokus TikTok saja</td><td>Kreator/UMKM yang posting lintas platform</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="template-jadwal-7-hari" class="blog-h2">Template Jadwal TikTok 7 Hari (Siap Pakai)</h2>
+  <p>Gunakan template ini sebagai titik awal. Sesuaikan jam dengan data akunmu dan audiens (WIB/WITA/WIT).</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Hari</th><th>Pillar Konten</th><th>Contoh Ide Video</th><th>Rekomendasi Jam (WIB)</th><th>Tujuan</th></tr></thead>
+      <tbody>
+        <tr><td>Senin</td><td>Edukasi</td><td>"3 kesalahan [target] yang bikin [masalah]"</td><td>12.30</td><td>Saves & shares</td></tr>
+        <tr><td>Selasa</td><td>Story</td><td>Cerita proses/belajar di balik layar</td><td>19.00</td><td>Trust</td></tr>
+        <tr><td>Rabu</td><td>Tutorial</td><td>Cara cepat pakai produk/fitur</td><td>12.30</td><td>Value</td></tr>
+        <tr><td>Kamis</td><td>Behind the scenes</td><td>Proses packing/produksi/tim</td><td>19.00</td><td>Engagement</td></tr>
+        <tr><td>Jumat</td><td>Promo soft-sell</td><td>Problem → solusi → CTA</td><td>18.30</td><td>DM/klik</td></tr>
+        <tr><td>Sabtu</td><td>Hiburan/tren</td><td>Format tren yang relevan dengan brand</td><td>20.00</td><td>Reach</td></tr>
+        <tr><td>Minggu</td><td>Q&A</td><td>Jawab pertanyaan followers</td><td>19.00</td><td>Komunitas</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="checklist-dan-kesalahan" class="blog-h2">Checklist Sebelum Publish + Kesalahan Umum</h2>
+  <p>Gunakan checklist ini sebelum klik Jadwalkan:</p>
   <ul class="blog-ul">
-    <li>Posting tanpa hook 3 detik → skip rate tinggi.</li>
-    <li>Caption terlalu panjang &amp; kaku → pakai bahasa yang natural untuk audiensmu.</li>
-    <li>Jam posting acak → pilih jam yang konsisten, lalu evaluasi hasilnya.</li>
+    <li><strong>Hook 3 detik pertama</strong> jelas dan bikin penasaran.</li>
+    <li><strong>Rasio 9:16</strong> dan teks aman (tidak ketutup caption/tombol UI).</li>
+    <li><strong>Audio/musik</strong> jelas, tidak pecah.</li>
+    <li><strong>Caption & hashtag</strong> relevan, tidak spam.</li>
+    <li><strong>Privasi TikTok</strong> sudah sesuai.</li>
+    <li><strong>Zona waktu</strong> sudah benar (WIB/WITA/WIT).</li>
+  </ul>
+  <p>Kesalahan yang sering terjadi:</p>
+  <ul class="blog-ul">
+    <li>Upload tanpa hook → orang skip di detik awal.</li>
+    <li>Caption terlalu panjang/kaku → pakai bahasa natural.</li>
+    <li>Jam posting acak → pilih jam konsisten lalu evaluasi.</li>
+    <li>Lupa cek status → padahal bisa gagal karena koneksi/format.</li>
   </ul>
 
-  <h2 id="faq" class="blog-h2">FAQ</h2>
-  <details class="blog-faq"><summary>Apakah menjadwalkan TikTok mengurangi reach?</summary><p>Tidak, jika pakai tools resmi (API TikTok). Postinger memakai login resmi, jadi reach tidak dihukum. Yang menurunkan reach adalah konten yang tidak ditonton sampai habis, bukan penjadwalan.</p></details>
-  <details class="blog-faq"><summary>Apakah ini gratis?</summary><p>Paket Gratis MVP bisa dipakai tanpa kartu kredit. Paket berbayar belum dibuka.</p></details>
+  <h2 id="tips-setelah-terjadwal" class="blog-h2">Setelah Terjadwal: Apa yang Perlu Dicek?</h2>
+  <p>Menjadwalkan bukan berarti "pasang lalu tinggal". Supaya hasilnya maksimal:</p>
+  <ul class="blog-ul">
+    <li><strong>Cek Antrian Posting.</strong> Pastikan statusnya terjadwal, lalu cek lagi setelah jam tayang.</li>
+    <li><strong>Siapkan balasan komentar.</strong> 30–60 menit pertama setelah tayang penting untuk interaksi awal.</li>
+    <li><strong>Evaluasi 7 hari.</strong> Lihat retensi, reach, saves, dan shares—bukan likes saja.</li>
+    <li><strong>Perbaiki satu variabel.</strong> Ganti hook, jam, atau format satu per satu agar kamu tahu apa yang berefek.</li>
+  </ul>
+  <p>Kalau kamu juga mau repurpose video yang sama ke Reels/Instagram, lanjut ke <a href="/blog/cara-jadwalkan-instagram-reels/">cara jadwalkan Instagram Reels, Feed & Story otomatis</a>. Untuk menentukan slot waktu terbaik, pakai panduan <a href="/blog/jam-terbaik-posting-2026/">jam terbaik posting TikTok & Instagram di Indonesia</a>.</p>
 </BlogArticle>
