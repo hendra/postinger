@@ -99,17 +99,6 @@
         "vitest": "^2.1.0",
       },
     },
-    "packages/ui": {
-      "name": "@postinger/ui",
-      "version": "1.0.0",
-      "devDependencies": {
-        "preact": "^10.24.0",
-        "typescript": "^5.6.0",
-      },
-      "peerDependencies": {
-        "preact": "^10.24.0",
-      },
-    },
   },
   "trustedDependencies": [
     "esbuild",
@@ -352,8 +341,6 @@
     "@postinger/db": ["@postinger/db@workspace:packages/db"],
 
     "@postinger/shared": ["@postinger/shared@workspace:packages/shared"],
-
-    "@postinger/ui": ["@postinger/ui@workspace:packages/ui"],
 
     "@postinger/website": ["@postinger/website@workspace:apps/website"],
 
