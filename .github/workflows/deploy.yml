@@ -114,7 +114,7 @@ jobs:
         run: bunx wrangler deploy --config apps/api/wrangler.toml --env "$DEPLOY_ENV"
       - name: Sync API secrets to Cloudflare
         # Only values that are NOT defined in apps/api/wrangler.toml per-environment
-        # [vars]. Public config (URLs, sender identity, TIGRIS_ENDPOINT/REGION) lives there.
+        # [vars]. Public config (URLs, sender identity, and Tigris endpoint/bucket) lives there.
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
@@ -122,7 +122,6 @@ jobs:
           TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
           TIGRIS_ACCESS_KEY_ID: ${{ secrets.TIGRIS_ACCESS_KEY_ID }}
           TIGRIS_SECRET_ACCESS_KEY: ${{ secrets.TIGRIS_SECRET_ACCESS_KEY }}
-          TIGRIS_BUCKET: ${{ vars.TIGRIS_BUCKET }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
@@ -139,7 +138,6 @@ jobs:
             --arg TOKEN_ENCRYPTION_KEY "$TOKEN_ENCRYPTION_KEY" \
             --arg TIGRIS_ACCESS_KEY_ID "$TIGRIS_ACCESS_KEY_ID" \
             --arg TIGRIS_SECRET_ACCESS_KEY "$TIGRIS_SECRET_ACCESS_KEY" \
-            --arg TIGRIS_BUCKET "$TIGRIS_BUCKET" \
             --arg BREVO_API_KEY "$BREVO_API_KEY" \
             --arg GOOGLE_CLIENT_ID "$GOOGLE_CLIENT_ID" \
             --arg GOOGLE_CLIENT_SECRET "$GOOGLE_CLIENT_SECRET" \
