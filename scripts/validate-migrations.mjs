@@ -99,6 +99,11 @@ for (const table of requiredTables) {
 // RPCs required by the API and typed database client.
 check(lowerSql.includes('bulk_imports_user_created_idx'), 'missing index: bulk_imports_user_created_idx');
 check(lowerSql.includes('bulk_import_rows_import_idx'), 'missing index: bulk_import_rows_import_idx');
+check(lowerSql.includes('idx_publish_logs_created_at'), 'missing index: idx_publish_logs_created_at');
+check(lowerSql.includes('idx_email_logs_created_at'), 'missing index: idx_email_logs_created_at');
+check(lowerSql.includes('idx_post_targets_pending_retry'), 'missing index: idx_post_targets_pending_retry');
+check(lowerSql.includes('idx_post_targets_processing_locked'), 'missing index: idx_post_targets_processing_locked');
+check(lowerSql.includes('idx_media_assets_user_created_at'), 'missing index: idx_media_assets_user_created_at');
 
 const requiredFunctions = [
   'claim_due_posts',
