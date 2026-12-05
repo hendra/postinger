@@ -61,16 +61,32 @@ uploadRoutes.post('/presign', async (c) => {
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   }
 
-  const uploadUrl = await createPresignedPutUrl({
-    endpoint: c.env.TIGRIS_ENDPOINT,
-    region: c.env.TIGRIS_REGION,
-    accessKeyId: c.env.TIGRIS_ACCESS_KEY_ID,
-    secretAccessKey: c.env.TIGRIS_SECRET_ACCESS_KEY,
-    bucket: c.env.TIGRIS_BUCKET,
-    objectKey,
-    contentType,
-    expiresIn: PRESIGN_EXPIRES_SECONDS,
-  });
+  let uploadUrl: string;
+  try {
+    uploadUrl = await createPresignedPutUrl({
+      endpoint: c.env.TIGRIS_ENDPOINT,
+      region: c.env.TIGRIS_REGION,
+      accessKeyId: c.env.TIGRIS_ACCESS_KEY_ID,
+      secretAccessKey: c.env.TIGRIS_SECRET_ACCESS_KEY,
+      bucket: c.env.TIGRIS_BUCKET,
+      objectKey,
+      contentType,
+      expiresIn: PRESIGN_EXPIRES_SECONDS,
+    });
+  } catch (err) {
+    console.error('Failed to presign upload:', err);
+    // Remove only the row we just created so a failed presign does not consume
+    // the pending-upload quota.
+    const { error: cleanupError } = await supabaseUser
+      .from('media_assets')
+      .delete()
+      .eq('id', asset.id)
+      .eq('user_id', user.id);
+    if (cleanupError) {
+      console.error('Failed to clean up pending media asset after presign failure:', cleanupError);
+    }
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
 
   const publicBase = (c.env.MEDIA_PUBLIC_BASE_URL ?? 'https://media.postinger.id').replace(
     /\/$/,

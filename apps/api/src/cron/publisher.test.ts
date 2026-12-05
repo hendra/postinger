@@ -1,0 +1,103 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TEST_ENV } from '../test/helpers';
+
+const mockFrom = vi.fn();
+const mockRpc = vi.fn();
+
+vi.mock('@postinger/db', () => ({
+  createSupabaseAdmin: vi.fn(() => ({ from: mockFrom, rpc: mockRpc })),
+}));
+
+const { runScheduledPublisher } = await import('./publisher');
+
+type Row = Record<string, any>;
+
+function makeDb(row: Row, captured: { updates: Row[]; logs: Row[]; rpc: Array<[string, any]> }) {
+  mockRpc.mockImplementation(async (name: string, args: any) => {
+    captured.rpc.push([name, args]);
+    if (name === 'claim_due_targets') {
+      return { data: [{ id: row.id }], error: null };
+    }
+    return { data: null, error: null };
+  });
+
+  mockFrom.mockImplementation((table: string) => {
+    let op = 'select';
+    let payload: any;
+    let columns = '';
+    const builder: any = {};
+
+    for (const method of ['eq', 'neq', 'gte', 'lt', 'lte', 'in', 'is', 'or', 'order', 'limit', 'not']) {
+      builder[method] = vi.fn(() => builder);
+    }
+    builder.select = vi.fn((cols?: string) => { op = 'select'; columns = String(cols ?? ''); return builder; });
+    builder.update = vi.fn((value: any) => { op = 'update'; payload = value; return builder; });
+    builder.insert = vi.fn((value: any) => { op = 'insert'; payload = value; return builder; });
+    builder.delete = vi.fn(() => { op = 'delete'; return builder; });
+    builder.maybeSingle = vi.fn(async () => result());
+
+    function result() {
+      if (table === 'post_targets') {
+        if (op === 'select') return { data: [row], error: null };
+        if (op === 'update') { captured.updates.push(payload); return { data: null, error: null }; }
+      }
+      if (table === 'publish_logs' && op === 'insert') {
+        captured.logs.push(payload);
+        return { data: null, error: null };
+      }
+      if (table === 'posts') {
+        if (columns === 'id, media_asset_ids') {
+          return { data: [{ id: row.post_id, media_asset_ids: [] }], error: null };
+        }
+        return { data: [], error: null };
+      }
+      return { data: null, error: null };
+    }
+
+    builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result()).then(resolve);
+    return builder;
+  });
+}
+
+describe('scheduled publisher relation failures', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('fails a claimed target instead of abandoning it in processing when the account is missing', async () => {
+    const captured = { updates: [] as Row[], logs: [] as Row[], rpc: [] as Array<[string, any]> };
+    const row = {
+      id: 'target-1',
+      post_id: 'post-1',
+      platform: 'facebook',
+      attempts: 0,
+      platform_options: {},
+      posts: { id: 'post-1', caption: 'hello', media_asset_ids: [] },
+      social_accounts: null,
+    };
+    makeDb(row, captured);
+
+    const stats = await runScheduledPublisher(TEST_ENV);
+
+    expect(stats.claimed).toBe(1);
+    expect(stats.failed).toBe(1);
+    expect(captured.updates).toHaveLength(1);
+    expect(captured.updates[0]).toMatchObject({
+      status: 'failed',
+      attempts: 1,
+      locked_at: null,
+      next_retry_at: null,
+    });
+    expect(captured.updates[0].last_error).toBeTruthy();
+    expect(captured.logs).toHaveLength(1);
+    expect(captured.logs[0]).toMatchObject({
+      post_id: 'post-1',
+      post_target_id: 'target-1',
+      platform: 'facebook',
+      status: 'failed',
+      attempt: 1,
+    });
+    expect(captured.logs[0].error_message).toBeTruthy();
+    expect(captured.rpc).toContainEqual(['finalize_post', { p_post_id: 'post-1' }]);
+  });
+});

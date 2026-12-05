@@ -45,7 +45,11 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
     await mapWithConcurrency(rows, 4, async (row) => {
       const post = row.posts;
       const acc = row.social_accounts;
-      if (!post || !acc) return;
+      if (!post || !acc) {
+        await abandonTarget(db, row, 'Akun sosial media atau postingan terkait tidak ditemukan.');
+        stats.failed++;
+        return;
+      }
 
       // resolve media
       let media: any = null;
@@ -123,7 +127,13 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
     });
 
     for (const pid of postIds) {
-      await db.rpc('finalize_post', { p_post_id: pid });
+      try {
+        await db.rpc('finalize_post', { p_post_id: pid });
+      } catch (err) {
+        // A relation can be missing for legacy/broken rows; do not let one bad
+        // post prevent other claimed targets from being finalized.
+        console.error(`finalize_post failed for ${pid}:`, err);
+      }
     }
   }
 
@@ -134,6 +144,38 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
 async function failTarget(db: any, row: any, msg: string, retryable: boolean) {
   await db.from('post_targets').update({ status: 'failed', attempts: row.attempts + 1, locked_at: null, last_error: msg, updated_at: new Date().toISOString() }).eq('id', row.id);
   await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'failed', attempt: row.attempts + 1, response_code: 401, error_message: msg });
+}
+
+/**
+ * Turn a claimed target with a missing post/account relation into a terminal
+ * failure so it is never left in `processing` forever. The parent post is
+ * finalized by the caller's normal post-finalization pass.
+ */
+async function abandonTarget(db: any, row: any, msg: string) {
+  await db.from('post_targets').update({
+    status: 'failed',
+    attempts: row.attempts + 1,
+    next_retry_at: null,
+    locked_at: null,
+    last_error: msg,
+    updated_at: new Date().toISOString(),
+  }).eq('id', row.id);
+
+  try {
+    await db.from('publish_logs').insert({
+      post_id: row.post_id,
+      post_target_id: row.id,
+      platform: row.platform,
+      status: 'failed',
+      attempt: row.attempts + 1,
+      response_code: null,
+      error_message: msg,
+    });
+  } catch (err) {
+    // A missing parent post cannot satisfy publish_logs.post_id's FK. The
+    // target is still terminal; log for operators without aborting the run.
+    console.error(`publish_log insert failed for target ${row.id}:`, err);
+  }
 }
 
 async function reconcileAndSweep(db: any, env: Env, stats: any) {

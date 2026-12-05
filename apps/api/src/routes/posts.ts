@@ -10,6 +10,7 @@ const UpdatePostSchema = z.object({
 });
 import { mediaRequirementError } from '@postinger/shared';
 import { createSupabaseAdmin } from '@postinger/db';
+import { DB_ERROR_CODES, isDbError } from '../lib/db-errors';
 import type { AppEnv } from '../types';
 
 export const postRoutes = new Hono<AppEnv>();
@@ -181,6 +182,9 @@ postRoutes.post('/', async (c) => {
     .select('id, user_id, caption, media_asset_ids, scheduled_at, status, created_at, updated_at')
     .single();
 
+  if (isDbError(postError, DB_ERROR_CODES.POST_QUOTA_EXCEEDED)) {
+    return c.json({ error: MESSAGES_ID.QUOTA_POSTS_EXCEEDED }, 429);
+  }
   if (postError || !post) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
 
   // Atomically attach media
@@ -257,6 +261,9 @@ postRoutes.patch('/:id', async (c) => {
   if (parsed.data.scheduledAt !== undefined) update.scheduled_at = parsed.data.scheduledAt;
 
   const { data, error } = await supabaseUser.from('posts').update(update).eq('id', postId).eq('user_id', user.id).select('id, caption, scheduled_at, status, updated_at').single();
+  if (isDbError(error, DB_ERROR_CODES.POST_QUOTA_EXCEEDED)) {
+    return c.json({ error: MESSAGES_ID.QUOTA_POSTS_EXCEEDED }, 429);
+  }
   if (error || !data) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   return c.json({ post: data });
 });
