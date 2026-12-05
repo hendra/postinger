@@ -2,8 +2,6 @@
 import { Menu, X, Zap } from "@lucide/astro";
 import { navLinks } from "../data/site";
 const appUrl = import.meta.env.PUBLIC_APP_URL || "https://app.postinger.id";
-const siteUrl = import.meta.env.PUBLIC_SITE_URL || "https://postinger.id";
-const signOutHref = `${appUrl}/signout?next=${encodeURIComponent(`${siteUrl}/`)}`;
 ---
 
 <header class="sticky top-0 z-40 border-b border-[#E7E3FF]/80 bg-white/85 backdrop-blur-xl">
@@ -20,7 +18,7 @@ const signOutHref = `${appUrl}/signout?next=${encodeURIComponent(`${siteUrl}/`)}
     <div class="hidden items-center gap-2 lg:flex">
       <a data-auth-anonymous href={`${appUrl}/signin`} class="rounded-full px-4 py-2.5 text-sm font-bold hover:bg-[#F7F5FF]">Masuk</a>
       <a data-auth-anonymous href={`${appUrl}/signup`} class="rounded-full bg-[#0B0B1A] px-5 py-2.5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-[#7C5CFF]">Coba Gratis</a>
-      <a data-auth-authenticated hidden href={signOutHref} class="rounded-full border border-[#E7E3FF] px-5 py-2.5 text-sm font-bold text-[#0B0B1A] transition hover:bg-[#F7F5FF]">Keluar</a>
+      <a data-auth-authenticated hidden href={`${appUrl}/`} class="rounded-full bg-[#0B0B1A] px-5 py-2.5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-[#7C5CFF]">Dashboard</a>
     </div>
 
     <button
@@ -43,7 +41,7 @@ const signOutHref = `${appUrl}/signout?next=${encodeURIComponent(`${siteUrl}/`)}
     <div class="mt-4 grid gap-2">
       <a data-auth-anonymous data-close-menu href={`${appUrl}/signin`} class="block w-full rounded-full border border-[#E7E3FF] py-3 text-center text-sm font-bold">Masuk</a>
       <a data-auth-anonymous data-close-menu href={`${appUrl}/signup`} class="block w-full rounded-full bg-[#0B0B1A] py-3 text-center text-sm font-bold text-white">Coba Gratis</a>
-      <a data-auth-authenticated hidden data-close-menu href={signOutHref} class="block w-full rounded-full border border-[#E7E3FF] py-3 text-center text-sm font-bold">Keluar</a>
+      <a data-auth-authenticated hidden data-close-menu href={`${appUrl}/`} class="block w-full rounded-full bg-[#0B0B1A] py-3 text-center text-sm font-bold text-white">Dashboard</a>
     </div>
   </div>
 

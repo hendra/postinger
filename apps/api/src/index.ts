@@ -9,6 +9,10 @@ import { postRoutes } from './routes/posts';
 import { socialAccountRoutes } from './routes/social-accounts';
 import { subscribeRoutes } from './routes/subscribe';
 import { uploadRoutes } from './routes/uploads';
+import { mediaRoutes } from './routes/media';
+import { templateRoutes } from './routes/templates';
+import { aiRoutes } from './routes/ai';
+import { bulkRoutes } from './routes/bulk';
 import { runScheduledPublisher } from './cron/publisher';
 import type { AppEnv, Env } from './types';
 
@@ -51,6 +55,10 @@ function createApp(env: Env): Hono<AppEnv> {
   app.route('/v1/health', healthRoutes);
   app.route('/v1/subscribe', subscribeRoutes);
   app.route('/v1/uploads', uploadRoutes);
+  app.route('/v1/media', mediaRoutes);
+  app.route('/v1/templates', templateRoutes);
+  app.route('/v1/ai', aiRoutes);
+  app.route('/v1/bulk', bulkRoutes);
   app.route('/v1/posts', postRoutes);
   app.route('/v1/social-accounts', socialAccountRoutes);
   app.route('/v1/me', meRoutes);

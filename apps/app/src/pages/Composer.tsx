@@ -7,7 +7,8 @@ import { Field, RequiredMark } from '../components/Field';
 import { api } from '../lib/api';
 import { datetimeLocalToIso, defaultScheduledLocal, tzConfig } from '../lib/timezone';
 import { validateComposerInput, type ComposerField } from '../lib/composer-validation';
-import type { Platform, PresignResponse, Profile, SocialAccount } from '../lib/types';
+import { suggestBestTimes, type BestTimeRecommendation } from '../lib/best-time';
+import type { CaptionTemplate, MediaAsset, Platform, PresignResponse, Profile, SocialAccount } from '../lib/types';
 
 const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
 const MEDIA_ACCEPT = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm';
@@ -28,6 +29,10 @@ export function Composer() {
   const [, setLocation] = useLocation();
   const { data } = useSWR('/v1/social-accounts', (p) => api<{ accounts: SocialAccount[] }>(p));
   const { data: meData } = useSWR('/v1/me', (p) => api<{ profile: Profile }>(p));
+  const { data: tplData } = useSWR('/v1/templates', (p) => api<{ items: CaptionTemplate[] }>(p));
+  const templates = tplData?.items ?? [];
+  const { data: mediaData } = useSWR('/v1/media', (p) => api<{ items: MediaAsset[] }>(p));
+  const pendingMedia = (mediaData?.items ?? []).filter((m) => m.status === 'pending');
   const tz = meData?.profile?.timezone;
   const tzLabel = tzConfig(tz).label;
   const accounts = (data?.accounts ?? []).filter((a) => a.status === 'connected');
@@ -38,6 +43,7 @@ export function Composer() {
   const [minLocal, setMinLocal] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [file, setFile] = useState<File | null>(null);
+  const [existingAsset, setExistingAsset] = useState<MediaAsset | null>(null);
   const [progress, setProgress] = useState(0);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -45,6 +51,51 @@ export function Composer() {
   const [hasPendingUploads, setHasPendingUploads] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<ComposerField, boolean>>>({});
+  const [suggestions, setSuggestions] = useState<BestTimeRecommendation[] | null>(null);
+  const [aiTopic, setAiTopic] = useState('');
+  const [aiTone, setAiTone] = useState<'santai'|'profesional'|'promosi'|'informatif'>('santai');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiResult, setAiResult] = useState<{ caption: string; hashtags: string[] } | null>(null);
+
+  function applyTemplate(id: string) {
+    const t = templates.find((x) => x.id === id);
+    if (!t) return;
+    const next = [t.caption.trim(), t.hashtags?.trim()].filter(Boolean).join('\n\n');
+    if (caption.trim().length > 0 && !confirm('Ganti caption saat ini dengan template? (Batal = tambahkan ke akhir)')) {
+      setCaption((prev) => (prev.trim() ? prev.trimEnd() + '\n\n' + next : next).slice(0, CAPTION_MAX_LENGTH));
+    } else {
+      setCaption(next.slice(0, CAPTION_MAX_LENGTH));
+    }
+    markTouched('caption');
+  }
+
+  async function generateAi() {
+    setAiError(''); setAiResult(null);
+    const topic = aiTopic.trim() || caption.trim();
+    if (topic.length < 3) { setAiError('Isi topik/konteks (min. 3 karakter) atau tulis caption dulu.'); return; }
+    setAiLoading(true);
+    try {
+      const res = await api<{ caption: string; hashtags: string[] }>('/v1/ai/caption', {
+        method: 'POST',
+        body: JSON.stringify({ topic, language: 'id', tone: aiTone, platforms, keywords: '' , outputSize: 'medium' }),
+      });
+      setAiResult(res);
+    } catch (e: any) {
+      setAiError(e?.message || 'Gagal menghasilkan caption AI.');
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
+  function insertAi(mode: 'replace' | 'append') {
+    if (!aiResult) return;
+    const text = [aiResult.caption.trim(), aiResult.hashtags.join(' ')].filter(Boolean).join('\n\n').trim();
+    if (mode === 'replace') setCaption(text.slice(0, CAPTION_MAX_LENGTH));
+    else setCaption((prev) => (prev.trim() ? prev.trimEnd() + '\n\n' + text : text).slice(0, CAPTION_MAX_LENGTH));
+    markTouched('caption');
+    setAiResult(null);
+  }
 
   const [ytTitle, setYtTitle] = useState('');
   const [ytDesc, setYtDesc] = useState('');
@@ -76,6 +127,7 @@ export function Composer() {
     minLocal,
     timezone: tz,
     file,
+    existingMedia: existingAsset ? { contentType: existingAsset.content_type, sizeBytes: existingAsset.size_bytes } : null,
     youtubeTitle: ytTitle,
     tiktokPrivacy: ttPrivacy,
   });
@@ -109,6 +161,7 @@ export function Composer() {
       }
     }
     setFile(picked);
+    if (picked) setExistingAsset(null);
   }
 
   async function cleanupUploads() {
@@ -147,6 +200,8 @@ export function Composer() {
         await uploadWithProgress(presign.uploadUrl, file, setProgress);
         mediaAssetIds = [presign.asset.id];
         setHasPendingUploads(false);
+      } else if (existingAsset) {
+        mediaAssetIds = [existingAsset.id];
       }
 
       const platformOptions: Record<string, unknown> = {};
@@ -191,7 +246,7 @@ export function Composer() {
       <div class="page-header">
         <div>
           <h1>Buat Postingan</h1>
-          <p class="muted">Tulis caption, pilih akun tujuan, lalu jadwalkan atau terbitkan sekarang.</p>
+          <p class="muted">Tulis caption, pilih akun tujuan, lalu jadwalkan atau terbitkan sekarang. <a href="/bulk">Impor CSV</a></p>
         </div>
       </div>
 
@@ -222,6 +277,49 @@ export function Composer() {
               </span>
             </div>
 
+            {templates.length > 0 && (
+              <label>
+                Gunakan template (opsional)
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const v = (e.target as HTMLSelectElement).value;
+                    if (v) { applyTemplate(v); (e.target as HTMLSelectElement).value = ''; }
+                  }}
+                >
+                  <option value="">Pilih template...</option>
+                  {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                </select>
+              </label>
+            )}
+
+            <div class="card" style="padding:12px;background:#FAFAFF;border:1px solid #E7E3FF">
+              <div style="font-weight:700;margin-bottom:6px">Bantu tulis caption (AI draft)</div>
+              <p class="small muted" style="margin:0 0 8px">Draf AI bisa salah. Tinjau sebelum dipakai. Tidak mengirim token/data akun privat.</p>
+              <div class="row" style="gap:8px;flex-wrap:wrap">
+                <input type="text" value={aiTopic} maxLength={500} placeholder="Topik/konteks (contoh: promo kopi pagi)" onInput={(e) => setAiTopic((e.target as HTMLInputElement).value)} style="flex:1;min-width:220px" />
+                <select value={aiTone} onChange={(e) => setAiTone((e.target as HTMLSelectElement).value as any)}>
+                  <option value="santai">Santai</option>
+                  <option value="profesional">Profesional</option>
+                  <option value="promosi">Promosi</option>
+                  <option value="informatif">Informatif</option>
+                </select>
+                <button type="button" class="btn" disabled={aiLoading} onClick={() => void generateAi()}>{aiLoading ? 'Membuat...' : 'Generate draf'}</button>
+              </div>
+              {aiError && <div class="field-error" role="alert" style="margin-top:8px">{aiError}</div>}
+              {aiResult && (
+                <div style="margin-top:10px">
+                  <div class="small muted" style="margin-bottom:4px">Pratinjau draf (belum dipakai):</div>
+                  <div style="white-space:pre-wrap;background:#fff;border:1px solid #ECEAF5;border-radius:10px;padding:10px">{aiResult.caption}{aiResult.hashtags.length ? "\n\n" + aiResult.hashtags.join(' ') : ''}</div>
+                  <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
+                    <button type="button" class="btn primary" onClick={() => insertAi(caption.trim() ? 'replace' : 'append')}>{caption.trim() ? 'Ganti caption' : 'Pakai draf'}</button>
+                    {caption.trim() && <button type="button" class="btn" onClick={() => insertAi('append')}>Tambahkan ke akhir</button>}
+                    <button type="button" class="btn" onClick={() => setAiResult(null)}>Tutup</button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <Field
               label="Caption"
               required
@@ -239,10 +337,26 @@ export function Composer() {
 
             <Field
               label="Media"
-              hint="Maks. 1 file: gambar JPG/PNG/WebP (10 MB) atau video MP4/MOV/WebM (50 MB)."
+              hint="Maks. 1 file: gambar JPG/PNG/WebP (10 MB) atau video MP4/MOV/WebM (50 MB). Bisa upload baru atau pilih media tertunda dari library."
               error={fieldError('media')}
             >
               <input type="file" accept={MEDIA_ACCEPT} onChange={onFileChange} />
+              {pendingMedia.length > 0 && !file && (
+                <label style="margin-top:8px;display:block">
+                  Atau pilih media tertunda
+                  <select value={existingAsset?.id ?? ''} onChange={(e) => {
+                    const id = (e.target as HTMLSelectElement).value;
+                    setExistingAsset(pendingMedia.find((m) => m.id === id) ?? null);
+                    if (id) { setFile(null); }
+                  }}>
+                    <option value="">(Tidak ada)</option>
+                    {pendingMedia.map((m) => (
+                      <option key={m.id} value={m.id}>{m.content_type} · {(m.size_bytes / (1024 * 1024)).toFixed(1)} MB · {new Date(m.created_at).toLocaleDateString('id-ID')}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {existingAsset && !file && <p class="small muted" style="margin-top:6px">Media terpilih dari library: {existingAsset.content_type}.</p>}
             </Field>
 
             <div class="row" style="justify-content:space-between">
@@ -252,36 +366,58 @@ export function Composer() {
             {loading && file && <div class="progress"><div style={`width:${progress}%`} /></div>}
           </section>
 
-          <section class="form-section">
+          <section class={`form-section${publishNow ? ' publish-mode' : ''}`}>
             <div class="section-head">
               <div>
-                <h2>Jadwal &amp; Tujuan</h2>
+                <h2>{publishNow ? 'Publikasi & Tujuan' : 'Jadwal & Tujuan'}</h2>
                 <p class="muted small">Zona waktu {tzLabel}. <a href="/settings">Ubah</a></p>
               </div>
             </div>
 
-            <div class="segmented">
-              <button type="button" class={publishNow ? 'seg' : 'seg active'} onClick={() => setPublishNow(false)}>Jadwalkan</button>
-              <button type="button" class={publishNow ? 'seg active' : 'seg'} onClick={() => setPublishNow(true)}>Terbitkan sekarang</button>
+            <div class="segmented" role="group" aria-label="Mode publikasi">
+              <button type="button" aria-pressed={!publishNow} class={publishNow ? 'seg' : 'seg active'} onClick={() => setPublishNow(false)}>Jadwalkan</button>
+              <button type="button" aria-pressed={publishNow} class={publishNow ? 'seg publish active' : 'seg publish'} onClick={() => setPublishNow(true)}>Terbitkan sekarang</button>
             </div>
 
             {!publishNow ? (
-              <Field
-                label={`Waktu (${tzLabel})`}
-                required
-                hint={`Zona waktu ${tzLabel}. Pilih minimal 5 menit dari sekarang.`}
-                error={fieldError('schedule')}
-              >
-                <input
-                  type="datetime-local"
-                  value={scheduledLocal}
-                  min={minLocal}
-                  onInput={(e) => setScheduledLocal((e.target as HTMLInputElement).value)}
-                  onBlur={() => markTouched('schedule')}
-                />
-              </Field>
+              <>
+                <div class="hint-box">Postingan akan diproses pada waktu yang dipilih.</div>
+                <Field
+                  label={`Waktu (${tzLabel})`}
+                  required
+                  hint={`Zona waktu ${tzLabel}. Pilih minimal 5 menit dari sekarang.`}
+                  error={fieldError('schedule')}
+                >
+                  <input
+                    type="datetime-local"
+                    value={scheduledLocal}
+                    min={minLocal}
+                    onInput={(e) => setScheduledLocal((e.target as HTMLInputElement).value)}
+                    onBlur={() => markTouched('schedule')}
+                  />
+                </Field>
+                <div>
+                  <button type="button" class="btn" onClick={() => setSuggestions(suggestBestTimes({ platforms, timezone: tz || 'Asia/Jakarta' }))}>
+                    Saran waktu terbaik
+                  </button>
+                  {suggestions && (
+                    <div class="hint-box" style="margin-top:8px">
+                      <div class="small" style="font-weight:700;margin-bottom:6px">Rekomendasi (fallback audiens Indonesia, bukan jaminan performa)</div>
+                      <div class="stack" style="gap:6px">
+                        {suggestions.map((s, i) => (
+                          <button key={i} type="button" class="btn" style="justify-content:flex-start;text-align:left" onClick={() => { setScheduledLocal(s.datetimeLocal); setSuggestions(null); markTouched('schedule'); }}>
+                            <span><strong>{s.datetimeLocal.replace('T', ' ')}</strong> <span class="small muted">— {s.reason}</span></span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
             ) : (
-              <div class="hint-box">Diproses sekarang di latar belakang.</div>
+              <div class="hint-box publish-now-hint">
+                <span class="small"><strong>Terbitkan sekarang:</strong> Postingan akan dikirim ke antrian dan diproses di latar belakang.</span>
+              </div>
             )}
 
             <div>

@@ -1,13 +1,8 @@
 export const prerender = true;
+import { blogPosts } from '../data/blog';
 
 const site = 'https://postinger.id';
 const staticRoutes = ['', '/harga', '/blog', '/kebijakan-privasi', '/syarat-ketentuan'];
-const blogPosts = [
-  { slug: 'cara-jadwalkan-tiktok', date: '2026-12-03' },
-  { slug: 'cara-jadwalkan-instagram-reels', date: '2026-12-02' },
-  { slug: 'jam-terbaik-posting-2026', date: '2026-12-01' },
-  { slug: 'ai-caption-bahasa-indonesia', date: '2026-11-28' },
-];
 
 export async function GET() {
   const urls = [
@@ -19,7 +14,7 @@ export async function GET() {
     })),
     ...blogPosts.map((p) => ({
       loc: `${site}/blog/${p.slug}`,
-      lastmod: p.date,
+      lastmod: p.datePublished,
       changefreq: 'monthly',
       priority: '0.7',
     })),

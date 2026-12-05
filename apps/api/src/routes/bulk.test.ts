@@ -1,0 +1,80 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
+
+const mockGetUser = vi.fn();
+const mockFrom = vi.fn();
+
+vi.mock('@postinger/db', () => ({
+  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
+  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
+}));
+vi.mock('../lib/tigris', async (orig) => {
+  const a = await orig<typeof import('../lib/tigris')>();
+  return { ...a, headTigrisObject: vi.fn(async () => true) };
+});
+
+const { app } = await import('../index');
+const auth = { Authorization: 'Bearer jwt', 'Content-Type': 'application/json' };
+const ACC = '22222222-2222-4222-8222-222222222222';
+
+const CSV_OK = `caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy
+"Promo pagi","2030-01-01T09:00:00","Asia/Jakarta","facebook:Halaman Ku","","","",""`;
+
+const CSV_BAD_HEADER = `caption,scheduled_at,timezone,target_accounts
+"Promo","","Asia/Jakarta","facebook:Halaman Ku"`;
+
+describe('bulk import', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: 'u@test.id' } }, error: null });
+  });
+
+  function mockBase() {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, platform: 'facebook', platform_account_id: 'p1', account_name: 'Halaman Ku', status: 'connected' }], error: null });
+      if (table === 'media_assets') return createBuilder({ data: [], error: null });
+      if (table === 'posts') return createBuilder({ data: null, error: null, count: 0 });
+      if (table === 'bulk_imports') return createBuilder({ data: null, error: null });
+      if (table === 'bulk_import_rows') return createBuilder({ data: [], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+  }
+
+  it('returns template CSV', async () => {
+    mockBase();
+    const res = await app.request('http://localhost/v1/bulk/template', { headers: auth }, TEST_ENV);
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).toContain('caption,scheduled_at');
+    expect(text).toContain('target_accounts');
+  });
+
+  it('dry-run rejects bad headers', async () => {
+    mockBase();
+    const res = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: { ...auth }, body: JSON.stringify({ csv: CSV_BAD_HEADER, fileName: 'x.csv' }) }, TEST_ENV);
+    expect(res.status).toBe(200);
+    const body = await res.json() as any;
+    expect(body.ok).toBe(false);
+    expect(body.errors.join(' ')).toContain('Header CSV');
+  });
+
+  it('dry-run validates rows and reports valid row', async () => {
+    mockBase();
+    const res = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: auth, body: JSON.stringify({ csv: CSV_OK, fileName: 'x.csv' }) }, TEST_ENV);
+    expect(res.status).toBe(200);
+    const body = await res.json() as any;
+    expect(body.summary.total).toBe(1);
+    expect(body.summary.valid).toBe(1);
+    expect(body.rows[0].status).toBe('valid');
+  });
+
+  it('dry-run reports unknown target account', async () => {
+    mockBase();
+    const bad = CSV_OK.replace('facebook:Halaman Ku', 'instagram:tidakada');
+    const res = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: auth, body: JSON.stringify({ csv: bad, fileName: 'x.csv' }) }, TEST_ENV);
+    const body = await res.json() as any;
+    expect(body.summary.invalid).toBe(1);
+    expect(body.rows[0].errors.join(' ')).toContain('tidak ditemukan');
+  });
+});

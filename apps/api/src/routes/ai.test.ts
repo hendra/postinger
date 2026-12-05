@@ -1,0 +1,94 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
+
+const mockGetUser = vi.fn();
+const mockFrom = vi.fn();
+
+vi.mock('@postinger/db', () => ({
+  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
+  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
+}));
+
+const { app } = await import('../index');
+const auth = { Authorization: 'Bearer jwt', 'Content-Type': 'application/json' };
+
+function envWithAi() {
+  return { ...TEST_ENV, GROQ_API_KEY: 'test-key', GROQ_API_URL: 'https://groq.test/v1/chat/completions', GROQ_MODEL: 'llama-test' };
+}
+
+describe('AI caption generation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: 'u@test.id' } }, error: null });
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      return createBuilder({ data: null, error: null });
+    });
+  });
+
+  it('rejects invalid input', async () => {
+    const res = await app.request('http://localhost/v1/ai/caption', { method: 'POST', headers: auth, body: JSON.stringify({ topic: 'a' }) }, envWithAi());
+    expect(res.status).toBe(400);
+  });
+
+  it('returns not-configured when provider key missing', async () => {
+    const res = await app.request('http://localhost/v1/ai/caption', { method: 'POST', headers: auth, body: JSON.stringify({ topic: 'Promo kopi pagi', language: 'id', tone: 'santai', platforms: ['instagram'] }) }, TEST_ENV);
+    expect(res.status).toBe(503);
+    const body = await res.json() as any;
+    expect(body.error).toContain('belum dikonfigurasi');
+  });
+
+  it('returns structured caption and hashtags without leaking secrets', async () => {
+    const fetchMock = vi.fn(async (url: string, init: any) => {
+      // ensure no token/private data sent
+      const body = JSON.parse(init.body);
+      expect(url).toBe('https://groq.test/v1/chat/completions');
+      expect(init.headers.Authorization).toBe('Bearer test-key');
+      expect(JSON.stringify(body)).not.toContain('access_token');
+      expect(JSON.stringify(body)).not.toContain('refresh_token');
+      expect(JSON.stringify(body)).not.toContain(USER_ID);
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ caption: 'Ngopi pagi bikin semangat! #kopi', hashtags: ['#kopi', 'umkm', '#pagi'] }) } }],
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await app.request('http://localhost/v1/ai/caption', { method: 'POST', headers: auth, body: JSON.stringify({ topic: 'Promo kopi pagi untuk UMKM', language: 'id', tone: 'promosi', platforms: ['instagram'], keywords: 'kopi, pagi' }) }, envWithAi());
+    expect(res.status).toBe(200);
+    const body = await res.json() as any;
+    expect(body.caption).toContain('Ngopi pagi');
+    expect(body.hashtags).toContain('#kopi');
+    expect(body.hashtags).toContain('#umkm');
+    expect(body.meta.draft).toBe(true);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('handles provider timeout', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw Object.assign(new Error('aborted'), { name: 'TimeoutError' }); }));
+    const res = await app.request('http://localhost/v1/ai/caption', { method: 'POST', headers: auth, body: JSON.stringify({ topic: 'Promo kopi pagi' }) }, envWithAi());
+    expect(res.status).toBe(502);
+    const body = await res.json() as any;
+    expect(body.error).toMatch(/timeout/i);
+  });
+
+  it('handles provider quota/rate limit', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('quota', { status: 429 })));
+    const res = await app.request('http://localhost/v1/ai/caption', { method: 'POST', headers: auth, body: JSON.stringify({ topic: 'Promo kopi pagi' }) }, envWithAi());
+    expect(res.status).toBe(429);
+  });
+
+  it('handles malformed provider response', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: 'not json' } }] }), { status: 200 })));
+    const res = await app.request('http://localhost/v1/ai/caption', { method: 'POST', headers: auth, body: JSON.stringify({ topic: 'Promo kopi pagi' }) }, envWithAi());
+    expect(res.status).toBe(502);
+    const body = await res.json() as any;
+    expect(body.error).toMatch(/tidak bisa dipahami|tidak valid/i);
+  });
+
+  it('handles provider non-2xx error without leaking body', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('secret internal', { status: 500 })));
+    const res = await app.request('http://localhost/v1/ai/caption', { method: 'POST', headers: auth, body: JSON.stringify({ topic: 'Promo kopi pagi' }) }, envWithAi());
+    expect(res.status).toBe(502);
+    const body = await res.json() as any;
+    expect(body.error).not.toContain('secret internal');
+  });
+});

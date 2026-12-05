@@ -203,3 +203,28 @@ export const SubscribeSchema = z.object({
 });
 
 export type SubscribeInput = z.infer<typeof SubscribeSchema>;
+
+export const TEMPLATE_TITLE_MAX_LENGTH = 120;
+export const TEMPLATE_HASHTAGS_MAX_LENGTH = 500;
+
+export const CaptionTemplateSchema = z.object({
+  title: z
+    .string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+    .trim()
+    .min(1, MESSAGES_ID.INVALID_INPUT)
+    .max(TEMPLATE_TITLE_MAX_LENGTH, MESSAGES_ID.INVALID_INPUT),
+  caption: z
+    .string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+    .trim()
+    .min(1, MESSAGES_ID.CAPTION_REQUIRED)
+    .max(CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE),
+  hashtags: z
+    .string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+    .trim()
+    .max(TEMPLATE_HASHTAGS_MAX_LENGTH, MESSAGES_ID.INVALID_INPUT)
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+});
+
+export type CaptionTemplateInput = z.infer<typeof CaptionTemplateSchema>;

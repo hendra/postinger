@@ -28,6 +28,8 @@ export interface ComposerValidationInput {
   timezone?: string | null;
   /** A selected `File` (or any object with its type/size), if any. */
   file: { type: string; size: number } | null;
+  /** Existing media asset selected from library (alternative to file). */
+  existingMedia?: { contentType: string; sizeBytes: number } | null;
   youtubeTitle: string;
   tiktokPrivacy: string;
 }
@@ -74,10 +76,10 @@ export function validateComposerInput(input: ComposerValidationInput): ComposerV
     }
   }
 
-  const mediaError = validateMediaSelection(
-    input.platforms,
-    input.file ? { contentType: input.file.type, sizeBytes: input.file.size } : null
-  );
+  const selectedMedia = input.file
+    ? { contentType: input.file.type, sizeBytes: input.file.size }
+    : (input.existingMedia ?? null);
+  const mediaError = validateMediaSelection(input.platforms, selectedMedia);
   if (mediaError) errors.media = mediaError;
 
   if (input.platforms.includes('youtube') && !input.youtubeTitle.trim()) {

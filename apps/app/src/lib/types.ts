@@ -53,3 +53,26 @@ export interface PresignResponse {
   publicUrl: string;
   expiresIn: number;
 }
+
+export interface CaptionTemplate {
+  id: string;
+  user_id: string;
+  title: string;
+  caption: string;
+  hashtags: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MediaAsset {
+  id: string;
+  user_id: string;
+  object_key: string;
+  content_type: string;
+  size_bytes: number;
+  status: 'pending' | 'attached' | 'deleted';
+  attached_post_id?: string | null;
+  created_at: string;
+  updated_at?: string;
+  previewUrl?: string | null;
+}

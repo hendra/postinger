@@ -26,8 +26,9 @@ describe('queue helpers', () => {
     expect(filterPosts(posts, 'all').map((p) => p.id)).toEqual(['1', '2', '3', '4', '5', '6']);
     expect(filterPosts(posts, 'scheduled').map((p) => p.id)).toEqual(['1']);
     expect(filterPosts(posts, 'processing').map((p) => p.id)).toEqual(['2']);
-    expect(filterPosts(posts, 'completed').map((p) => p.id)).toEqual(['3']);
+    expect(filterPosts(posts, 'published').map((p) => p.id)).toEqual(['3']);
     expect(filterPosts(posts, 'failed').map((p) => p.id)).toEqual(['4', '5']);
+    expect(filterPosts(posts, 'cancelled').map((p) => p.id)).toEqual(['6']);
   });
 
   it('summarizes only the loaded items', () => {
@@ -37,7 +38,7 @@ describe('queue helpers', () => {
       { ...basePost, id: '3', status: 'published' },
       { ...basePost, id: '4', status: 'partial_failed' },
     ]);
-    expect(summary).toEqual({ total: 4, scheduled: 1, processing: 1, published: 1, failed: 1 });
+    expect(summary).toEqual({ total: 4, scheduled: 1, processing: 1, published: 1, failed: 1, cancelled: 0 });
   });
 
   it('only allows cancellation for scheduled or processing posts', () => {
