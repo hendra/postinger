@@ -18,6 +18,16 @@ describe('headTigrisObject', () => {
     mockFetch.mockResolvedValue({ ok: false, status: 404 });
     await expect(headTigrisObject(cfg)).resolves.toBe(false);
   });
+  it('falls back to a ranged GET when HEAD is forbidden', async () => {
+    mockFetch
+      .mockResolvedValueOnce({ ok: false, status: 403 })
+      .mockResolvedValueOnce({ ok: true, status: 206, body: null });
+    await expect(headTigrisObject(cfg)).resolves.toBe(true);
+    expect(mockFetch).toHaveBeenNthCalledWith(2, 'https://e.test/b/k', {
+      method: 'GET',
+      headers: { Range: 'bytes=0-0' },
+    });
+  });
   it('throws for 500', async () => {
     mockFetch.mockResolvedValue({ ok: false, status: 500 });
     await expect(headTigrisObject(cfg)).rejects.toThrow('500');
