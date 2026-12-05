@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { MESSAGES_ID, PHASE1_PLATFORMS, FREE_TIER_QUOTAS, DAILY_PUBLISH_LIMITS, type Phase1Platform } from '@postinger/shared';
 import { encryptToken, decryptToken } from '../lib/crypto';
 import { authMiddleware } from '../middleware/auth';
+import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
 import { createSupabaseAdmin } from '@postinger/db';
 import {
@@ -30,8 +31,9 @@ function oauthRedirectUri(env: AppEnv['Bindings'], requestUrl: string, platform:
 }
 
 // GET / - list accounts (safe fields only)
-socialAccountRoutes.get('/', authMiddleware, async (c) => {
+socialAccountRoutes.get('/', authMiddleware, workspaceMiddleware, async (c) => {
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
   const status = c.req.query('status');
   const group = c.req.query('group');
@@ -39,7 +41,7 @@ socialAccountRoutes.get('/', authMiddleware, async (c) => {
   let q = supabaseUser
     .from('social_accounts')
     .select('id, platform, platform_account_id, account_name, avatar_url, status, token_expires_at, created_at, updated_at, pending_group_id')
-    .eq('user_id', user.id);
+    .eq('workspace_id', workspace.id);
 
   if (status === 'pending' && group) {
     q = q.eq('status', 'pending').eq('pending_group_id', group);
@@ -78,17 +80,18 @@ socialAccountRoutes.get('/', authMiddleware, async (c) => {
 });
 
 // GET /connect/:platform - returns OAuth URL
-socialAccountRoutes.get('/connect/:platform', authMiddleware, userRateLimit('oauth:connect', 10, 60_000), async (c) => {
+socialAccountRoutes.get('/connect/:platform', authMiddleware, workspaceMiddleware, userRateLimit('oauth:connect', 10, 60_000), async (c) => {
   const platform = parsePlatform(c);
   if (!platform) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
   const env = c.env;
 
   const { data: active, error } = await supabaseUser
     .from('social_accounts')
     .select('id')
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .eq('platform', platform)
     .in('status', ['connected', 'expired', 'error']);
 
@@ -99,7 +102,7 @@ socialAccountRoutes.get('/connect/:platform', authMiddleware, userRateLimit('oau
 
   const nonce = crypto.randomUUID();
   const exp = Date.now() + 10 * 60 * 1000;
-  const payload: OAuthStatePayload = { purpose: 'oauth_state', userId: user.id, platform, exp, nonce };
+  const payload: OAuthStatePayload = { purpose: 'oauth_state', userId: user.id, workspaceId: workspace.id, platform, exp, nonce };
 
   let codeVerifier: string | undefined;
   if (platform === 'tiktok') {
@@ -163,9 +166,22 @@ socialAccountRoutes.get('/callback/:platform', async (c) => {
     return appRedirect(env, { error: 'no_accounts' });
   }
 
+  // Resolve workspace (from signed state, or fallback to user's personal/active workspace)
+  let workspaceId = state.workspaceId ?? null;
+  if (!workspaceId) {
+    const { data: profile } = await supabaseAdmin.from('profiles').select('active_workspace_id').eq('id', state.userId).maybeSingle();
+    workspaceId = (profile as any)?.active_workspace_id ?? null;
+  }
+  if (!workspaceId) {
+    const { data: ws } = await supabaseAdmin.from('workspaces').select('id').eq('owner_user_id', state.userId).eq('is_personal', true).maybeSingle();
+    workspaceId = (ws as any)?.id ?? null;
+  }
+  if (!workspaceId) return appRedirect(env, { error: 'oauth_exchange_failed' });
+
   const now = new Date().toISOString();
   const rows = await Promise.all(candidates.map(async (cand) => ({
     user_id: state.userId,
+    workspace_id: workspaceId,
     platform,
     platform_account_id: cand.platformAccountId,
     account_name: cand.accountName,
@@ -189,7 +205,7 @@ socialAccountRoutes.get('/callback/:platform', async (c) => {
     const { data: active, error: quotaErr } = await supabaseAdmin
       .from('social_accounts')
       .select('id')
-      .eq('user_id', state.userId)
+      .eq('workspace_id', workspaceId)
       .eq('platform', platform)
       .in('status', ['connected', 'expired', 'error']);
     if (quotaErr) return appRedirect(env, { error: 'oauth_exchange_failed' });
@@ -216,8 +232,9 @@ socialAccountRoutes.get('/callback/:platform', async (c) => {
 });
 
 // POST /:id/activate - activate a pending candidate
-socialAccountRoutes.post('/:id/activate', authMiddleware, async (c) => {
+socialAccountRoutes.post('/:id/activate', authMiddleware, workspaceMiddleware, async (c) => {
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const id = c.req.param('id');
 
@@ -225,7 +242,7 @@ socialAccountRoutes.post('/:id/activate', authMiddleware, async (c) => {
     .from('social_accounts')
     .select('id, user_id, platform, pending_group_id, status')
     .eq('id', id)
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .maybeSingle();
 
   if (fetchError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
@@ -236,7 +253,7 @@ socialAccountRoutes.post('/:id/activate', authMiddleware, async (c) => {
   const { data: active, error: quotaErr } = await supabaseAdmin
     .from('social_accounts')
     .select('id')
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .eq('platform', candidate.platform)
     .in('status', ['connected', 'expired', 'error']);
   if (quotaErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
@@ -271,15 +288,16 @@ socialAccountRoutes.post('/:id/activate', authMiddleware, async (c) => {
 });
 
 // GET /:id/pinterest-boards - list boards for a connected Pinterest account
-socialAccountRoutes.get('/:id/pinterest-boards', authMiddleware, async (c) => {
+socialAccountRoutes.get('/:id/pinterest-boards', authMiddleware, workspaceMiddleware, async (c) => {
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const id = c.req.param('id');
   const { data: account } = await supabaseAdmin
     .from('social_accounts')
     .select('id, user_id, platform, status, encrypted_access_token')
     .eq('id', id)
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .maybeSingle();
   if (!account) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
   if (account.platform !== 'pinterest' || account.status !== 'connected') {
@@ -296,8 +314,9 @@ socialAccountRoutes.get('/:id/pinterest-boards', authMiddleware, async (c) => {
 });
 
 // DELETE /:id - soft revoke
-socialAccountRoutes.delete('/:id', authMiddleware, async (c) => {
+socialAccountRoutes.delete('/:id', authMiddleware, workspaceMiddleware, async (c) => {
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const id = c.req.param('id');
 
@@ -305,7 +324,7 @@ socialAccountRoutes.delete('/:id', authMiddleware, async (c) => {
     .from('social_accounts')
     .select('id, user_id')
     .eq('id', id)
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .maybeSingle();
 
   if (!account) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
@@ -331,7 +350,7 @@ socialAccountRoutes.delete('/:id', authMiddleware, async (c) => {
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
-    .eq('user_id', user.id);
+    .eq('workspace_id', workspace.id);
 
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   return c.json({ ok: true });

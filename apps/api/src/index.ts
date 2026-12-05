@@ -15,6 +15,8 @@ import { templateRoutes } from './routes/templates';
 import { aiRoutes } from './routes/ai';
 import { bulkRoutes } from './routes/bulk';
 import { internalNotificationRoutes } from './routes/internal-notifications';
+import { mcpRoutes } from './routes/mcp';
+import { workspaceRoutes } from './routes/workspaces';
 import { runScheduledPublisher } from './cron/publisher';
 import type { AppEnv, Env } from './types';
 
@@ -66,6 +68,8 @@ function createApp(env: Env): Hono<AppEnv> {
   app.route('/v1/me', meRoutes);
   app.route('/v1/admin', adminRoutes);
   app.route('/v1/internal/notifications', internalNotificationRoutes);
+  app.route('/v1/mcp', mcpRoutes);
+  app.route('/v1/workspaces', workspaceRoutes);
 
   app.notFound((c) => c.json({ error: 'Endpoint tidak ditemukan.' }, 404));
 

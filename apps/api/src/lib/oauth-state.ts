@@ -16,6 +16,7 @@ export const OAUTH_STATE_TTL_MS = 10 * 60 * 1000; // 10-minute TTL
 export type OAuthStatePayload = {
   purpose: 'oauth_state';
   userId: string;
+  workspaceId?: string;
   platform: Platform;
   exp: number;
   nonce: string;
@@ -73,6 +74,7 @@ export async function decodeOAuthState(
     if (typeof p.exp !== 'number' || !Number.isFinite(p.exp) || p.exp <= now) return null;
     if (typeof p.nonce !== 'string' || p.nonce.length === 0) return null;
     if (p.codeVerifier !== undefined && typeof p.codeVerifier !== 'string') return null;
+    if (p.workspaceId !== undefined && typeof p.workspaceId !== 'string') return null;
 
     return payload as OAuthStatePayload;
   } catch {

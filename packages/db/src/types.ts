@@ -44,6 +44,7 @@ export interface Database {
           full_name: string | null;
           role: ProfileRole;
           timezone: string;
+          active_workspace_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -53,6 +54,7 @@ export interface Database {
           full_name?: string | null;
           role?: ProfileRole;
           timezone?: string;
+          active_workspace_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -62,6 +64,7 @@ export interface Database {
           full_name?: string | null;
           role?: ProfileRole;
           timezone?: string;
+          active_workspace_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -71,6 +74,7 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
+          workspace_id: string;
           title: string;
           caption: string;
           hashtags: string | null;
@@ -80,6 +84,7 @@ export interface Database {
         Insert: {
           id?: string;
           user_id: string;
+          workspace_id: string;
           title: string;
           caption: string;
           hashtags?: string | null;
@@ -89,6 +94,7 @@ export interface Database {
         Update: {
           id?: string;
           user_id?: string;
+          workspace_id?: string;
           title?: string;
           caption?: string;
           hashtags?: string | null;
@@ -101,6 +107,7 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
+          workspace_id: string;
           platform: Platform;
           platform_account_id: string;
           account_name: string;
@@ -116,6 +123,7 @@ export interface Database {
         Insert: {
           id?: string;
           user_id: string;
+          workspace_id: string;
           platform: Platform;
           platform_account_id: string;
           account_name: string;
@@ -131,6 +139,7 @@ export interface Database {
         Update: {
           id?: string;
           user_id?: string;
+          workspace_id?: string;
           platform?: Platform;
           platform_account_id?: string;
           account_name?: string;
@@ -149,6 +158,7 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
+          workspace_id: string;
           object_key: string;
           content_type: string;
           size_bytes: number;
@@ -159,6 +169,7 @@ export interface Database {
         Insert: {
           id?: string;
           user_id: string;
+          workspace_id: string;
           object_key: string;
           content_type: string;
           size_bytes: number;
@@ -169,6 +180,7 @@ export interface Database {
         Update: {
           id?: string;
           user_id?: string;
+          workspace_id?: string;
           object_key?: string;
           content_type?: string;
           size_bytes?: number;
@@ -182,6 +194,7 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
+          workspace_id: string;
           caption: string;
           media_asset_ids: string[];
           scheduled_at: string;
@@ -195,6 +208,7 @@ export interface Database {
         Insert: {
           id?: string;
           user_id: string;
+          workspace_id: string;
           caption?: string;
           media_asset_ids?: string[];
           scheduled_at: string;
@@ -208,6 +222,7 @@ export interface Database {
         Update: {
           id?: string;
           user_id?: string;
+          workspace_id?: string;
           caption?: string;
           media_asset_ids?: string[];
           scheduled_at?: string;
@@ -225,6 +240,7 @@ export interface Database {
           id: string;
           post_id: string;
           user_id: string;
+          workspace_id: string;
           social_account_id: string;
           platform: Platform;
           status: PostTargetStatus;
@@ -242,6 +258,7 @@ export interface Database {
           id?: string;
           post_id: string;
           user_id: string;
+          workspace_id: string;
           social_account_id: string;
           platform: Platform;
           status?: PostTargetStatus;
@@ -259,6 +276,7 @@ export interface Database {
           id?: string;
           post_id?: string;
           user_id?: string;
+          workspace_id?: string;
           social_account_id?: string;
           platform?: Platform;
           status?: PostTargetStatus;
@@ -277,6 +295,7 @@ export interface Database {
       publish_logs: {
         Row: {
           id: string;
+          workspace_id: string;
           post_id: string;
           post_target_id: string;
           platform: string;
@@ -288,6 +307,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
+          workspace_id: string;
           post_id: string;
           post_target_id: string;
           platform: string;
@@ -299,6 +319,7 @@ export interface Database {
         };
         Update: {
           id?: string;
+          workspace_id?: string;
           post_id?: string;
           post_target_id?: string;
           platform?: string;
@@ -314,6 +335,7 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
+          workspace_id: string;
           idempotency_key: string;
           file_name: string;
           file_hash: string;
@@ -329,6 +351,7 @@ export interface Database {
         Insert: {
           id?: string;
           user_id: string;
+          workspace_id: string;
           idempotency_key: string;
           file_name: string;
           file_hash: string;
@@ -344,6 +367,7 @@ export interface Database {
         Update: {
           id?: string;
           user_id?: string;
+          workspace_id?: string;
           idempotency_key?: string;
           file_name?: string;
           file_hash?: string;
@@ -363,6 +387,7 @@ export interface Database {
           id: string;
           import_id: string;
           user_id: string;
+          workspace_id: string;
           row_number: number;
           row_key: string;
           status: 'created' | 'rejected' | 'duplicate' | 'failed';
@@ -374,6 +399,7 @@ export interface Database {
           id?: string;
           import_id: string;
           user_id: string;
+          workspace_id: string;
           row_number: number;
           row_key: string;
           status: 'created' | 'rejected' | 'duplicate' | 'failed';
@@ -385,6 +411,7 @@ export interface Database {
           id?: string;
           import_id?: string;
           user_id?: string;
+          workspace_id?: string;
           row_number?: number;
           row_key?: string;
           status?: 'created' | 'rejected' | 'duplicate' | 'failed';
@@ -392,6 +419,36 @@ export interface Database {
           error_message?: string | null;
           created_at?: string;
         };
+        Relationships: [];
+      };
+      workspaces: {
+        Row: { id: string; name: string; slug: string; owner_user_id: string; is_personal: boolean; created_at: string; updated_at: string };
+        Insert: { id?: string; name: string; slug: string; owner_user_id: string; is_personal?: boolean; created_at?: string; updated_at?: string };
+        Update: { id?: string; name?: string; slug?: string; owner_user_id?: string; is_personal?: boolean; created_at?: string; updated_at?: string };
+        Relationships: [];
+      };
+      workspace_members: {
+        Row: { workspace_id: string; user_id: string; role: 'owner'|'admin'|'member'; status: 'active'; created_at: string; updated_at: string };
+        Insert: { workspace_id: string; user_id: string; role: 'owner'|'admin'|'member'; status?: 'active'; created_at?: string; updated_at?: string };
+        Update: { workspace_id?: string; user_id?: string; role?: 'owner'|'admin'|'member'; status?: 'active'; created_at?: string; updated_at?: string };
+        Relationships: [];
+      };
+      workspace_invitations: {
+        Row: { id: string; workspace_id: string; email: string; role: 'admin'|'member'; token_hash: string; invited_by: string; status: 'pending'|'accepted'|'revoked'|'expired'; expires_at: string; accepted_by: string | null; accepted_at: string | null; created_at: string; updated_at: string };
+        Insert: { id?: string; workspace_id: string; email: string; role: 'admin'|'member'; token_hash: string; invited_by: string; status?: 'pending'|'accepted'|'revoked'|'expired'; expires_at: string; accepted_by?: string | null; accepted_at?: string | null; created_at?: string; updated_at?: string };
+        Update: { id?: string; workspace_id?: string; email?: string; role?: 'admin'|'member'; token_hash?: string; invited_by?: string; status?: 'pending'|'accepted'|'revoked'|'expired'; expires_at?: string; accepted_by?: string | null; accepted_at?: string | null; created_at?: string; updated_at?: string };
+        Relationships: [];
+      };
+      workspace_agent_tokens: {
+        Row: { id: string; workspace_id: string; created_by: string; name: string; token_hash: string; token_prefix: string; scopes: string[]; last_used_at: string | null; expires_at: string | null; revoked_at: string | null; created_at: string; updated_at: string };
+        Insert: { id?: string; workspace_id: string; created_by: string; name: string; token_hash: string; token_prefix: string; scopes: string[]; last_used_at?: string | null; expires_at?: string | null; revoked_at?: string | null; created_at?: string; updated_at?: string };
+        Update: { id?: string; workspace_id?: string; created_by?: string; name?: string; token_hash?: string; token_prefix?: string; scopes?: string[]; last_used_at?: string | null; expires_at?: string | null; revoked_at?: string | null; created_at?: string; updated_at?: string };
+        Relationships: [];
+      };
+      workspace_audit_logs: {
+        Row: { id: string; workspace_id: string; actor_user_id: string | null; token_id: string | null; action: string; target_type: string | null; target_id: string | null; status: 'success'|'failure'; error_category: string | null; metadata: Record<string, unknown>; created_at: string };
+        Insert: { id?: string; workspace_id: string; actor_user_id?: string | null; token_id?: string | null; action: string; target_type?: string | null; target_id?: string | null; status: 'success'|'failure'; error_category?: string | null; metadata?: Record<string, unknown>; created_at?: string };
+        Update: { id?: string; workspace_id?: string; actor_user_id?: string | null; token_id?: string | null; action?: string; target_type?: string | null; target_id?: string | null; status?: 'success'|'failure'; error_category?: string | null; metadata?: Record<string, unknown>; created_at?: string };
         Relationships: [];
       };
       email_logs: {

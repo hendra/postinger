@@ -25,7 +25,7 @@ vi.mock('../lib/oauth', async (orig) => {
     generateCodeVerifier: vi.fn(() => 'verifier'),
   };
 });
-const mockDecode = vi.fn(async (..._args: any[]) => ({ purpose: 'oauth_state' as const, userId: USER_ID, platform: 'youtube' as 'youtube'|'instagram'|'facebook'|'tiktok', exp: Date.now() + 60000, nonce: 'n' } as any));
+const mockDecode = vi.fn(async (..._args: any[]) => ({ purpose: 'oauth_state' as const, userId: USER_ID, workspaceId: 'ws-test', platform: 'youtube' as 'youtube'|'instagram'|'facebook'|'tiktok', exp: Date.now() + 60000, nonce: 'n' } as any));
 vi.mock('../lib/oauth-state', async (orig) => {
   const actual = await orig<typeof import('../lib/oauth-state')>();
   return {
@@ -51,6 +51,8 @@ describe('social account routes', () => {
   it('GET /connect/youtube returns url', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'social_accounts') return createBuilder({ data: [], error: null });
       return createBuilder({ data: null, error: null });
     });
@@ -63,6 +65,8 @@ describe('social account routes', () => {
   it('GET /connect/youtube uses API_PUBLIC_URL for the redirect URI', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'social_accounts') return createBuilder({ data: [], error: null });
       return createBuilder({ data: null, error: null });
     });
@@ -74,6 +78,8 @@ describe('social account routes', () => {
   it('GET /connect/youtube falls back to the request origin', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'social_accounts') return createBuilder({ data: [], error: null });
       return createBuilder({ data: null, error: null });
     });
@@ -85,6 +91,8 @@ describe('social account routes', () => {
   it('GET /connect/youtube allows connect when below per-platform account limit', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'social_accounts') return createBuilder({ data: [{ id: 'acc-1' }, { id: 'acc-2' }], error: null });
       return createBuilder({ data: null, error: null });
     });
@@ -95,6 +103,8 @@ describe('social account routes', () => {
   it('GET /connect/youtube returns 409 when platform account limit reached', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'social_accounts') return createBuilder({ data: [{ id: 'acc-1' }, { id: 'acc-2' }, { id: 'acc-3' }], error: null });
       return createBuilder({ data: null, error: null });
     });
@@ -115,6 +125,8 @@ describe('social account routes', () => {
   it('POST /:id/activate returns 409 when platform account limit reached', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'social_accounts') {
         const b: any = createBuilder({ data: { id: 'acc-1', user_id: USER_ID, platform: 'youtube', pending_group_id: 'g1', status: 'pending' }, error: null });
         b.maybeSingle = vi.fn()
@@ -133,6 +145,8 @@ describe('social account routes', () => {
   it('POST /:id/activate returns 409 when the atomic account check rejects the update', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'social_accounts') {
         const b: any = createBuilder({ data: null, error: null });
         b.maybeSingle = vi.fn().mockResolvedValueOnce({
@@ -156,6 +170,8 @@ describe('social account routes', () => {
   it('DELETE /:id returns 409 when targets are active', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'social_accounts') return createBuilder({ data: { id: 'acc-1', user_id: USER_ID }, error: null });
       if (table === 'post_targets') return createBuilder({ data: [{ id: 't1' }], error: null });
       return createBuilder({ data: null, error: null });
@@ -168,6 +184,8 @@ describe('social account routes', () => {
     const updates: any[] = [];
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'post_targets') return createBuilder({ data: [], error: null });
       if (table === 'social_accounts') {
         const b: any = createBuilder({ data: null, error: null });
@@ -197,7 +215,7 @@ describe('social account routes', () => {
   });
 
   it('callback multiple candidates redirect to connect_group', async () => {
-    mockDecode.mockResolvedValueOnce({ purpose: 'oauth_state' as const, userId: USER_ID, platform: 'facebook' as const, exp: Date.now() + 60000, nonce: 'n' } as any);
+    mockDecode.mockResolvedValueOnce({ purpose: 'oauth_state' as const, userId: USER_ID, workspaceId: 'ws-test', platform: 'facebook' as const, exp: Date.now() + 60000, nonce: 'n' } as any);
     mockDiscover.mockResolvedValueOnce([
       { platformAccountId: 'p1', accountName: 'P1', avatarUrl: null, accessToken: 'a1', refreshToken: null as any, expiresAt: null as any },
       { platformAccountId: 'p2', accountName: 'P2', avatarUrl: null, accessToken: 'a2', refreshToken: null as any, expiresAt: null as any },

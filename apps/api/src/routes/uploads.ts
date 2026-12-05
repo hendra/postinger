@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { MESSAGES_ID, PresignUploadSchema, FREE_TIER_QUOTAS } from '@postinger/shared';
 import { createPresignedPutUrl, deleteTigrisObject } from '../lib/tigris';
 import { authMiddleware } from '../middleware/auth';
+import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
 import type { AppEnv } from '../types';
 
@@ -16,6 +17,7 @@ function sanitizeFilename(filename: string): string {
 export const uploadRoutes = new Hono<AppEnv>();
 
 uploadRoutes.use('*', authMiddleware);
+uploadRoutes.use('*', workspaceMiddleware);
 
 uploadRoutes.post('/presign', userRateLimit('uploads:presign', 30, 60_000), async (c) => {
   const rawBody = await c.req.json().catch(() => null);
@@ -28,13 +30,14 @@ uploadRoutes.post('/presign', userRateLimit('uploads:presign', 30, 60_000), asyn
   }
 
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
 
   // Check pending upload quota
   const { count: pendingCount, error: pendingError } = await supabaseUser
     .from('media_assets')
     .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .eq('status', 'pending');
 
   if (pendingError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
@@ -50,6 +53,7 @@ uploadRoutes.post('/presign', userRateLimit('uploads:presign', 30, 60_000), asyn
     .from('media_assets')
     .insert({
       user_id: user.id,
+      workspace_id: workspace.id,
       object_key: objectKey,
       content_type: contentType,
       size_bytes: sizeBytes,
@@ -82,7 +86,7 @@ uploadRoutes.post('/presign', userRateLimit('uploads:presign', 30, 60_000), asyn
       .from('media_assets')
       .delete()
       .eq('id', asset.id)
-      .eq('user_id', user.id);
+      .eq('workspace_id', workspace.id);
     if (cleanupError) {
       console.error('Failed to clean up pending media asset after presign failure:', cleanupError);
     }
@@ -108,13 +112,14 @@ uploadRoutes.post('/presign', userRateLimit('uploads:presign', 30, 60_000), asyn
 // DELETE /pending - clean up unattached uploads so the user can upload again.
 uploadRoutes.delete('/pending', async (c) => {
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
   const env = c.env;
 
   const { data, error } = await supabaseUser
     .from('media_assets')
     .select('id, object_key')
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .eq('status', 'pending');
 
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
@@ -138,7 +143,7 @@ uploadRoutes.delete('/pending', async (c) => {
   const { error: delError } = await supabaseUser
     .from('media_assets')
     .delete()
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .eq('status', 'pending');
 
   if (delError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);

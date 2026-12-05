@@ -38,6 +38,8 @@ function mockPostCreation(platform: 'facebook' | 'instagram' = 'facebook'): Capt
   let postsCalls = 0;
 
   mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
     if (table === 'profiles') {
       return createBuilder({ data: { role: 'user' }, error: null });
     }

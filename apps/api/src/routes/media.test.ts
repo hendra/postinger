@@ -39,6 +39,8 @@ describe('media routes', () => {
     let selectArg = '';
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'media_assets') {
         const b = createBuilder({ data: [row], error: null });
         b.select = vi.fn((arg: string) => { selectArg = arg; return b; });
@@ -71,6 +73,8 @@ describe('media routes', () => {
     };
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'media_assets') return createBuilder({ data: [row], error: null });
       return createBuilder({ data: null, error: null });
     });

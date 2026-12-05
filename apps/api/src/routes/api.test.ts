@@ -111,6 +111,8 @@ describe('apps/api core routes', () => {
     expect(invalidRes.status).toBe(400);
 
     mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'newsletter_subscribers') {
         return createBuilder({ data: { id: 'sub-1' }, error: null });
       }
@@ -165,6 +167,8 @@ describe('apps/api core routes', () => {
 
   it('POST /v1/uploads/presign returns 400 for > 50 MB video', async () => {
     mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'profiles') {
         return createBuilder({ data: { role: 'user' }, error: null });
       }
@@ -194,6 +198,8 @@ describe('apps/api core routes', () => {
 
   it('POST /v1/uploads/presign returns presigned PUT URL for valid request', async () => {
     mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'profiles') {
         return createBuilder({ data: { role: 'user' }, error: null });
       }
@@ -245,6 +251,8 @@ describe('apps/api core routes', () => {
 
   it('POST /v1/posts allows scheduling beyond the old monthly quota', async () => {
     mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'profiles') return createBuilder({ data: { role: 'user' }, error: null });
       if (table === 'posts') return createBuilder({ data: { id: POST_ID, user_id: USER_ID, caption: 'Promo akhir bulan!', scheduled_at: '2026-12-15T10:00:00Z', status: 'scheduled', media_asset_ids: [], created_at:'',updated_at:'' }, count: 999, error: null });
       if (table === 'social_accounts') return createBuilder({ data: [{ id: ACCOUNT_ID, platform: 'facebook', status: 'connected' }], error: null });
@@ -261,6 +269,8 @@ describe('apps/api core routes', () => {
 
   it('POST /v1/posts rejects mediaAssetIds not owned by user', async () => {
     mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'profiles') {
         return createBuilder({ data: { role: 'user' }, error: null });
       }
@@ -352,6 +362,8 @@ describe('apps/api core routes', () => {
     ];
 
     mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'profiles') {
         return createBuilder({ data: { role: 'user' }, error: null });
       }
@@ -389,6 +401,8 @@ describe('apps/api core routes', () => {
 
   it('GET /v1/posts rejects malformed or injection-attempt cursor with 400', async () => {
     mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'profiles') {
         return createBuilder({ data: { role: 'user' }, error: null });
       }
@@ -418,6 +432,8 @@ describe('apps/api core routes', () => {
 
   it('PATCH /v1/posts/:id allows moving schedule across months without monthly quota', async () => {
     mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'profiles') return createBuilder({ data: { role: 'user' }, error: null });
       if (table === 'posts') return createBuilder({ data: { id: POST_ID, status: 'scheduled', scheduled_at: '2026-12-15T10:00:00Z', caption: 'c', updated_at: '' }, count: 999, error: null });
       return createBuilder({ data: null, error: null });
@@ -435,6 +451,8 @@ describe('apps/api core routes', () => {
     let postsCallIndex = 0;
 
     mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'profiles') {
         return createBuilder({ data: { role: 'user' }, error: null });
       }

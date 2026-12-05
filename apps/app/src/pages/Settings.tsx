@@ -222,7 +222,258 @@ export function Settings() {
             </div>
           </div>
         </form>
+
+        <WorkspaceSection />
+        <AgentTokensSection />
       </div>
     </Layout>
+  );
+}
+
+function WorkspaceSection() {
+  const { data, error, isLoading, mutate } = useSWR('/v1/workspaces', (p) => api<{ workspaces: import('../lib/types').Workspace[] }>(p));
+  const [name, setName] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<'admin'|'member'>('member');
+  const [inviteToken, setInviteToken] = useState('');
+  const [selectedId, setSelectedId] = useState<string>('');
+  const workspaces = data?.workspaces ?? [];
+  const active = workspaces.find((w) => w.id === selectedId) ?? workspaces[0];
+  const canManage = active?.role === 'owner' || active?.role === 'admin';
+
+  const membersKey = active?.id ? `/v1/workspaces/${active.id}/members` : null;
+  const invitesKey = active?.id && canManage ? `/v1/workspaces/${active.id}/invitations` : null;
+  const { data: membersData, mutate: mutateMembers } = useSWR(membersKey, (p) => api<{ members: import('../lib/types').WorkspaceMember[] }>(p));
+  const { data: invitesData, mutate: mutateInvites } = useSWR(invitesKey, (p) => api<{ invitations: import('../lib/types').WorkspaceInvitation[] }>(p));
+
+  useEffect(() => { if (!selectedId && workspaces[0]) setSelectedId(workspaces[0].id); }, [workspaces.length]);
+
+  async function createWorkspace(e: Event) {
+    e.preventDefault(); setMsg(''); setErr(''); setInviteToken('');
+    if (!name.trim()) { setErr('Nama workspace wajib diisi.'); return; }
+    setBusy(true);
+    try { await api('/v1/workspaces', { method:'POST', body: JSON.stringify({ name: name.trim() }) }); setName(''); setMsg('Workspace dibuat.'); await mutate(); }
+    catch (e:any) { setErr(e.message || 'Gagal membuat workspace.'); }
+    finally { setBusy(false); }
+  }
+  async function switchWorkspace(id: string) {
+    setMsg(''); setErr(''); setBusy(true);
+    try { await api(`/v1/workspaces/${id}/activate`, { method:'POST' }); setSelectedId(id); setMsg('Workspace aktif diganti.'); await mutate(); }
+    catch (e:any) { setErr(e.message || 'Gagal mengganti workspace.'); }
+    finally { setBusy(false); }
+  }
+  async function invite(e: Event) {
+    e.preventDefault(); if (!active) return; setMsg(''); setErr(''); setInviteToken(''); setBusy(true);
+    try { const res = await api<{ invitation: any; inviteToken: string }>(`/v1/workspaces/${active.id}/invitations`, { method:'POST', body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole }) }); setInviteEmail(''); setInviteToken(res.inviteToken); setMsg('Undangan dibuat. Salin token undangan dan kirim ke user.'); await mutateInvites(); }
+    catch (e:any) { setErr(e.message || 'Gagal membuat undangan.'); }
+    finally { setBusy(false); }
+  }
+  async function removeMember(userId: string) {
+    if (!active || !confirm('Hapus member ini dari workspace?')) return;
+    setMsg(''); setErr(''); setBusy(true);
+    try { await api(`/v1/workspaces/${active.id}/members/${userId}`, { method:'DELETE' }); setMsg('Member dihapus.'); await mutateMembers(); }
+    catch (e:any) { setErr(e.message || 'Gagal menghapus member.'); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div class="card stack settings-templates" style="grid-column: 1 / -1;">
+      <div>
+        <h2>Workspace & Tim</h2>
+        <p class="muted small">Workspace memisahkan akun sosial, posting, media, dan token agen. Akses selalu dicek di server.</p>
+      </div>
+      {error && <div class="alert error">{(error as any).message}</div>}
+      {err && <div class="alert error">{err}</div>}
+      {msg && <div class="alert ok">{msg}</div>}
+      {isLoading ? <p class="muted small">Memuat workspace...</p> : (
+        <div class="settings-templates-grid">
+          <div class="stack" style="gap:10px">
+            <form class="row" onSubmit={createWorkspace}>
+              <input type="text" value={name} maxLength={80} placeholder="Nama workspace baru" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
+              <button class="btn primary" type="submit" disabled={busy}>Buat workspace</button>
+            </form>
+            <AcceptInvite onAccepted={async()=>{ await mutate(); }} />
+            <div class="stack" style="gap:8px">
+              {workspaces.map((w) => (
+                <div key={w.id} class={`tz-item ${active?.id===w.id ? 'active' : ''}`} style="justify-content:space-between;gap:12px">
+                  <div>
+                    <div style="font-weight:700">{w.name} {w.isPersonal ? <span class="muted small">(Personal)</span> : null}</div>
+                    <div class="small muted">Role: {w.role}</div>
+                  </div>
+                  <button class="btn" type="button" disabled={busy} onClick={() => void switchWorkspace(w.id)}>{active?.id===w.id ? 'Aktif' : 'Pakai'}</button>
+                </div>
+              ))}
+            </div>
+            {active && canManage && (
+              <form class="stack" style="gap:8px" onSubmit={invite}>
+                <h3 style="margin:8px 0 0;font-size:15px">Undang member</h3>
+                <label>Email <input type="email" value={inviteEmail} onInput={(e)=>setInviteEmail((e.target as HTMLInputElement).value)} placeholder="email@contoh.com" /></label>
+                <label>Role
+                  <select value={inviteRole} onChange={(e)=>setInviteRole((e.target as HTMLSelectElement).value as any)}>
+                    <option value="member">member</option>
+                    <option value="admin">admin</option>
+                  </select>
+                </label>
+                <div class="row"><button class="btn" type="submit" disabled={busy}>Buat undangan</button></div>
+                {inviteToken && <div class="alert ok">Token undangan (sekali tampil): <code style="word-break:break-all">{inviteToken}</code></div>}
+              </form>
+            )}
+          </div>
+          <div class="stack" style="gap:10px">
+            <h3 style="margin:0;font-size:15px">Member workspace</h3>
+            {!active ? <p class="muted small">Pilih workspace.</p> : (membersData?.members ?? []).length === 0 ? <p class="muted small">Belum ada data member.</p> : (
+              <div class="stack" style="gap:8px">
+                {(membersData?.members ?? []).map((m) => (
+                  <div key={m.userId} class="tz-item" style="justify-content:space-between;gap:12px">
+                    <div style="min-width:0">
+                      <div style="font-weight:700">{m.fullName || m.email || m.userId}</div>
+                      <div class="small muted">{m.email} · {m.role}</div>
+                    </div>
+                    {canManage && m.role !== 'owner' && <button class="btn danger" type="button" disabled={busy} onClick={() => void removeMember(m.userId)}>Hapus</button>}
+                  </div>
+                ))}
+              </div>
+            )}
+            {canManage && invitesData?.invitations?.length ? (
+              <>
+                <h3 style="margin:8px 0 0;font-size:15px">Undangan</h3>
+                <div class="stack" style="gap:8px">
+                  {invitesData.invitations.map((inv) => (
+                    <div key={inv.id} class="tz-item" style="justify-content:space-between;gap:12px">
+                      <div><div style="font-weight:700">{inv.email}</div><div class="small muted">{inv.role} · {inv.status}</div></div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AcceptInvite({ onAccepted }: { onAccepted: () => Promise<void> }) {
+  const [token, setToken] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e: Event) {
+    e.preventDefault(); setMsg(''); setErr(''); if (!token.trim()) return;
+    setBusy(true);
+    try { await api('/v1/workspaces/invitations/accept', { method:'POST', body: JSON.stringify({ token: token.trim() }) }); setToken(''); setMsg('Undangan diterima.'); await onAccepted(); }
+    catch (e:any) { setErr(e.message || 'Gagal menerima undangan.'); }
+    finally { setBusy(false); }
+  }
+  return (
+    <form class="stack" style="gap:8px" onSubmit={submit}>
+      <h3 style="margin:8px 0 0;font-size:15px">Terima undangan</h3>
+      {err && <div class="alert error">{err}</div>}
+      {msg && <div class="alert ok">{msg}</div>}
+      <label>Token undangan <input type="text" value={token} onInput={(e)=>setToken((e.target as HTMLInputElement).value)} placeholder="Tempel token undangan" /></label>
+      <div class="row"><button class="btn" type="submit" disabled={busy}>Terima</button></div>
+    </form>
+  );
+}
+
+function AgentTokensSection() {
+  const { data: wsData } = useSWR('/v1/workspaces', (p) => api<{ workspaces: import('../lib/types').Workspace[] }>(p));
+  const workspaces = wsData?.workspaces ?? [];
+  const [selectedId, setSelectedId] = useState('');
+  useEffect(() => { if (!selectedId && workspaces[0]) setSelectedId(workspaces[0].id); }, [workspaces.length]);
+  const active = workspaces.find((w) => w.id === selectedId) ?? workspaces[0];
+  const canManage = active?.role === 'owner' || active?.role === 'admin';
+  const key = active?.id && canManage ? `/v1/workspaces/${active.id}/agent-tokens` : null;
+  const { data, error, isLoading, mutate } = useSWR(key, (p) => api<{ tokens: import('../lib/types').AgentToken[] }>(p));
+  const [name, setName] = useState('');
+  const [scopes, setScopes] = useState<string[]>(['read']);
+  const [rawToken, setRawToken] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  function toggleScope(s: string) {
+    setScopes((prev) => prev.includes(s) ? prev.filter((x)=>x!==s) : [...prev, s]);
+  }
+  async function createToken(e: Event) {
+    e.preventDefault(); if (!active) return; setErr(''); setMsg(''); setRawToken('');
+    if (!name.trim() || scopes.length === 0) { setErr('Nama token dan minimal 1 scope wajib diisi.'); return; }
+    setBusy(true);
+    try {
+      const res = await api<{ token: any; rawToken: string }>(`/v1/workspaces/${active.id}/agent-tokens`, { method:'POST', body: JSON.stringify({ name: name.trim(), scopes }) });
+      setRawToken(res.rawToken); setName(''); setScopes(['read']); setMsg('Token dibuat. Salin sekarang — token asli tidak akan ditampilkan lagi.');
+      await mutate();
+    } catch (e:any) { setErr(e.message || 'Gagal membuat token.'); }
+    finally { setBusy(false); }
+  }
+  async function revoke(id: string) {
+    if (!active || !confirm('Cabut token ini? Agen yang memakai token ini akan langsung kehilangan akses.')) return;
+    setErr(''); setMsg(''); setBusy(true);
+    try { await api(`/v1/workspaces/${active.id}/agent-tokens/${id}/revoke`, { method:'POST' }); setMsg('Token dicabut.'); await mutate(); }
+    catch (e:any) { setErr(e.message || 'Gagal mencabut token.'); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div class="card stack settings-templates" style="grid-column: 1 / -1;">
+      <div>
+        <h2>Token Akses Agen (MCP)</h2>
+        <p class="muted small">Token ini dipakai agen eksternal (ChatGPT/Claude/Gemini/n8n/dll) untuk mengakses Postinger lewat MCP. Perlakukan seperti password. Token hanya ditampilkan sekali saat dibuat.</p>
+      </div>
+      {err && <div class="alert error">{err}</div>}
+      {msg && <div class="alert ok">{msg}</div>}
+      {error && <div class="alert error">{(error as any).message}</div>}
+      <div class="settings-templates-grid">
+        <div class="stack" style="gap:10px">
+          <label>Workspace
+            <select value={active?.id || ''} onChange={(e)=>setSelectedId((e.target as HTMLSelectElement).value)}>
+              {workspaces.map((w)=><option key={w.id} value={w.id}>{w.name}</option>)}
+            </select>
+          </label>
+          {!canManage ? <p class="muted small">Hanya owner/admin yang bisa mengelola token.</p> : (
+            <form class="stack" style="gap:8px" onSubmit={createToken}>
+              <label>Nama token <input type="text" value={name} maxLength={80} placeholder="Contoh: n8n produksi" onInput={(e)=>setName((e.target as HTMLInputElement).value)} /></label>
+              <div>
+                <div class="small muted" style="margin-bottom:6px">Scope</div>
+                <div class="row">
+                  {['read','draft','schedule'].map((s) => (
+                    <label key={s} style="display:flex;align-items:center;gap:6px"><input type="checkbox" checked={scopes.includes(s)} onChange={()=>toggleScope(s)} /> {s}</label>
+                  ))}
+                </div>
+              </div>
+              <div class="row"><button class="btn primary" type="submit" disabled={busy}>Buat token</button></div>
+            </form>
+          )}
+          {rawToken && (
+            <div class="alert" style="background:#fff7ed;border:1px solid #fdba74;color:#9a3412">
+              <div style="font-weight:700;margin-bottom:6px">Token baru (salin sekarang)</div>
+              <code style="word-break:break-all">{rawToken}</code>
+            </div>
+          )}
+        </div>
+        <div class="stack" style="gap:10px">
+          <h3 style="margin:0;font-size:15px">Token aktif/riwayat</h3>
+          {isLoading ? <p class="muted small">Memuat token...</p> : !canManage ? <p class="muted small">Tidak ada akses.</p> : (data?.tokens ?? []).length === 0 ? <p class="muted small">Belum ada token agen.</p> : (
+            <div class="stack" style="gap:8px;max-height:320px;overflow:auto;padding-right:4px">
+              {(data?.tokens ?? []).map((t) => (
+                <div key={t.id} class="tz-item" style="justify-content:space-between;gap:12px">
+                  <div style="min-width:0">
+                    <div style="font-weight:700">{t.name} <span class="muted small">({t.token_prefix}…)</span></div>
+                    <div class="small muted">Scope: {t.scopes.join(', ')} {t.revoked_at ? '· dicabut' : ''} {t.expires_at ? `· exp ${new Date(t.expires_at).toLocaleString('id-ID')}` : ''}</div>
+                  </div>
+                  {!t.revoked_at && <button class="btn danger" type="button" disabled={busy} onClick={() => void revoke(t.id)}>Cabut</button>}
+                </div>
+              ))}
+            </div>
+          )}
+          <div class="small muted" style="margin-top:8px">
+            Endpoint MCP: <code>{(import.meta.env.PUBLIC_API_URL || 'https://api.postinger.id').replace(/\/$/, '')}/v1/mcp</code>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

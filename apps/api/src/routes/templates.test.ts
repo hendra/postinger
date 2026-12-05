@@ -23,6 +23,8 @@ describe('caption templates', () => {
   it('lists templates for the authenticated user', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'caption_templates') return createBuilder({ data: [{ id: TPL_ID, user_id: USER_ID, title: 'Promo', caption: 'Halo', hashtags: '#hi', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }], error: null });
       return createBuilder({ data: null, error: null });
     });
@@ -36,6 +38,8 @@ describe('caption templates', () => {
   it('rejects invalid template payload', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       return createBuilder({ data: null, error: null });
     });
     const res = await app.request('http://localhost/v1/templates', {
@@ -48,6 +52,8 @@ describe('caption templates', () => {
   it('rejects caption over max length', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       return createBuilder({ data: null, error: null });
     });
     const res = await app.request('http://localhost/v1/templates', {
@@ -62,6 +68,8 @@ describe('caption templates', () => {
   it('creates a template', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'caption_templates') return createBuilder({ data: { id: TPL_ID, user_id: USER_ID, title: 'Promo', caption: 'Halo', hashtags: '#hi', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }, error: null });
       return createBuilder({ data: null, error: null });
     });
@@ -77,6 +85,8 @@ describe('caption templates', () => {
   it('returns 404 when updating missing template', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'caption_templates') return createBuilder({ data: null, error: null });
       return createBuilder({ data: null, error: null });
     });

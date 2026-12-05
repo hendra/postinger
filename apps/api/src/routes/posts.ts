@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { createPresignedPutUrl, headTigrisObject } from '../lib/tigris';
 import { authMiddleware } from '../middleware/auth';
+import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
 import { MESSAGES_ID, CreatePostSchema, type Platform } from '@postinger/shared';
 
@@ -18,6 +19,7 @@ import type { AppEnv } from '../types';
 export const postRoutes = new Hono<AppEnv>();
 
 postRoutes.use('*', authMiddleware);
+postRoutes.use('*', workspaceMiddleware);
 
 const DEFAULT_PAGE_LIMIT = 20;
 const MAX_PAGE_LIMIT = 50;
@@ -35,6 +37,7 @@ function decodeCursor(raw: string) {
 
 postRoutes.get('/', async (c) => {
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
   const rawLimit = Number(c.req.query('limit') ?? DEFAULT_PAGE_LIMIT);
   const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.trunc(rawLimit)), MAX_PAGE_LIMIT) : DEFAULT_PAGE_LIMIT;
@@ -55,7 +58,7 @@ postRoutes.get('/', async (c) => {
     .select(`id, user_id, caption, media_asset_ids, scheduled_at, status, locked_at, created_at, updated_at,
       post_targets (id, post_id, social_account_id, platform, status, attempts, next_retry_at, external_post_id, last_error, published_at,
         social_accounts (id, platform, platform_account_id, account_name, avatar_url, status))`)
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .order('scheduled_at', { ascending: useRange })
     .order('id', { ascending: useRange })
     .limit(useRange ? 200 : limit + 1);
@@ -96,6 +99,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
   }
 
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
   const env = c.env;
   const {
@@ -119,7 +123,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
   const { data: accounts, error: accError } = await supabaseUser
     .from('social_accounts')
     .select('id, platform, status')
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .in('id', uniqueTargetIds);
 
   if (accError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
@@ -169,7 +173,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
       .from('media_assets')
       .select('id, user_id, object_key, content_type, status')
       .eq('id', assetId)
-      .eq('user_id', user.id)
+      .eq('workspace_id', workspace.id)
       .maybeSingle();
     const asset = Array.isArray(assetRaw) ? assetRaw[0] : assetRaw;
     if (assetError) {
@@ -220,6 +224,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     .from('posts')
     .insert({
       user_id: user.id,
+      workspace_id: workspace.id,
       caption,
       media_asset_ids: uniqueMediaIds,
       scheduled_at: scheduledAt,
@@ -244,12 +249,12 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
       .from('media_assets')
       .update({ status: 'attached', attached_post_id: post.id })
       .eq('id', uniqueMediaIds[0])
-      .eq('user_id', user.id)
+      .eq('workspace_id', workspace.id)
       .eq('status', 'pending')
       .select('id')
       .maybeSingle();
     if (!attached) {
-      await supabaseUser.from('posts').delete().eq('id', post.id).eq('user_id', user.id);
+      await supabaseUser.from('posts').delete().eq('id', post.id).eq('workspace_id', workspace.id);
       return c.json({ error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED }, 409);
     }
   }
@@ -257,6 +262,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
   const targetInserts = accounts.map((acc) => ({
     post_id: post.id,
     user_id: user.id,
+    workspace_id: workspace.id,
     social_account_id: acc.id,
     platform: acc.platform,
     status: 'pending' as const,
@@ -276,9 +282,9 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     });
     if (uniqueMediaIds.length > 0) {
       const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-      await supabaseAdmin.from('media_assets').update({ status: 'pending', attached_post_id: null }).eq('id', uniqueMediaIds[0]).eq('user_id', user.id);
+      await supabaseAdmin.from('media_assets').update({ status: 'pending', attached_post_id: null }).eq('id', uniqueMediaIds[0]).eq('workspace_id', workspace.id);
     }
-    await supabaseUser.from('posts').delete().eq('id', post.id).eq('user_id', user.id);
+    await supabaseUser.from('posts').delete().eq('id', post.id).eq('workspace_id', workspace.id);
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   }
 
@@ -305,8 +311,9 @@ postRoutes.patch('/:id', async (c) => {
     return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
   }
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
-  const { data: existing } = await supabaseUser.from('posts').select('id, status, scheduled_at').eq('id', postId).eq('user_id', user.id).maybeSingle();
+  const { data: existing } = await supabaseUser.from('posts').select('id, status, scheduled_at').eq('id', postId).eq('workspace_id', workspace.id).maybeSingle();
   if (!existing) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
   if (existing.status !== 'scheduled') return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 409);
 
@@ -315,7 +322,7 @@ postRoutes.patch('/:id', async (c) => {
   if (parsed.data.caption !== undefined) update.caption = parsed.data.caption;
   if (parsed.data.scheduledAt !== undefined) update.scheduled_at = parsed.data.scheduledAt;
 
-  const { data, error } = await supabaseUser.from('posts').update(update).eq('id', postId).eq('user_id', user.id).select('id, caption, scheduled_at, status, updated_at').single();
+  const { data, error } = await supabaseUser.from('posts').update(update).eq('id', postId).eq('workspace_id', workspace.id).select('id, caption, scheduled_at, status, updated_at').single();
   if (error || !data) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   return c.json({ post: data });
 });
@@ -323,13 +330,14 @@ postRoutes.patch('/:id', async (c) => {
 postRoutes.delete('/:id', async (c) => {
   const postId = c.req.param('id');
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
 
   const { data: post } = await supabaseUser
     .from('posts')
     .select('id, status, finalized_at')
     .eq('id', postId)
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .maybeSingle();
   if (!post) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
 
@@ -337,7 +345,7 @@ postRoutes.delete('/:id', async (c) => {
     .from('post_targets')
     .select('id, status')
     .eq('post_id', postId)
-    .eq('user_id', user.id);
+    .eq('workspace_id', workspace.id);
 
   const targetList = targets ?? [];
   const hasInFlight = targetList.some((t) => t.status === 'processing');
@@ -351,7 +359,7 @@ postRoutes.delete('/:id', async (c) => {
     .from('posts')
     .update({ status: 'cancelled', finalized_at: post.finalized_at ?? now, updated_at: now })
     .eq('id', postId)
-    .eq('user_id', user.id);
+    .eq('workspace_id', workspace.id);
   if (postErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
 
   // Cancel non-published targets only

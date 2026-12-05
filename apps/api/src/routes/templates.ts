@@ -1,21 +1,24 @@
 import { Hono } from 'hono';
 import { CaptionTemplateSchema, MESSAGES_ID } from '@postinger/shared';
 import { authMiddleware } from '../middleware/auth';
+import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
 import type { AppEnv } from '../types';
 
 export const templateRoutes = new Hono<AppEnv>();
 templateRoutes.use('*', authMiddleware);
+templateRoutes.use('*', workspaceMiddleware);
 
 const TEMPLATE_SELECT = 'id, user_id, title, caption, hashtags, created_at, updated_at';
 
 templateRoutes.get('/', async (c) => {
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
   const { data, error } = await supabaseUser
     .from('caption_templates')
     .select(TEMPLATE_SELECT)
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .order('created_at', { ascending: false })
     .limit(100);
   if (error) {
@@ -27,6 +30,7 @@ templateRoutes.get('/', async (c) => {
 
 templateRoutes.post('/', userRateLimit('templates:create', 30, 60_000), async (c) => {
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
   const raw = await c.req.json().catch(() => null);
   const parsed = CaptionTemplateSchema.safeParse(raw);
@@ -37,6 +41,7 @@ templateRoutes.post('/', userRateLimit('templates:create', 30, 60_000), async (c
     .from('caption_templates')
     .insert({
       user_id: user.id,
+      workspace_id: workspace.id,
       title: parsed.data.title,
       caption: parsed.data.caption,
       hashtags: parsed.data.hashtags ?? null,
@@ -52,6 +57,7 @@ templateRoutes.post('/', userRateLimit('templates:create', 30, 60_000), async (c
 
 templateRoutes.patch('/:id', userRateLimit('templates:update', 60, 60_000), async (c) => {
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
   const id = c.req.param('id');
   const raw = await c.req.json().catch(() => null);
@@ -68,7 +74,7 @@ templateRoutes.patch('/:id', userRateLimit('templates:update', 60, 60_000), asyn
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .select(TEMPLATE_SELECT)
     .maybeSingle();
   if (error) {
@@ -81,13 +87,14 @@ templateRoutes.patch('/:id', userRateLimit('templates:update', 60, 60_000), asyn
 
 templateRoutes.delete('/:id', async (c) => {
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
   const id = c.req.param('id');
   const { data, error } = await supabaseUser
     .from('caption_templates')
     .delete()
     .eq('id', id)
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .select('id')
     .maybeSingle();
   if (error) {
