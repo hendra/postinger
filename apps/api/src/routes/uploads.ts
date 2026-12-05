@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { MESSAGES_ID, PresignUploadSchema, FREE_TIER_QUOTAS } from '@postinger/shared';
 import { createPresignedPutUrl, deleteTigrisObject } from '../lib/tigris';
 import { authMiddleware } from '../middleware/auth';
+import { userRateLimit } from '../middleware/rate-limit';
 import type { AppEnv } from '../types';
 
 const PRESIGN_EXPIRES_SECONDS = 300;
@@ -16,7 +17,7 @@ export const uploadRoutes = new Hono<AppEnv>();
 
 uploadRoutes.use('*', authMiddleware);
 
-uploadRoutes.post('/presign', async (c) => {
+uploadRoutes.post('/presign', userRateLimit('uploads:presign', 30, 60_000), async (c) => {
   const rawBody = await c.req.json().catch(() => null);
   const parsed = PresignUploadSchema.safeParse(rawBody);
   if (!parsed.success) {

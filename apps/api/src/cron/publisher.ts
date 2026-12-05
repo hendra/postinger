@@ -18,9 +18,12 @@ async function mapWithConcurrency<T, R>(items: T[], n: number, fn: (t: T) => Pro
   return out;
 }
 
-export async function runScheduledPublisher(env: Env): Promise<{ claimed: number; published: number; failed: number; deferred: number; cleaned: number }> {
+export async function runScheduledPublisher(env: Env): Promise<{ claimed: number; published: number; failed: number; deferred: number; cleaned: number; runId: string }> {
   const db = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-  const stats = { claimed: 0, published: 0, failed: 0, deferred: 0, cleaned: 0 };
+  const runId = crypto.randomUUID();
+  const startedAt = Date.now();
+  const stats = { claimed: 0, published: 0, failed: 0, deferred: 0, cleaned: 0, runId };
+  console.log(JSON.stringify({ event: 'publisher.run.start', runId }));
 
   const { data: claimed } = await db.rpc('claim_due_targets', { p_limit: 20 });
   const targets = (claimed ?? []) as any[];
@@ -107,6 +110,7 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
         await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'success', attempt: row.attempts + 1, response_code: 200, error_message: null });
         stats.published++;
       } catch (e: any) {
+        console.warn(JSON.stringify({ event: 'publisher.target.error', runId, postId: row.post_id, targetId: row.id, platform: row.platform, attempt: row.attempts + 1, retryable: e instanceof PublisherError ? e.retryable : true, deferral: e instanceof PublisherError ? e.deferral ?? null : null, code: e instanceof PublisherError ? e.code ?? null : null, message: String(e?.message ?? 'error') }));
         if (e instanceof PublisherError && e.deferral === 'youtube_quota') {
           await db.from('post_targets').update({ status: 'pending', next_retry_at: nextPacificMidnight(), locked_at: null, updated_at: new Date().toISOString() }).eq('id', row.id);
           await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: e.status ?? null, error_message: e.message });
@@ -132,12 +136,13 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
       } catch (err) {
         // A relation can be missing for legacy/broken rows; do not let one bad
         // post prevent other claimed targets from being finalized.
-        console.error(`finalize_post failed for ${pid}:`, err);
+        console.error(JSON.stringify({ event: 'publisher.finalize_post.failed', runId, postId: pid, error: err instanceof Error ? err.message : String(err) }));
       }
     }
   }
 
   await reconcileAndSweep(db, env, stats);
+  console.log(JSON.stringify({ event: 'publisher.run.end', durationMs: Date.now() - startedAt, ...stats }));
   return stats;
 }
 
@@ -174,7 +179,7 @@ async function abandonTarget(db: any, row: any, msg: string) {
   } catch (err) {
     // A missing parent post cannot satisfy publish_logs.post_id's FK. The
     // target is still terminal; log for operators without aborting the run.
-    console.error(`publish_log insert failed for target ${row.id}:`, err);
+    console.error(JSON.stringify({ event: 'publisher.publish_log.insert_failed', targetId: row.id, postId: row.post_id, platform: row.platform, error: err instanceof Error ? err.message : String(err) }));
   }
 }
 

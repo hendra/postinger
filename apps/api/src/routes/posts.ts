@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { createPresignedPutUrl, headTigrisObject } from '../lib/tigris';
 import { authMiddleware } from '../middleware/auth';
+import { userRateLimit } from '../middleware/rate-limit';
 import { MESSAGES_ID, CreatePostSchema, FREE_TIER_QUOTAS, type Platform } from '@postinger/shared';
 
 const UpdatePostSchema = z.object({
@@ -72,7 +73,7 @@ postRoutes.get('/', async (c) => {
   return c.json({ items, nextCursor }, 200);
 });
 
-postRoutes.post('/', async (c) => {
+postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
   const rawBody = await c.req.json().catch(() => null);
   const parsed = CreatePostSchema.safeParse(rawBody);
   if (!parsed.success) {

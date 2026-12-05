@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { MESSAGES_ID, PHASE1_PLATFORMS, type Phase1Platform } from '@postinger/shared';
 import { encryptToken } from '../lib/crypto';
 import { authMiddleware } from '../middleware/auth';
+import { userRateLimit } from '../middleware/rate-limit';
 import { createSupabaseAdmin } from '@postinger/db';
 import {
   buildOAuthUrl,
@@ -51,7 +52,7 @@ socialAccountRoutes.get('/', authMiddleware, async (c) => {
 });
 
 // GET /connect/:platform - returns OAuth URL
-socialAccountRoutes.get('/connect/:platform', authMiddleware, async (c) => {
+socialAccountRoutes.get('/connect/:platform', authMiddleware, userRateLimit('oauth:connect', 10, 60_000), async (c) => {
   const platform = parsePlatform(c);
   if (!platform) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
   const user = c.get('user');

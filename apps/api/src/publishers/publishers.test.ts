@@ -60,4 +60,58 @@ describe('publishers', () => {
     const r = await instagramPublisher.publish({ ...base, platform:'instagram', media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
     expect(r.externalPostId).toBe('ig1');
   });
+
+  it('instagram publishes video after container polling', async () => {
+    vi.useFakeTimers();
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      calls.push(String(url));
+      if (String(url).includes('/media_publish')) return jsonRes({ id: 'igv1' });
+      if (String(url).endsWith('/media') || String(url).includes('/media?')) return jsonRes({ id: 'cv1' });
+      return jsonRes({ status_code: 'FINISHED' });
+    }));
+    const p = instagramPublisher.publish({ ...base, platform:'instagram', media:{ url:'https://m/v.mp4', contentType:'video/mp4', sizeBytes:1 } } as any);
+    await vi.runAllTimersAsync();
+    const r = await p;
+    expect(r.externalPostId).toBe('igv1');
+    expect(calls.some((u) => u.includes('/media_publish'))).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('facebook publishes image and video media', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => { urls.push(String(url)); return jsonRes({ id: 'fbm1' }); }));
+    await facebookPublisher.publish({ ...base, platform:'facebook', media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
+    await facebookPublisher.publish({ ...base, platform:'facebook', media:{ url:'https://m/v.mp4', contentType:'video/mp4', sizeBytes:1 } } as any);
+    expect(urls.some((u) => u.includes('/photos'))).toBe(true);
+    expect(urls.some((u) => u.includes('/videos'))).toBe(true);
+  });
+
+  it('tiktok publishes video and rejects image media deterministically', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('/publish/video/init/')) return jsonRes({ error: { code: 'ok' }, data: { publish_id: 'pub1' } });
+      if (String(url).includes('/status/fetch/')) return jsonRes({ data: { status: 'PUBLISH_COMPLETE', publicaly_available_post_id: ['tt1'] } });
+      return jsonRes({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const p = tiktokPublisher.publish({ ...base, platform:'tiktok', options:{}, media:{ url:'https://m/v.mp4', contentType:'video/mp4', sizeBytes:1 } } as any);
+    await vi.runAllTimersAsync();
+    const r = await p;
+    expect(r.externalPostId).toBe('tt1');
+
+    fetchMock.mockClear();
+    await expect(
+      tiktokPublisher.publish({ ...base, platform:'tiktok', options:{}, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any)
+    ).rejects.toMatchObject({ retryable: false, code: 'tiktok_video_required' });
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('marks retryable vs terminal failures', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonRes({ error: { code: 500 } }, 500)));
+    await expect(facebookPublisher.publish({ ...base, platform:'facebook', media:null } as any)).rejects.toMatchObject({ retryable: true });
+    vi.stubGlobal('fetch', vi.fn(async () => jsonRes({ error: { code: 100 } }, 400)));
+    await expect(facebookPublisher.publish({ ...base, platform:'facebook', media:null } as any)).rejects.toMatchObject({ retryable: false });
+  });
 });
