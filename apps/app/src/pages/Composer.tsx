@@ -271,6 +271,33 @@ export function Composer() {
   }
 
   const atCaptionLimit = caption.length >= CAPTION_MAX_LENGTH;
+  const hasPlatformOptions = hasYouTube || hasTikTok || hasPinterest || hasThreads;
+  const selectedMediaLabel = file
+    ? `${file.name} (${Math.ceil(file.size / 1024 / 1024)} MB)`
+    : existingAsset
+      ? `${existingAsset.content_type} · ${(existingAsset.size_bytes / (1024 * 1024)).toFixed(1)} MB`
+      : 'Belum ada media';
+  const scheduleSummary = publishNow
+    ? 'Terbitkan sekarang'
+    : scheduledLocal
+      ? `${scheduledLocal.replace('T', ' ')} ${tzLabel}`
+      : `Belum dipilih (${tzLabel})`;
+  const invalidFieldLabels: Record<ComposerField, string> = {
+    caption: 'Caption',
+    media: 'Media',
+    schedule: 'Jadwal',
+    accounts: 'Akun tujuan',
+    youtubeTitle: 'Judul YouTube',
+    tiktokPrivacy: 'Privasi TikTok',
+    pinterestBoard: 'Board Pinterest',
+    pinterestLink: 'Link Pinterest',
+  };
+  const visibleValidationErrors = (Object.keys(validation.errors) as ComposerField[])
+    .filter((k) => validation.errors[k])
+    .map((k) => invalidFieldLabels[k]);
+  const youtubeHasError = !!fieldError('youtubeTitle');
+  const tiktokHasError = !!fieldError('tiktokPrivacy');
+  const pinterestHasError = !!fieldError('pinterestBoard') || !!fieldError('pinterestLink');
 
   return (
     <Layout>
@@ -281,7 +308,7 @@ export function Composer() {
         </div>
       </div>
 
-      <form class="card composer-form" onSubmit={onSubmit}>
+      <form class="card composer-form composer-workspace-form" onSubmit={onSubmit}>
         <div class="composer-alerts">
           <div aria-live="assertive">
             {err && <div class="alert error" role="alert">{err}</div>}
@@ -291,273 +318,385 @@ export function Composer() {
           </div>
         </div>
 
-        <p class="form-note">
+        <p class="form-note composer-form-note">
           Kolom bertanda <span class="req" aria-hidden="true">*</span>
           <span class="sr-only">wajib diisi</span> harus diisi sebelum postingan dikirim.
         </p>
 
-        <div class="composer-grid">
-          <section class="form-section">
-            <div class="section-head">
-              <div>
-                <h2>Konten</h2>
-                <p class="muted small">Caption untuk semua platform tujuan.</p>
-              </div>
-              <span class={`counter${atCaptionLimit ? ' limit' : ''}`} aria-live="polite">
-                {caption.length}/{CAPTION_MAX_LENGTH}
-              </span>
-            </div>
-
-            {templates.length > 0 && (
-              <label>
-                Gunakan template (opsional)
-                <select
-                  value=""
-                  onChange={(e) => {
-                    const v = (e.target as HTMLSelectElement).value;
-                    if (v) { applyTemplate(v); (e.target as HTMLSelectElement).value = ''; }
-                  }}
-                >
-                  <option value="">Pilih template...</option>
-                  {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-                </select>
-              </label>
-            )}
-
-            <div class="card" style="padding:12px;background:#FAFAFF;border:1px solid #E7E3FF">
-              <div style="font-weight:700;margin-bottom:6px">Bantu tulis caption (AI draft)</div>
-              <p class="small muted" style="margin:0 0 8px">Draf AI bisa salah. Tinjau sebelum dipakai. Tidak mengirim token/data akun privat.</p>
-              <div class="row" style="gap:8px;flex-wrap:wrap">
-                <input type="text" value={aiTopic} maxLength={500} placeholder="Topik/konteks (contoh: promo kopi pagi)" onInput={(e) => setAiTopic((e.target as HTMLInputElement).value)} style="flex:1;min-width:220px" />
-                <select value={aiTone} onChange={(e) => setAiTone((e.target as HTMLSelectElement).value as any)}>
-                  <option value="santai">Santai</option>
-                  <option value="profesional">Profesional</option>
-                  <option value="promosi">Promosi</option>
-                  <option value="informatif">Informatif</option>
-                </select>
-                <button type="button" class="btn" disabled={aiLoading} onClick={() => void generateAi()}>{aiLoading ? 'Membuat...' : 'Generate draf'}</button>
-              </div>
-              {aiError && <div class="field-error" role="alert" style="margin-top:8px">{aiError}</div>}
-              {aiResult && (
-                <div style="margin-top:10px">
-                  <div class="small muted" style="margin-bottom:4px">Pratinjau draf (belum dipakai):</div>
-                  <div style="white-space:pre-wrap;background:#fff;border:1px solid #ECEAF5;border-radius:10px;padding:10px">{aiResult.caption}{aiResult.hashtags.length ? "\n\n" + aiResult.hashtags.join(' ') : ''}</div>
-                  <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
-                    <button type="button" class="btn primary" onClick={() => insertAi(caption.trim() ? 'replace' : 'append')}>{caption.trim() ? 'Ganti caption' : 'Pakai draf'}</button>
-                    {caption.trim() && <button type="button" class="btn" onClick={() => insertAi('append')}>Tambahkan ke akhir</button>}
-                    <button type="button" class="btn" onClick={() => setAiResult(null)}>Tutup</button>
-                  </div>
+        <div class="composer-workspace">
+          <div class="composer-main">
+            <section class="form-section composer-section" aria-labelledby="composer-content-heading">
+              <div class="section-head">
+                <div>
+                  <p class="section-kicker">Langkah 1</p>
+                  <h2 id="composer-content-heading">Konten</h2>
+                  <p class="muted small">Caption untuk semua platform tujuan.</p>
                 </div>
-              )}
-            </div>
+                <span class={`counter${atCaptionLimit ? ' limit' : ''}`} aria-live="polite">
+                  {caption.length}/{CAPTION_MAX_LENGTH}
+                </span>
+              </div>
 
-            <Field
-              label="Caption"
-              required
-              hint={`Maksimal ${CAPTION_MAX_LENGTH} karakter.`}
-              error={fieldError('caption')}
-            >
-              <textarea
-                class="caption-input"
-                value={caption}
-                onInput={(e) => setCaption((e.target as HTMLTextAreaElement).value)}
-                onBlur={() => markTouched('caption')}
-                placeholder="Tulis caption postingan..."
-              />
-            </Field>
-
-            <Field
-              label="Media"
-              hint="Maks. 1 file: gambar JPG/PNG/WebP (10 MB) atau video MP4/MOV/WebM (50 MB). Bisa upload baru atau pilih media tertunda dari library."
-              error={fieldError('media')}
-            >
-              <input type="file" accept={MEDIA_ACCEPT} onChange={onFileChange} />
-              {pendingMedia.length > 0 && !file && (
-                <label style="margin-top:8px;display:block">
-                  Atau pilih media tertunda
-                  <select value={existingAsset?.id ?? ''} onChange={(e) => {
-                    const id = (e.target as HTMLSelectElement).value;
-                    setExistingAsset(pendingMedia.find((m) => m.id === id) ?? null);
-                    if (id) { setFile(null); }
-                  }}>
-                    <option value="">(Tidak ada)</option>
-                    {pendingMedia.map((m) => (
-                      <option key={m.id} value={m.id}>{m.content_type} · {(m.size_bytes / (1024 * 1024)).toFixed(1)} MB · {new Date(m.created_at).toLocaleDateString('id-ID')}</option>
-                    ))}
+              {templates.length > 0 && (
+                <label>
+                  Gunakan template (opsional)
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const v = (e.target as HTMLSelectElement).value;
+                      if (v) { applyTemplate(v); (e.target as HTMLSelectElement).value = ''; }
+                    }}
+                  >
+                    <option value="">Pilih template...</option>
+                    {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
                   </select>
                 </label>
               )}
-              {existingAsset && !file && <p class="small muted" style="margin-top:6px">Media terpilih dari library: {existingAsset.content_type}.</p>}
-            </Field>
 
-            <div class="row" style="justify-content:space-between">
-              {file ? <span class="small">Dipilih: <strong>{file.name}</strong> ({Math.ceil(file.size / 1024 / 1024)} MB)</span> : <span class="small muted">Belum ada media dipilih.</span>}
-              {hasPendingUploads && <button type="button" class="link-btn" onClick={cleanupUploads} disabled={loading}>Bersihkan upload tertunda</button>}
-            </div>
-            {loading && file && <div class="progress"><div style={`width:${progress}%`} /></div>}
-          </section>
-
-          <section class={`form-section${publishNow ? ' publish-mode' : ''}`}>
-            <div class="section-head">
-              <div>
-                <h2>{publishNow ? 'Publikasi & Tujuan' : 'Jadwal & Tujuan'}</h2>
-                <p class="muted small">Zona waktu {tzLabel}. <a href="/settings">Ubah</a></p>
-              </div>
-            </div>
-
-            <div class="segmented" role="group" aria-label="Mode publikasi">
-              <button type="button" aria-pressed={!publishNow} class={publishNow ? 'seg' : 'seg active'} onClick={() => setPublishNow(false)}>Jadwalkan</button>
-              <button type="button" aria-pressed={publishNow} class={publishNow ? 'seg publish active' : 'seg publish'} onClick={() => setPublishNow(true)}>Terbitkan sekarang</button>
-            </div>
-
-            {!publishNow ? (
-              <>
-                <div class="hint-box">Postingan akan diproses pada waktu yang dipilih.</div>
-                <Field
-                  label={`Waktu (${tzLabel})`}
-                  required
-                  hint={`Zona waktu ${tzLabel}. Pilih minimal 5 menit dari sekarang.`}
-                  error={fieldError('schedule')}
-                >
-                  <input
-                    type="datetime-local"
-                    value={scheduledLocal}
-                    min={minLocal}
-                    onInput={(e) => setScheduledLocal((e.target as HTMLInputElement).value)}
-                    onBlur={() => markTouched('schedule')}
-                  />
-                </Field>
-                <div>
-                  <button type="button" class="btn" onClick={() => setSuggestions(suggestBestTimes({ platforms, timezone: tz || 'Asia/Jakarta' }))}>
-                    Saran waktu terbaik
-                  </button>
-                  {suggestions && (
-                    <div class="hint-box" style="margin-top:8px">
-                      <div class="small" style="font-weight:700;margin-bottom:6px">Rekomendasi (fallback audiens Indonesia, bukan jaminan performa)</div>
-                      <div class="stack" style="gap:6px">
-                        {suggestions.map((s, i) => (
-                          <button key={i} type="button" class="btn" style="justify-content:flex-start;text-align:left" onClick={() => { setScheduledLocal(s.datetimeLocal); setSuggestions(null); markTouched('schedule'); }}>
-                            <span><strong>{s.datetimeLocal.replace('T', ' ')}</strong> <span class="small muted">— {s.reason}</span></span>
-                          </button>
-                        ))}
+              <details class="composer-disclosure composer-ai-card">
+                <summary class="composer-disclosure-summary">
+                  <span>
+                    <span class="composer-disclosure-title">Bantu tulis caption (AI draft)</span>
+                    <span class="small muted composer-disclosure-sub">Opsional. Tinjau sebelum dipakai.</span>
+                  </span>
+                  <span class="composer-disclosure-meta">Opsional</span>
+                </summary>
+                <div class="composer-disclosure-body">
+                  <p class="small muted" style="margin:0">Draf AI bisa salah. Tidak mengirim token/data akun privat.</p>
+                  <div class="row" style="gap:8px;flex-wrap:wrap">
+                    <input type="text" value={aiTopic} maxLength={500} placeholder="Topik/konteks (contoh: promo kopi pagi)" onInput={(e) => setAiTopic((e.target as HTMLInputElement).value)} style="flex:1;min-width:220px" />
+                    <select value={aiTone} onChange={(e) => setAiTone((e.target as HTMLSelectElement).value as any)}>
+                      <option value="santai">Santai</option>
+                      <option value="profesional">Profesional</option>
+                      <option value="promosi">Promosi</option>
+                      <option value="informatif">Informatif</option>
+                    </select>
+                    <button type="button" class="btn" disabled={aiLoading} onClick={() => void generateAi()}>{aiLoading ? 'Membuat...' : 'Generate draf'}</button>
+                  </div>
+                  {aiError && <div class="field-error" role="alert">{aiError}</div>}
+                  {aiResult && (
+                    <div class="composer-ai-result">
+                      <div class="small muted">Pratinjau draf (belum dipakai):</div>
+                      <div class="composer-ai-preview">{aiResult.caption}{aiResult.hashtags.length ? "\n\n" + aiResult.hashtags.join(' ') : ''}</div>
+                      <div class="row" style="gap:8px;flex-wrap:wrap">
+                        <button type="button" class="btn primary" onClick={() => insertAi(caption.trim() ? 'replace' : 'append')}>{caption.trim() ? 'Ganti caption' : 'Pakai draf'}</button>
+                        {caption.trim() && <button type="button" class="btn" onClick={() => insertAi('append')}>Tambahkan ke akhir</button>}
+                        <button type="button" class="btn" onClick={() => setAiResult(null)}>Tutup</button>
                       </div>
                     </div>
                   )}
                 </div>
-              </>
-            ) : (
-              <div class="hint-box publish-now-hint">
-                <span class="small"><strong>Terbitkan sekarang:</strong> Postingan akan dikirim ke antrian dan diproses di latar belakang.</span>
+              </details>
+
+              <Field
+                label="Caption"
+                required
+                hint={`Maksimal ${CAPTION_MAX_LENGTH} karakter.`}
+                error={fieldError('caption')}
+              >
+                <textarea
+                  class="caption-input"
+                  value={caption}
+                  onInput={(e) => setCaption((e.target as HTMLTextAreaElement).value)}
+                  onBlur={() => markTouched('caption')}
+                  placeholder="Tulis caption postingan..."
+                />
+              </Field>
+            </section>
+
+            <section class="form-section composer-section" aria-labelledby="composer-media-heading">
+              <div class="section-head">
+                <div>
+                  <p class="section-kicker">Langkah 2</p>
+                  <h2 id="composer-media-heading">Media</h2>
+                  <p class="muted small">Satu file gambar atau video (opsional, tergantung platform).</p>
+                </div>
               </div>
-            )}
 
-            <div>
-              <div class="label-row">
-                <span>Akun tujuan <RequiredMark /></span>
-                <span class="small muted">{selected.length} dipilih</span>
+              <Field
+                label="Media"
+                hint="Maks. 1 file: gambar JPG/PNG/WebP (10 MB) atau video MP4/MOV/WebM (50 MB). Bisa upload baru atau pilih media tertunda dari library."
+                error={fieldError('media')}
+              >
+                <input type="file" accept={MEDIA_ACCEPT} onChange={onFileChange} />
+                {pendingMedia.length > 0 && !file && (
+                  <label style="margin-top:8px;display:block">
+                    Atau pilih media tertunda
+                    <select value={existingAsset?.id ?? ''} onChange={(e) => {
+                      const id = (e.target as HTMLSelectElement).value;
+                      setExistingAsset(pendingMedia.find((m) => m.id === id) ?? null);
+                      if (id) { setFile(null); }
+                    }}>
+                      <option value="">(Tidak ada)</option>
+                      {pendingMedia.map((m) => (
+                        <option key={m.id} value={m.id}>{m.content_type} · {(m.size_bytes / (1024 * 1024)).toFixed(1)} MB · {new Date(m.created_at).toLocaleDateString('id-ID')}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {existingAsset && !file && <p class="small muted" style="margin-top:6px">Media terpilih dari library: {existingAsset.content_type}.</p>}
+              </Field>
+
+              <div class="row composer-media-meta">
+                {file ? <span class="small">Dipilih: <strong>{file.name}</strong> ({Math.ceil(file.size / 1024 / 1024)} MB)</span> : <span class="small muted">Belum ada media dipilih.</span>}
+                {hasPendingUploads && <button type="button" class="link-btn" onClick={cleanupUploads} disabled={loading}>Bersihkan upload tertunda</button>}
               </div>
-              {fieldError('accounts') && <span class="field-error" role="alert">{fieldError('accounts')}</span>}
-              {accounts.length === 0 ? <p class="muted small">Belum ada akun. <a href="/accounts">Hubungkan akun</a>.</p> : (
-                <div class="choice-grid compact">
-                  {accounts.map((a) => {
-                    const checked = selected.includes(a.id);
-                    return (
-                      <label key={a.id} class={`choice ${checked ? 'active' : ''}`}>
-                        <input type="checkbox" checked={checked} onChange={() => toggle(a.id)} />
-                        <span class="choice-main">
-                          <span class="choice-title">{PLATFORM_LABEL[a.platform]}</span>
-                          <span class="small">{a.account_name || a.platform_account_id}</span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
-
-        {(hasYouTube || hasTikTok || hasPinterest || hasThreads) && (
-          <div class={`composer-grid options-grid ${[hasYouTube, hasTikTok, hasPinterest, hasThreads].filter(Boolean).length > 1 ? '' : 'single'}`}>
-            {hasYouTube && (
-              <section class="form-section">
-                <div class="section-head"><div><h2>Opsi YouTube</h2><p class="muted small">Wajib untuk YouTube.</p></div></div>
-                <div class="inline-fields">
-                  <Field label="Judul" required error={fieldError('youtubeTitle')}>
-                    <input
-                      value={ytTitle}
-                      onInput={(e) => setYtTitle((e.target as HTMLInputElement).value)}
-                      onBlur={() => markTouched('youtubeTitle')}
-                      maxLength={100}
-                    />
-                  </Field>
-                  <Field label="Privasi">
-                    <select value={ytPrivacy} onChange={(e) => setYtPrivacy((e.target as HTMLSelectElement).value as any)}>
-                      <option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option>
-                    </select>
-                  </Field>
-                </div>
-                <Field label="Deskripsi">
-                  <textarea rows={2} value={ytDesc} onInput={(e) => setYtDesc((e.target as HTMLTextAreaElement).value)} maxLength={5000} />
-                </Field>
-              </section>
-            )}
-
-            {hasTikTok && (
-              <section class="form-section">
-                <div class="section-head"><div><h2>Opsi TikTok</h2><p class="muted small">Wajib untuk TikTok.</p></div></div>
-                <Field label="Privasi" required error={fieldError('tiktokPrivacy')}>
-                  <select value={ttPrivacy} onChange={(e) => setTtPrivacy((e.target as HTMLSelectElement).value)} onBlur={() => markTouched('tiktokPrivacy')}>
-                    <option value="">Pilih privasi...</option>
-                    <option value="PUBLIC_TO_EVERYONE">Publik</option>
-                    <option value="MUTUAL_FOLLOW_FRIENDS">Teman</option>
-                    <option value="FOLLOWER_OF_CREATOR">Pengikut</option>
-                    <option value="SELF_ONLY">Hanya saya</option>
-                  </select>
-                </Field>
-                <div class="choice-grid compact">
-                  <label class="choice"><input type="checkbox" checked={ttComment} onChange={(e) => setTtComment((e.target as HTMLInputElement).checked)} /><span class="choice-main"><span class="choice-title">Nonaktifkan komentar</span></span></label>
-                  <label class="choice"><input type="checkbox" checked={ttDuet} onChange={(e) => setTtDuet((e.target as HTMLInputElement).checked)} /><span class="choice-main"><span class="choice-title">Nonaktifkan duet</span></span></label>
-                  <label class="choice"><input type="checkbox" checked={ttStitch} onChange={(e) => setTtStitch((e.target as HTMLInputElement).checked)} /><span class="choice-main"><span class="choice-title">Nonaktifkan stitch</span></span></label>
-                </div>
-              </section>
-            )}
-
-            {hasPinterest && (
-              <section class="form-section">
-                <div class="section-head"><div><h2>Opsi Pinterest</h2><p class="muted small">Pilih board dan link tujuan (wajib).</p></div></div>
-                <Field label="Board" required error={fieldError('pinterestBoard')}>
-                  {pinterestBoards.length > 0 ? (
-                    <select value={pinterestBoardId} onChange={(e) => setPinterestBoardId((e.target as HTMLSelectElement).value)} onBlur={() => markTouched('pinterestBoard')}>
-                      <option value="">Pilih board...</option>
-                      {pinterestBoards.map((b) => <option key={b.id} value={b.id}>{b.name || b.id}</option>)}
-                    </select>
-                  ) : (
-                    <input value={pinterestBoardId} onInput={(e) => setPinterestBoardId((e.target as HTMLInputElement).value)} onBlur={() => markTouched('pinterestBoard')} placeholder={boardsLoading ? 'Memuat board...' : 'ID board Pinterest'} />
-                  )}
-                </Field>
-                <Field label="Link tujuan" required error={fieldError('pinterestLink')}>
-                  <input value={pinterestLink} onInput={(e) => setPinterestLink((e.target as HTMLInputElement).value)} onBlur={() => markTouched('pinterestLink')} placeholder="https://..." />
-                </Field>
-              </section>
-            )}
-
-            {hasThreads && (
-              <section class="form-section">
-                <div class="section-head"><div><h2>Opsi Threads</h2><p class="muted small">Threads memakai caption dan media yang sama.</p></div></div>
-                <p class="small muted">Tidak ada opsi tambahan. Pastikan caption/media sesuai aturan Threads.</p>
-              </section>
-            )}
+              {loading && file && <div class="progress" aria-label="Progres upload"><div style={`width:${progress}%`} /></div>}
+            </section>
           </div>
-        )}
 
-        <div class="form-actions">
-          <button class="btn primary" type="submit" disabled={loading}>{loading ? 'Menyimpan...' : (publishNow ? 'Terbitkan Sekarang' : 'Jadwalkan Postingan')}</button>
-          <span class="small muted">
-            {publishNow
-              ? 'Diproses sekarang di latar belakang, tanpa menunggu jadwal cron.'
-              : `Zona waktu: ${tzLabel}${scheduledLocal ? ` · ${scheduledLocal.replace('T', ' ')} ${tzLabel}` : ''}`}
-          </span>
+          <aside class="composer-side" aria-label="Ringkasan dan pengaturan publikasi">
+            <section class={`form-section composer-section${publishNow ? ' publish-mode' : ''}`} aria-labelledby="composer-destination-heading">
+              <div class="section-head">
+                <div>
+                  <p class="section-kicker">Langkah 3</p>
+                  <h2 id="composer-destination-heading">{publishNow ? 'Tujuan & Publikasi' : 'Tujuan & Jadwal'}</h2>
+                  <p class="muted small">Pilih akun, lalu tentukan kapan postingan dikirim.</p>
+                </div>
+              </div>
+
+              <div>
+                <div class="label-row">
+                  <span>Akun tujuan <RequiredMark /></span>
+                  <span class="small muted">{selected.length} dipilih</span>
+                </div>
+                {fieldError('accounts') && <span class="field-error" role="alert">{fieldError('accounts')}</span>}
+                {accounts.length === 0 ? <p class="muted small">Belum ada akun. <a href="/accounts">Hubungkan akun</a>.</p> : (
+                  <div class="choice-grid compact composer-account-grid">
+                    {accounts.map((a) => {
+                      const checked = selected.includes(a.id);
+                      return (
+                        <label key={a.id} class={`choice ${checked ? 'active' : ''}`}>
+                          <input type="checkbox" checked={checked} onChange={() => toggle(a.id)} />
+                          <span class="choice-main">
+                            <span class="choice-title">{PLATFORM_LABEL[a.platform]}</span>
+                            <span class="small">{a.account_name || a.platform_account_id}</span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div class="composer-schedule-block">
+                <div class="label-row">
+                  <span>Waktu publikasi <RequiredMark /></span>
+                  <span class="small muted">{tzLabel} · <a href="/settings">Ubah</a></span>
+                </div>
+                <div class="segmented" role="group" aria-label="Mode publikasi">
+                  <button type="button" aria-pressed={!publishNow} class={publishNow ? 'seg' : 'seg active'} onClick={() => setPublishNow(false)}>Jadwalkan</button>
+                  <button type="button" aria-pressed={publishNow} class={publishNow ? 'seg publish active' : 'seg publish'} onClick={() => setPublishNow(true)}>Terbitkan sekarang</button>
+                </div>
+
+                {!publishNow ? (
+                  <>
+                    <div class="hint-box">Postingan akan diproses pada waktu yang dipilih.</div>
+                    <Field
+                      label={`Waktu (${tzLabel})`}
+                      required
+                      hint={`Zona waktu ${tzLabel}. Pilih minimal 5 menit dari sekarang.`}
+                      error={fieldError('schedule')}
+                    >
+                      <input
+                        type="datetime-local"
+                        value={scheduledLocal}
+                        min={minLocal}
+                        onInput={(e) => setScheduledLocal((e.target as HTMLInputElement).value)}
+                        onBlur={() => markTouched('schedule')}
+                      />
+                    </Field>
+                    <div>
+                      <button type="button" class="btn" onClick={() => setSuggestions(suggestBestTimes({ platforms, timezone: tz || 'Asia/Jakarta' }))}>
+                        Saran waktu terbaik
+                      </button>
+                      {suggestions && (
+                        <div class="hint-box" style="margin-top:8px">
+                          <div class="small" style="font-weight:700;margin-bottom:6px">Rekomendasi (fallback audiens Indonesia, bukan jaminan performa)</div>
+                          <div class="stack" style="gap:6px">
+                            {suggestions.map((s, i) => (
+                              <button key={i} type="button" class="btn composer-suggestion-btn" onClick={() => { setScheduledLocal(s.datetimeLocal); setSuggestions(null); markTouched('schedule'); }}>
+                                <span><strong>{s.datetimeLocal.replace('T', ' ')}</strong> <span class="small muted">— {s.reason}</span></span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div class="hint-box publish-now-hint">
+                    <span class="small"><strong>Terbitkan sekarang:</strong> Postingan akan dikirim ke antrian dan diproses di latar belakang.</span>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {hasPlatformOptions && (
+              <section class="form-section composer-section" aria-labelledby="composer-options-heading">
+                <div class="section-head">
+                  <div>
+                    <p class="section-kicker">Opsi platform</p>
+                    <h2 id="composer-options-heading">Pengaturan platform</h2>
+                    <p class="muted small">Hanya muncul untuk platform yang dipilih.</p>
+                  </div>
+                </div>
+
+                <div class="composer-options-list">
+                  {hasYouTube && (
+                    <details class="composer-disclosure" open={youtubeHasError || undefined}>
+                      <summary class="composer-disclosure-summary">
+                        <span class="composer-disclosure-title">YouTube</span>
+                        <span class={`composer-disclosure-meta${youtubeHasError ? ' error' : ''}`}>{youtubeHasError ? 'Perlu diperbaiki' : 'Wajib saat dipilih'}</span>
+                      </summary>
+                      <div class="composer-disclosure-body">
+                        <p class="muted small">Wajib untuk YouTube.</p>
+                        <div class="inline-fields">
+                          <Field label="Judul" required error={fieldError('youtubeTitle')}>
+                            <input
+                              value={ytTitle}
+                              onInput={(e) => setYtTitle((e.target as HTMLInputElement).value)}
+                              onBlur={() => markTouched('youtubeTitle')}
+                              maxLength={100}
+                            />
+                          </Field>
+                          <Field label="Privasi">
+                            <select value={ytPrivacy} onChange={(e) => setYtPrivacy((e.target as HTMLSelectElement).value as any)}>
+                              <option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option>
+                            </select>
+                          </Field>
+                        </div>
+                        <Field label="Deskripsi">
+                          <textarea rows={2} value={ytDesc} onInput={(e) => setYtDesc((e.target as HTMLTextAreaElement).value)} maxLength={5000} />
+                        </Field>
+                      </div>
+                    </details>
+                  )}
+
+                  {hasTikTok && (
+                    <details class="composer-disclosure" open={tiktokHasError || undefined}>
+                      <summary class="composer-disclosure-summary">
+                        <span class="composer-disclosure-title">TikTok</span>
+                        <span class={`composer-disclosure-meta${tiktokHasError ? ' error' : ''}`}>{tiktokHasError ? 'Perlu diperbaiki' : 'Wajib saat dipilih'}</span>
+                      </summary>
+                      <div class="composer-disclosure-body">
+                        <p class="muted small">Wajib untuk TikTok.</p>
+                        <Field label="Privasi" required error={fieldError('tiktokPrivacy')}>
+                          <select value={ttPrivacy} onChange={(e) => setTtPrivacy((e.target as HTMLSelectElement).value)} onBlur={() => markTouched('tiktokPrivacy')}>
+                            <option value="">Pilih privasi...</option>
+                            <option value="PUBLIC_TO_EVERYONE">Publik</option>
+                            <option value="MUTUAL_FOLLOW_FRIENDS">Teman</option>
+                            <option value="FOLLOWER_OF_CREATOR">Pengikut</option>
+                            <option value="SELF_ONLY">Hanya saya</option>
+                          </select>
+                        </Field>
+                        <div class="choice-grid compact">
+                          <label class="choice"><input type="checkbox" checked={ttComment} onChange={(e) => setTtComment((e.target as HTMLInputElement).checked)} /><span class="choice-main"><span class="choice-title">Nonaktifkan komentar</span></span></label>
+                          <label class="choice"><input type="checkbox" checked={ttDuet} onChange={(e) => setTtDuet((e.target as HTMLInputElement).checked)} /><span class="choice-main"><span class="choice-title">Nonaktifkan duet</span></span></label>
+                          <label class="choice"><input type="checkbox" checked={ttStitch} onChange={(e) => setTtStitch((e.target as HTMLInputElement).checked)} /><span class="choice-main"><span class="choice-title">Nonaktifkan stitch</span></span></label>
+                        </div>
+                      </div>
+                    </details>
+                  )}
+
+                  {hasPinterest && (
+                    <details class="composer-disclosure" open={pinterestHasError || undefined}>
+                      <summary class="composer-disclosure-summary">
+                        <span class="composer-disclosure-title">Pinterest</span>
+                        <span class={`composer-disclosure-meta${pinterestHasError ? ' error' : ''}`}>{pinterestHasError ? 'Perlu diperbaiki' : 'Wajib saat dipilih'}</span>
+                      </summary>
+                      <div class="composer-disclosure-body">
+                        <p class="muted small">Pilih board dan link tujuan (wajib).</p>
+                        <Field label="Board" required error={fieldError('pinterestBoard')}>
+                          {pinterestBoards.length > 0 ? (
+                            <select value={pinterestBoardId} onChange={(e) => setPinterestBoardId((e.target as HTMLSelectElement).value)} onBlur={() => markTouched('pinterestBoard')}>
+                              <option value="">Pilih board...</option>
+                              {pinterestBoards.map((b) => <option key={b.id} value={b.id}>{b.name || b.id}</option>)}
+                            </select>
+                          ) : (
+                            <input value={pinterestBoardId} onInput={(e) => setPinterestBoardId((e.target as HTMLInputElement).value)} onBlur={() => markTouched('pinterestBoard')} placeholder={boardsLoading ? 'Memuat board...' : 'ID board Pinterest'} />
+                          )}
+                        </Field>
+                        <Field label="Link tujuan" required error={fieldError('pinterestLink')}>
+                          <input value={pinterestLink} onInput={(e) => setPinterestLink((e.target as HTMLInputElement).value)} onBlur={() => markTouched('pinterestLink')} placeholder="https://..." />
+                        </Field>
+                      </div>
+                    </details>
+                  )}
+
+                  {hasThreads && (
+                    <details class="composer-disclosure">
+                      <summary class="composer-disclosure-summary">
+                        <span class="composer-disclosure-title">Threads</span>
+                        <span class="composer-disclosure-meta">Tidak ada opsi tambahan</span>
+                      </summary>
+                      <div class="composer-disclosure-body">
+                        <p class="small muted">Threads memakai caption dan media yang sama. Pastikan caption/media sesuai aturan Threads.</p>
+                      </div>
+                    </details>
+                  )}
+                </div>
+              </section>
+            )}
+
+            <section class="form-section composer-section composer-summary" aria-labelledby="composer-summary-heading">
+              <div class="section-head">
+                <div>
+                  <p class="section-kicker">Tinjau</p>
+                  <h2 id="composer-summary-heading">Ringkasan postingan</h2>
+                  <p class="muted small">Periksa sebelum mengirim.</p>
+                </div>
+              </div>
+
+              <dl class="composer-summary-list">
+                <div class="composer-summary-row">
+                  <dt>Akun tujuan</dt>
+                  <dd>
+                    {selectedAccounts.length > 0 ? (
+                      <div class="composer-summary-accounts">
+                        {selectedAccounts.map((a) => (
+                          <span key={a.id} class="composer-pill">{PLATFORM_LABEL[a.platform]} · {a.account_name || a.platform_account_id}</span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span class="muted">Belum ada akun dipilih.</span>
+                    )}
+                  </dd>
+                </div>
+                <div class="composer-summary-row">
+                  <dt>Media</dt>
+                  <dd class="composer-summary-wrap">{selectedMediaLabel}</dd>
+                </div>
+                <div class="composer-summary-row">
+                  <dt>Jadwal</dt>
+                  <dd>{scheduleSummary}</dd>
+                </div>
+                <div class="composer-summary-row">
+                  <dt>Status</dt>
+                  <dd>
+                    {visibleValidationErrors.length === 0 ? (
+                      <span class="composer-status-ok">Siap diperiksa dan dikirim.</span>
+                    ) : (
+                      <div class="composer-status-warn">
+                        <span>Perlu dilengkapi: {visibleValidationErrors.join(', ')}.</span>
+                      </div>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+
+              {selectedAccounts.length === 0 && <p class="small muted">Pilih akun tujuan di bagian atas untuk melanjutkan.</p>}
+
+              <div class="form-actions composer-actions">
+                <button class="btn primary" type="submit" disabled={loading}>{loading ? 'Menyimpan...' : (publishNow ? 'Terbitkan Sekarang' : 'Jadwalkan Postingan')}</button>
+                <span class="small muted composer-action-note">
+                  {publishNow
+                    ? 'Diproses sekarang di latar belakang, tanpa menunggu jadwal cron.'
+                    : `Zona waktu: ${tzLabel}${scheduledLocal ? ` · ${scheduledLocal.replace('T', ' ')} ${tzLabel}` : ''}`}
+                </span>
+              </div>
+            </section>
+          </aside>
         </div>
       </form>
     </Layout>
