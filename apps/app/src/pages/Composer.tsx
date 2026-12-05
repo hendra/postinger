@@ -366,7 +366,7 @@ export function Composer() {
             {loading && file && <div class="progress"><div style={`width:${progress}%`} /></div>}
           </section>
 
-          <section class="form-section">
+          <section class={`form-section${publishNow ? ' publish-mode' : ''}`}>
             <div class="section-head">
               <div>
                 <h2>{publishNow ? 'Publikasi & Tujuan' : 'Jadwal & Tujuan'}</h2>
@@ -416,8 +416,7 @@ export function Composer() {
               </>
             ) : (
               <div class="hint-box publish-now-hint">
-                <strong>Terbitkan sekarang</strong>
-                <div class="small" style="margin-top:4px">Postingan akan dikirim ke antrian dan diproses di latar belakang.</div>
+                <span class="small"><strong>Terbitkan sekarang:</strong> Postingan akan dikirim ke antrian dan diproses di latar belakang.</span>
               </div>
             )}
 

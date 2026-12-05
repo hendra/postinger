@@ -1,38 +1,51 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { ComponentChildren } from 'preact';
-import { Route, useLocation } from 'wouter-preact';
+import { Route, Redirect } from 'wouter-preact';
+import type { ComponentType } from 'preact';
 import { supabase } from '../lib/supabase';
-import { api, ApiError } from '../lib/api';
 
-export function ProtectedRoute({ path, component: Component }: { path: string; component: () => preact.JSX.Element }) {
-  return <Route path={path}>{() => <Guard><Component /></Guard>}</Route>;
-}
-
-function Guard({ children }: { children: ComponentChildren }) {
-  const [, setLocation] = useLocation();
+export function ProtectedRoute({ path, component: Component }: { path: string; component: ComponentType }) {
   const [ready, setReady] = useState(false);
-  const [forbidden, setForbidden] = useState('');
+  const [authed, setAuthed] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-    (async () => {
-      const { data } = await supabase.auth.getSession();
+    async function check() {
+      const { data: { session } } = await supabase.auth.getSession();
       if (!mounted) return;
-      if (!data.session) { setLocation('/signin'); return; }
-      try {
-        await api('/v1/admin/stats');
-        if (mounted) setReady(true);
-      } catch (e: any) {
-        if (!mounted) return;
-        if (e instanceof ApiError && e.status === 403) setForbidden('Akses admin diperlukan.');
-        else setLocation('/signin');
-      }
-    })();
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => { if (!session) setLocation('/signin'); });
+      if (!session) { setAuthed(false); setReady(true); return; }
+      setAuthed(true);
+      const { data } = await supabase.from('profiles').select('role').eq('id', session.user.id).maybeSingle();
+      if (!mounted) return;
+      setIsAdmin(data?.role === 'admin');
+      setReady(true);
+    }
+    void check();
+    const { data: sub } = supabase.auth.onAuthStateChange(() => { void check(); });
     return () => { mounted = false; sub.subscription.unsubscribe(); };
-  }, [setLocation]);
+  }, []);
 
-  if (forbidden) return <div class="center-page"><div class="card"><h2>Akses ditolak</h2><p class="muted">{forbidden}</p></div></div>;
-  if (!ready) return <div class="center-page">Memuat...</div>;
-  return <>{children}</>;
+  return (
+    <Route path={path}>
+      {!ready ? (
+        <main class="auth-wrap">
+          <div class="auth-card" role="status" aria-live="polite">
+            <div class="brand-mark" aria-label="Postinger"><span class="brand-dot" aria-hidden="true"></span><span>Postinger</span></div>
+            <h1 style="font-size:24px;margin-bottom:8px">Memeriksa akses</h1>
+            <p style="margin:0">Sedang memeriksa sesi admin Anda...</p>
+          </div>
+        </main>
+      ) : !authed ? <Redirect to="/signin" /> : !isAdmin ? (
+        <main class="auth-wrap">
+          <div class="auth-card" role="alert">
+            <div class="brand-mark" aria-label="Postinger"><span class="brand-dot" aria-hidden="true"></span><span>Postinger</span></div>
+            <p class="small" style="margin:0 0 10px;font-weight:700;color:#6B5BD6;text-transform:uppercase;letter-spacing:.04em">Akses dibatasi</p>
+            <h1 style="font-size:24px">Akses admin diperlukan</h1>
+            <p>Akun ini tidak memiliki akses admin. Jika Anda merasa ini keliru, hubungi pemilik sistem.</p>
+            <button class="btn" type="button" onClick={async () => { await supabase.auth.signOut(); window.location.href = '/signin'; }}>Keluar</button>
+          </div>
+        </main>
+      ) : <Component />}
+    </Route>
+  );
 }

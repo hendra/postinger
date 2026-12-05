@@ -1,0 +1,74 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Announcement from './Announcement.astro';
+import Navbar from './Navbar.astro';
+import Footer from './Footer.astro';
+
+type TocItem = { id: string; label: string };
+interface Props {
+  title: string;
+  description: string;
+  jsonLd: Record<string, unknown>;
+  badge: string;
+  heading: string;
+  introHtml: string;
+  toc: TocItem[];
+}
+const { title, description, jsonLd, badge, heading, introHtml, toc } = Astro.props;
+---
+<Layout title={title} description={description} jsonLd={jsonLd}>
+  <div class="min-h-dvh overflow-x-clip bg-white font-sans text-[#0B0B1A]">
+    <Announcement />
+    <Navbar />
+    <main id="konten-utama" class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
+      <div class="legal-shell">
+        <aside class="legal-toc-wrap" aria-label="Daftar isi">
+          <nav class="legal-toc" aria-label="Daftar isi">
+            <p class="legal-toc-label">Daftar isi</p>
+            <ol class="legal-toc-list">
+              {toc.map((item) => (
+                <li><a class="legal-toc-link" href={`#${item.id}`}>{item.label}</a></li>
+              ))}
+            </ol>
+            <a class="legal-top-link" href="#konten-utama">Kembali ke atas</a>
+          </nav>
+        </aside>
+        <article class="legal-article">
+          <p class="legal-badge">{badge}</p>
+          <h1 class="legal-title">{heading}</h1>
+          <p class="legal-intro" set:html={introHtml} />
+          <div class="legal-body">
+            <slot />
+          </div>
+        </article>
+      </div>
+    </main>
+    <Footer />
+  </div>
+  <script is:inline>
+    (() => {
+      const toc = document.querySelector('.legal-toc');
+      const wrap = document.querySelector('.legal-toc-wrap');
+      const footer = document.querySelector('footer');
+      if (!toc || !wrap || !footer) return;
+      const mq = window.matchMedia('(min-width: 1360px)');
+      const place = () => {
+        if (!mq.matches) { toc.style.position=''; toc.style.top=''; toc.style.left=''; toc.style.width=''; toc.style.maxHeight=''; toc.style.overflowY=''; return; }
+        const r = wrap.getBoundingClientRect();
+        const footerTop = footer.getBoundingClientRect().top;
+        const top = 88;
+        const maxH = Math.max(160, Math.min(window.innerHeight - top - 16, footerTop - top - 16));
+        toc.style.position = 'fixed';
+        toc.style.top = top + 'px';
+        toc.style.left = r.left + 'px';
+        toc.style.width = r.width + 'px';
+        toc.style.maxHeight = maxH + 'px';
+        toc.style.overflowY = 'auto';
+      };
+      window.addEventListener('scroll', place, { passive: true });
+      window.addEventListener('resize', place);
+      window.addEventListener('load', place);
+      place();
+    })();
+  </script>
+</Layout>

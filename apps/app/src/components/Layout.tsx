@@ -23,8 +23,8 @@ export function Layout({ children }: { children: ComponentChildren }) {
           <div class="brand">Postinger<span>.id</span></div>
           <div class="small" style="margin-top:4px">Social scheduler</div>
         </div>
-        <nav>
-          {nav.map((n) => <Link key={n.href} href={n.href} class={loc === n.href ? 'nav-link active' : 'nav-link'}>{n.label}</Link>)}
+        <nav aria-label="Navigasi utama">
+          {nav.map((n) => <Link key={n.href} href={n.href} class={loc === n.href ? 'nav-link active' : 'nav-link'} aria-current={loc === n.href ? 'page' : undefined}>{n.label}</Link>)}
         </nav>
         <button class="btn ghost" onClick={logout}>Keluar</button>
       </aside>

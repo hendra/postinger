@@ -3,34 +3,52 @@ import Layout from '../../layouts/Layout.astro';
 import Announcement from '../../components/Announcement.astro';
 import Navbar from '../../components/Navbar.astro';
 import Footer from '../../components/Footer.astro';
-const posts=[
- {slug:'cara-jadwalkan-tiktok',title:'Cara Jadwalkan TikTok: Panduan Lengkap 2026 (Tanpa Ribet)',desc:'Cara menjadwalkan TikTok agar konsisten posting tiap hari, pakai Postinger atau TikTok Studio. Langkah, jam terbaik, dan template.',date:'2026-12-03',read:'7 menit',tag:'TikTok'},
- {slug:'cara-jadwalkan-instagram-reels',title:'Cara Jadwalkan Instagram Reels Otomatis (2026)',desc:'Jadwalkan Reels, Feed, dan Story Instagram otomatis tanpa harus online jam 19:00. Panduan + checklist.',date:'2026-12-02',read:'6 menit',tag:'Instagram'},
- {slug:'jam-terbaik-posting-2026',title:'Jam Terbaik Posting TikTok & Instagram 2026 [Data Indonesia]',desc:'Kapan audiens Indonesia paling aktif? Data jam terbaik posting TikTok & Instagram 2026 + cara cek jam terbaik akunmu.',date:'2026-12-01',read:'5 menit',tag:'Analitik'},
- {slug:'ai-caption-bahasa-indonesia',title:'AI Caption Bahasa Indonesia: Status Fitur Postinger',desc:'Fitur AI Caption belum tersedia di MVP. Lihat fokus produk saat ini dan yang bisa kamu lakukan sekarang.',date:'2026-11-28',read:'2 menit',tag:'Update'},
-];
-const jsonLd={"@context":"https://schema.org","@type":"Blog","name":"Blog Postinger.id","url":"https://postinger.id/blog","description":"Panduan scheduling TikTok, Instagram, dan update produk Postinger."};
+import { blogPosts, formatBlogDate } from '../../data/blog';
+
+const jsonLd = { "@context": "https://schema.org", "@type": "Blog", "name": "Blog Postinger.id", "url": "https://postinger.id/blog", "description": "Panduan scheduling TikTok, Instagram, dan update produk Postinger." };
 ---
 <Layout title="Blog — Postinger.id | Panduan TikTok, Instagram & Scheduling" description="Blog Postinger.id: cara jadwalkan TikTok, Instagram Reels, jam terbaik posting 2026, dan update produk Postinger." jsonLd={jsonLd}>
-<div class="min-h-dvh overflow-x-clip bg-white font-sans text-[#0B0B1A]">
-<Announcement />
-<Navbar/>
-<main class="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
-<p class="inline-flex rounded-full bg-[#E9E5FF] px-3 py-1 text-xs font-extrabold text-[#5B3DF5]">BLOG • SEO • AEO • GEO</p>
-<h1 class="mt-4 font-display text-[clamp(2rem,5vw,3rem)] font-extrabold tracking-tight">Panduan biar<br/>konsisten posting.</h1>
-<p class="mt-4 max-w-2xl text-[15px] leading-relaxed text-[#5B5B72]">Artikel praktis, bukan teori. Setiap artikel punya jawaban langsung, langkah, dan template yang bisa dipakai hari ini.</p>
-<div class="mt-10 grid gap-5 sm:grid-cols-2">
-{posts.map(p=>(
-<a href={`/blog/${p.slug}`} class="card" style="display:block">
-<span class="inline-flex rounded-full bg-[#E9E5FF] px-3 py-1 text-[11px] font-extrabold text-[#5B3DF5]">{p.tag} • {p.read}</span>
-<h2 class="mt-3 font-display text-xl font-bold">{p.title}</h2>
-<p class="mt-3 text-sm leading-relaxed text-[#5B5B72]">{p.desc}</p>
-<p class="mt-4 text-sm font-bold text-[#7C5CFF]">Baca artikel → <span class="text-[#5B5B72] font-normal">{p.date}</span></p>
-</a>
-))}
-</div>
-<div class="mt-10 rounded-[24px] bg-[#0B0B1A] p-6 text-white"><h3 style="color:#fff">Mau langsung praktik?</h3><p style="color:#CBCBD6;margin-top:8px">Coba jadwalkan 30 post sebulan dalam 1 hari pakai Postinger — gratis 14 hari.</p><a href="https://app.postinger.id/signup" class="mt-4 inline-flex rounded-full bg-[#C6F24E] px-5 py-3 text-sm font-bold text-[#0B0B1A]">Coba Gratis →</a></div>
-</main>
-<Footer/>
-</div>
+  <div class="min-h-dvh overflow-x-clip bg-white font-sans text-[#0B0B1A]">
+    <Announcement />
+    <Navbar />
+    <main class="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+      <p class="inline-flex rounded-full bg-[#E9E5FF] px-3 py-1 text-xs font-extrabold text-[#5B3DF5]">BLOG • PANDUAN & UPDATE</p>
+      <h1 class="mt-4 font-display text-[clamp(2rem,5vw,3rem)] font-extrabold tracking-tight">Panduan biar<br />konsisten posting.</h1>
+      <p class="mt-4 max-w-2xl text-[16px] leading-relaxed text-[#5B5B72]">Artikel praktis untuk creator dan UMKM. Setiap artikel punya jawaban singkat, langkah yang bisa dipakai, dan konteks fitur Postinger yang sebenarnya.</p>
+
+      {blogPosts.length === 0 ? (
+        <div class="blog-empty">
+          <h2>Belum ada artikel</h2>
+          <p>Artikel baru akan muncul di sini.</p>
+        </div>
+      ) : (
+        <div class="blog-grid">
+          {blogPosts.map((p) => (
+            <a href={`/blog/${p.slug}`} class="blog-card">
+              <div class="blog-card-top">
+                <span class="blog-card-tag">{p.category}</span>
+                <span class="blog-card-read">{p.readTime} baca</span>
+              </div>
+              <h2 class="blog-card-title">{p.title}</h2>
+              <p class="blog-card-desc">{p.description}</p>
+              <div class="blog-card-footer">
+                <span class="blog-card-date">{formatBlogDate(p.datePublished)}</span>
+                <span class="blog-card-cta">Baca artikel <span aria-hidden="true">→</span></span>
+              </div>
+            </a>
+          ))}
+        </div>
+      )}
+
+      <div class="blog-index-cta">
+        <div>
+          <p class="blog-cta-kicker" style="color:#C6F24E">MULAI DARI MVP</p>
+          <h2 class="blog-cta-title" style="margin-top:8px">Coba jadwalkan posting sekarang</h2>
+          <p class="blog-cta-text" style="margin-top:8px">Mulai dari paket Gratis MVP. Tanpa kartu kredit, fokus pada alur penjadwalan yang jelas.</p>
+        </div>
+        <a href="https://app.postinger.id/signup" class="blog-cta-btn">Mulai Gratis →</a>
+      </div>
+    </main>
+    <Footer />
+  </div>
 </Layout>

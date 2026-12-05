@@ -1,0 +1,130 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Announcement from './Announcement.astro';
+import Navbar from './Navbar.astro';
+import Footer from './Footer.astro';
+import { blogPosts, formatBlogDate, type BlogPost } from '../data/blog';
+
+type TocItem = { id: string; label: string };
+interface Props {
+  post: BlogPost;
+  tldr: string;
+  toc: TocItem[];
+}
+const { post, tldr, toc } = Astro.props;
+const canonical = `https://postinger.id/blog/${post.slug}`;
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: post.title,
+  description: post.description,
+  datePublished: post.datePublished,
+  dateModified: post.dateModified || post.datePublished,
+  author: { '@type': 'Organization', name: post.author },
+  publisher: { '@type': 'Organization', name: 'Postinger.id', logo: { '@type': 'ImageObject', url: 'https://postinger.id/og-image.png' } },
+  mainEntityOfPage: canonical,
+  image: 'https://postinger.id/og-image.png',
+};
+const index = blogPosts.findIndex((p) => p.slug === post.slug);
+const prev = index >= 0 ? blogPosts[index + 1] : undefined;
+const next = index > 0 ? blogPosts[index - 1] : undefined;
+const related = [prev, next].filter(Boolean) as BlogPost[];
+---
+<Layout title={`${post.title} — Postinger.id`} description={post.description} jsonLd={jsonLd} canonical={canonical}>
+  <div class="min-h-dvh overflow-x-clip bg-white font-sans text-[#0B0B1A]">
+    <Announcement />
+    <Navbar />
+    <main id="konten-utama" class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
+      <div class="blog-article-shell">
+        <aside class="legal-toc-wrap blog-toc-wrap" aria-label="Daftar isi artikel">
+          <nav class="legal-toc" aria-label="Daftar isi artikel">
+            <p class="legal-toc-label">Daftar isi</p>
+            <ol class="legal-toc-list">
+              {toc.map((item) => <li><a class="legal-toc-link" href={`#${item.id}`}>{item.label}</a></li>)}
+            </ol>
+            <a class="legal-top-link" href="#konten-utama">Kembali ke atas</a>
+          </nav>
+        </aside>
+
+        <article class="blog-article">
+          <nav aria-label="Breadcrumb" class="blog-breadcrumb">
+            <a href="/blog">Blog</a>
+            <span aria-hidden="true">/</span>
+            <span>{post.category}</span>
+          </nav>
+
+          <p class="legal-badge">{post.category} • {formatBlogDate(post.datePublished)} • {post.readTime} baca</p>
+          <h1 class="legal-title blog-title">{post.title}</h1>
+          <p class="legal-intro">{post.description}</p>
+
+          <div class="blog-byline">
+            <span class="blog-avatar" aria-hidden="true">P</span>
+            <div>
+              <div class="blog-author">{post.author}</div>
+              <div class="blog-meta">Bandung • Diperbarui {post.dateModified ? formatBlogDate(post.dateModified) : formatBlogDate(post.datePublished)}</div>
+            </div>
+          </div>
+
+          <div class="blog-tldr" role="note" aria-label="Ringkasan singkat">
+            <p class="blog-tldr-label">⚡ Jawaban singkat (TL;DR)</p>
+            <p class="blog-tldr-text">{tldr}</p>
+          </div>
+
+          <div class="blog-body">
+            <slot />
+          </div>
+
+          <section class="blog-cta" aria-labelledby="blog-cta-title">
+            <p class="blog-cta-kicker">Coba Postinger</p>
+            <h2 id="blog-cta-title" class="blog-cta-title">Coba jadwalkan posting sekarang</h2>
+            <p class="blog-cta-text">Mulai dari paket Gratis MVP. Jadwalkan posting dan pantau statusnya dari satu dashboard.</p>
+            <a href="https://app.postinger.id/signup" class="blog-cta-btn">Mulai Gratis →</a>
+          </section>
+
+          {related.length > 0 && (
+            <nav class="blog-related" aria-label="Artikel terkait">
+              <h2 class="blog-related-title">Artikel lainnya</h2>
+              <div class="blog-related-grid">
+                {related.map((p) => (
+                  <a class="blog-related-card" href={`/blog/${p.slug}`}>
+                    <span class="blog-related-meta">{p.category} • {p.readTime}</span>
+                    <span class="blog-related-name">{p.title}</span>
+                  </a>
+                ))}
+              </div>
+            </nav>
+          )}
+
+          <p class="blog-back"><a href="/blog">← Kembali ke Blog</a></p>
+        </article>
+      </div>
+    </main>
+    <Footer />
+  </div>
+  <script is:inline>
+    (() => {
+      const toc = document.querySelector('.legal-toc');
+      const wrap = document.querySelector('.legal-toc-wrap');
+      const footer = document.querySelector('footer');
+      if (!toc || !wrap || !footer) return;
+      const mq = window.matchMedia('(min-width: 1360px)');
+      const place = () => {
+        if (!mq.matches) { toc.style.position=''; toc.style.top=''; toc.style.left=''; toc.style.width=''; toc.style.maxHeight=''; toc.style.overflowY=''; return; }
+        const r = wrap.getBoundingClientRect();
+        const footerTop = footer.getBoundingClientRect().top;
+        const top = 88;
+        const maxH = Math.max(160, Math.min(window.innerHeight - top - 16, footerTop - top - 16));
+        toc.style.position = 'fixed';
+        toc.style.top = top + 'px';
+        toc.style.left = r.left + 'px';
+        toc.style.width = r.width + 'px';
+        toc.style.maxHeight = maxH + 'px';
+        toc.style.overflowY = 'auto';
+      };
+      window.addEventListener('scroll', place, { passive: true });
+      window.addEventListener('resize', place);
+      window.addEventListener('load', place);
+      place();
+    })();
+  </script>
+</Layout>

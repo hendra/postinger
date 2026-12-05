@@ -1,40 +1,49 @@
 ---
-import Layout from '../layouts/Layout.astro';
-import Announcement from '../components/Announcement.astro';
-import Navbar from '../components/Navbar.astro';
-import Footer from '../components/Footer.astro';
+import LegalDoc from '../components/LegalDoc.astro';
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
   name: 'Syarat & Ketentuan — Postinger.id',
   description: 'Syarat & Ketentuan penggunaan Postinger.id.',
 };
+const toc = [
+  { id: 'layanan', label: '1. Layanan' },
+  { id: 'akun', label: '2. Akun' },
+  { id: 'langganan-pembayaran', label: '3. Langganan & Pembayaran' },
+  { id: 'konten-kamu', label: '4. Konten Kamu' },
+  { id: 'penggunaan-yang-dilarang', label: '5. Penggunaan yang Dilarang' },
+  { id: 'platform-pihak-ketiga', label: '6. Platform Pihak Ketiga' },
+  { id: 'batasan-tanggung-jawab', label: '7. Batasan Tanggung Jawab' },
+  { id: 'penghentian', label: '8. Penghentian' },
+  { id: 'hukum-yang-berlaku', label: '9. Hukum yang Berlaku' },
+  { id: 'kontak', label: '10. Kontak' },
+];
 ---
-<Layout title="Syarat & Ketentuan — Postinger.id" description="Syarat & Ketentuan penggunaan Postinger.id: akun, langganan, konten, platform pihak ketiga, dan hukum yang berlaku." jsonLd={jsonLd}>
-<div class="min-h-dvh overflow-x-clip bg-white font-sans text-[#0B0B1A]">
-<Announcement />
-<Navbar/>
-<main class="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:py-20">
-<p class="inline-flex rounded-full bg-[#E9E5FF] px-3 py-1 text-xs font-extrabold text-[#5B3DF5]">LEGAL • TERAKHIR DIPERBARUI: 3 DESEMBER 2026</p>
-<h1 class="mt-4 font-display text-[clamp(2rem,5vw,3rem)] font-extrabold tracking-tight">Syarat &amp; Ketentuan</h1>
-<p class="mt-4 text-[15px] leading-relaxed text-[#5B5B72]">Dengan membuat akun atau menggunakan Postinger.id, kamu setuju pada Syarat ini. Kontak: <a href="mailto:halo@postinger.id" class="font-bold text-[#7C5CFF]"><b>halo@postinger.id</b></a>.</p>
-
-<h2 class="mt-10 font-display text-2xl font-bold">1. Layanan</h2>
+<LegalDoc
+  title="Syarat & Ketentuan — Postinger.id"
+  description="Syarat & Ketentuan penggunaan Postinger.id: akun, langganan, konten, platform pihak ketiga, dan hukum yang berlaku."
+  jsonLd={jsonLd}
+  badge="LEGAL • TERAKHIR DIPERBARUI: 3 DESEMBER 2026"
+  heading="Syarat & Ketentuan"
+  introHtml={`Dengan membuat akun atau menggunakan Postinger.id, kamu setuju pada Syarat ini. Kontak: <a href="mailto:halo@postinger.id" class="font-bold text-[#7C5CFF]"><b>halo@postinger.id</b></a>.`}
+  toc={toc}
+>
+<h2 id="layanan" class="legal-h2">1. Layanan</h2>
 <p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Postinger.id menyediakan layanan penjadwalan dan publikasi media sosial. Fitur dapat berubah seiring pengembangan. Kami berusaha menjaga layanan tersedia, tetapi tidak menjamin layanan bebas gangguan 100%.</p>
 
-<h2 class="mt-8 font-display text-2xl font-bold">2. Akun</h2>
+<h2 id="akun" class="legal-h2">2. Akun</h2>
 <p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kamu wajib memberi informasi akurat, menjaga keamanan akun, dan bertanggung jawab atas aktivitas di akunmu. Kamu tidak boleh menggunakan layanan untuk akun pihak lain tanpa izin.</p>
 
-<h2 class="mt-8 font-display text-2xl font-bold">3. Langganan & Pembayaran</h2>
+<h2 id="langganan-pembayaran" class="legal-h2">3. Langganan &amp; Pembayaran</h2>
 <p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Paket dan batas penggunaan dapat berubah. Ketentuan harga, pembayaran, pembatalan, dan refund yang berlaku akan ditampilkan di produk atau halaman harga saat fitur pembayaran aktif.</p>
 
-<h2 class="mt-8 font-display text-2xl font-bold">4. Konten Kamu</h2>
+<h2 id="konten-kamu" class="legal-h2">4. Konten Kamu</h2>
 <p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kamu tetap pemilik kontenmu. Dengan menjadwalkan konten, kamu memberi Postinger lisensi terbatas untuk menyimpan, memproses, dan meneruskan konten ke platform yang kamu hubungkan sesuai instruksi kamu. Kamu menjamin konten tidak melanggar hukum, hak cipta, atau kebijakan platform.</p>
 
-<h2 class="mt-8 font-display text-2xl font-bold">5. Penggunaan yang Dilarang</h2>
+<h2 id="penggunaan-yang-dilarang" class="legal-h2">5. Penggunaan yang Dilarang</h2>
 <ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5"><li>Spam, penipuan, ujaran kebencian, atau konten ilegal.</li><li>Mengakali batas penggunaan, menyerang infrastruktur, atau menyalahgunakan API.</li><li>Memposting ke akun yang bukan milikmu atau tanpa izin yang sah.</li></ul>
 
-<h2 class="mt-8 font-display text-2xl font-bold">6. Platform Pihak Ketiga</h2>
+<h2 id="platform-pihak-ketiga" class="legal-h2">6. Platform Pihak Ketiga</h2>
 <p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Posting bergantung pada API platform pihak ketiga. Jika platform mengubah API, kebijakan, atau membatasi akses, jadwal dapat gagal atau tertunda. Postinger bukan afiliasi resmi YouTube, Google, Meta, Facebook, Instagram, atau TikTok.</p>
 <p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Dengan menghubungkan dan menggunakan integrasi platform, kamu juga setuju mematuhi ketentuan platform yang berlaku:</p>
 <ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
@@ -43,18 +52,15 @@ const jsonLd = {
   <li><b>TikTok:</b> <a href="https://developers.tiktok.com/doc/tiktok-developer-terms-of-service" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">TikTok Developer Terms of Service</a> dan kebijakan TikTok yang berlaku.</li>
 </ul>
 
-<h2 class="mt-8 font-display text-2xl font-bold">7. Batasan Tanggung Jawab</h2>
+<h2 id="batasan-tanggung-jawab" class="legal-h2">7. Batasan Tanggung Jawab</h2>
 <p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Layanan disediakan “sebagaimana adanya”. Sejauh diizinkan hukum, tanggung jawab maksimum kami terbatas pada biaya yang kamu bayar kepada Postinger dalam periode 3 bulan terakhir. Kami tidak bertanggung jawab atas kehilangan reach/followers akibat kebijakan platform.</p>
 
-<h2 class="mt-8 font-display text-2xl font-bold">8. Penghentian</h2>
+<h2 id="penghentian" class="legal-h2">8. Penghentian</h2>
 <p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kamu dapat berhenti menggunakan layanan dan meminta penghapusan akun melalui kontak kami. Kami dapat menangguhkan atau menghentikan akun yang melanggar Syarat ini.</p>
 
-<h2 class="mt-8 font-display text-2xl font-bold">9. Hukum yang Berlaku</h2>
+<h2 id="hukum-yang-berlaku" class="legal-h2">9. Hukum yang Berlaku</h2>
 <p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Syarat ini diatur oleh hukum Republik Indonesia. Sengketa diselesaikan secara musyawarah; jika gagal, melalui pengadilan yang berwenang di Bandung, Indonesia.</p>
 
-<h2 class="mt-8 font-display text-2xl font-bold">10. Kontak</h2>
+<h2 id="kontak" class="legal-h2">10. Kontak</h2>
 <p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Postinger.id • Bandung, Indonesia • <a href="mailto:halo@postinger.id" class="font-bold text-[#7C5CFF]"><b>halo@postinger.id</b></a></p>
-</main>
-<Footer/>
-</div>
-</Layout>
+</LegalDoc>
