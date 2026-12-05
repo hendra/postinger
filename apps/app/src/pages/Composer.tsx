@@ -4,11 +4,10 @@ import { useLocation } from 'wouter-preact';
 import { Layout } from '../components/Layout';
 import { api } from '../lib/api';
 import { datetimeLocalToIso, nowDatetimeLocal, tzConfig } from '../lib/timezone';
+import { validateComposerInput } from '../lib/composer-validation';
 import type { Platform, PresignResponse, Profile, SocialAccount } from '../lib/types';
 
 const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
-const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const VIDEO_TYPES = new Set(['video/mp4', 'video/quicktime', 'video/webm']);
 
 function uploadWithProgress(url: string, file: File, onProgress: (pct: number) => void) {
   return new Promise<void>((resolve, reject) => {
@@ -64,28 +63,17 @@ export function Composer() {
   }
 
   function validate(): string | null {
-    if (!caption.trim()) return 'Caption wajib diisi.';
-    if (selected.length === 0) return 'Pilih minimal satu akun tujuan.';
-    if (!publishNow) {
-      if (!scheduledLocal) return 'Waktu jadwal wajib diisi.';
-      const when = new Date(datetimeLocalToIso(scheduledLocal, tz));
-      if (Number.isNaN(when.getTime())) return 'Format waktu jadwal tidak valid.';
-      if (when.getTime() < Date.now() - 60_000) return 'Waktu jadwal harus sekarang atau di masa depan.';
-    }
-    if (file) {
-      const isImg = IMAGE_TYPES.has(file.type);
-      const isVid = VIDEO_TYPES.has(file.type);
-      if (!isImg && !isVid) return 'Format file tidak didukung. Gunakan JPG, PNG, WebP, MP4, MOV, atau WebM.';
-      if (isImg && file.size > 10 * 1024 * 1024) return 'Ukuran gambar maksimal 10 MB.';
-      if (isVid && file.size > 50 * 1024 * 1024) return 'Ukuran video maksimal 50 MB.';
-      if ((hasYouTube || hasTikTok) && !isVid) return 'YouTube dan TikTok membutuhkan satu video.';
-      if (platforms.includes('instagram') && !isImg && !isVid) return 'Instagram membutuhkan satu foto atau video.';
-    } else {
-      if (platforms.some((p) => p === 'youtube' || p === 'tiktok' || p === 'instagram')) return 'Platform yang dipilih membutuhkan media.';
-    }
-    if (hasYouTube && !ytTitle.trim()) return 'Judul YouTube wajib diisi.';
-    if (hasTikTok && !ttPrivacy) return 'Pilih tingkat privasi TikTok.';
-    return null;
+    return validateComposerInput({
+      caption,
+      platforms,
+      selectedAccountCount: selected.length,
+      publishNow,
+      scheduledLocal,
+      timezone: tz,
+      file,
+      youtubeTitle: ytTitle,
+      tiktokPrivacy: ttPrivacy,
+    }).firstError;
   }
 
   async function cleanupUploads() {
@@ -176,7 +164,21 @@ export function Composer() {
               <textarea class="caption-input" value={caption} onInput={(e) => setCaption((e.target as HTMLTextAreaElement).value)} maxLength={2200} placeholder="Tulis caption postingan..." required />
             </label>
             <label>Media
-              <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" onChange={(e) => setFile((e.target as HTMLInputElement).files?.[0] ?? null)} />
+              <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" onChange={(e) => {
+                const picked = (e.target as HTMLInputElement).files?.[0] ?? null;
+                setMsg('');
+                if (!picked) { setFile(null); return; }
+                // File-level check gives immediate feedback; platform compatibility is
+                // enforced again on submit before any presign/upload request.
+                const sizeErr = picked.size <= 0 ? 'Data yang dikirim tidak valid.'
+                  : (picked.type.startsWith('image/') && picked.size > 10 * 1024 * 1024) ? 'Ukuran gambar maksimal 10 MB untuk paket Gratis.'
+                  : (picked.type.startsWith('video/') && picked.size > 50 * 1024 * 1024) ? 'Ukuran video maksimal 50 MB untuk paket Gratis.'
+                  : (!['image/jpeg','image/png','image/webp','video/mp4','video/quicktime','video/webm'].includes(picked.type)) ? 'Format file tidak didukung. Gunakan JPG, PNG, WebP, MP4, MOV, atau WebM.'
+                  : null;
+                if (sizeErr) { setErr(sizeErr); setFile(null); (e.target as HTMLInputElement).value = ''; return; }
+                setErr('');
+                setFile(picked);
+              }} />
             </label>
             <div class="row" style="justify-content:space-between">
               {file ? <span class="small">Dipilih: <strong>{file.name}</strong> ({Math.ceil(file.size / 1024 / 1024)} MB)</span> : <span class="small muted">Maks. 1 file (gambar/video).</span>}

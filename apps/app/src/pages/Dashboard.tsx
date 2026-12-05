@@ -1,79 +1,263 @@
+import { useMemo, useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { Link } from 'wouter-preact';
 import { Layout } from '../components/Layout';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/timezone';
+import {
+  POST_STATUS,
+  QUEUE_FILTERS,
+  TARGET_STATUS,
+  canCancelPost,
+  captionPreview,
+  filterPosts,
+  mediaSummary,
+  summarizePosts,
+  targetDisplayName,
+  type QueueFilter,
+} from '../lib/queue';
 import type { Post, Profile } from '../lib/types';
 
-const STATUS: Record<string, { label: string; cls: string }> = {
-  scheduled: { label: 'Terjadwal', cls: 'warn' },
-  processing: { label: 'Diproses', cls: 'warn' },
-  published: { label: 'Terbit', cls: 'ok' },
-  partial_failed: { label: 'Sebagian Gagal', cls: 'err' },
-  failed: { label: 'Gagal', cls: 'err' },
-  cancelled: { label: 'Dibatalkan', cls: 'muted' },
-};
+function statusLabel(status: keyof typeof POST_STATUS): string {
+  return POST_STATUS[status]?.label ?? status;
+}
 
 export function Dashboard() {
-  const { data, error, isLoading, mutate } = useSWR('/v1/posts?limit=20', (p) => api<{ items: Post[] }>(p));
+  const { data, error, isLoading, isValidating, mutate } = useSWR('/v1/posts?limit=20', (p) => api<{ items: Post[] }>(p));
   const { data: meData } = useSWR('/v1/me', (p) => api<{ profile: Profile }>(p));
   const tz = meData?.profile?.timezone;
 
-  async function cancel(id: string) {
-    if (!confirm('Batalkan postingan ini?')) return;
-    try { await api(`/v1/posts/${id}`, { method: 'DELETE' }); mutate(); }
-    catch (e: any) { alert(e.message); }
-  }
+  const [filter, setFilter] = useState<QueueFilter>('all');
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [cancelId, setCancelId] = useState<string | null>(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
   const items = data?.items ?? [];
+  const summary = useMemo(() => summarizePosts(items), [items]);
+  const visible = useMemo(() => filterPosts(items, filter), [items, filter]);
+  const pendingCancel = useMemo(() => items.find((p) => p.id === cancelId) ?? null, [items, cancelId]);
+
+  function toggleExpanded(id: string) {
+    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  async function confirmCancel() {
+    if (!pendingCancel) return;
+    setCancelBusy(true);
+    setNotice(null);
+    try {
+      await api(`/v1/posts/${pendingCancel.id}`, { method: 'DELETE' });
+      setNotice({ tone: 'ok', text: 'Postingan dibatalkan.' });
+      setCancelId(null);
+      await mutate();
+    } catch (e: any) {
+      setNotice({ tone: 'err', text: e?.message || 'Gagal membatalkan postingan.' });
+    } finally {
+      setCancelBusy(false);
+    }
+  }
 
   return (
     <Layout>
-      <div class="page-header">
+      <div class="page-header queue-page-header">
         <div>
           <h1>Antrian Posting</h1>
-          <p class="muted">Pantau jadwal, status, dan hasil posting kamu.</p>
+          <p class="muted">Pantau jadwal, tujuan platform, dan hasil publikasi postingan kamu.</p>
         </div>
         <Link href="/composer" class="btn primary">Buat Postingan</Link>
       </div>
 
-      {error && <div class="alert error" style="margin-bottom:16px">{(error as any).message}</div>}
+      <div aria-live="polite" class="sr-live">
+        {notice?.text ?? ''}
+      </div>
+
+      {notice && (
+        <div class={`alert ${notice.tone === 'err' ? 'error' : 'ok'}`} style="margin-bottom:16px" role={notice.tone === 'err' ? 'alert' : 'status'}>
+          {notice.text}
+        </div>
+      )}
+
+      {error && !isLoading && (
+        <div class="card queue-state-card" role="alert">
+          <h2>Gagal memuat antrian</h2>
+          <p class="muted" style="margin:6px 0 0">{(error as any)?.message || 'Terjadi kesalahan saat memuat antrian.'}</p>
+          <div style="margin-top:14px">
+            <button class="btn" type="button" onClick={() => void mutate()}>Coba lagi</button>
+          </div>
+        </div>
+      )}
+
+      {!error && (
+        <>
+          <section class="queue-summary" aria-label="Ringkasan antrian yang dimuat">
+            <div class="queue-stat"><span class="queue-stat-label">Dimuat</span><strong class="queue-stat-value">{summary.total}</strong></div>
+            <div class="queue-stat"><span class="queue-stat-label">Terjadwal</span><strong class="queue-stat-value">{summary.scheduled}</strong></div>
+            <div class="queue-stat"><span class="queue-stat-label">Diproses</span><strong class="queue-stat-value">{summary.processing}</strong></div>
+            <div class="queue-stat"><span class="queue-stat-label">Terbit</span><strong class="queue-stat-value">{summary.published}</strong></div>
+            <div class="queue-stat"><span class="queue-stat-label">Gagal</span><strong class="queue-stat-value">{summary.failed}</strong></div>
+          </section>
+          <p class="small queue-summary-note">Ringkasan ini berdasarkan {summary.total} postingan yang dimuat.</p>
+
+          <div class="queue-toolbar">
+            <div class="queue-filters" role="group" aria-label="Filter status antrian">
+              {QUEUE_FILTERS.map((item) => {
+                const active = filter === item.id;
+                const count =
+                  item.id === 'all' ? summary.total
+                  : item.id === 'scheduled' ? summary.scheduled
+                  : item.id === 'processing' ? summary.processing
+                  : item.id === 'completed' ? summary.published
+                  : summary.failed;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    class={`queue-filter${active ? ' active' : ''}`}
+                    aria-pressed={active}
+                    onClick={() => setFilter(item.id)}
+                  >
+                    <span>{item.label}</span>
+                    <span class="queue-filter-count" aria-hidden="true">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {isValidating && !isLoading && <span class="small muted">Memperbarui...</span>}
+          </div>
+        </>
+      )}
 
       {isLoading ? (
-        <div class="card"><p class="muted">Memuat antrian posting...</p></div>
-      ) : items.length === 0 ? (
+        <div class="card queue-state-card" aria-busy="true">
+          <p class="muted">Memuat antrian posting...</p>
+        </div>
+      ) : !error && items.length === 0 ? (
         <div class="card queue-empty">
           <h2>Belum ada postingan</h2>
           <p class="muted" style="margin:6px 0 0">Mulai dengan membuat postingan pertama untuk akun sosial yang sudah terhubung.</p>
           <div style="margin-top:14px"><Link href="/composer" class="btn primary">Buat Postingan</Link></div>
         </div>
-      ) : (
-        <div class="queue-list">
-          {items.map((p) => {
-            const st = STATUS[p.status] || { label: p.status, cls: 'muted' };
-            const canCancel = !['published', 'cancelled'].includes(p.status);
+      ) : !error && visible.length === 0 ? (
+        <div class="card queue-state-card">
+          <h2>Tidak ada postingan untuk filter ini</h2>
+          <p class="muted" style="margin:6px 0 0">Coba pilih filter lain untuk melihat postingan yang dimuat.</p>
+          <div style="margin-top:14px">
+            <button class="btn" type="button" onClick={() => setFilter('all')}>Tampilkan semua</button>
+          </div>
+        </div>
+      ) : !error ? (
+        <div class="queue-list" aria-label="Daftar antrian posting">
+          {visible.map((p) => {
+            const st = POST_STATUS[p.status] || { label: p.status, tone: 'muted' as const };
+            const preview = captionPreview(p.caption);
+            const media = mediaSummary(p);
+            const isExpanded = Boolean(expanded[p.id]);
+            const detailId = `post-detail-${p.id}`;
+            const targets = p.post_targets || [];
+            const hasFailures = targets.some((t) => t.status === 'failed' || t.last_error);
             return (
               <article class="queue-card" key={p.id}>
                 <div class="queue-top">
-                  <div style="min-width:0;flex:1">
+                  <div class="queue-main">
                     <div class="queue-meta">
-                      <span class={`badge ${st.cls}`}>{st.label}</span>
-                      <span class="queue-time">{formatDateTime(p.scheduled_at, tz)}</span>
+                      <span class={`badge ${st.tone}`}>{st.label}</span>
+                      <span class="queue-time">
+                        <span class="queue-time-label">Jadwal: </span>
+                        <time dateTime={p.scheduled_at}>{formatDateTime(p.scheduled_at, tz)}</time>
+                      </span>
+                      <span class={`queue-media-pill${media.hasMedia ? ' has-media' : ''}`}>
+                        {media.label}
+                      </span>
                     </div>
-                    <div class="queue-caption">{p.caption?.slice(0, 140) || '(Tanpa caption)'}</div>
-                    <div class="queue-targets">
-                      {(p.post_targets || []).map((t) => (
-                        <span class="badge muted" key={t.id}>{t.platform} · {t.status}{t.last_error ? ' ⚠' : ''}</span>
-                      ))}
+
+                    <div class="queue-caption">{preview.text}</div>
+
+                    <div class="queue-targets" aria-label="Tujuan postingan">
+                      {targets.length === 0 ? (
+                        <span class="small muted">Belum ada target.</span>
+                      ) : targets.map((t) => {
+                        const ts = TARGET_STATUS[t.status] || { label: t.status, tone: 'muted' as const };
+                        return (
+                          <span class={`target-chip ${ts.tone}`} key={t.id} title={t.last_error || undefined}>
+                            <span class="target-chip-name">{targetDisplayName(t)}</span>
+                            <span class="target-chip-status">{ts.label}{t.last_error ? ' · ada kendala' : ''}</span>
+                          </span>
+                        );
+                      })}
                     </div>
+
+                    {(preview.truncated || targets.length > 0 || hasFailures) && (
+                      <div class="queue-detail-wrap">
+                        <button
+                          type="button"
+                          class="queue-detail-toggle"
+                          aria-expanded={isExpanded}
+                          aria-controls={detailId}
+                          onClick={() => toggleExpanded(p.id)}
+                        >
+                          {isExpanded ? 'Sembunyikan detail' : 'Lihat detail'}
+                        </button>
+
+                        {isExpanded && (
+                          <div id={detailId} class="queue-detail">
+                            <div class="queue-detail-block">
+                              <p class="queue-detail-label">Caption lengkap</p>
+                              <p class="queue-detail-text">{p.caption?.trim() || '(Tanpa caption)'}</p>
+                            </div>
+                            <div class="queue-detail-block">
+                              <p class="queue-detail-label">Status per target</p>
+                              {targets.length === 0 ? (
+                                <p class="small muted">Tidak ada target.</p>
+                              ) : (
+                                <ul class="queue-target-detail-list">
+                                  {targets.map((t) => {
+                                    const ts = TARGET_STATUS[t.status] || { label: t.status, tone: 'muted' as const };
+                                    return (
+                                      <li class="queue-target-detail" key={t.id}>
+                                        <span class="queue-target-detail-name">{targetDisplayName(t)}</span>
+                                        <span class={`badge ${ts.tone}`}>{ts.label}</span>
+                                        {t.last_error ? <p class="queue-target-error" role="status">{t.last_error}</p> : null}
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
+
                   <div class="queue-actions">
-                    {canCancel && <button class="btn danger" onClick={() => cancel(p.id)}>Batalkan</button>}
+                    {canCancelPost(p) && (
+                      <button class="btn danger" type="button" onClick={() => { setNotice(null); setCancelId(p.id); }}>
+                        Batalkan
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>
             );
           })}
+        </div>
+      ) : null}
+
+      {pendingCancel && (
+        <div class="modal-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget && !cancelBusy) setCancelId(null); }}>
+          <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
+            <h2 id="cancel-title">Batalkan postingan?</h2>
+            <p class="muted" style="margin:8px 0 0">
+              Postingan "{captionPreview(pendingCancel.caption, 80).text}" akan dibatalkan. Aksi ini tidak dapat diurungkan.
+            </p>
+            <div class="modal-actions">
+              <button class="btn" type="button" disabled={cancelBusy} onClick={() => setCancelId(null)}>Kembali</button>
+              <button class="btn danger" type="button" disabled={cancelBusy} onClick={() => void confirmCancel()}>
+                {cancelBusy ? 'Membatalkan...' : 'Ya, batalkan'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </Layout>
