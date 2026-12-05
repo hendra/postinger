@@ -1,0 +1,103 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('apakah-auto-post-bikin-shadowban')!;
+const toc = [
+  { id: 'jawaban-singkat', label: 'Ringkasan cepat' },
+  { id: 'oauth-vs-bot', label: 'OAuth resmi vs bot ilegal' },
+  { id: 'penyebab-shadowban', label: '5 penyebab asli shadowban' },
+  { id: 'langkah-pemulihan', label: 'Langkah pemulihan akun' },
+  { id: 'postinger-aman', label: 'Kenapa Postinger aman dipakai' },
+  { id: 'mitos-vs-fakta', label: 'Mitos vs fakta' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apakah menjadwalkan posting lewat API resmi bisa bikin shadowban?', a: 'Tidak. Penjadwalan lewat API/OAuth resmi berarti aplikasi mendapat izin resmi dari platform (misalnya Meta, TikTok, atau Google) tanpa menyimpan password mentah kamu. Shadowban lebih sering terkait bot ilegal, spam, atau pelanggaran kebijakan konten.' },
+  { q: 'Apa bedanya bot auto-post dengan scheduler OAuth?', a: 'Scheduler OAuth menggunakan login resmi dan token izin yang bisa dicabut kapan saja. Bot ilegal sering meminta username/password, menyimulasikan perilaku palsu, atau melakukan aksi otomatis yang melanggar aturan platform.' },
+  { q: 'Berapa lama pemulihan setelah jangkauan turun?', a: 'Tidak ada angka pasti. Umumnya kreator memberi jeda 3–5 hari sambil membersihkan aplikasi tidak resmi, lalu kembali posting konten orisinal secara konsisten. Jika ada notifikasi pelanggaran, ikuti proses banding/resolusi di platform.' },
+  { q: 'Apakah Postinger menyimpan password Instagram/TikTok saya?', a: 'Tidak. Postinger memakai login resmi (OAuth). Kamu memberi izin lewat halaman resmi platform, lalu Postinger menyimpan token akses secara terenkripsi untuk kebutuhan publish yang kamu minta.' },
+  { q: 'Apa tanda akun saya terkena masalah jangkauan?', a: 'Tanda umum: reach turun drastis, konten tidak muncul di hashtag/Explore/FYP seperti biasa, atau ada peringatan di Account Status/Quality. Periksa dulu analytics dan notifikasi platform sebelum menyimpulkan shadowban.' },
+];
+---
+<BlogArticle post={post} toc={toc} tldr="Menjadwalkan posting lewat API/OAuth resmi (seperti Postinger) tidak menyebabkan shadowban. Yang biasanya memicu penurunan jangkauan adalah bot ilegal yang meminta password, automasi beli follower/like, pelanggaran hak cipta audio, spam, atau konten duplikat ber-watermark. Kalau jangkauan anjlok, cek status akun, cabut aplikasi tidak resmi, jeda 3–5 hari, lalu kembali posting konten orisinal secara konsisten." faqs={faqs}
+  ctaTitle="Jadwalkan posting dengan cara aman"
+  ctaText="Postinger memakai login resmi OAuth (tanpa password mentah) untuk menjadwalkan YouTube, Instagram, Facebook, dan TikTok. Paket Gratis MVP, tanpa kartu kredit."
+  ctaHref="/harga"
+  ctaLabel="Coba Postinger Gratis →"
+>
+  <p>Pertanyaan <strong>"apakah auto post bikin shadowban?"</strong> muncul karena banyak kreator pernah lihat jangkauan turun setelah memakai tool tertentu. Masalahnya, "tool auto post" itu istilah yang terlalu luas. Ada scheduler resmi yang pakai izin API/OAuth, dan ada bot ilegal yang minta password lalu menjalankan automasi mencurigakan.</p>
+  <p>Dua hal ini sangat berbeda. Memahami bedanya penting supaya kamu tidak takut pakai tool yang aman, tapi juga tidak sembarangan memberi akses akun ke layanan yang berisiko.</p>
+
+  <h2 id="jawaban-singkat" class="blog-h2">Jawaban Singkat: Bukan Auto-Post Resmi yang Jadi Masalah</h2>
+  <p>Platform seperti Meta, TikTok, dan YouTube punya jalur resmi untuk aplikasi pihak ketiga. Lewat jalur ini, aplikasi hanya bisa melakukan aksi yang diizinkan oleh scope/permission yang kamu setujui. Itulah dasar scheduler yang aman.</p>
+  <p>Yang sering memicu shadowban atau penurunan distribusi adalah <strong>perilaku tidak alami</strong> dan <strong>pelanggaran kebijakan</strong>: bot spam, beli engagement, login mencurigakan, konten melanggar, atau repost ber-watermark. Jadi, fokusnya bukan "apakah dijadwalkan", tapi "bagaimana akses dan kontennya".</p>
+
+  <h2 id="oauth-vs-bot" class="blog-h2">Tabel Perbandingan: Scheduler OAuth/API Resmi vs Bot/Aplikasi Ilegal</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Aspek</th><th>Scheduler OAuth/API Resmi</th><th>Bot/Aplikasi Ilegal</th></tr></thead>
+      <tbody>
+        <tr><td>Metode login</td><td>Login resmi platform (OAuth), tanpa password mentah ke app</td><td>Sering minta username/password akun</td></tr>
+        <tr><td>Izin akses</td><td>Scope izin jelas, bisa dicabut kapan saja</td><td>Akses tidak transparan, sulit dikontrol</td></tr>
+        <tr><td>Aktivitas</td><td>Jadwal/publish sesuai izin API</td><td>Automasi palsu: like/follow/komentar/spam</td></tr>
+        <tr><td>Risiko akun</td><td>Rendah jika konten mematuhi kebijakan</td><td>Tinggi: blokir, pembatasan, atau shadowban</td></tr>
+        <tr><td>Dukungan platform</td><td>Sejalan dengan jalur resmi Meta/TikTok/YouTube</td><td>Melawan aturan/terms platform</td></tr>
+        <tr><td>Audit & kontrol</td><td>Bisa cek status publish/antrian</td><td>Sering tidak ada transparansi</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Kalau sebuah tool meminta password Instagram/TikTok kamu langsung, itu red flag besar. Tool resmi seharusnya mengarahkan kamu ke halaman login resmi platform.</p>
+
+  <h2 id="penyebab-shadowban" class="blog-h2">5 Penyebab Asli Shadowban di TikTok & Instagram</h2>
+  <p>Istilah "shadowban" sering dipakai untuk menjelaskan reach turun. Penyebab pastinya bisa berbeda, tapi ini 5 pola yang paling sering memicu masalah:</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Penyebab</th><th>Contoh</th><th>Kenapa berisiko</th></tr></thead>
+      <tbody>
+        <tr><td>Bot / beli engagement</td><td>Beli follower, like, view, komentar otomatis</td><td>Sinyal manipulasi; merusak kualitas distribusi</td></tr>
+        <tr><td>Pelanggaran pedoman komunitas</td><td>Konten sensitif/menyesatkan/spam</td><td>Platform bisa membatasi distribusi atau memberi strike</td></tr>
+        <tr><td>Musik/asset tanpa izin</td><td>Pakai audio komersial tidak sesuai lisensi/akun</td><td>Konten bisa dibisukan, dibatasi, atau ditakedown</td></tr>
+        <tr><td>Spam komentar/tagar</td><td>Tagar tidak relevan, komentar massal, copy-paste agresif</td><td>Terlihat sebagai perilaku tidak alami</td></tr>
+        <tr><td>Duplikat ber-watermark</td><td>Repost video platform lain dengan watermark</td><td>Kualitas distribusi bisa turun karena sinyal repost/low originality</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Perhatikan poin terakhir: banyak orang menyalahkan scheduler, padahal masalahnya adalah konten duplikat ber-watermark. Kalau kamu sering cross-post, gunakan workflow bersih seperti di <a href="/blog/cara-cross-post-tiktok-reels-shorts/">panduan cross-post TikTok, Reels, dan Shorts</a>.</p>
+
+  <h2 id="langkah-pemulihan" class="blog-h2">Langkah Pemulihan Jika Jangkauan Akun Anjlok</h2>
+  <p>Kalau reach turun tajam, jangan panik dan jangan langsung ganti semua strategi. Lakukan langkah bertahap:</p>
+  <ol class="blog-ol">
+    <li><strong>Cek status akun.</strong> Buka Account Status/Quality atau notifikasi pelanggaran di platform.</li>
+    <li><strong>Audit aplikasi terhubung.</strong> Cabut akses aplikasi tidak resmi, bot, atau tool yang pernah minta password.</li>
+    <li><strong>Hentikan automasi mencurigakan.</strong> Stop beli follower/like/komentar.</li>
+    <li><strong>Jeda 3–5 hari.</strong> Gunakan waktu ini untuk merapikan rencana konten.</li>
+    <li><strong>Kembali dengan konten orisinal.</strong> Posting konsisten, relevan, tanpa watermark, dan patuh kebijakan.</li>
+    <li><strong>Pantau 2 minggu.</strong> Lihat tren reach, watch time, saves, dan shares.</li>
+  </ol>
+  <p>Kalau akunmu dipakai untuk bisnis, dokumentasikan perubahan: tanggal cabut app, tanggal jeda, dan performa setelah kembali posting. Ini membantu kamu menilai penyebab dengan lebih objektif.</p>
+
+  <h2 id="postinger-aman" class="blog-h2">Kenapa Postinger Aman Dipakai (OAuth Resmi)</h2>
+  <p>Postinger dirancang untuk workflow penjadwalan yang transparan:</p>
+  <ul class="blog-ul">
+    <li><strong>Login resmi (OAuth):</strong> kamu login lewat platform resmi, bukan menyerahkan password mentah.</li>
+    <li><strong>Token terenkripsi:</strong> token akses disimpan terenkripsi di sistem.</li>
+    <li><strong>Kontrol pengguna:</strong> kamu memilih akun, media, caption, jadwal, dan kapan publish.</li>
+    <li><strong>Status jelas:</strong> hasil publish bisa dipantau di Antrian Posting.</li>
+    <li><strong>MVP fokus:</strong> YouTube, Instagram, Facebook, TikTok. AI Caption belum tersedia di MVP.</li>
+  </ul>
+  <p>Postinger tidak menjalankan automasi "engagement palsu" seperti beli like/follow/komentar. Fungsinya adalah membantu kamu menjadwalkan konten secara rapi. Untuk menjaga kualitas konten, kombinasikan dengan <a href="/blog/frekuensi-posting-ideal-media-sosial/">frekuensi posting yang realistis</a> dan <a href="/blog/algoritma-instagram-reels-tiktok-terbaru/">pemahaman algoritma Reels/TikTok</a>.</p>
+
+  <h2 id="mitos-vs-fakta" class="blog-h2">Mitos vs Fakta Seputar Auto-Post</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Mitos</th><th>Fakta</th></tr></thead>
+      <tbody>
+        <tr><td>Semua auto-post bikin shadowban</td><td>Yang berisiko adalah bot ilegal/aksi spam. Scheduler API resmi berbeda.</td></tr>
+        <tr><td>Tool resmi pasti aman 100% tanpa peduli konten</td><td>Tool resmi aman dari sisi akses, tapi konten tetap harus patuh kebijakan.</td></tr>
+        <tr><td>Reach turun = pasti shadowban</td><td>Bisa juga karena konten kurang relevan, hook lemah, atau audiens berubah.</td></tr>
+        <tr><td>Harus posting manual agar aman</td><td>Manual tidak otomatis lebih aman; yang penting cara akses & kualitas konten.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Jika kamu ingin aman, gunakan checklist sederhana: login resmi, izin bisa dicabut, tidak ada janji "viral instan", tidak ada fitur beli follower/like, dan ada transparansi status publish. Itulah standar yang dipakai workflow Postinger.</p>
+</BlogArticle>

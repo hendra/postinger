@@ -1,0 +1,86 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('algoritma-instagram-reels-tiktok-terbaru')!;
+const toc = [
+  { id: 'cara-kerja-singkat', label: 'Cara kerja singkat' },
+  { id: 'tabel-sinyal', label: 'Tabel sinyal algoritma' },
+  { id: 'taktik-akun-kecil', label: '5 taktik akun kecil' },
+  { id: 'konsistensi-dan-jadwal', label: 'Konsistensi & jadwal' },
+  { id: 'kesalahan-algoritma', label: 'Kesalahan umum' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apa faktor terpenting algoritma TikTok terbaru?', a: 'Sinyal kuat biasanya mencakup watch time, completion rate, rewatch, shares, saves, dan relevansi topik. Jumlah follower bukan satu-satunya penentu masuk FYP.' },
+  { q: 'Bagaimana cara Reels masuk Explore?', a: 'Fokus pada hook kuat di awal, konten yang ditonton lebih lama, interaksi berkualitas (share/save/komentar), dan konsistensi topik. Konten orisinal juga penting.' },
+  { q: 'Apakah posting setiap hari wajib agar masuk FYP?', a: 'Tidak wajib. Konsistensi realistis lebih baik daripada posting terlalu sering tapi kualitas turun. Pilih ritme yang bisa kamu jaga.' },
+  { q: 'Apakah akun kecil bisa bersaing?', a: 'Bisa. Platform distribusi modern memberi peluang berdasarkan performa konten, bukan hanya ukuran akun. Konten yang relevan dan ditonton sampai habis bisa menjangkau non-follower.' },
+  { q: 'Apakah menjadwalkan posting membantu algoritma?', a: 'Menjadwalkan tidak otomatis menaikkan ranking, tapi membantu kamu konsisten. Konsistensi memberi lebih banyak data performa dan menjaga ritme publikasi.' },
+];
+---
+<BlogArticle post={post} toc={toc} tldr="Algoritma TikTok dan Instagram Reels sama-sama memprioritaskan watch time, completion rate, shares/saves, relevansi, orisinalitas, dan konsistensi posting — bukan sekadar jumlah follower. Untuk akun kecil, fokus pada hook 3 detik pertama, pacing ketat, konten yang layak disimpan/dibagikan, dan jadwal posting yang stabil." faqs={faqs}
+  ctaTitle="Jaga konsistensi posting tanpa burnout"
+  ctaText="Jadwalkan TikTok, Reels, YouTube, dan Facebook dari Postinger Gratis MVP agar ritme kontenmu tetap stabil."
+  ctaHref="/harga"
+  ctaLabel="Mulai Jadwalkan Gratis →"
+>
+  <p>Banyak kreator merasa algoritma itu "acak". Padahal, pola dasarnya cukup konsisten: platform ingin menampilkan konten yang membuat orang betah, bereaksi, dan kembali. Karena itu, memahami <strong>algoritma TikTok terbaru</strong> dan <strong>algoritma Instagram Reels terbaru</strong> membantu kamu fokus ke sinyal yang benar.</p>
+  <p>Kabar baik untuk akun kecil: follower banyak bukan syarat utama. Konten yang relevan dan ditonton sampai selesai bisa tetap menjangkau non-follower.</p>
+
+  <h2 id="cara-kerja-singkat" class="blog-h2">Cara Kerja Singkat: Apa yang Dicari Algoritma?</h2>
+  <p>Baik TikTok (FYP/Search) maupun Instagram Reels (Reels tab/Explore/non-followers) mencoba memprediksi apakah sebuah konten akan menarik bagi orang tertentu. Sinyalnya berasal dari perilaku nyata:</p>
+  <ul class="blog-ul">
+    <li><strong>Watch time / retention:</strong> berapa lama orang menonton.</li>
+    <li><strong>Completion rate:</strong> apakah ditonton sampai habis.</li>
+    <li><strong>Shares & saves:</strong> tanda konten dianggap berguna/relatable.</li>
+    <li><strong>Comments/likes:</strong> interaksi pendukung.</li>
+    <li><strong>Relevance:</strong> topik, caption, audio, teks layar, hashtag.</li>
+    <li><strong>Originality & consistency:</strong> konten orisinal dan ritme akun yang stabil.</li>
+  </ul>
+
+  <h2 id="tabel-sinyal" class="blog-h2">Tabel Perbandingan Sinyal Algoritma</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Aspek</th><th>TikTok (FYP & Search)</th><th>Instagram Reels (Explore & Non-Followers)</th></tr></thead>
+      <tbody>
+        <tr><td>Sinyal utama</td><td>Watch time, completion, rewatch, shares, saves, relevansi</td><td>Watch time, shares/sends, saves, likes/comments, relevansi</td></tr>
+        <tr><td>Hook window</td><td>1–3 detik pertama sangat penting</td><td>3 detik pertama menentukan lanjut/skip</td></tr>
+        <tr><td>Engagement velocity</td><td>Respons awal membantu distribusi uji</td><td>Respons awal membantu dorongan ke non-followers</td></tr>
+        <tr><td>Originality</td><td>Konten orisinal & native lebih aman</td><td>Hindari repost ber-watermark/low quality</td></tr>
+        <tr><td>Search signal</td><td>Caption, teks layar, ucapan/audio, topik</td><td>Caption, keyword profil, alt text, topik</td></tr>
+        <tr><td>Consistency</td><td>Ritme stabil membantu pembelajaran audiens</td><td>Ritme stabil membantu trust & distribusi</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Intinya mirip: buat konten yang relevan, tahan ditonton, dan layak dibagikan.</p>
+
+  <h2 id="taktik-akun-kecil" class="blog-h2">5 Taktik untuk Akun Kecil (&lt;5.000 Follower)</h2>
+  <ol class="blog-ol">
+    <li><strong>Hook 3 detik pertama.</strong> Mulai dengan hasil, masalah, atau pertanyaan tajam. Jangan pembukaan panjang.</li>
+    <li><strong>Pacing ketat.</strong> Potong jeda mati. Setiap detik harus punya alasan.</li>
+    <li><strong>Buat konten shareable/saveable.</strong> Tips, checklist, template, atau insight yang ingin disimpan.</li>
+    <li><strong>Balas komentar di jam pertama.</strong> Dorong percakapan saat momentum awal.</li>
+    <li><strong>Jadwal mingguan konsisten.</strong> Pilih ritme realistis dan pertahankan.</li>
+  </ol>
+  <p>Untuk menemukan jam awal publish, gunakan <a href="/blog/jam-terbaik-posting-2026/">panduan jam terbaik posting</a>. Untuk memperkuat discoverability, kombinasikan dengan <a href="/blog/panduan-seo-tiktok-instagram-youtube/">Social Media SEO</a>.</p>
+
+  <h2 id="konsistensi-dan-jadwal" class="blog-h2">Kenapa Konsistensi & Jadwal Membantu</h2>
+  <p>Menjadwalkan posting tidak "menipu" algoritma. Tapi jadwal membantu kamu tidak melewatkan ritme. Saat kamu tidak panik upload manual, energi kreatif bisa dipakai untuk hal yang lebih penting: hook, skrip, editing, dan riset topik.</p>
+  <p>Dengan Postinger (Paket Gratis MVP), kamu bisa menghubungkan akun YouTube, Instagram, Facebook, dan TikTok lewat login resmi OAuth, lalu menjadwalkan konten dan memantau status di Antrian Posting. Ini cocok untuk menjaga <a href="/blog/frekuensi-posting-ideal-media-sosial/">frekuensi posting ideal</a> tanpa burnout.</p>
+
+  <h2 id="kesalahan-algoritma" class="blog-h2">Kesalahan yang Membuat Distribusi Turun</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Kesalahan</th><th>Dampak</th><th>Perbaikan</th></tr></thead>
+      <tbody>
+        <tr><td>Hook lemah</td><td>Orang skip di 2 detik pertama</td><td>Mulai dengan hasil/masalah spesifik</td></tr>
+        <tr><td>Video terlalu panjang tanpa struktur</td><td>Retention turun</td><td>Potong ke inti, pacing cepat</td></tr>
+        <tr><td>Repost watermark</td><td>Sinyal kualitas buruk</td><td>Pakai file master bersih</td></tr>
+        <tr><td>Topik acak</td><td>Algoritma bingung audiensmu</td><td>Pilih 1 niche + 3–4 pillar</td></tr>
+        <tr><td>Tidak konsisten</td><td>Momentum hilang</td><td>Jadwal mingguan realistis</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Kalau kamu ingin memperbaiki distribusi, jangan ganti semua hal sekaligus. Ubah satu variabel per minggu: hook, durasi, format caption, atau jam posting. Catat hasilnya selama 14 hari agar keputusan berbasis data.</p>
+  <p>Untuk akun kecil, kemenangan paling realistis adalah "konsisten + jelas". Satu topik, satu gaya, satu ritme. Setelah itu, optimasi dengan <a href="/blog/panduan-seo-tiktok-instagram-youtube/">SEO TikTok/Instagram/YouTube</a> agar konten juga ditemukan lewat pencarian.</p>
+</BlogArticle>
