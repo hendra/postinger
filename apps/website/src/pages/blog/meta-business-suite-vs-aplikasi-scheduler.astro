@@ -1,0 +1,90 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('meta-business-suite-vs-aplikasi-scheduler')!;
+const toc = [
+  { id: 'ringkasan-cepat', label: 'Ringkasan cepat' },
+  { id: 'apa-itu-meta-business-suite', label: 'Apa itu Meta Business Suite' },
+  { id: 'perbandingan', label: 'Perbandingan fitur' },
+  { id: '4-tanda-sudah-waktunya-pindah', label: '4 tanda waktunya pindah' },
+  { id: 'perbandingan-workflow', label: 'Perbandingan workflow' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apakah Meta Business Suite bisa menjadwalkan TikTok?', a: 'Tidak. Meta Business Suite hanya untuk Facebook dan Instagram. Jika kamu ingin menjadwalkan TikTok, YouTube, atau platform lain, kamu perlu tool tambahan atau scheduler multi-platform.' },
+  { q: 'Apakah Meta Business Suite gratis?', a: 'Ya, Meta Business Suite gratis untuk akun Facebook/Instagram yang terhubung. Namun gratis bukan berarti selalu paling efisien jika workflow kamu sudah multi-platform atau multi-brand.' },
+  { q: 'Kapan sebaiknya pakai aplikasi scheduler selain Meta Business Suite?', a: 'Saat kamu aktif di TikTok/YouTube juga, mengelola banyak brand, butuh antrean lintas platform, atau ingin workflow batching yang lebih rapi. Jika hanya IG dan Facebook, Meta Business Suite sering sudah cukup.' },
+  { q: 'Apakah memakai scheduler pihak ketiga aman?', a: 'Aman jika memakai koneksi resmi OAuth/API platform dan tidak meminta password akun kamu. Postinger misalnya memakai OAuth resmi dan menyimpan token terenkripsi.' },
+];
+---
+<BlogArticle post={post} toc={toc} tldr="Meta Business Suite cocok untuk mengelola Facebook dan Instagram secara gratis. Tapi kalau bisnis kamu juga posting ke TikTok atau YouTube, mengelola banyak brand, atau butuh workflow batching lintas platform, aplikasi scheduler multi-platform akan lebih efisien. Gunakan Meta Business Suite untuk kebutuhan IG/FB; pindah workflow saat mulai lintas platform." faqs={faqs}
+  ctaTitle="Coba alur multi-platform Postinger"
+  ctaText="Kelola jadwal YouTube, Instagram, Facebook, dan TikTok dari satu dashboard. Paket Gratis MVP tersedia, tanpa kartu kredit."
+  ctaHref="/harga"
+  ctaLabel="Lihat Paket Postinger →"
+>
+  <p>Banyak UMKM mulai dari <strong>Meta Business Suite</strong> karena gratis dan resmi dari Meta. Itu pilihan yang masuk akal. Masalahnya muncul ketika bisnis mulai aktif di TikTok atau YouTube: workflow jadi terpecah, caption harus di-copy manual, dan jadwal mudah berantakan.</p>
+  <p>Jadi pertanyaannya bukan "mana yang paling bagus", tapi <strong>kapan Meta Business Suite masih cukup, dan kapan kamu perlu aplikasi scheduler</strong>.</p>
+
+  <h2 id="ringkasan-cepat" class="blog-h2">Ringkasan Cepat</h2>
+  <p>Meta Business Suite <strong>tidak bisa menjadwalkan TikTok, YouTube, X, atau LinkedIn</strong>. Tool ini fokus ke Facebook dan Instagram. Kalau channel kamu cuma IG/FB, tetap pakai Meta Business Suite. Kalau kamu sudah lintas platform, butuh antrean terpusat, atau mengelola banyak brand, scheduler multi-platform akan menghemat waktu dan mengurangi kesalahan manual.</p>
+
+  <h2 id="apa-itu-meta-business-suite" class="blog-h2">Apa itu Meta Business Suite (dan Batasnya)</h2>
+  <p>Meta Business Suite adalah dashboard resmi Meta untuk mengelola Facebook Page dan akun Instagram bisnis/kreator. kamu bisa membuat posting, menjadwalkan konten, melihat inbox, dan memantau insight dasar.</p>
+  <p>Kelebihannya jelas: gratis, resmi, dan terintegrasi langsung dengan ekosistem Meta. Kekurangannya juga jelas: <strong>scope-nya terbatas ke Meta</strong>.</p>
+  <ul class="blog-ul">
+    <li>Tidak mendukung TikTok.</li>
+    <li>Tidak mendukung YouTube.</li>
+    <li>Workflow lintas platform tetap manual (copy-paste caption, upload ulang media).</li>
+    <li>Untuk tim yang mengelola banyak brand/platform, visibilitas antrean bisa terasa terpecah.</li>
+  </ul>
+
+  <h2 id="perbandingan" class="blog-h2">Perbandingan: Meta Business Suite vs Aplikasi Scheduler</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Aspek</th><th>Meta Business Suite</th><th>Scheduler multi-platform (contoh: Postinger)</th></tr></thead>
+      <tbody>
+        <tr><td>Platform</td><td>Facebook & Instagram</td><td>Tergantung tool. Postinger: YouTube, Instagram, Facebook, TikTok</td></tr>
+        <tr><td>Biaya</td><td>Gratis</td><td>Bervariasi. Postinger: Gratis MVP (paket berbayar belum dibuka)</td></tr>
+        <tr><td>Cross-posting ke TikTok/YouTube</td><td>Tidak bisa</td><td>Bisa (jika platform didukung)</td></tr>
+        <tr><td>Manajemen antrean lintas platform</td><td>Terbatas ke ekosistem Meta</td><td>Satu antrean untuk beberapa platform</td></tr>
+        <tr><td>Status/error per target</td><td>Di dalam ekosistem Meta</td><td>Per target platform (di Postinger: status antrian/error per platform)</td></tr>
+        <tr><td>Zona waktu</td><td>Mengikuti pengaturan Meta</td><td>Postinger mendukung WIB/WITA/WIT</td></tr>
+        <tr><td>Keamanan koneksi</td><td>Native Meta</td><td>Harus cek OAuth resmi. Postinger pakai OAuth resmi + token terenkripsi</td></tr>
+        <tr><td>Cocok untuk</td><td>Fokus IG/FB</td><td>UMKM/kreator yang aktif lintas platform</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="4-tanda-sudah-waktunya-pindah" class="blog-h2">4 Tanda Bisnis kamu Sudah "Outgrow" Meta Business Suite</h2>
+  <ol class="blog-ol">
+    <li><strong>kamu aktif di TikTok atau YouTube juga.</strong> Satu konten video pendek sering perlu tayang di TikTok, Reels, dan YouTube. Tanpa scheduler lintas platform, kamu upload ulang manual.</li>
+    <li><strong>kamu mengelola lebih dari 1 brand/akun.</strong> Pindah konteks antar brand bikin rawan salah posting. Antrean terpusat membantu.</li>
+    <li><strong>kamu mulai content batching bulanan.</strong> Saat menyiapkan 20–30 konten sekaligus, workflow queue jauh lebih cepat daripada menjadwalkan satu per satu di tempat berbeda.</li>
+    <li><strong>kamu butuh visibilitas status yang jelas.</strong> "Sudah tayang belum? Gagal di mana?" harus bisa dijawab cepat. Di Postinger, status antrian dan error ditampilkan per target platform.</li>
+  </ol>
+
+  <div class="blog-callout">
+    <p class="blog-callout-title">Coba rasakan bedanya workflow terpusat</p>
+    <p>Kalau kamu biasanya copy-paste konten dari Meta ke TikTok, coba lihat <a href="/#demo">preview alur Postinger</a>: pilih akun tujuan, atur jadwal, lalu pantau status dari satu dashboard.</p>
+  </div>
+
+  <h2 id="perbandingan-workflow" class="blog-h2">Perbandingan Workflow: Manual vs Satu Antrean</h2>
+  <p>Contoh: kamu ingin mempublikasikan 1 promo ke Facebook, Instagram, TikTok, dan YouTube.</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Langkah</th><th>Manual (tanpa scheduler lintas platform)</th><th>Dengan scheduler (Postinger)</th></tr></thead>
+      <tbody>
+        <tr><td>Siapkan konten</td><td>Tulis caption di notes, siapkan file</td><td>Tulis caption, upload media di satu tempat</td></tr>
+        <tr><td>Jadwalkan IG/FB</td><td>Buka Meta Business Suite, jadwalkan</td><td>Pilih akun IG/FB tujuan</td></tr>
+        <tr><td>Jadwalkan TikTok</td><td>Buka TikTok Studio, upload ulang, paste caption</td><td>Pilih akun TikTok tujuan</td></tr>
+        <tr><td>Jadwalkan YouTube</td><td>Buka YouTube Studio, upload ulang, isi detail</td><td>Pilih akun YouTube tujuan</td></tr>
+        <tr><td>Cek status</td><td>Cek satu per satu di tiap platform</td><td>Lihat status antrian/error per target</td></tr>
+        <tr><td>Risiko</td><td>Salah jam, lupa platform, caption tidak konsisten</td><td>Satu alur, lebih mudah QA</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Catatan: setiap platform tetap punya aturan konten sendiri (misalnya kebutuhan format video atau batas publikasi). Scheduler yang baik membantu prosesnya, bukan "memaksa" satu konten cocok untuk semua tanpa penyesuaian.</p>
+
+  <p>Kalau kamu masih mengevaluasi pilihan tool, baca <a href="/blog/aplikasi-jadwal-posting-media-sosial-terbaik">daftar aplikasi jadwal posting media sosial terbaik</a>. Untuk langkah teknis, lihat <a href="/blog/cara-menjadwalkan-postingan-instagram">cara menjadwalkan postingan Instagram</a> dan <a href="/blog/cara-menjadwalkan-postingan-tiktok">cara menjadwalkan postingan TikTok</a>.</p>
+</BlogArticle>

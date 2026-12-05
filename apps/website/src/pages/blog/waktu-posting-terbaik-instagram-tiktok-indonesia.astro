@@ -1,0 +1,80 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('waktu-posting-terbaik-instagram-tiktok-indonesia')!;
+const toc = [
+  { id: 'ringkasan-cepat', label: 'Ringkasan cepat' },
+  { id: 'tabel-jam-terbaik', label: 'Tabel jam terbaik (WIB)' },
+  { id: 'breakdown-per-platform', label: 'Breakdown per platform' },
+  { id: 'caveat', label: 'Catatan penting' },
+  { id: 'cara-uji-2-minggu', label: 'Cara uji 2 minggu' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Jam berapa FYP TikTok paling ramai di Indonesia?', a: 'Secara umum, slot ramai sering muncul di 12.00–13.00 WIB dan 19.00–21.00 WIB. Tapi hasil terbaik tetap tergantung audiens akun kamu, jadi uji 2 minggu dan bandingkan performanya.' },
+  { q: 'Apakah waktu posting mempengaruhi reach Instagram?', a: 'Ya, waktu posting bisa membantu konten mendapat interaksi awal lebih cepat. Namun kualitas konten, hook, konsistensi, dan interaksi dengan komentar biasanya lebih menentukan dalam jangka panjang.' },
+  { q: 'Apakah jam posting terbaik sama untuk semua akun?', a: 'Tidak. Data umum hanya titik awal. Akun B2B, UMKM lokal, dan kreator hiburan bisa punya jam terbaik yang berbeda. Gunakan data insight akun kamu untuk keputusan final.' },
+  { q: 'Berapa kali sebaiknya posting dalam sehari?', a: 'Lebih baik konsisten daripada terlalu sering. Mulai dari 3–5 kali per minggu atau 1 konten berkualitas per hari sesuai kapasitas. Fokus pada ritme yang bisa dijaga.' },
+  { q: 'Bagaimana cara menemukan jam terbaik akun saya sendiri?', a: 'Pilih 2–3 slot waktu, posting konsisten selama 2 minggu, lalu bandingkan reach, engagement, dan saves/shares. Setelah pola terlihat, jadwalkan konten di jam pemenang dengan scheduler.' },
+];
+---
+<BlogArticle post={post} toc={toc} tldr="Waktu posting terbaik media sosial di Indonesia umumnya ada di tiga jendela: pagi (06.00–09.00 WIB), jam istirahat siang (12.00–13.00 WIB), dan malam (19.00–21.00 WIB). Gunakan ini sebagai titik awal, lalu uji 2 minggu dengan jam berbeda dan ukur hasilnya. Timing membantu, tapi kualitas konten dan konsistensi tetap faktor utama." faqs={faqs}
+  ctaTitle="Cek paket Postinger untuk jadwal konsisten"
+  ctaText="Siapkan konten dan jadwalkan di jam terbaik tanpa begadang. Lihat paket Postinger yang tersedia saat ini."
+  ctaHref="/harga"
+  ctaLabel="Lihat Harga Postinger →"
+>
+  <p>Salah satu pertanyaan paling sering dari kreator dan UMKM: <strong>kapan waktu posting terbaik media sosial</strong> supaya konten lebih ramai? Jawabannya ada patokan umumnya, tapi tidak ada "jam sakti" yang berlaku untuk semua akun.</p>
+  <p>Gunakan panduan ini sebagai titik awal, lalu validasi dengan data akun kamu sendiri.</p>
+
+  <h2 id="ringkasan-cepat" class="blog-h2">Ringkasan Cepat</h2>
+  <p>Untuk audiens Indonesia, slot awal yang sering efektif adalah <strong>pagi 06.00–09.00 WIB</strong>, <strong>siang 12.00–13.00 WIB</strong>, dan <strong>malam 19.00–21.00 WIB</strong>. Selasa–Kamis sering jadi hari yang stabil untuk banyak platform. Tetap uji karena jam terbaik akun B2B, UMKM lokal, dan kreator hiburan bisa berbeda.</p>
+
+  <h2 id="tabel-jam-terbaik" class="blog-h2">Tabel Ringkas Jam Posting Terbaik (WIB)</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Platform</th><th>Jam awal yang layak diuji</th><th>Hari yang sering stabil</th><th>Catatan</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Instagram (Feed/Carousel)</strong></td><td>12.00–13.00, 19.00–21.00</td><td>Selasa–Jumat</td><td>Cocok untuk konten simpanan/edukasi</td></tr>
+        <tr><td><strong>Instagram Reels</strong></td><td>11.00–13.00, 18.00–21.00</td><td>Selasa–Kamis</td><td>Hook 3 detik pertama penting</td></tr>
+        <tr><td><strong>TikTok</strong></td><td>12.00–13.00, 19.00–22.00</td><td>Selasa–Kamis</td><td>Uji juga slot malam akhir pekan</td></tr>
+        <tr><td><strong>Facebook</strong></td><td>09.00–11.00, 19.00–21.00</td><td>Rabu–Jumat</td><td>Cocok untuk komunitas & promo lokal</td></tr>
+        <tr><td><strong>LinkedIn</strong></td><td>07.00–09.00, 12.00–13.00</td><td>Selasa–Kamis</td><td>B2B: jam kerja lebih kuat (bukan platform Postinger MVP)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><em>Catatan:</em> Tabel ini adalah titik awal (heuristik), bukan jaminan. Algoritma dan perilaku audiens berubah; selalu validasi dengan insight akun kamu.</p>
+
+  <h2 id="breakdown-per-platform" class="blog-h2">Breakdown per Platform</h2>
+  <h3 class="blog-h3">Instagram (Feed & Reels)</h3>
+  <p>Untuk audiens Indonesia, jam makan siang dan setelah jam kerja sering jadi slot aman. Reels bisa mendapat dorongan lebih lama, tapi interaksi awal tetap penting. Pastikan kamu aktif membalas komentar setelah posting tayang.</p>
+  <h3 class="blog-h3">TikTok</h3>
+  <p>Jam FYP TikTok sering terasa kuat di siang dan malam. Karena TikTok sangat sensitif ke retensi awal, timing harus jalan bareng hook yang kuat. Gunakan <a href="/blog/cara-menjadwalkan-postingan-tiktok">panduan jadwal TikTok</a> agar konsisten.</p>
+  <h3 class="blog-h3">Facebook</h3>
+  <p>Facebook masih relevan untuk komunitas lokal dan UMKM. Slot siang/sore/malam bisa bekerja, terutama untuk konten yang memicu diskusi.</p>
+  <h3 class="blog-h3">LinkedIn</h3>
+  <p>Untuk B2B, jam kerja hari Selasa–Kamis biasanya lebih masuk akal. Postinger saat ini belum mendukung LinkedIn (fokus MVP: YouTube, Instagram, Facebook, TikTok), jadi gunakan platform ini secara terpisah bila memang dibutuhkan.</p>
+
+  <div class="blog-callout">
+    <p class="blog-callout-title">Timing itu multiplier, bukan sulap</p>
+    <p>Jam posting membantu, tapi tidak menyelamatkan konten yang tidak relevan. Gunakan timing + kualitas + konsistensi. Lihat <a href="/#demo">preview scheduler Postinger</a> untuk menjaga ritme posting tanpa harus online manual.</p>
+  </div>
+
+  <h2 id="caveat" class="blog-h2">Catatan Penting: Timing Bukan Faktor Satu-satunya</h2>
+  <ul class="blog-ul">
+    <li><strong>Kualitas konten:</strong> hook, nilai, visual, dan retensi.</li>
+    <li><strong>Konsistensi:</strong> algoritma dan audiens suka ritme yang stabil.</li>
+    <li><strong>Interaksi awal:</strong> balas komentar/DM di 30–60 menit pertama.</li>
+    <li><strong>Kesesuaian audiens:</strong> jam kerja B2B beda dengan hiburan malam.</li>
+  </ul>
+
+  <h2 id="cara-uji-2-minggu" class="blog-h2">Cara Uji Jam Posting Sendiri dalam 2 Minggu</h2>
+  <ol class="blog-ol">
+    <li><strong>Pilih 2–3 slot waktu.</strong> Misal 12.30 WIB dan 19.00 WIB.</li>
+    <li><strong>Jaga variabel lain.</strong> Gunakan format/topik yang sebanding.</li>
+    <li><strong>Jadwalkan konsisten.</strong> Minimal 2 minggu agar ada pola.</li>
+    <li><strong>Ukur metrik.</strong> Reach, engagement, saves/shares, CTR (lihat <a href="/blog/cara-membaca-analitik-media-sosial">cara membaca analitik media sosial</a>).</li>
+    <li><strong>Kunci slot pemenang.</strong> Masukkan ke kalender dan antrekan via scheduler.</li>
+  </ol>
+  <p>Untuk eksekusi Instagram, ikuti <a href="/blog/cara-menjadwalkan-postingan-instagram">cara menjadwalkan postingan Instagram</a>. Untuk TikTok, pakai <a href="/blog/cara-menjadwalkan-postingan-tiktok">panduan jadwal TikTok</a>.</p>
+</BlogArticle>

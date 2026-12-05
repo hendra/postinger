@@ -1,0 +1,101 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('alternatif-buffer-terbaik-indonesia')!;
+const toc = [
+  { id: 'ringkasan-cepat', label: 'Ringkasan cepat' },
+  { id: 'kapan-buffer-cukup', label: 'Kapan Buffer sudah cukup' },
+  { id: 'biaya-per-channel', label: 'Masalah biaya per channel' },
+  { id: 'perbandingan-alternatif', label: 'Perbandingan 7 alternatif' },
+  { id: 'kapan-tetap-pakai-buffer', label: 'Kapan tetap pakai Buffer' },
+  { id: 'cara-migrasi', label: 'Cara migrasi aman' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apa alternatif Buffer terbaik untuk UMKM di Indonesia?', a: 'Tergantung kebutuhan. Jika butuh workflow sederhana untuk YouTube, Instagram, Facebook, dan TikTok dengan paket gratis MVP, Postinger bisa jadi opsi. Jika fokus kolaborasi tim, pertimbangkan Planable. Selalu cek batas free plan dan biaya saat akun bertambah.' },
+  { q: 'Apakah ada alternatif Buffer gratis?', a: 'Ada. Meta Business Suite gratis untuk IG/Facebook. Beberapa tool seperti Buffer, Metricool, atau Publer punya free tier dengan batasan. Postinger juga punya paket Gratis MVP (tanpa kartu kredit) untuk penjadwalan lintas platform.' },
+  { q: 'Kenapa biaya Buffer terasa mahal saat akun bertambah?', a: 'Karena model harga Buffer umumnya dihitung per channel. Saat kamu menambah dari 3 ke 5–10 akun, total biaya bulanan bisa naik cepat, apalagi jika pembayaran dalam USD lalu dikonversi ke IDR.' },
+  { q: 'Apakah pindah dari Buffer akan menurunkan reach?', a: 'Tidak, selama tool pengganti memakai koneksi resmi API/OAuth platform. Pastikan kamu tidak memakai layanan yang meminta password mentah. Reach lebih dipengaruhi kualitas konten dan konsistensi posting.' },
+  { q: 'Bagaimana cara pindah dari Buffer tanpa mengacaukan jadwal?', a: 'Lakukan paralel run 1–2 minggu: hubungkan akun di tool baru, pindahkan konten yang belum tayang, uji publish 1–2 posting, lalu matikan jadwal lama. Simpan backup caption dan aset media.' },
+];
+---
+<BlogArticle post={post} toc={toc} tldr="Buffer masih bagus untuk pengguna yang butuh scheduler ringan dengan 3 channel. Tapi saat kamu menambah akun, butuh workflow lebih murah, atau ingin fokus ke pasar Indonesia, alternatif lain bisa lebih masuk akal. Pilih pengganti berdasarkan jumlah channel, platform wajib, keamanan OAuth, dan total biaya per bulan dalam rupiah." faqs={faqs}
+  ctaTitle="Coba workflow Postinger sebelum pindah"
+  ctaText="Lihat alur composer, antrian, dan status posting di Postinger. Paket Gratis MVP tersedia tanpa kartu kredit; paket berbayar belum dibuka."
+  ctaHref="/harga"
+  ctaLabel="Lihat Harga Postinger →"
+>
+  <p>Buffer adalah salah satu scheduler paling dikenal. UI-nya sederhana, cocok untuk mulai. Tapi banyak UMKM dan freelancer di Indonesia mulai mencari <strong>alternatif Buffer</strong> ketika jumlah akun bertambah, kebutuhan platform berubah, atau tagihan USD mulai terasa berat.</p>
+  <p>Artikel ini bukan untuk bilang Buffer buruk. Tujuannya membantu kamu memutuskan dengan tenang: tetap pakai Buffer, atau pindah ke tool yang lebih pas.</p>
+
+  <h2 id="ringkasan-cepat" class="blog-h2">Ringkasan Cepat</h2>
+  <p><strong>Tetap di Buffer</strong> jika kamu hanya mengelola sedikit channel, butuh alur sederhana, dan free plan-nya masih cukup. <strong>Pertimbangkan alternatif</strong> jika biaya per channel naik saat kamu scale ke 5–10 akun, kamu butuh platform tertentu, atau ingin workflow yang lebih sesuai tim Indonesia (misalnya zona waktu WIB/WITA/WIT dan biaya yang mudah diprediksi).</p>
+
+  <h2 id="kapan-buffer-cukup" class="blog-h2">Kapan Buffer Masih Cukup?</h2>
+  <p>Buffer masuk akal jika kebutuhan kamu masih sederhana. Pada umumnya, free plan Buffer cocok untuk uji coba dengan jumlah channel kecil dan antrean terbatas per channel. Ini bagus untuk kreator solo yang baru membangun kebiasaan posting.</p>
+  <ul class="blog-ul">
+    <li><strong>kamu mengelola 1–3 channel.</strong> Beban kerja masih ringan.</li>
+    <li><strong>Volume konten tidak tinggi.</strong> Antrean terbatas belum jadi masalah.</li>
+    <li><strong>kamu sudah nyaman dengan UI Buffer.</strong> Migrasi tool juga punya biaya waktu.</li>
+    <li><strong>Tim belum butuh approval kompleks.</strong> Cukup 1 orang yang posting.</li>
+  </ul>
+  <p>Kalau poin di atas masih cocok, tidak perlu pindah hanya karena FOMO. Tool terbaik adalah tool yang benar-benar dipakai.</p>
+
+  <h2 id="biaya-per-channel" class="blog-h2">Masalah Biaya Per-Channel Saat Scale</h2>
+  <p>Pain point paling umum muncul saat akun bertambah. Model per-channel terasa murah di awal, lalu membengkak ketika kamu mengelola 5–10 akun untuk beberapa brand/klien.</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Skenario</th><th>Dampak biaya/workflow</th><th>Yang perlu dicek</th></tr></thead>
+      <tbody>
+        <tr><td>3 channel (awal)</td><td>Biasanya masih terkendali</td><td>Apakah free plan cukup untuk antrean kamu?</td></tr>
+        <tr><td>5–6 channel (UMKM tumbuh)</td><td>Biaya bulanan mulai terasa; konversi USD ke IDR fluktuatif</td><td>Total biaya per bulan dalam rupiah</td></tr>
+        <tr><td>8–10 channel (freelancer/agensi)</td><td>Biaya per channel bisa jadi beban tetap besar</td><td>Apakah ada model paket/limit yang lebih cocok?</td></tr>
+        <tr><td>Butuh platform tambahan</td><td>Perlu cek dukungan platform & format konten</td><td>Apakah TikTok/YouTube/IG/FB didukung?</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Untuk tim Indonesia, hitung selalu dalam <strong>IDR</strong> dan pertimbangkan biaya tahunan, bukan cuma angka bulanan USD. Selisih kecil per channel bisa jadi besar saat dikali jumlah akun dan 12 bulan.</p>
+
+  <h2 id="perbandingan-alternatif" class="blog-h2">7 Alternatif Buffer (Perbandingan Jujur)</h2>
+  <p>Berikut peta cepat. Harga/fitur dapat berubah—cek halaman resmi sebelum membeli.</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Alternatif</th><th>Struktur harga</th><th>Kekuatan utama</th><th>Cocok untuk</th><th>Trade-off</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Postinger</strong></td><td>Gratis MVP; paket berbayar belum dibuka</td><td>Alur simpel, queue + status per platform, WIB/WITA/WIT</td><td>UMKM/kreator Indonesia (YouTube, IG, FB, TikTok)</td><td>Fokus MVP; belum untuk workflow tim kompleks</td></tr>
+        <tr><td><strong>Publer</strong></td><td>Freemium/paket (cek resmi)</td><td>Fleksibel untuk banyak use case</td><td>UMKM yang cari value</td><td>Fitur bisa terasa banyak untuk pemula</td></tr>
+        <tr><td><strong>Metricool</strong></td><td>Freemium (cek resmi)</td><td>Planning + analytics</td><td>Marketer yang butuh laporan</td><td>Setup awal lebih berat</td></tr>
+        <tr><td><strong>Later</strong></td><td>Berbayar bertingkat</td><td>Visual planner, IG-first</td><td>Brand visual</td><td>Value tergantung platform yang dipakai</td></tr>
+        <tr><td><strong>SocialBee</strong></td><td>Berbayar</td><td>Kategori konten/evergreen</td><td>Bisnis dengan konten berulang</td><td>Kurva belajar kategori</td></tr>
+        <tr><td><strong>Planable</strong></td><td>Berbayar (kolaborasi)</td><td>Approval workflow tim/klien</td><td>Agensi</td><td>Overkill untuk solo creator</td></tr>
+        <tr><td><strong>Meta Business Suite</strong></td><td>Gratis</td><td>Native IG/Facebook</td><td>Yang hanya fokus IG/FB</td><td>Tidak untuk TikTok/YouTube</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="blog-callout">
+    <p class="blog-callout-title">Tes cepat sebelum migrasi</p>
+    <p>Buka <a href="/#demo">preview Postinger</a> dan bayangkan workflow mingguan kamu: apakah cukup dengan "jadwalkan, antrekan, pantau status"? Kalau ya, tool sederhana bisa lebih efektif daripada platform yang terlalu ramai.</p>
+  </div>
+
+  <h2 id="kapan-tetap-pakai-buffer" class="blog-h2">Kapan Sebaiknya Tetap Pakai Buffer?</h2>
+  <p>Pindah tool itu ada biayanya: waktu belajar, migrasi, dan risiko salah jadwal. Tetap pakai Buffer jika:</p>
+  <ul class="blog-ul">
+    <li>Free plan Buffer masih menampung channel dan antrean kamu.</li>
+    <li>Tim kamu sudah punya kebiasaan kerja yang stabil di Buffer.</li>
+    <li>kamu tidak punya masalah dengan total biaya saat ini.</li>
+    <li>Fitur yang kamu butuhkan sudah tersedia dan dipakai.</li>
+  </ul>
+  <p>Prinsipnya: jangan pindah karena tren. Pindah karena ada bottleneck nyata (biaya, limit, platform, atau workflow).</p>
+
+  <h2 id="cara-migrasi" class="blog-h2">Cara Migrasi dari Buffer dengan Aman</h2>
+  <ol class="blog-ol">
+    <li><strong>Audit dulu.</strong> Catat channel aktif, frekuensi posting, dan konten yang masih terjadwal.</li>
+    <li><strong>Pilih 1 tool pengganti.</strong> Uji dengan akun paling tidak kritis.</li>
+    <li><strong>Hubungkan akun via OAuth resmi.</strong> Jangan pernah kasih password ke tool pihak ketiga.</li>
+    <li><strong>Paralel run 1–2 minggu.</strong> Biarkan beberapa posting lama tetap jalan sambil uji tool baru.</li>
+    <li><strong>Evaluasi.</strong> Cek apakah posting tayang, status jelas, dan waktu kerja kamu benar-benar turun.</li>
+  </ol>
+
+  <p>Kalau kamu masih membandingkan opsi secara luas, baca <a href="/blog/aplikasi-jadwal-posting-media-sosial-terbaik">daftar aplikasi jadwal posting media sosial terbaik</a>. Untuk kebutuhan khusus IG/FB saja, lihat <a href="/blog/meta-business-suite-vs-aplikasi-scheduler">Meta Business Suite vs aplikasi scheduler</a>. Dan kalau kamu mengelola banyak klien, panduan <a href="/blog/cara-kelola-banyak-akun-media-sosial">workflow kelola banyak akun media sosial</a> bisa membantu.</p>
+</BlogArticle>

@@ -1,0 +1,94 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('cara-menjadwalkan-postingan-tiktok')!;
+const toc = [
+  { id: 'ringkasan-cepat', label: 'Ringkasan cepat' },
+  { id: 'cara-native-tiktok-studio', label: 'Cara native: TikTok Studio' },
+  { id: 'batasan-tiktok-studio', label: 'Batasan TikTok Studio' },
+  { id: 'jadwal-lintas-platform', label: 'Jadwalkan lintas platform' },
+  { id: 'checklist-sebelum-publish', label: 'Checklist sebelum publish' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apakah bisa menjadwalkan postingan TikTok dari HP?', a: 'Fitur penjadwalan native TikTok umumnya tersedia melalui TikTok Studio di web/desktop. Untuk workflow dari HP, kamu bisa menyiapkan konten lalu menjadwalkan lewat scheduler pihak ketiga yang mendukung TikTok dengan koneksi resmi.' },
+  { q: 'Berapa lama TikTok bisa dijadwalkan ke depan?', a: 'TikTok Studio biasanya membatasi penjadwalan hingga sekitar 10 hari ke depan. Batas ini bisa berubah, jadi cek langsung di TikTok Studio saat menjadwalkan.' },
+  { q: 'Apakah auto post TikTok aman?', a: 'Aman jika memakai koneksi resmi (OAuth/API TikTok) dan tidak meminta password akun kamu. Hindari tool tidak resmi yang menjanjikan auto-post dengan cara meragukan.' },
+  { q: 'Apakah video TikTok bisa sekaligus diposting ke Reels/YouTube?', a: 'Bisa sebagai workflow repurposing, tapi kamu tetap perlu menyesuaikan caption, format, dan aturan tiap platform. Scheduler multi-platform seperti Postinger membantu menjadwalkan ke TikTok, Instagram, Facebook, dan YouTube dari satu alur.' },
+  { q: 'Kenapa posting TikTok terjadwal gagal tayang?', a: 'Penyebab umum: koneksi akun kedaluwarsa, file video tidak sesuai, batas publikasi/platform, atau masalah jaringan/API. Cek status error, reconnect akun, lalu jadwalkan ulang.' },
+];
+const howTo = {
+  name: 'Cara Menjadwalkan Postingan TikTok Otomatis',
+  steps: [
+    { name: 'Buka TikTok Studio di desktop', text: 'Masuk ke TikTok Studio lewat browser di laptop/PC dan login ke akun TikTok kamu.' },
+    { name: 'Upload video', text: 'Unggah video yang sudah siap publish, lalu tunggu proses upload selesai.' },
+    { name: 'Isi detail posting', text: 'Tulis caption, hashtag, pilih cover, dan atur pengaturan privasi/izin sesuai kebutuhan.' },
+    { name: 'Aktifkan jadwal', text: 'Pilih opsi Schedule dan tentukan tanggal serta jam tayang (perhatikan zona waktu).' },
+    { name: 'Konfirmasi jadwal', text: 'Klik jadwalkan dan pastikan video masuk ke daftar scheduled posts.' },
+  ],
+};
+---
+<BlogArticle post={post} toc={toc} tldr="Cara paling aman menjadwalkan postingan TikTok adalah lewat TikTok Studio di desktop (web), lalu atur tanggal dan jam tayang. Secara umum, TikTok Studio membatasi jadwal sekitar 10 hari ke depan. Untuk menjadwalkan TikTok bersama Instagram, Facebook, dan YouTube dalam satu antrean, gunakan scheduler dengan OAuth resmi seperti Postinger." faqs={faqs} howTo={howTo}
+  ctaTitle="Jadwalkan TikTok + platform lain dalam satu antrean"
+  ctaText="Postinger mendukung TikTok, Instagram, Facebook, dan YouTube. Jadwalkan konten, pantau status, dan kerja lebih rapi dari satu dashboard."
+  ctaHref="/harga"
+  ctaLabel="Lihat Paket Postinger →"
+>
+  <p>Kalau kamu sudah capek upload TikTok manual setiap hari, solusinya adalah batching konten lalu menjadwalkannya. Pertanyaan yang sering muncul: <strong>cara menjadwalkan postingan TikTok</strong> itu bisa dari HP atau harus laptop?</p>
+  <p>Jawabannya: untuk native scheduler, TikTok umumnya menyediakan lewat TikTok Studio (desktop/web). Tapi kamu tetap bisa membangun workflow yang nyaman dari HP dengan bantuan scheduler multi-platform yang resmi.</p>
+
+  <h2 id="ringkasan-cepat" class="blog-h2">Ringkasan Cepat</h2>
+  <p>Gunakan <strong>TikTok Studio di desktop</strong> untuk penjadwalan native. Siapkan video, isi caption, aktifkan Schedule, lalu pilih waktu. Batas jadwal native umumnya sekitar <strong>10 hari ke depan</strong>. Jika kamu ingin <em>auto post TikTok</em> dalam workflow lintas platform (TikTok + Reels/IG/YouTube/Facebook), pakai scheduler yang terhubung via OAuth resmi.</p>
+
+  <h2 id="cara-native-tiktok-studio" class="blog-h2">Cara Native: Jadwalkan via TikTok Studio (Desktop)</h2>
+  <ol class="blog-ol">
+    <li><strong>Login ke TikTok Studio.</strong> Buka TikTok Studio di browser laptop/PC.</li>
+    <li><strong>Upload video.</strong> Pilih file video dan tunggu sampai selesai diproses.</li>
+    <li><strong>Lengkapi detail.</strong> Isi caption, hashtag, cover, audience, dan pengaturan yang relevan.</li>
+    <li><strong>Pilih Schedule.</strong> Aktifkan mode jadwal, lalu pilih tanggal dan jam.</li>
+    <li><strong>Konfirmasi.</strong> Pastikan status masuk ke daftar scheduled.</li>
+  </ol>
+  <p>Tips: setel zona waktu dengan benar. Untuk audiens Indonesia, sesuaikan ke jam WIB (atau WITA/WIT jika target lokal kamu berbeda).</p>
+
+  <h2 id="batasan-tiktok-studio" class="blog-h2">Batasan TikTok Studio vs Scheduler Lintas Platform</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Aspek</th><th>TikTok Studio (native)</th><th>Scheduler lintas platform (Postinger)</th></tr></thead>
+      <tbody>
+        <tr><td>Platform</td><td>TikTok saja</td><td>TikTok, Instagram, Facebook, YouTube</td></tr>
+        <tr><td>Akses</td><td>Umumnya web/desktop</td><td>Dashboard web (bisa dipakai dari laptop)</td></tr>
+        <tr><td>Jangkauan jadwal</td><td>Umumnya sekitar 10 hari ke depan</td><td>Tergantung workflow; jadwal dibuat di dashboard (perhatikan limit platform)</td></tr>
+        <tr><td>Workflow lintas platform</td><td>Manual (upload ulang ke IG/YouTube)</td><td>Satu alur untuk beberapa platform</td></tr>
+        <tr><td>Status</td><td>Di TikTok Studio</td><td>Status antrian & error per target platform</td></tr>
+        <tr><td>Keamanan</td><td>Native TikTok</td><td>OAuth resmi + token terenkripsi</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Pilih native jika kamu hanya fokus TikTok. Pilih scheduler jika TikTok adalah bagian dari strategi multi-platform.</p>
+
+  <div class="blog-callout">
+    <p class="blog-callout-title">Workflow cepat untuk video pendek</p>
+    <p>Rekam 1 video vertikal, lalu jadwalkan ke TikTok + platform lain yang relevan. Lihat <a href="/#demo">preview alur Postinger</a> untuk merasakan proses "upload media → pilih akun → jadwalkan".</p>
+  </div>
+
+  <h2 id="jadwal-lintas-platform" class="blog-h2">Cara Repurpose 1 Video ke TikTok, Reels, dan YouTube</h2>
+  <p>Satu video bisa bekerja di banyak platform, tapi jangan copy-paste mentah tanpa penyesuaian.</p>
+  <ol class="blog-ol">
+    <li><strong>Gunakan format vertikal aman.</strong> Siapkan 9:16 dan pastikan teks tidak tertutup UI.</li>
+    <li><strong>Sesuaikan caption.</strong> TikTok bisa lebih santai/tren; Instagram lebih ringkas + CTA; Facebook lebih kontekstual; YouTube butuh judul/deskripsi yang jelas.</li>
+    <li><strong>Atur waktu berbeda.</strong> Jam terbaik tiap platform bisa beda. Mulai dari data umum, lalu uji.</li>
+    <li><strong>Gunakan antrean.</strong> Jadwalkan sekaligus agar konsisten. (Lihat <a href="/blog/panduan-content-batching-media-sosial">panduan content batching</a>.)</li>
+  </ol>
+
+  <h2 id="checklist-sebelum-publish" class="blog-h2">Checklist Sebelum Publish</h2>
+  <ul class="blog-ul">
+    <li><strong>Hook 3 detik pertama:</strong> jelas, cepat, relevan.</li>
+    <li><strong>Safe zone:</strong> teks tidak ketutup caption/tombol.</li>
+    <li><strong>Audio:</strong> jelas, tidak pecah.</li>
+    <li><strong>Caption & hashtag:</strong> natural, ada CTA.</li>
+    <li><strong>Timezone:</strong> sudah WIB/WITA/WIT sesuai target audiens.</li>
+    <li><strong>Koneksi akun:</strong> akun TikTok masih terhubung (OAuth).</li>
+  </ul>
+
+  <p>Untuk strategi jam tayang, baca <a href="/blog/waktu-posting-terbaik-instagram-tiktok-indonesia">jam terbaik posting TikTok & Instagram di Indonesia</a>. Kalau kamu ingin membandingkan tool, lihat <a href="/blog/aplikasi-jadwal-posting-media-sosial-terbaik">aplikasi jadwal posting media sosial terbaik</a>.</p>
+</BlogArticle>

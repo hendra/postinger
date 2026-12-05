@@ -3,24 +3,118 @@ import BlogArticle from '../../components/BlogArticle.astro';
 import { getBlogPost } from '../../data/blog';
 const post = getBlogPost('ai-caption-bahasa-indonesia')!;
 const toc = [
-  { id: 'status-saat-ini', label: 'Status saat ini' },
-  { id: 'yang-bisa-kamu-lakukan-sekarang', label: 'Yang bisa kamu lakukan sekarang' },
+  { id: 'status-fitur-mvp', label: 'Status fitur Postinger MVP' },
+  { id: '4-formula-caption', label: '4 formula caption efektif' },
+  { id: '10-template-caption', label: '10 template caption siap pakai' },
+  { id: '5-prompt-ai', label: '5 prompt AI siap copy-paste' },
+  { id: 'workflow-hari-ini', label: 'Workflow praktis hari ini' },
   { id: 'faq', label: 'FAQ' },
 ];
+const faqs = [
+  { q: 'Apakah AI Caption sudah ada di Postinger?', a: 'Belum. Fitur AI Caption belum tersedia di Postinger MVP saat ini. Tim Postinger fokus dulu memastikan alur penjadwalan dan penerbitan via login resmi (OAuth) berjalan stabil untuk YouTube, Instagram, Facebook, dan TikTok.' },
+  { q: 'Kapan AI Caption rencananya dirilis?', a: 'Belum ada tanggal rilis publik. Prioritas saat ini adalah fondasi MVP (jadwal, publish, status antrian). Kalau fitur AI Caption masuk roadmap, update akan diumumkan lewat kanal resmi Postinger.' },
+  { q: 'Bagaimana cara bikin caption AI yang tidak terdengar seperti robot?', a: 'Gunakan prompt yang spesifik: sebutkan audiens, tujuan, tone (mis. santai, tegas, hangat), platform, panjang caption, dan CTA. Setelah AI memberi draft, edit sedikit supaya ada suara brand kamu sendiri.' },
+  { q: 'Berapa panjang caption ideal untuk TikTok vs Instagram?', a: 'Tidak ada angka wajib, tapi sebagai panduan: TikTok sering efektif dengan caption singkat (1–2 kalimat + CTA), Instagram Feed bisa lebih panjang kalau edukatif (150–300 kata), Reels biasanya ringkas. Yang penting hook dan CTA jelas.' },
+  { q: 'Apakah caption bisa dibedakan per platform di Postinger?', a: 'Di MVP, kamu menulis caption di composer lalu memilih akun tujuan dan opsi platform yang tersedia (misalnya judul YouTube dan privasi TikTok). Untuk strategi konten, tetap disarankan menyesuaikan gaya caption per platform agar hasilnya lebih natural.' },
+];
 ---
-<BlogArticle post={post} toc={toc} tldr="Fitur AI Caption belum tersedia di Postinger MVP saat ini. Kami memilih fokus dulu pada alur penjadwalan dan penerbitan yang andal.">
-  <h2 id="status-saat-ini" class="blog-h2">Status saat ini</h2>
-  <p>MVP Postinger mendukung: koneksi akun OAuth, upload media, jadwal/terbitkan sekarang, dan status antrian per target untuk YouTube, Instagram, Facebook, dan TikTok. AI Caption akan dipertimbangkan setelah fondasi penjadwalan stabil.</p>
+<BlogArticle post={post} toc={toc} tldr="Fitur AI Caption Bahasa Indonesia belum tersedia di Postinger MVP. Saat ini Postinger fokus pada fondasi yang paling penting: koneksi akun resmi (OAuth), upload media, jadwal/terbitkan sekarang, dan pantau status antrian untuk YouTube, Instagram, Facebook, dan TikTok. Sambil menunggu, kamu bisa pakai formula + template + prompt AI di bawah lalu tempel caption ke Postinger untuk dijadwalkan." faqs={faqs}
+  ctaTitle="Tulis caption, jadwalkan, lalu pantau"
+  ctaText="Postinger Gratis MVP membantu kamu menjadwalkan posting lintas platform dengan alur yang jelas. AI Caption belum tersedia—tapi workflow penjadwalanmu sudah bisa jalan hari ini."
+  ctaHref="/harga"
+  ctaLabel="Coba Postinger Gratis →"
+>
+  <p>Banyak yang cari <strong>AI caption Bahasa Indonesia</strong> karena ingin bikin caption lebih cepat. Itu masuk akal. Tapi kami juga mau jujur: <strong>AI Caption belum tersedia di Postinger MVP</strong>.</p>
+  <p>Kenapa? Karena prioritas kami sekarang adalah memastikan hal yang paling krusial dulu: <strong>penjadwalan dan penerbitan konten yang andal</strong> lewat koneksi resmi platform. Daripada merilis fitur AI setengah jadi, kami pilih bikin fondasi posting-nya stabil dulu.</p>
+  <p>Kabar baiknya: kamu tetap bisa kerja cepat hari ini. Di bawah ini ada formula, 10 template caption siap pakai, dan 5 prompt AI Bahasa Indonesia yang bisa kamu copy-paste ke ChatGPT/Gemini, lalu tempel hasilnya ke Postinger.</p>
 
-  <h2 id="yang-bisa-kamu-lakukan-sekarang" class="blog-h2">Yang bisa kamu lakukan sekarang</h2>
+  <h2 id="status-fitur-mvp" class="blog-h2">Status Fitur Postinger MVP Saat Ini (Transparan)</h2>
+  <p>Yang <strong>sudah bisa kamu pakai sekarang</strong> di Postinger MVP:</p>
+  <ul class="blog-ul">
+    <li><strong>Koneksi akun resmi (OAuth)</strong> untuk YouTube, Instagram, Facebook, dan TikTok.</li>
+    <li><strong>Upload media</strong> (gambar/video) atau posting teks Facebook.</li>
+    <li><strong>Tulis caption manual</strong> di composer, dengan opsi platform seperti judul YouTube dan privasi TikTok.</li>
+    <li><strong>Jadwalkan atau terbitkan sekarang</strong>.</li>
+    <li><strong>Pantau status di Antrian Posting</strong> (terjadwal, diproses, terbit, gagal per target).</li>
+  </ul>
+  <p>Yang <strong>belum tersedia</strong>: AI Caption. Kami tidak mau menjanjikan fitur yang belum siap dipakai dengan baik.</p>
+
+  <div class="blog-callout">
+    <p class="blog-callout-title">Fokus MVP: stabil dulu, pintar kemudian</p>
+    <p>Untuk sekarang, workflow terbaik adalah: siapkan caption (manual atau pakai AI eksternal), lalu jadwalkan dengan <a href="/#demo">alur Postinger</a> supaya eksekusi posting tetap rapi.</p>
+  </div>
+
+  <h2 id="4-formula-caption" class="blog-h2">4 Formula Caption Bahasa Indonesia yang Efektif</h2>
+  <p>Formula ini bisa dipakai di Instagram, TikTok, Facebook, maupun YouTube (sesuaikan panjang dan gaya).</p>
+
+  <h3 class="blog-h3">1. Hook – Value – CTA</h3>
+  <p>Cocok untuk konten edukasi/tips.</p>
+  <ul class="blog-ul">
+    <li><strong>Instagram:</strong> "Stop posting tanpa rencana. Coba 3 jam ini dulu: 12.00, 19.00, dan jam aktif audiensmu. Simpan biar nggak lupa."</li>
+    <li><strong>TikTok:</strong> "Konten sepi? Coba ganti jam posting dulu. Cek jam aktif followers, terus tes 14 hari. Follow buat tips lanjut."</li>
+    <li><strong>Facebook:</strong> "Banyak UMKM capek posting manual tiap hari. Solusinya: batch konten seminggu sekali lalu jadwalkan. Mau coba workflow-nya?"</li>
+    <li><strong>YouTube (deskripsi):</strong> "Di video ini kamu belajar cara menjadwalkan konten biar konsisten. Tonton sampai habis dan subscribe untuk panduan berikutnya."</li>
+  </ul>
+
+  <h3 class="blog-h3">2. PAS (Problem – Agitate – Solve)</h3>
+  <p>Cocok untuk jualan soft-sell.</p>
+  <ul class="blog-ul">
+    <li><strong>Contoh:</strong> "Capek harus online tiap jam posting? (Problem) Lama-lama konsistensi hilang dan konten jadi bolong-bolong. (Agitate) Coba batch konten lalu jadwalkan sekaligus biar tetap tayang tepat waktu. (Solve)"</li>
+  </ul>
+
+  <h3 class="blog-h3">3. Storytelling Singkat</h3>
+  <p>Cocok untuk brand story/testimoni.</p>
+  <ul class="blog-ul">
+    <li><strong>Contoh:</strong> "Dulu kami sering lupa posting promo Jumat. Setelah bikin kalender konten dan menjadwalkan seminggu sekali, tim jadi lebih tenang. Kamu juga bisa mulai dari 7 konten dulu."</li>
+  </ul>
+
+  <h3 class="blog-h3">4. Soft-Selling UMKM</h3>
+  <p>Cocok untuk promosi produk tanpa terasa "jualan banget".</p>
+  <ul class="blog-ul">
+    <li><strong>Contoh:</strong> "Lagi cari [produk] yang [manfaat utama]? Ini alasan kenapa banyak pelanggan suka: [3 poin]. DM 'ORDER' kalau mau dibantu pilih."</li>
+  </ul>
+
+  <h2 id="10-template-caption" class="blog-h2">10 Template Caption Siap Pakai (Tinggal Isi)</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>#</th><th>Tujuan</th><th>Template</th><th>Cocok untuk</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Edukasi</td><td>"[Angka] kesalahan saat [topik] yang sering bikin [masalah]. Nomor [x] paling sering kejadian. Simpan ya."</td><td>IG/TikTok</td></tr>
+        <tr><td>2</td><td>Tips cepat</td><td>"Cara cepat [hasil] tanpa [hal yang dihindari]: 1) [tip] 2) [tip] 3) [tip]."</td><td>IG/FB</td></tr>
+        <tr><td>3</td><td>Promo soft</td><td>"Kalau kamu lagi butuh [solusi], [nama produk] bisa bantu [manfaat]. DM '[kata kunci]' untuk info."</td><td>IG/FB</td></tr>
+        <tr><td>4</td><td>Behind the scenes</td><td>"Di balik [produk/konten], prosesnya ternyata [cerita singkat]. Tim kami paling hati-hati di bagian [detail]."</td><td>IG/TikTok</td></tr>
+        <tr><td>5</td><td>Testimoni</td><td>"Kata [nama/inisial]: '[hasil singkat]'. Terima kasih sudah percaya. Mau hasil serupa? Coba [CTA]."</td><td>IG/FB</td></tr>
+        <tr><td>6</td><td>Q&A</td><td>"Pertanyaan yang sering masuk: '[pertanyaan]'. Jawabannya: [jawaban singkat]. Ada pertanyaan lain? Tulis di komentar."</td><td>IG/FB</td></tr>
+        <tr><td>7</td><td>Story</td><td>"Dulu kami [masalah]. Setelah coba [solusi], akhirnya [hasil]. Kalau kamu lagi di fase ini, mulai dari [langkah kecil]."</td><td>IG/TikTok</td></tr>
+        <tr><td>8</td><td>Promo terbatas</td><td>"[Promo] berlaku sampai [tanggal]. Cocok buat kamu yang butuh [manfaat]. Cek detail di [link/DM]."</td><td>IG/FB</td></tr>
+        <tr><td>9</td><td>TikTok hook</td><td>"Jangan [kesalahan] kalau mau [hasil]. Ini cara yang lebih aman: [1 kalimat solusi]."</td><td>TikTok/Reels</td></tr>
+        <tr><td>10</td><td>YouTube deskripsi</td><td>"Di video ini kita bahas [topik]. Kamu akan belajar: [poin 1], [poin 2], [poin 3]. Subscribe untuk update konten berikutnya."</td><td>YouTube</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="5-prompt-ai" class="blog-h2">5 Prompt AI Bahasa Indonesia Siap Copy-Paste</h2>
+  <p>Gunakan prompt ini di ChatGPT/Gemini untuk bikin draft caption. Setelah itu <strong>edit manual</strong> agar tetap sesuai suara brand, lalu paste ke composer Postinger.</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>#</th><th>Kebutuhan</th><th>Prompt siap pakai</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Caption IG edukasi</td><td>"Buat 3 variasi caption Instagram Bahasa Indonesia yang natural (bukan kaku) untuk topik [topik]. Audiens: [audiens]. Tujuan: [simpan/DM/klik]. Panjang 120–180 kata, pakai hook kuat, bullet singkat, dan CTA jelas. Hindari emoji berlebihan."</td></tr>
+        <tr><td>2</td><td>Caption TikTok singkat</td><td>"Tulis 5 caption TikTok Bahasa Indonesia gaya percakapan untuk video tentang [topik]. Maksimal 2 kalimat per caption, ada hook di awal dan CTA di akhir. Jangan terdengar seperti iklan keras."</td></tr>
+        <tr><td>3</td><td>Caption promo UMKM</td><td>"Buat caption soft-selling untuk produk [nama produk] yang membantu [manfaat]. Audiens: [audiens]. Tone: ramah dan meyakinkan. Sertakan 1 hook, 3 manfaat singkat, dan CTA ke DM/WhatsApp."</td></tr>
+        <tr><td>4</td><td>Repurpose lintas platform</td><td>"Ubah pesan inti ini menjadi 3 caption berbeda untuk Instagram, TikTok, dan Facebook: [pesan inti]. Pertahankan makna, sesuaikan gaya tiap platform, dan beri CTA yang relevan."</td></tr>
+        <tr><td>5</td><td>Perbaiki caption yang kaku</td><td>"Tulis ulang caption ini agar lebih natural dalam Bahasa Indonesia, tetap profesional, dan cocok untuk [platform]: [paste caption]. Jangan pakai jargon berlebihan."</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="workflow-hari-ini" class="blog-h2">Workflow Praktis Hari Ini (Tanpa Fitur AI Caption)</h2>
   <ol class="blog-ol">
-    <li><b>Tulis caption manual</b> di composer.</li>
-    <li><b>Pilih akun tujuan</b> dan sesuaikan opsi platform (mis. judul YouTube / privasi TikTok).</li>
-    <li><b>Jadwalkan atau terbitkan sekarang</b>.</li>
-    <li><b>Pantau status</b> di Antrian Posting.</li>
+    <li><strong>Draft caption.</strong> Pakai formula/template di atas atau generate draft dengan prompt AI eksternal.</li>
+    <li><strong>Edit manual.</strong> Pastikan tone-nya "kamu banget" (sesuai brand) dan fakta/offer-nya benar.</li>
+    <li><strong>Paste ke Composer Postinger.</strong> Pilih akun tujuan.</li>
+    <li><strong>Sesuaikan opsi platform.</strong> Misalnya judul YouTube atau privasi TikTok.</li>
+    <li><strong>Jadwalkan atau terbitkan sekarang.</strong> Lalu pantau status di Antrian Posting.</li>
   </ol>
-
-  <h2 id="faq" class="blog-h2">FAQ</h2>
-  <details class="blog-faq"><summary>Apakah AI Caption sudah bisa dipakai?</summary><p>Belum. Fitur ini belum tersedia di MVP.</p></details>
-  <details class="blog-faq"><summary>Apa fokus MVP Postinger?</summary><p>Penjadwalan dan penerbitan posting yang jelas, aman, dan bisa dipantau statusnya.</p></details>
+  <p>Kalau kamu ingin eksekusi jadwalnya sekalian, lanjut ke <a href="/blog/cara-jadwalkan-tiktok/">cara jadwalkan TikTok</a> dan <a href="/blog/cara-jadwalkan-instagram-reels/">cara jadwalkan Instagram Reels</a>. Untuk menentukan waktu tayang caption-mu, cek <a href="/blog/jam-terbaik-posting-2026/">jam terbaik posting TikTok & Instagram 2026</a>.</p>
 </BlogArticle>

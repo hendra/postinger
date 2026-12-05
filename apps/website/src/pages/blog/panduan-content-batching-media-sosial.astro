@@ -1,0 +1,85 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('panduan-content-batching-media-sosial')!;
+const toc = [
+  { id: 'ringkasan-cepat', label: 'Ringkasan cepat' },
+  { id: 'apa-itu-content-batching', label: 'Apa itu content batching' },
+  { id: 'sprint-1-hari', label: 'Sprint 1 hari' },
+  { id: 'tips-umkm-solo', label: 'Tips UMKM & solo founder' },
+  { id: 'aturan-80-20', label: 'Aturan 80/20' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Content batching itu apa?', a: 'Content batching adalah metode membuat banyak konten sekaligus dalam satu blok waktu (misalnya 1 hari untuk 30 konten), lalu menjadwalkannya agar tayang bertahap. Tujuannya mengurangi context switching dan menjaga konsistensi.' },
+  { q: 'Apakah content batching cocok untuk UMKM kecil?', a: 'Sangat cocok. UMKM biasanya punya waktu terbatas. Dengan batching, kamu bisa produksi konten saat waktu luang, lalu tetap posting konsisten di hari-hari sibuk.' },
+  { q: 'Berapa banyak konten yang ideal dibuat saat batching?', a: 'Mulai realistis: 7–15 konten untuk 2 minggu, lalu naik ke 20–30 konten untuk sebulan. Lebih penting ritme yang bisa diulang daripada target terlalu besar.' },
+  { q: 'Bagaimana agar konten batched tetap relevan dengan tren?', a: 'Gunakan aturan 80/20: 80% konten evergreen/terencana, 20% slot kosong untuk tren atau momen spontan. Jadi kamu tetap konsisten tanpa kaku.' },
+];
+const howTo = {
+  name: 'Content Batching: Bikin Konten Sebulan dalam 1 Hari',
+  steps: [
+    { name: 'Riset dan ide', text: 'Kumpulkan 30 ide berdasarkan content pillar, pain point audiens, dan tujuan bisnis.' },
+    { name: 'Produksi sekaligus', text: 'Rekam video/foto dalam satu sesi untuk menghemat setup dan energi.' },
+    { name: 'Editing dan repurposing', text: 'Edit konten inti lalu adaptasi untuk format/platform berbeda.' },
+    { name: 'Tulis caption dan CTA', text: 'Siapkan caption, hashtag, dan CTA untuk tiap konten.' },
+    { name: 'Jadwalkan ke queue', text: 'Upload dan antrekan semua konten ke scheduler sesuai jam terbaik.' },
+  ],
+};
+---
+<BlogArticle post={post} toc={toc} tldr="Content batching adalah metode membuat banyak konten dalam satu sesi fokus, lalu menjadwalkannya bertahap. Dengan sprint 1 hari, kamu bisa menyiapkan konten sebulan, mengurangi stres posting harian, dan menjaga konsistensi. Kuncinya: pakai content pillar, siapkan slot tren (80/20), dan masukkan hasil batching ke scheduler." faqs={faqs} howTo={howTo}
+  ctaTitle="Batch sekali, jadwalkan sebulan"
+  ctaText="Setelah konten siap, antrekan ke Postinger agar tayang otomatis ke YouTube, Instagram, Facebook, dan TikTok."
+  ctaHref="/harga"
+  ctaLabel="Lihat Paket Postinger →"
+>
+  <p>Kalau kamu merasa "harus bikin konten tiap hari" itu melelahkan, kamu tidak salah. Yang salah adalah sistemnya. <strong>Content batching</strong> adalah cara kerja yang lebih manusiawi: fokus produksi sekali, lalu biarkan jadwal berjalan.</p>
+  <p>Panduan ini akan membantu kamu membuat dan menjadwalkan konten sebulan dalam 1 hari (atau 1 hari penuh yang dipecah).</p>
+
+  <h2 id="ringkasan-cepat" class="blog-h2">Ringkasan Cepat</h2>
+  <p><strong>Content batching adalah</strong> proses membuat banyak konten sekaligus dalam satu blok waktu, lalu menjadwalkannya untuk tayang bertahap. Metode ini mengurangi context switching, mempercepat produksi, dan membuat kamu konsisten posting tanpa panik setiap hari.</p>
+
+  <h2 id="apa-itu-content-batching" class="blog-h2">Apa itu Content Batching?</h2>
+  <p>Alih-alih ide → rekam → edit → caption → posting setiap hari, kamu mengelompokkan pekerjaan sejenis dalam satu sesi. Otak lebih fokus, setup alat lebih efisien, dan hasilnya lebih konsisten.</p>
+  <p>Batching sangat cocok untuk UMKM, solo founder, dan kreator yang juga mengurus operasional bisnis.</p>
+
+  <h2 id="sprint-1-hari" class="blog-h2">Sprint 1 Hari: Bikin Konten Sebulan</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Blok waktu</th><th>Fokus</th><th>Output</th></tr></thead>
+      <tbody>
+        <tr><td>Jam 1</td><td>Riset & ide</td><td>30 ide konten berdasarkan pillar + tujuan</td></tr>
+        <tr><td>Jam 2–3</td><td>Produksi visual/video</td><td>Bahan mentah (rekaman/foto) terkumpul</td></tr>
+        <tr><td>Jam 4</td><td>Editing & repurposing</td><td>Konten siap pakai untuk beberapa format/platform</td></tr>
+        <tr><td>Jam 5</td><td>Caption & CTA</td><td>Caption, hashtag, CTA siap tempel</td></tr>
+        <tr><td>Jam 6</td><td>Upload & jadwalkan</td><td>Konten masuk antrean scheduler</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Jika 1 hari penuh terasa berat, pecah jadi 2 hari (hari A produksi, hari B editing + scheduling).</p>
+
+  <div class="blog-callout">
+    <p class="blog-callout-title">Eksekusi itu bagian paling penting</p>
+    <p>Batching tanpa penjadwalan sering berakhir di folder "belum diposting". Setelah konten siap, masukkan ke <a href="/#demo">queue Postinger</a> supaya tayang sesuai rencana.</p>
+  </div>
+
+  <h2 id="tips-umkm-solo" class="blog-h2">Tips Praktis untuk UMKM & Solo Founder</h2>
+  <ul class="blog-ul">
+    <li><strong>Mulai kecil.</strong> Target 2 minggu dulu, bukan langsung 60 konten.</li>
+    <li><strong>Gunakan template.</strong> Template caption dan desain menghemat banyak waktu.</li>
+    <li><strong>Siapkan shot list.</strong> Sebelum rekam, tahu persis adegan apa saja yang dibutuhkan.</li>
+    <li><strong>Satu outfit, banyak konten.</strong> Rekam beberapa topik dalam satu sesi.</li>
+    <li><strong>Simpan aset rapi.</strong> Nama file jelas agar mudah saat upload.</li>
+  </ul>
+  <p>Gunakan <a href="/blog/template-content-calendar-media-sosial">template content calendar media sosial</a> sebagai pondasi sebelum batching.</p>
+
+  <h2 id="aturan-80-20" class="blog-h2">Aturan 80/20: Batching Tanpa Kaku</h2>
+  <p>Agar konten tetap relevan dengan tren:</p>
+  <ul class="blog-ul">
+    <li><strong>80% evergreen/terencana:</strong> tips, edukasi, FAQ, testimoni, promo terjadwal.</li>
+    <li><strong>20% slot reaktif:</strong> tren, momen lokal, respons cepat isu relevan.</li>
+  </ul>
+  <p>Dengan cara ini, kalender kamu tetap hidup. kamu juga bisa menyesuaikan jam tayang berdasarkan <a href="/blog/waktu-posting-terbaik-instagram-tiktok-indonesia">data waktu posting terbaik</a> dan platform prioritas.</p>
+
+  <p>Kalau kamu butuh tool untuk eksekusi setelah batching, lihat <a href="/blog/aplikasi-jadwal-posting-media-sosial-terbaik">aplikasi jadwal posting media sosial terbaik</a> dan pilih yang sesuai workflow kamu.</p>
+</BlogArticle>

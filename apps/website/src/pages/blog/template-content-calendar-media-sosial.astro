@@ -1,0 +1,105 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('template-content-calendar-media-sosial')!;
+const toc = [
+  { id: 'ringkasan-cepat', label: 'Ringkasan cepat' },
+  { id: 'apa-itu-content-calendar', label: 'Apa itu content calendar' },
+  { id: '4-content-pillar', label: '4 content pillar' },
+  { id: 'template-7-hari', label: 'Template 7 hari' },
+  { id: 'cara-buat-30-hari', label: 'Cara buat 30 hari' },
+  { id: 'dari-spreadsheet-ke-queue', label: 'Dari spreadsheet ke queue' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apa itu content calendar media sosial?', a: 'Content calendar adalah rencana jadwal konten yang berisi tanggal, platform, format, topik, caption/brief, dan CTA. Tujuannya agar posting konsisten dan selaras dengan tujuan bisnis.' },
+  { q: 'Berapa kali UMKM idealnya posting per minggu?', a: 'Tidak ada angka wajib. Untuk UMKM, mulai dari 3–5 posting per minggu yang konsisten lebih baik daripada setiap hari tapi berhenti setelah 2 minggu. Sesuaikan dengan kapasitas produksi konten.' },
+  { q: 'Apakah content calendar harus pakai tools berbayar?', a: 'Tidak. kamu bisa mulai dengan spreadsheet/Google Sheets. Saat volume naik, pindahkan kalender yang sudah disetujui ke scheduler agar eksekusi posting lebih otomatis dan minim salah jadwal.' },
+  { q: 'Apa bedanya content calendar dan scheduler?', a: 'Content calendar fokus ke perencanaan (apa, kapan, tujuan). Scheduler fokus ke eksekusi (menjadwalkan dan menerbitkan). Keduanya saling melengkapi: rencana di kalender, eksekusi di queue scheduler.' },
+];
+const howTo = {
+  name: 'Cara Membuat Content Calendar Media Sosial 30 Hari',
+  steps: [
+    { name: 'Tentukan tujuan dan audiens', text: 'Pilih 1 tujuan utama (awareness, leads, penjualan) dan definisikan audiens target kamu.' },
+    { name: 'Pilih content pillar', text: 'Bagi konten ke 4 pilar: edukasi, produk/promo, social proof, interaksi/hiburan.' },
+    { name: 'Buat template kalender', text: 'Siapkan kolom tanggal, platform, format, pillar, hook, caption, CTA, status.' },
+    { name: 'Isi 30 ide konten', text: 'Mapping ide ke tanggal dan platform, sisakan slot untuk konten tren/reaktif.' },
+    { name: 'Pindahkan ke scheduler', text: 'Jadwalkan konten yang sudah final ke queue agar terbit otomatis sesuai waktu.' },
+  ],
+};
+---
+<BlogArticle post={post} toc={toc} tldr="Content calendar media sosial adalah rencana posting yang memetakan tanggal, platform, format, dan tujuan konten. Untuk UMKM, cukup mulai dari 4 content pillar (edukasi, promo, social proof, interaksi) dan isi 30 hari konten dalam satu sesi. Setelah kalender disetujui, pindahkan ke scheduler agar posting berjalan otomatis." faqs={faqs} howTo={howTo}
+  ctaTitle="Cek paket Postinger untuk eksekusi kalender"
+  ctaText="Sudah punya kalender konten? Jadwalkan eksekusinya di Postinger. Paket Gratis MVP tersedia, paket berbayar belum dibuka."
+  ctaHref="/harga"
+  ctaLabel="Lihat Harga Postinger →"
+>
+  <p>Banyak UMKM berhenti konsisten posting bukan karena kekurangan ide, tapi karena tidak punya sistem. <strong>Template content calendar media sosial</strong> membantu kamu melihat gambaran besar: apa yang diposting, kapan, dan untuk tujuan apa.</p>
+  <p>Di artikel ini kamu dapat template 7 hari siap pakai, plus cara membuat kalender 30 hari tanpa ribet.</p>
+
+  <h2 id="ringkasan-cepat" class="blog-h2">Ringkasan Cepat</h2>
+  <p>Content calendar adalah "peta konten" kamu. Mulai dengan <strong>4 content pillar</strong>: Edukasi, Produk/Promo, Social Proof/Testimoni, dan Interaksi/Hiburan. Isi dulu 7 hari sebagai uji coba, lalu scale ke 30 hari. Setelah rencana matang, pindahkan ke scheduler agar tidak ada posting yang terlewat.</p>
+
+  <h2 id="apa-itu-content-calendar" class="blog-h2">Apa itu Content Calendar Media Sosial?</h2>
+  <p>Content calendar adalah dokumen (spreadsheet/Notion/tool) yang berisi rencana konten: tanggal tayang, platform, format, topik, caption, aset visual, CTA, dan status. Fungsinya bukan bikin kerja jadi kaku, tapi mengurangi keputusan mendadak setiap hari.</p>
+  <p>Untuk tim kecil, content calendar juga jadi "sumber kebenaran" (single source of truth) agar semua orang tahu konten mana yang sudah siap, menunggu approval, atau sudah tayang.</p>
+
+  <h2 id="4-content-pillar" class="blog-h2">4 Content Pillar untuk UMKM</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Pillar</th><th>Tujuan</th><th>Contoh ide</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Edukasi</strong></td><td>Bangun kepercayaan & nilai</td><td>Tips, cara pakai, mitos vs fakta, checklist</td></tr>
+        <tr><td><strong>Produk/Promo</strong></td><td>Dorong penjualan</td><td>Produk baru, bundling, promo terbatas, demo</td></tr>
+        <tr><td><strong>Social Proof</strong></td><td>Yakinkan calon pembeli</td><td>Testimoni, review, before-after, studi kasus</td></tr>
+        <tr><td><strong>Interaksi/Hiburan</strong></td><td>Naikkan engagement</td><td>Polling, Q&A, behind the scenes, tren relevan</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Rasio simpel untuk mulai: 40% edukasi, 20% promo, 20% social proof, 20% interaksi. Sesuaikan dengan tujuan bisnis kamu.</p>
+
+  <h2 id="template-7-hari" class="blog-h2">Contoh Template Content Calendar 7 Hari</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Hari</th><th>Pillar</th><th>Format</th><th>Platform</th><th>Hook/Ide</th><th>CTA</th></tr></thead>
+      <tbody>
+        <tr><td>Senin</td><td>Edukasi</td><td>Carousel/Reels</td><td>IG, FB</td><td>"3 kesalahan yang bikin [masalah]"</td><td>Simpan & bagikan</td></tr>
+        <tr><td>Selasa</td><td>Social Proof</td><td>Video testimoni</td><td>TikTok, IG</td><td>Before-after pelanggan</td><td>Komen "MAU"</td></tr>
+        <tr><td>Rabu</td><td>Edukasi</td><td>Tutorial singkat</td><td>TikTok, YouTube</td><td>"Cara cepat [hasil]"</td><td>Follow untuk tips</td></tr>
+        <tr><td>Kamis</td><td>Interaksi</td><td>Story/Polling</td><td>IG</td><td>"Tim A atau Tim B?"</td><td>Vote di polling</td></tr>
+        <tr><td>Jumat</td><td>Promo</td><td>Poster + caption</td><td>IG, FB</td><td>Promo akhir pekan</td><td>Klik link/DM</td></tr>
+        <tr><td>Sabtu</td><td>Behind the scenes</td><td>Video pendek</td><td>TikTok, IG</td><td>Proses di balik produk</td><td>Komen pertanyaan</td></tr>
+        <tr><td>Minggu</td><td>Interaksi</td><td>Q&A</td><td>IG, FB</td><td>"Tanya apa saja soal [topik]"</td><td>Tulis pertanyaan</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Template ini bisa kamu copy ke spreadsheet lalu sesuaikan dengan produk dan audiens. Gunakan warna/label untuk status: <em>Ide</em>, <em>Draft</em>, <em>Siap</em>, <em>Terjadwal</em>, <em>Tayang</em>.</p>
+
+  <div class="blog-callout">
+    <p class="blog-callout-title">Dari rencana ke eksekusi</p>
+    <p>Kalender di spreadsheet bagus untuk planning. Tapi saat hari-H, yang kamu butuhkan adalah antrean posting yang jalan otomatis. Coba <a href="/#demo">preview alur Postinger</a> untuk memindahkan konten siap tayang ke queue.</p>
+  </div>
+
+  <h2 id="cara-buat-30-hari" class="blog-h2">Cara Membuat Content Calendar 30 Hari dalam 45 Menit</h2>
+  <ol class="blog-ol">
+    <li><strong>Tentukan 1 tujuan bulan ini.</strong> Contoh: naikkan DM masuk, tingkatkan saves, atau edukasi produk baru.</li>
+    <li><strong>Pilih 3–4 platform prioritas.</strong> Jangan memaksakan semua platform kalau kapasitas terbatas.</li>
+    <li><strong>Siapkan 4 pillar.</strong> Pakai pilar di atas agar konten seimbang.</li>
+    <li><strong>Tulis 30 ide cepat.</strong> 8 edukasi, 6 promo, 6 social proof, 6 interaksi, 4 slot tren/reaktif.</li>
+    <li><strong>Petakan ke tanggal.</strong> Tentukan format dan jam tayang awal.</li>
+    <li><strong>Batch produksi.</strong> Rekam/edit sekaligus (lihat <a href="/blog/panduan-content-batching-media-sosial">panduan content batching</a>).</li>
+    <li><strong>Masukkan ke scheduler.</strong> Jadwalkan konten final agar eksekusi otomatis.</li>
+  </ol>
+
+  <h2 id="dari-spreadsheet-ke-queue" class="blog-h2">Kenapa Spreadsheet Saja Sering Gagal Saat Eksekusi</h2>
+  <p>Spreadsheet hebat untuk planning, tapi lemah di eksekusi:</p>
+  <ul class="blog-ul">
+    <li><strong>Missed posting time:</strong> kalender ada, tapi tidak ada yang posting jam 19.00.</li>
+    <li><strong>Copy-paste error:</strong> caption salah akun/typo karena pindah manual.</li>
+    <li><strong>Version confusion:</strong> file "final_v3_fix_beneran.xlsx".</li>
+    <li><strong>Tidak ada status publikasi:</strong> sulit tahu mana yang benar-benar tayang.</li>
+  </ul>
+  <p>Solusi praktis: tetap pakai spreadsheet untuk ide & approval, lalu pindahkan konten yang sudah final ke scheduler. Di Postinger, kamu bisa menjadwalkan ke YouTube/Instagram/Facebook/TikTok dan melihat status antrian/error per target.</p>
+
+  <p>Setelah kalender siap, tentukan jam tayang dengan panduan <a href="/blog/waktu-posting-terbaik-instagram-tiktok-indonesia">waktu posting terbaik di Indonesia</a> dan jaga ritme tim dengan <a href="/blog/cara-kelola-banyak-akun-media-sosial">workflow kelola banyak akun media sosial</a>.</p>
+</BlogArticle>
