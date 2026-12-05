@@ -69,6 +69,34 @@ bun run deploy:production -w @postinger/app
 bun run deploy:production -w @postinger/website
 ```
 
+## Demo workspace seed (development/staging only)
+
+Creates a reusable demo user with realistic dashboard/calendar/accounts/templates data. **Never run against production.** The command refuses `DEMO_SEED_ENV=production` and unknown values before making any DB changes.
+
+Required env vars:
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `DEMO_EMAIL`
+- `DEMO_PASSWORD`
+- `DEMO_SEED_ENV` (`development` or `staging` only)
+
+```bash
+SUPABASE_URL=... \
+SUPABASE_SERVICE_ROLE_KEY=... \
+DEMO_EMAIL=demo@postinger.id \
+DEMO_PASSWORD='use-a-strong-temp-password' \
+DEMO_SEED_ENV=development \
+bun run seed:demo
+```
+
+Expected seeded data (idempotent, stable IDs; safe to re-run):
+- 1 demo profile (`Demo Creator`, `Asia/Jakarta`, role `user`)
+- 6 expired fake social accounts (YouTube/Instagram/Facebook/TikTok/Threads/Pinterest, no OAuth tokens, not publishable)
+- 8 text-only posts with terminal states (`published`, `failed`, `partial_failed`, `cancelled`; includes future-dated cancelled posts for Calendar)
+- terminal post targets only (no `pending`/`processing`, no external API calls)
+- 3 Indonesian caption templates
+- no fake media assets / no Tigris keys
+
 ## Operations notes
 
 - Publishing cron runs in **production only** (`*/5 * * * *`). Staging can test auth/upload/queue flows without posting to real accounts.
