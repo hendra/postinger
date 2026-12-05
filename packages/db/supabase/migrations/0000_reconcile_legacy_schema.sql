@@ -1,6 +1,6 @@
 -- Reconcile the legacy Supabase schema with the canonical monorepo schema.
 --
--- The legacy `migrations/` folder created `public.posts` and `public.email_logs`
+-- An older, non-canonical migration set created `public.posts` and `public.email_logs`
 -- with incompatible shapes (text ids, different columns). The canonical migrations
 -- use `create table if not exists`, so on a database that already ran the legacy
 -- migrations those tables are silently left in place, and the API then fails with

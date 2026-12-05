@@ -11,7 +11,6 @@ MVP scheduler untuk creator dan UMKM Indonesia: hubungkan akun sosial, buat post
 - `packages/shared` — shared constants/schemas (Zod)
 - `packages/db` — Supabase types/client helpers
 - `packages/db/supabase/migrations/` — canonical Supabase/Postgres migrations (only source of truth)
-- `migrations/` — legacy history only; do not use for deploys
 
 ## Stack
 
@@ -39,7 +38,7 @@ Public frontend env values live in `.env.development` / `.env.staging` / `.env.p
 
 ## Database migrations
 
-- Canonical migration source: `packages/db/supabase/migrations/`
+- Canonical migration source: `packages/db/supabase/migrations/` (the only migration directory)
 - Deploy CI validates and applies pending migrations automatically before app deploys (`supabase db push`, no DB reset in CI).
 - Manual pre-launch reset (only for a confirmed empty/pre-launch Supabase project, never production):
 
