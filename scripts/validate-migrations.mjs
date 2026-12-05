@@ -86,6 +86,8 @@ const requiredTables = [
   'email_logs',
   'newsletter_subscribers',
   'caption_templates',
+  'bulk_imports',
+  'bulk_import_rows',
 ];
 for (const table of requiredTables) {
   check(
@@ -95,6 +97,9 @@ for (const table of requiredTables) {
 }
 
 // RPCs required by the API and typed database client.
+check(lowerSql.includes('bulk_imports_user_created_idx'), 'missing index: bulk_imports_user_created_idx');
+check(lowerSql.includes('bulk_import_rows_import_idx'), 'missing index: bulk_import_rows_import_idx');
+
 const requiredFunctions = [
   'claim_due_posts',
   'claim_due_targets',
