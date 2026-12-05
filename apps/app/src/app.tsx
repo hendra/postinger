@@ -8,9 +8,11 @@ import { SignOut } from './pages/SignOut';
 import { SessionBridge } from './pages/SessionBridge';
 import { AuthCallback } from './pages/AuthCallback';
 import { Dashboard } from './pages/Dashboard';
+import { Calendar } from './pages/Calendar';
 import { Composer } from './pages/Composer';
 import { Accounts } from './pages/Accounts';
 import { Settings } from './pages/Settings';
+import { Media } from './pages/Media';
 
 export function App() {
   return (
@@ -25,8 +27,10 @@ export function App() {
       <Route path="/signout" component={SignOut} />
       <Route path="/session-bridge" component={SessionBridge} />
       <ProtectedRoute path="/" component={Dashboard} />
+      <ProtectedRoute path="/calendar" component={Calendar} />
       <ProtectedRoute path="/composer" component={Composer} />
       <ProtectedRoute path="/accounts" component={Accounts} />
+      <ProtectedRoute path="/media" component={Media} />
       <ProtectedRoute path="/settings" component={Settings} />
       <Route><Redirect to="/" /></Route>
     </Switch>

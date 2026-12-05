@@ -67,6 +67,36 @@ export interface Database {
         };
         Relationships: [];
       };
+      caption_templates: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          caption: string;
+          hashtags: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          title: string;
+          caption: string;
+          hashtags?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          title?: string;
+          caption?: string;
+          hashtags?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       social_accounts: {
         Row: {
           id: string;

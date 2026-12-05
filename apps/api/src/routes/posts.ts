@@ -42,6 +42,14 @@ postRoutes.get('/', async (c) => {
   const cursorParam = c.req.query('cursor');
   const cursor = cursorParam ? decodeCursor(cursorParam) : null;
   if (cursorParam && !cursor) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  const fromParam = c.req.query('from');
+  const toParam = c.req.query('to');
+  const rangeSchema = z.string().datetime({ offset: true });
+  const from = fromParam ? (rangeSchema.safeParse(fromParam).success ? fromParam : null) : null;
+  const to = toParam ? (rangeSchema.safeParse(toParam).success ? toParam : null) : null;
+  if ((fromParam && !from) || (toParam && !to)) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  if (from && to && from > to) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  const useRange = Boolean(from || to);
 
   let query = supabaseUser
     .from('posts')
@@ -49,11 +57,13 @@ postRoutes.get('/', async (c) => {
       post_targets (id, post_id, social_account_id, platform, status, attempts, next_retry_at, external_post_id, last_error, published_at,
         social_accounts (id, platform, platform_account_id, account_name, avatar_url, status))`)
     .eq('user_id', user.id)
-    .order('scheduled_at', { ascending: false })
-    .order('id', { ascending: false })
-    .limit(limit + 1);
+    .order('scheduled_at', { ascending: useRange })
+    .order('id', { ascending: useRange })
+    .limit(useRange ? 200 : limit + 1);
 
-  if (cursor) query = query.or(`scheduled_at.lt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.lt.${cursor.id})`);
+  if (from) query = query.gte('scheduled_at', from);
+  if (to) query = query.lt('scheduled_at', to);
+  if (!useRange && cursor) query = query.or(`scheduled_at.lt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.lt.${cursor.id})`);
   const statusFilter = c.req.query('status');
   if (statusFilter) {
     const valid = new Set(['scheduled','processing','published','partial_failed','failed','cancelled']);
@@ -66,6 +76,9 @@ postRoutes.get('/', async (c) => {
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   }
   const rows = data ?? [];
+  if (useRange) {
+    return c.json({ items: rows, nextCursor: null }, 200);
+  }
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
   const last = items[items.length - 1] as any;

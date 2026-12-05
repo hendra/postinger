@@ -7,7 +7,8 @@ import { Field, RequiredMark } from '../components/Field';
 import { api } from '../lib/api';
 import { datetimeLocalToIso, defaultScheduledLocal, tzConfig } from '../lib/timezone';
 import { validateComposerInput, type ComposerField } from '../lib/composer-validation';
-import type { Platform, PresignResponse, Profile, SocialAccount } from '../lib/types';
+import { suggestBestTimes, type BestTimeRecommendation } from '../lib/best-time';
+import type { CaptionTemplate, MediaAsset, Platform, PresignResponse, Profile, SocialAccount } from '../lib/types';
 
 const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
 const MEDIA_ACCEPT = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm';
@@ -28,6 +29,10 @@ export function Composer() {
   const [, setLocation] = useLocation();
   const { data } = useSWR('/v1/social-accounts', (p) => api<{ accounts: SocialAccount[] }>(p));
   const { data: meData } = useSWR('/v1/me', (p) => api<{ profile: Profile }>(p));
+  const { data: tplData } = useSWR('/v1/templates', (p) => api<{ items: CaptionTemplate[] }>(p));
+  const templates = tplData?.items ?? [];
+  const { data: mediaData } = useSWR('/v1/media', (p) => api<{ items: MediaAsset[] }>(p));
+  const pendingMedia = (mediaData?.items ?? []).filter((m) => m.status === 'pending');
   const tz = meData?.profile?.timezone;
   const tzLabel = tzConfig(tz).label;
   const accounts = (data?.accounts ?? []).filter((a) => a.status === 'connected');
@@ -38,6 +43,7 @@ export function Composer() {
   const [minLocal, setMinLocal] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [file, setFile] = useState<File | null>(null);
+  const [existingAsset, setExistingAsset] = useState<MediaAsset | null>(null);
   const [progress, setProgress] = useState(0);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -45,6 +51,19 @@ export function Composer() {
   const [hasPendingUploads, setHasPendingUploads] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<ComposerField, boolean>>>({});
+  const [suggestions, setSuggestions] = useState<BestTimeRecommendation[] | null>(null);
+
+  function applyTemplate(id: string) {
+    const t = templates.find((x) => x.id === id);
+    if (!t) return;
+    const next = [t.caption.trim(), t.hashtags?.trim()].filter(Boolean).join('\n\n');
+    if (caption.trim().length > 0 && !confirm('Ganti caption saat ini dengan template? (Batal = tambahkan ke akhir)')) {
+      setCaption((prev) => (prev.trim() ? prev.trimEnd() + '\n\n' + next : next).slice(0, CAPTION_MAX_LENGTH));
+    } else {
+      setCaption(next.slice(0, CAPTION_MAX_LENGTH));
+    }
+    markTouched('caption');
+  }
 
   const [ytTitle, setYtTitle] = useState('');
   const [ytDesc, setYtDesc] = useState('');
@@ -76,6 +95,7 @@ export function Composer() {
     minLocal,
     timezone: tz,
     file,
+    existingMedia: existingAsset ? { contentType: existingAsset.content_type, sizeBytes: existingAsset.size_bytes } : null,
     youtubeTitle: ytTitle,
     tiktokPrivacy: ttPrivacy,
   });
@@ -109,6 +129,7 @@ export function Composer() {
       }
     }
     setFile(picked);
+    if (picked) setExistingAsset(null);
   }
 
   async function cleanupUploads() {
@@ -147,6 +168,8 @@ export function Composer() {
         await uploadWithProgress(presign.uploadUrl, file, setProgress);
         mediaAssetIds = [presign.asset.id];
         setHasPendingUploads(false);
+      } else if (existingAsset) {
+        mediaAssetIds = [existingAsset.id];
       }
 
       const platformOptions: Record<string, unknown> = {};
@@ -222,6 +245,22 @@ export function Composer() {
               </span>
             </div>
 
+            {templates.length > 0 && (
+              <label>
+                Gunakan template (opsional)
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const v = (e.target as HTMLSelectElement).value;
+                    if (v) { applyTemplate(v); (e.target as HTMLSelectElement).value = ''; }
+                  }}
+                >
+                  <option value="">Pilih template...</option>
+                  {templates.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+                </select>
+              </label>
+            )}
+
             <Field
               label="Caption"
               required
@@ -239,10 +278,26 @@ export function Composer() {
 
             <Field
               label="Media"
-              hint="Maks. 1 file: gambar JPG/PNG/WebP (10 MB) atau video MP4/MOV/WebM (50 MB)."
+              hint="Maks. 1 file: gambar JPG/PNG/WebP (10 MB) atau video MP4/MOV/WebM (50 MB). Bisa upload baru atau pilih media tertunda dari library."
               error={fieldError('media')}
             >
               <input type="file" accept={MEDIA_ACCEPT} onChange={onFileChange} />
+              {pendingMedia.length > 0 && !file && (
+                <label style="margin-top:8px;display:block">
+                  Atau pilih media tertunda
+                  <select value={existingAsset?.id ?? ''} onChange={(e) => {
+                    const id = (e.target as HTMLSelectElement).value;
+                    setExistingAsset(pendingMedia.find((m) => m.id === id) ?? null);
+                    if (id) { setFile(null); }
+                  }}>
+                    <option value="">(Tidak ada)</option>
+                    {pendingMedia.map((m) => (
+                      <option key={m.id} value={m.id}>{m.content_type} · {(m.size_bytes / (1024 * 1024)).toFixed(1)} MB · {new Date(m.created_at).toLocaleDateString('id-ID')}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {existingAsset && !file && <p class="small muted" style="margin-top:6px">Media terpilih dari library: {existingAsset.content_type}.</p>}
             </Field>
 
             <div class="row" style="justify-content:space-between">
@@ -266,20 +321,39 @@ export function Composer() {
             </div>
 
             {!publishNow ? (
-              <Field
-                label={`Waktu (${tzLabel})`}
-                required
-                hint={`Zona waktu ${tzLabel}. Pilih minimal 5 menit dari sekarang.`}
-                error={fieldError('schedule')}
-              >
-                <input
-                  type="datetime-local"
-                  value={scheduledLocal}
-                  min={minLocal}
-                  onInput={(e) => setScheduledLocal((e.target as HTMLInputElement).value)}
-                  onBlur={() => markTouched('schedule')}
-                />
-              </Field>
+              <>
+                <Field
+                  label={`Waktu (${tzLabel})`}
+                  required
+                  hint={`Zona waktu ${tzLabel}. Pilih minimal 5 menit dari sekarang.`}
+                  error={fieldError('schedule')}
+                >
+                  <input
+                    type="datetime-local"
+                    value={scheduledLocal}
+                    min={minLocal}
+                    onInput={(e) => setScheduledLocal((e.target as HTMLInputElement).value)}
+                    onBlur={() => markTouched('schedule')}
+                  />
+                </Field>
+                <div>
+                  <button type="button" class="btn" onClick={() => setSuggestions(suggestBestTimes({ platforms, timezone: tz || 'Asia/Jakarta' }))}>
+                    Saran waktu terbaik
+                  </button>
+                  {suggestions && (
+                    <div class="hint-box" style="margin-top:8px">
+                      <div class="small" style="font-weight:700;margin-bottom:6px">Rekomendasi (fallback audiens Indonesia, bukan jaminan performa)</div>
+                      <div class="stack" style="gap:6px">
+                        {suggestions.map((s, i) => (
+                          <button key={i} type="button" class="btn" style="justify-content:flex-start;text-align:left" onClick={() => { setScheduledLocal(s.datetimeLocal); setSuggestions(null); markTouched('schedule'); }}>
+                            <span><strong>{s.datetimeLocal.replace('T', ' ')}</strong> <span class="small muted">— {s.reason}</span></span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
             ) : (
               <div class="hint-box">Diproses sekarang di latar belakang.</div>
             )}

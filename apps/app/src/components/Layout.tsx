@@ -10,7 +10,9 @@ export function Layout({ children }: { children: ComponentChildren }) {
   }
   const nav = [
     { href: '/', label: 'Antrian' },
+    { href: '/calendar', label: 'Kalender' },
     { href: '/composer', label: 'Buat Post' },
+    { href: '/media', label: 'Media' },
     { href: '/accounts', label: 'Akun Sosial' },
     { href: '/settings', label: 'Pengaturan' },
   ];
