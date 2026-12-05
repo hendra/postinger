@@ -175,6 +175,18 @@ alter table public.publish_logs enable row level security;
 alter table public.email_logs enable row level security;
 alter table public.newsletter_subscribers enable row level security;
 
+-- Policies are dropped first so this migration is safe to apply to a project
+-- whose canonical schema exists but whose migration history predates it (the
+-- legacy deploy flow pushed only the root migrations/ versions).
+drop policy if exists "profiles_select_own" on public.profiles;
+drop policy if exists "profiles_update_own" on public.profiles;
+drop policy if exists "social_accounts_select_own" on public.social_accounts;
+drop policy if exists "social_accounts_delete_own" on public.social_accounts;
+drop policy if exists "media_assets_own_all" on public.media_assets;
+drop policy if exists "posts_own_all" on public.posts;
+drop policy if exists "post_targets_own_all" on public.post_targets;
+drop policy if exists "publish_logs_select_own" on public.publish_logs;
+
 create policy "profiles_select_own" on public.profiles
   for select using (auth.uid() = id);
 

@@ -11,8 +11,9 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "test": "turbo run test",
-    "typecheck": "turbo run typecheck"
+    "test": "bun scripts/validate-migrations.mjs && turbo run test",
+    "typecheck": "turbo run typecheck",
+    "validate:migrations": "bun scripts/validate-migrations.mjs"
   },
   "trustedDependencies": [
     "esbuild",

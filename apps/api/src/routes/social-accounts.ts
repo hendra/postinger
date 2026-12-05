@@ -12,6 +12,7 @@ import {
   type OAuthTokens,
 } from '../lib/oauth';
 import { encodeOAuthState, decodeOAuthState, type OAuthStatePayload } from '../lib/oauth-state';
+import { DB_ERROR_CODES, isDbError } from '../lib/db-errors';
 import type { AppEnv } from '../types';
 
 export const socialAccountRoutes = new Hono<AppEnv>();
@@ -177,6 +178,9 @@ socialAccountRoutes.get('/callback/:platform', async (c) => {
     .upsert(rows, { onConflict: 'user_id,platform,platform_account_id' });
 
   if (upsertError) {
+    if (isDbError(upsertError, DB_ERROR_CODES.SOCIAL_ACCOUNT_ACTIVE)) {
+      return appRedirect(env, { error: 'quota_exceeded' });
+    }
     return appRedirect(env, { error: 'oauth_exchange_failed' });
   }
 
@@ -223,7 +227,12 @@ socialAccountRoutes.post('/:id/activate', authMiddleware, async (c) => {
     .select('id, platform, platform_account_id, account_name, avatar_url, status, token_expires_at, created_at, updated_at')
     .single();
 
-  if (updateError || !updated) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (updateError || !updated) {
+    if (isDbError(updateError, DB_ERROR_CODES.SOCIAL_ACCOUNT_ACTIVE)) {
+      return c.json({ error: MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED }, 409);
+    }
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
 
   if (candidate.pending_group_id) {
     await supabaseAdmin

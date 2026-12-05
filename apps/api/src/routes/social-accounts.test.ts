@@ -119,6 +119,29 @@ describe('social account routes', () => {
     expect(res.status).toBe(409);
   });
 
+  it('POST /:id/activate returns 409 when the atomic account check rejects the update', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'social_accounts') {
+        const b: any = createBuilder({ data: null, error: null });
+        b.maybeSingle = vi.fn().mockResolvedValueOnce({
+          data: { id: 'acc-1', user_id: USER_ID, platform: 'youtube', pending_group_id: 'g1', status: 'pending' },
+          error: null,
+        });
+        b.limit = vi.fn().mockResolvedValueOnce({ data: [], error: null });
+        b.single = vi.fn().mockResolvedValueOnce({
+          data: null,
+          error: { code: 'PT409', message: 'active social account already exists for platform' },
+        });
+        return b;
+      }
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request('http://localhost/v1/social-accounts/acc-1/activate', { method: 'POST', headers: authHeaders() }, TEST_ENV);
+    expect(res.status).toBe(409);
+    expect((await res.json() as any).error).toBe(MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED);
+  });
+
   it('DELETE /:id returns 409 when targets are active', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
