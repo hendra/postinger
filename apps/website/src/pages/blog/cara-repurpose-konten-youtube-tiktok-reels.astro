@@ -1,0 +1,109 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('cara-repurpose-konten-youtube-tiktok-reels')!;
+const toc = [
+  { id: 'apa-itu-repurpose', label: 'Apa itu repurpose konten' },
+  { id: 'blueprint-1-to-10', label: 'Blueprint 1 video jadi 10 konten' },
+  { id: 'workflow-step', label: 'Workflow step-by-step' },
+  { id: 'jadwalkan-di-postinger', label: 'Jadwalkan di Postinger' },
+  { id: 'kesalahan-repurpose', label: 'Kesalahan umum' },
+  { id: 'contoh-konversi', label: 'Contoh konversi 1 ke 10' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apa itu repurpose konten?', a: 'Repurpose konten adalah mengolah satu materi utama menjadi beberapa format konten baru untuk platform berbeda. Tujuannya memperpanjang umur konten dan menghemat waktu produksi tanpa mengulang ide dari nol.' },
+  { q: 'Apakah repurpose konten sama dengan copy-paste?', a: 'Tidak. Copy-paste mentah biasanya buruk hasilnya. Repurpose yang baik menyesuaikan hook, durasi, format, caption, dan konteks platform sambil mempertahankan pesan inti yang sama.' },
+  { q: 'Berapa banyak konten turunan yang realistis dari 1 video YouTube?', a: 'Dari 1 video 8–15 menit, realistis menghasilkan 6–10 konten turunan jika videonya punya struktur jelas (bab, poin, contoh). Jumlahnya tergantung kualitas materi dan waktu editing.' },
+  { q: 'Apakah Postinger bisa menjadwalkan hasil repurpose ke banyak platform?', a: 'Bisa untuk platform yang didukung MVP: YouTube, Instagram, Facebook, dan TikTok. Kamu bisa upload media, tulis caption manual, pilih akun, jadwalkan/terbitkan sekarang, lalu pantau status di Antrian Posting.' },
+  { q: 'Apakah saya butuh AI Caption untuk repurpose?', a: 'Tidak wajib. AI Caption belum tersedia di Postinger MVP. Kamu bisa menulis caption manual dengan template agar cepat dan konsisten.' },
+];
+const howTo = {
+  name: 'Cara Repurpose 1 Video YouTube Jadi 10 Konten',
+  steps: [
+    { name: 'Rekam video pillar dengan struktur jelas', text: 'Buat video YouTube 8–15 menit dengan bab/poin agar mudah dipotong.' },
+    { name: 'Pilih 4–6 momen hook', text: 'Ambil bagian paling bernilai 30–60 detik untuk klip vertikal.' },
+    { name: 'Edit format per platform', text: 'Ubah ke 9:16, tambah subtitle, rapikan framing, dan sesuaikan CTA.' },
+    { name: 'Siapkan turunan non-video', text: 'Buat carousel, post teks/gambar, dan Q&A dari poin video.' },
+    { name: 'Jadwalkan bertahap', text: 'Masukkan aset ke antrian Postinger dan sebarkan dalam 2 minggu.' },
+  ],
+};
+---
+<BlogArticle post={post} toc={toc} tldr="Cara repurpose konten paling efektif adalah sistem Pillar-to-Micro: 1 video YouTube panjang (8–15 menit) dipecah jadi 10 konten untuk TikTok, Reels, Shorts, Instagram, dan Facebook. Kuncinya bukan copy-paste, tapi potong hook terbaik, ubah ke format 9:16, sesuaikan caption per platform, lalu jadwalkan bertahap selama 2 minggu agar konsisten tanpa burnout." faqs={faqs} howTo={howTo}
+  ctaTitle="Jadwalkan hasil repurpose dari satu dashboard"
+  ctaText="Upload media, tulis caption manual, lalu jadwalkan ke YouTube, Instagram, Facebook, dan TikTok dengan Postinger Gratis MVP."
+  ctaHref="/harga"
+  ctaLabel="Coba Postinger Gratis →"
+>
+  <p>Banyak kreator dan UMKM capek bukan karena kekurangan ide, tapi karena membuat konten dari nol setiap hari. Padahal satu video panjang yang bagus bisa jadi sumber banyak konten. Di sinilah <strong>cara repurpose konten</strong> membantu: kamu bekerja lebih cerdas, bukan lebih sibuk.</p>
+  <p>Sistem yang paling praktis adalah <strong>Pillar-to-Micro</strong>. Satu konten "pillar" (misalnya video YouTube 8–15 menit) dijadikan beberapa konten mikro untuk platform lain. Pesan intinya sama, tapi format dan kemasannya disesuaikan.</p>
+
+  <h2 id="apa-itu-repurpose" class="blog-h2">Kenapa Repurpose Konten Penting?</h2>
+  <p>Tanpa repurpose, satu sesi rekaman sering hanya menghasilkan satu posting. Setelah itu kamu harus mulai lagi: ide baru, rekam baru, edit baru. Ini bikin ritme cepat habis.</p>
+  <p>Dengan repurpose, ROI per sesi rekaman naik:</p>
+  <ul class="blog-ul">
+    <li><strong>Hemat waktu:</strong> riset dan rekam dilakukan sekali, distribusi berkali-kali.</li>
+    <li><strong>Pesan lebih konsisten:</strong> audiens mendengar poin utama yang sama dari sudut berbeda.</li>
+    <li><strong>Jangkauan lebih luas:</strong> format pendek menjangkau audiens yang tidak menonton video panjang.</li>
+    <li><strong>Lebih mudah konsisten:</strong> kamu punya stok konten untuk 1–2 minggu.</li>
+  </ul>
+  <p>Ini juga cocok dipadukan dengan <a href="/blog/panduan-content-batching-media-sosial/">content batching</a> agar produksi dan penjadwalan berjalan dalam satu ritme.</p>
+
+  <h2 id="blueprint-1-to-10" class="blog-h2">Tabel Blueprint: 1 Video YouTube Jadi 10 Konten</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>No</th><th>Konten turunan</th><th>Sumber dari video</th><th>Format</th><th>Platform</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Klip hook utama</td><td>30–45 detik pembuka/insight terkuat</td><td>Video vertikal 9:16</td><td>TikTok, Reels, Shorts</td></tr>
+        <tr><td>2</td><td>Klip tips #1</td><td>Poin pertama</td><td>Video vertikal 9:16</td><td>TikTok/Reels/Shorts</td></tr>
+        <tr><td>3</td><td>Klip tips #2</td><td>Poin kedua</td><td>Video vertikal 9:16</td><td>TikTok/Reels/Shorts</td></tr>
+        <tr><td>4</td><td>Klip kesalahan umum</td><td>Bagian "jangan lakukan ini"</td><td>Video vertikal 9:16</td><td>TikTok/Reels/Shorts</td></tr>
+        <tr><td>5</td><td>Carousel ringkasan</td><td>3–5 poin utama</td><td>Carousel</td><td>Instagram</td></tr>
+        <tr><td>6</td><td>Carousel checklist</td><td>Langkah praktis</td><td>Carousel</td><td>Instagram</td></tr>
+        <tr><td>7</td><td>Post teks + gambar</td><td>Quote/insight utama</td><td>Image/text post</td><td>Facebook/IG</td></tr>
+        <tr><td>8</td><td>Post komunitas/cerita</td><td>Lesson learned</td><td>Caption panjang/pendek</td><td>Facebook</td></tr>
+        <tr><td>9</td><td>Behind-the-scenes</td><td>Proses rekaman/setup</td><td>Klip pendek</td><td>Reels/TikTok</td></tr>
+        <tr><td>10</td><td>Q&A follow-up</td><td>Pertanyaan dari komentar</td><td>Video pendek/teks</td><td>TikTok/Reels/Shorts</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Tidak semua video harus jadi 10 konten. Mulai dari 4–6 dulu. Yang penting alurnya jalan.</p>
+
+  <h2 id="workflow-step" class="blog-h2">Workflow Step-by-Step (Pillar-to-Micro)</h2>
+  <h3 class="blog-h3">1) Rekam dengan struktur bab</h3>
+  <p>Saat rekam video YouTube, bagi materi jadi bab jelas: pembuka, masalah, poin 1–3, contoh, kesimpulan. Struktur ini memudahkan proses potong klip.</p>
+  <h3 class="blog-h3">2) Potong 30–60 detik hook</h3>
+  <p>Cari momen yang bisa berdiri sendiri. Satu klip = satu ide. Hindari klip yang butuh konteks terlalu panjang.</p>
+  <h3 class="blog-h3">3) Edit untuk 9:16 + subtitle</h3>
+  <p>Untuk TikTok/Reels/Shorts, gunakan framing vertikal, subtitle terbaca, dan visual yang aman dari UI. Lihat <a href="/blog/ukuran-konten-media-sosial-terbaru/">panduan ukuran konten & safe zone</a> supaya teks tidak ketutup tombol platform.</p>
+  <h3 class="blog-h3">4) Adaptasi caption per platform</h3>
+  <p>Jangan pakai caption yang sama persis. Sesuaikan gaya: TikTok lebih cepat dan conversational, Instagram lebih visual-komunitas, YouTube Shorts butuh judul jelas, Facebook bisa lebih kontekstual. Gunakan <a href="/blog/ai-caption-bahasa-indonesia/">template caption Bahasa Indonesia</a> untuk mempercepat draft manual.</p>
+  <h3 class="blog-h3">5) Sebarkan dalam 2 minggu</h3>
+  <p>Jangan upload semua sekaligus. Sebar agar akun tetap aktif dan kamu punya data performa. Contoh: 1 klip per 2–3 hari, plus 1 carousel/minggu.</p>
+
+  <h2 id="jadwalkan-di-postinger" class="blog-h2">Cara Memasukkan Semua Aset ke Postinger</h2>
+  <p>Setelah aset siap, gunakan Postinger untuk eksekusi jadwal:</p>
+  <ol class="blog-ol">
+    <li>Hubungkan akun YouTube, Instagram, Facebook, dan TikTok lewat login resmi OAuth.</li>
+    <li>Upload video/gambar hasil repurpose.</li>
+    <li>Tulis caption manual per konten (AI Caption belum tersedia di MVP).</li>
+    <li>Pilih akun target dan atur jadwal (WIB/WITA/WIT).</li>
+    <li>Klik jadwalkan/terbitkan sekarang, lalu pantau Antrian Posting.</li>
+  </ol>
+  <p>Dengan pola ini, kamu bisa membuat konten pillar di awal minggu lalu membiarkan distribusinya berjalan rapi. Ini juga membantu menjaga <a href="/blog/frekuensi-posting-ideal-media-sosial/">frekuensi posting ideal</a> tanpa harus online setiap hari.</p>
+
+  <h2 id="kesalahan-repurpose" class="blog-h2">Kesalahan Repurpose yang Sering Terjadi</h2>
+  <ul class="blog-ul">
+    <li><strong>Memotong tanpa hook:</strong> klip tidak punya alasan kuat untuk ditonton.</li>
+    <li><strong>Tidak pakai subtitle:</strong> banyak orang nonton tanpa suara.</li>
+    <li><strong>Format salah:</strong> video landscape dipaksa ke vertical tanpa reframing.</li>
+    <li><strong>Caption sama persis:</strong> terasa robotik dan kurang relevan per platform.</li>
+    <li><strong>Publish serentak:</strong> kehilangan ritme distribusi dan data belajar.</li>
+  </ul>
+  <p>Repurpose yang bagus terasa "native" di tiap platform, meskipun sumbernya sama. Kalau kamu butuh strategi distribusi video pendek, kombinasikan dengan <a href="/blog/cara-cross-post-tiktok-reels-shorts/">panduan cross-post TikTok, Reels, dan Shorts</a>.</p>
+
+  <h2 id="contoh-konversi" class="blog-h2">Contoh Konversi 1 Video Jadi 10 Konten</h2>
+  <p>Misalnya kamu membuat video YouTube "Cara UMKM mulai posting konsisten". Dari video itu kamu bisa memotong: 1 hook utama, 2 klip tips, 1 klip kesalahan umum, lalu membuat 2 carousel, 2 post Facebook, 1 behind-the-scenes, dan 1 Q&A. Semua masih topik yang sama, tapi formatnya berbeda.</p>
+  <p>Dengan cara ini, audiens yang suka video panjang bisa nonton YouTube. Audiens yang suka cepat bisa dapat Shorts/Reels/TikTok. Audiens yang suka visual ringkas bisa dapat carousel. Satu usaha riset, banyak titik distribusi.</p>
+  <p>Mulai dari satu video pillar dulu minggu ini. Setelah alurnya terbukti, naikkan ke 2 video pillar per bulan. Yang penting sistemnya jalan dulu, bukan langsung mengejar volume besar.</p>
+</BlogArticle>

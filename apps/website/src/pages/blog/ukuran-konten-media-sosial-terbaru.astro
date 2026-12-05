@@ -1,0 +1,96 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('ukuran-konten-media-sosial-terbaru')!;
+const toc = [
+  { id: 'rasio-cepat', label: '4 rasio cepat' },
+  { id: 'tabel-ukuran', label: 'Tabel ukuran 2027' },
+  { id: 'safe-zone', label: 'Safe zone video 9:16' },
+  { id: 'export-checklist', label: 'Checklist export' },
+  { id: 'kesalahan-ukuran', label: 'Kesalahan umum ukuran' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Ukuran terbaik untuk Reels, TikTok, dan YouTube Shorts?', a: 'Gunakan rasio 9:16 dengan ukuran 1080×1920 px. Ini format vertikal paling aman untuk Reels, TikTok, Shorts, dan Story.' },
+  { q: 'Berapa ukuran feed Instagram yang paling aman?', a: 'Untuk feed portrait, gunakan 1080×1350 px (4:5). Untuk square 1080×1080 px (1:1). Portrait biasanya memberi area tampil lebih besar di feed.' },
+  { q: 'Apa itu safe zone pada video vertikal?', a: 'Safe zone adalah area tengah video yang aman dari UI platform seperti username, caption, tombol like/share, dan progress bar. Teks/subtitle penting sebaiknya ditempatkan di area tengah-aman.' },
+  { q: 'Format file apa yang sebaiknya dipakai saat upload?', a: 'Umumnya MP4 (H.264) dengan audio AAC adalah pilihan aman. Gunakan 30fps atau 60fps sesuai kebutuhan, dan pastikan ukuran file tidak terlalu besar agar upload stabil.' },
+  { q: 'Apakah ukuran yang salah bisa bikin konten gagal tayang?', a: 'Tidak selalu gagal, tapi bisa ter-crop, blur, atau teks penting tertutup UI. Cek preview sebelum publish/jadwalkan agar tampilan sesuai.' },
+];
+---
+<BlogArticle post={post} toc={toc} tldr="Gunakan 4 rasio utama sebagai acuan cepat: 9:16 (1080×1920 px) untuk Reels/TikTok/Shorts/Story, 4:5 (1080×1350 px) untuk feed portrait, 1:1 (1080×1080 px) untuk post square, dan 16:9 (1920×1080 px) untuk YouTube horizontal/thumbnail. Selalu cek safe zone teks pada video 9:16 sebelum upload." faqs={faqs}
+  ctaTitle="Siap upload konten yang sudah rapi?"
+  ctaText="Setelah ukuran dan export beres, jadwalkan kontenmu ke YouTube, Instagram, Facebook, dan TikTok lewat Postinger Gratis MVP."
+  ctaHref="/harga"
+  ctaLabel="Coba Postinger Gratis →"
+>
+  <p>Salah satu penyebab konten terlihat "tidak profesional" bukan idenya, tapi ukurannya salah: teks kepotong, video kena crop, atau thumbnail blur. Karena itu, panduan <strong>ukuran konten media sosial</strong> ini dibuat sebagai referensi cepat sebelum kamu desain, edit, dan upload.</p>
+  <p>Platform bisa mengubah spesifikasi dari waktu ke waktu. Jadi gunakan tabel ini sebagai baseline aman, lalu cek preview sebelum publish.</p>
+
+  <h2 id="rasio-cepat" class="blog-h2">4 Rasio Cepat yang Wajib Diingat</h2>
+  <ul class="blog-ul">
+    <li><strong>9:16 (1080×1920 px)</strong> — Reels, TikTok, YouTube Shorts, Story.</li>
+    <li><strong>4:5 (1080×1350 px)</strong> — Feed portrait Instagram/Facebook (aman dan terlihat besar).</li>
+    <li><strong>1:1 (1080×1080 px)</strong> — Post square.</li>
+    <li><strong>16:9 (1920×1080 px)</strong> — YouTube horizontal dan thumbnail.</li>
+  </ul>
+
+  <h2 id="tabel-ukuran" class="blog-h2">Tabel Lengkap Ukuran & Spesifikasi 2027</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Platform</th><th>Format</th><th>Rasio</th><th>Ukuran rekomendasi</th><th>Catatan</th></tr></thead>
+      <tbody>
+        <tr><td>Instagram</td><td>Feed Portrait</td><td>4:5</td><td>1080×1350 px</td><td>Paling aman untuk feed</td></tr>
+        <tr><td>Instagram</td><td>Feed Square</td><td>1:1</td><td>1080×1080 px</td><td>Serbaguna</td></tr>
+        <tr><td>Instagram</td><td>Carousel</td><td>4:5 / 1:1</td><td>1080×1350 / 1080×1080 px</td><td>Gunakan ukuran konsisten antar slide</td></tr>
+        <tr><td>Instagram</td><td>Reels</td><td>9:16</td><td>1080×1920 px</td><td>Perhatikan safe zone teks</td></tr>
+        <tr><td>Instagram</td><td>Story</td><td>9:16</td><td>1080×1920 px</td><td>Hindari teks terlalu atas/bawah</td></tr>
+        <tr><td>TikTok</td><td>Video</td><td>9:16</td><td>1080×1920 px</td><td>Subtitle di area aman</td></tr>
+        <tr><td>TikTok</td><td>Photo Mode</td><td>9:16 / 4:5</td><td>1080×1920 / 1080×1350 px</td><td>Uji keterbacaan teks</td></tr>
+        <tr><td>YouTube</td><td>Video Panjang</td><td>16:9</td><td>1920×1080 px (atau lebih)</td><td>Thumbnail terpisah penting</td></tr>
+        <tr><td>YouTube</td><td>Shorts</td><td>9:16</td><td>1080×1920 px</td><td>Judul jelas, hook cepat</td></tr>
+        <tr><td>YouTube</td><td>Thumbnail</td><td>16:9</td><td>1280×720 px</td><td>Teks besar, kontras tinggi</td></tr>
+        <tr><td>Facebook</td><td>Feed</td><td>4:5 / 1:1</td><td>1080×1350 / 1080×1080 px</td><td>Cocok untuk promo UMKM</td></tr>
+        <tr><td>Facebook</td><td>Reels</td><td>9:16</td><td>1080×1920 px</td><td>Safe zone sama prinsipnya</td></tr>
+        <tr><td>Facebook</td><td>Cover</td><td>Landscape</td><td>Gunakan template terbaru</td><td>Cek tampilan desktop/mobile</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="safe-zone" class="blog-h2">Panduan Safe Zone Teks & Subtitle (Video 9:16)</h2>
+  <p>Masalah paling umum video vertikal: subtitle tertutup tombol atau caption tertutup username. Gunakan aturan aman ini:</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Area</th><th>Risiko</th><th>Rekomendasi aman</th></tr></thead>
+      <tbody>
+        <tr><td>Atas</td><td>Tertutup status bar/username</td><td>Jaga margin atas ±250 px</td></tr>
+        <tr><td>Bawah</td><td>Tertutup caption, tombol, progress bar</td><td>Jaga margin bawah ±350–420 px</td></tr>
+        <tr><td>Kanan</td><td>Tertutup tombol like/comment/share</td><td>Jaga margin kanan ±120–160 px</td></tr>
+        <tr><td>Kiri</td><td>Biasanya lebih aman</td><td>Jaga margin kiri ±60–90 px untuk keseimbangan</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Angka ini adalah panduan praktis desain. Selalu cek preview asli di aplikasi target karena UI bisa berubah.</p>
+
+  <h2 id="export-checklist" class="blog-h2">Checklist Export Sebelum Upload ke Postinger</h2>
+  <ul class="blog-ul">
+    <li><strong>Format:</strong> MP4 (H.264) sebagai default aman.</li>
+    <li><strong>Frame rate:</strong> 30fps (standar) atau 60fps (gerakan cepat).</li>
+    <li><strong>Audio:</strong> jelas, tidak clipping, level konsisten.</li>
+    <li><strong>Subtitle:</strong> kontras tinggi, ukuran terbaca di HP.</li>
+    <li><strong>Nama file:</strong> rapi agar mudah batch upload.</li>
+    <li><strong>Preview:</strong> cek crop/safe zone sebelum dijadwalkan.</li>
+  </ul>
+  <p>Setelah file siap, kamu bisa menjadwalkannya lewat <a href="/blog/cara-cross-post-tiktok-reels-shorts/">workflow cross-post</a> atau menjadwalkan per platform seperti <a href="/blog/cara-jadwalkan-youtube-shorts/">YouTube</a> dan <a href="/blog/cara-jadwalkan-postingan-facebook/">Facebook</a> menggunakan Postinger.</p>
+
+  <h2 id="kesalahan-ukuran" class="blog-h2">Kesalahan Ukuran yang Sering Terjadi</h2>
+  <ul class="blog-ul">
+    <li><strong>Upload video horizontal ke Reels/TikTok:</strong> hasil crop buruk dan teks kecil.</li>
+    <li><strong>Subtitle terlalu bawah:</strong> ketutup caption/tombol.</li>
+    <li><strong>Thumbnail YouTube tidak terbaca:</strong> font kecil, kontras rendah.</li>
+    <li><strong>Carousel beda-beda rasio:</strong> tampilan tidak rapi saat swipe.</li>
+    <li><strong>Export terlalu berat:</strong> upload lambat/gagal.</li>
+  </ul>
+  <p>Biasakan membuat template desain per format. Dengan template, kamu tidak perlu mengatur ulang ukuran setiap kali produksi. Ini sangat membantu saat batch content mingguan.</p>
+  <p>Kalau kamu memproduksi banyak konten, simpan preset export di editor video. Satu preset untuk 9:16, satu untuk 16:9, satu untuk 4:5. Langkah kecil ini menghemat waktu dan mengurangi kesalahan teknis.</p>
+</BlogArticle>

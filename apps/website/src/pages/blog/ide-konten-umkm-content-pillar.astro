@@ -1,0 +1,110 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('ide-konten-umkm-content-pillar')!;
+const toc = [
+  { id: 'content-pillar', label: 'Apa itu content pillar' },
+  { id: '4-pillar-umkm', label: '4 pillar wajib UMKM' },
+  { id: 'tabel-30-ide', label: '30 ide konten UMKM' },
+  { id: 'workflow-30-hari', label: 'Workflow 30 hari' },
+  { id: 'tips-eksekusi', label: 'Tips eksekusi' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apa itu content pillar?', a: 'Content pillar adalah kategori besar yang menjadi fondasi kontenmu. Dengan pillar, kamu tidak kehabisan ide karena setiap ide masuk ke kategori yang jelas seperti edukasi, behind-the-scenes, testimoni, atau promosi.' },
+  { q: 'Berapa rasio konten promosi yang ideal untuk UMKM?', a: 'Aturan praktis yang sering dipakai adalah 80/20: 80% konten edukasi/inspirasi/interaksi, 20% promosi langsung. Ini menjaga kepercayaan audiens tanpa berhenti jualan.' },
+  { q: 'Berapa pillar yang sebaiknya dipakai UMKM?', a: 'Mulai dari 3–4 pillar saja. Terlalu banyak pillar bikin produksi rumit. Empat pillar dasar sudah cukup untuk menjaga variasi konten.' },
+  { q: 'Konten UMKM enaknya diposting di platform mana?', a: 'Tergantung format. TikTok/Reels/Shorts bagus untuk video pendek, Instagram untuk visual/carousel, Facebook untuk komunitas dan promosi lokal. Postinger mendukung YouTube, Instagram, Facebook, dan TikTok.' },
+  { q: 'Bagaimana cara mengeksekusi 30 ide ini?', a: 'Pilih 12–15 ide dulu, buat batch konten dalam 1 akhir pekan, lalu jadwalkan sebulan di Postinger Paket Gratis MVP. Evaluasi hasil dan ulangi ide yang performanya bagus.' },
+];
+---
+<BlogArticle post={post} toc={toc} tldr="Content pillar adalah kategori fondasi konten agar UMKM tidak kehabisan ide. Gunakan aturan 80/20: 80% edukasi, inspirasi, dan interaksi; 20% promosi langsung. Dengan 4 pillar (Edukasi, Behind-the-Scenes, Social Proof, Promosi), kamu bisa menurunkan 30 ide konten untuk Instagram, TikTok, dan Facebook, lalu menjadwalkannya sebulan penuh." faqs={faqs}
+  ctaTitle="Jadwalkan konten UMKM sebulan penuh"
+  ctaText="Pakai Postinger Gratis MVP untuk menjadwalkan YouTube, Instagram, Facebook, dan TikTok. Tanpa kartu kredit."
+  ctaHref="/harga"
+  ctaLabel="Coba Postinger Gratis →"
+>
+  <p>Masalah klasik UMKM di media sosial bukan kurang produk, tapi bingung mau posting apa. Hari ini promo, besok kehabisan ide. Untuk mengatasinya, kamu butuh <strong>content pillar</strong> — sistem kategori konten yang membuat ide mengalir terus.</p>
+  <p>Dengan <strong>ide konten UMKM</strong> yang sudah dipetakan ke pillar, kamu tidak perlu mulai dari nol setiap hari. Cukup pilih format, rekam, lalu jadwalkan.</p>
+
+  <h2 id="content-pillar" class="blog-h2">Apa Itu Content Pillar dan Aturan 80/20?</h2>
+  <p>Content pillar adalah "topik besar" yang mewakili brand kamu. Setiap konten yang kamu buat sebaiknya masuk ke salah satu pillar. Ini menjaga akun tetap fokus dan relevan.</p>
+  <p>Gunakan aturan <strong>80/20</strong>:</p>
+  <ul class="blog-ul">
+    <li><strong>80%</strong> edukasi, inspirasi, behind-the-scenes, interaksi, testimoni.</li>
+    <li><strong>20%</strong> promosi langsung (diskon, produk baru, CTA beli).</li>
+  </ul>
+  <p>Kenapa? Karena audiens butuh alasan untuk follow sebelum mau beli. Kalau semua konten jualan, orang cepat lelah.</p>
+
+  <h2 id="4-pillar-umkm" class="blog-h2">4 Content Pillar Wajib UMKM</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Pillar</th><th>Tujuan</th><th>Contoh</th></tr></thead>
+      <tbody>
+        <tr><td>Edukasi</td><td>Memberi nilai & membangun kepercayaan</td><td>Tips, cara pakai, tutorial, mitos vs fakta</td></tr>
+        <tr><td>Inspirasi / Behind-the-Scenes</td><td>Manusiawi & relatable</td><td>Proses produksi, packing, cerita owner</td></tr>
+        <tr><td>Social Proof / Testimoni</td><td>Meyakinkan calon pembeli</td><td>Review, before-after, unboxing pelanggan</td></tr>
+        <tr><td>Promosi / Penawaran</td><td>Konversi</td><td>Diskon, bundling, produk baru, CTA WA/DM</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="tabel-30-ide" class="blog-h2">Tabel 30 Ide Konten UMKM Siap Pakai</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>No</th><th>Pillar</th><th>Ide Konten</th><th>Format</th><th>Platform</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Edukasi</td><td>Cara memilih produk yang tepat</td><td>Video pendek</td><td>TikTok/Reels/Shorts</td></tr>
+        <tr><td>2</td><td>Edukasi</td><td>3 kesalahan umum pelanggan</td><td>Carousel/Reels</td><td>IG/TikTok</td></tr>
+        <tr><td>3</td><td>Edukasi</td><td>Tips merawat produk</td><td>Video/carousel</td><td>IG/FB/TikTok</td></tr>
+        <tr><td>4</td><td>Edukasi</td><td>Mitos vs fakta di niche kamu</td><td>Reels</td><td>TikTok/IG</td></tr>
+        <tr><td>5</td><td>Edukasi</td><td>Tutorial cara pakai produk</td><td>Video pendek</td><td>TikTok/Reels/Shorts</td></tr>
+        <tr><td>6</td><td>Edukasi</td><td>FAQ pelanggan teratas</td><td>Carousel/story</td><td>IG/FB</td></tr>
+        <tr><td>7</td><td>Edukasi</td><td>Perbandingan produk A vs B</td><td>Carousel/video</td><td>IG/TikTok</td></tr>
+        <tr><td>8</td><td>Behind-the-Scenes</td><td>Proses produksi/persiapan</td><td>Video pendek</td><td>TikTok/Reels</td></tr>
+        <tr><td>9</td><td>Behind-the-Scenes</td><td>Proses packing order</td><td>Video pendek</td><td>TikTok/Reels</td></tr>
+        <tr><td>10</td><td>Behind-the-Scenes</td><td>Sehari jadi owner UMKM</td><td>Vlog pendek</td><td>TikTok/Reels</td></tr>
+        <tr><td>11</td><td>Behind-the-Scenes</td><td>Before-after setup toko</td><td>Foto/video</td><td>IG/FB</td></tr>
+        <tr><td>12</td><td>Behind-the-Scenes</td><td>Cerita awal mulai bisnis</td><td>Caption + foto/video</td><td>IG/FB</td></tr>
+        <tr><td>13</td><td>Behind-the-Scenes</td><td>Tim lagi kerja (human side)</td><td>Foto/video</td><td>IG/FB</td></tr>
+        <tr><td>14</td><td>Behind-the-Scenes</td><td>Restock bahan/produk</td><td>Video pendek</td><td>TikTok/Reels</td></tr>
+        <tr><td>15</td><td>Social Proof</td><td>Testimoni chat pelanggan</td><td>Screenshot desain</td><td>IG/FB</td></tr>
+        <tr><td>16</td><td>Social Proof</td><td>Video unboxing pelanggan</td><td>Video</td><td>TikTok/Reels</td></tr>
+        <tr><td>17</td><td>Social Proof</td><td>Before-after hasil pakai produk</td><td>Carousel/video</td><td>IG/TikTok</td></tr>
+        <tr><td>18</td><td>Social Proof</td><td>Review jujur pelanggan</td><td>Video</td><td>TikTok/Reels</td></tr>
+        <tr><td>19</td><td>Social Proof</td><td>Best seller minggu ini</td><td>Foto/video</td><td>IG/FB</td></tr>
+        <tr><td>20</td><td>Social Proof</td><td>Studi kasus pelanggan</td><td>Carousel</td><td>IG/FB</td></tr>
+        <tr><td>21</td><td>Social Proof</td><td>Ulasan bintang/rating</td><td>Desain gambar</td><td>IG/FB</td></tr>
+        <tr><td>22</td><td>Social Proof</td><td>Reaksi pertama pakai produk</td><td>Video pendek</td><td>TikTok/Reels</td></tr>
+        <tr><td>23</td><td>Promosi</td><td>Promo akhir pekan</td><td>Poster/video</td><td>IG/FB</td></tr>
+        <tr><td>24</td><td>Promosi</td><td>Bundling hemat</td><td>Carousel</td><td>IG/FB</td></tr>
+        <tr><td>25</td><td>Promosi</td><td>Produk baru/varian baru</td><td>Video/foto</td><td>IG/TikTok/FB</td></tr>
+        <tr><td>26</td><td>Promosi</td><td>Limited stock/slot</td><td>Story/Reels</td><td>IG/FB</td></tr>
+        <tr><td>27</td><td>Promosi</td><td>Flash sale jam tertentu</td><td>Poster/story</td><td>IG/FB</td></tr>
+        <tr><td>28</td><td>Promosi</td><td>Giveaway sederhana</td><td>Post/Reels</td><td>IG/TikTok</td></tr>
+        <tr><td>29</td><td>Promosi</td><td>FAQ beli + CTA WA/DM</td><td>Carousel</td><td>IG/FB</td></tr>
+        <tr><td>30</td><td>Promosi</td><td>Reminder last order hari ini</td><td>Story/post</td><td>IG/FB</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="workflow-30-hari" class="blog-h2">Workflow 30 Hari: Dari Ide ke Jadwal</h2>
+  <ol class="blog-ol">
+    <li><strong>Pilih 12–15 ide</strong> dari tabel (campur 80/20).</li>
+    <li><strong>Tulis caption manual</strong> singkat + CTA. Pakai <a href="/blog/ai-caption-bahasa-indonesia/">template caption</a> untuk mempercepat draft.</li>
+    <li><strong>Batch produksi 1 akhir pekan.</strong> Rekam/foto sekaligus.</li>
+    <li><strong>Jadwalkan di Postinger.</strong> Hubungkan akun YouTube/IG/FB/TikTok via OAuth, upload media, atur jadwal.</li>
+    <li><strong>Pantau Antrian Posting.</strong> Pastikan status tayang aman.</li>
+  </ol>
+  <p>Untuk menjaga ritme, kombinasikan dengan <a href="/blog/frekuensi-posting-ideal-media-sosial/">frekuensi posting ideal</a> dan <a href="/blog/template-content-calendar-media-sosial/">template content calendar</a>. Dengan sistem ini, konten UMKM jadi lebih ringan, konsisten, dan tetap fokus ke penjualan.</p>
+
+  <h2 id="tips-eksekusi" class="blog-h2">Tips Eksekusi Agar Tidak Stuck</h2>
+  <ul class="blog-ul">
+    <li><strong>Mulai dari 12 ide, bukan 30.</strong> Selesaikan dulu yang realistis.</li>
+    <li><strong>Gunakan format berulang.</strong> Template yang sama mempercepat produksi.</li>
+    <li><strong>Satu hari batch.</strong> Foto/video sekaligus agar hemat energi.</li>
+    <li><strong>CTA konsisten.</strong> Tentukan satu aksi utama: DM, WA, atau klik link.</li>
+    <li><strong>Ulangi yang berhasil.</strong> Konten bagus boleh dibuat versi barunya.</li>
+  </ul>
+  <p>Kalau kamu ingin distribusi lebih luas, ambil 1 ide video lalu repurpose ke beberapa platform dengan panduan <a href="/blog/cara-repurpose-konten-youtube-tiktok-reels/">repurpose konten</a>. Satu ide bisa jadi banyak aset tanpa mulai dari nol.</p>
+</BlogArticle>

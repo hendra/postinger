@@ -1,0 +1,111 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('panduan-seo-tiktok-instagram-youtube')!;
+const toc = [
+  { id: 'apa-itu-social-seo', label: 'Apa itu Social Media SEO' },
+  { id: 'riset-keyword', label: 'Riset keyword gratis' },
+  { id: 'checklist-optimasi', label: 'Checklist optimasi per platform' },
+  { id: 'kesalahan-umum', label: 'Kesalahan umum' },
+  { id: 'bangun-topical-authority', label: 'Bangun topical authority' },
+  { id: 'contoh-penerapan', label: 'Contoh penerapan' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apa itu SEO TikTok?', a: 'SEO TikTok adalah optimasi konten agar video mudah ditemukan lewat fitur pencarian TikTok. Ini melibatkan keyword di caption, teks di layar, ucapan/audio, dan relevansi topik.' },
+  { q: 'Apakah hashtag masih penting untuk SEO Instagram?', a: 'Masih bisa membantu konteks, tapi bukan satu-satunya faktor. Gunakan 3–5 hashtag relevan (broad+niche), caption deskriptif, nama profil yang jelas, dan alt text bila tersedia.' },
+  { q: 'Di mana tempat terbaik menaruh keyword YouTube?', a: 'Prioritaskan judul, 2 baris pertama deskripsi, dan chapter/timestamp. Pastikan keyword alami dan sesuai isi video.' },
+  { q: 'Apakah Social Media SEO bisa menggantikan hashtag?', a: 'Bukan menggantikan total, tapi melengkapinya. Social SEO lebih luas: mencakup teks layar, audio, caption, profil, dan struktur konten.' },
+  { q: 'Berapa lama hasil Social SEO terlihat?', a: 'Tidak instan. Biasanya butuh konsistensi beberapa minggu karena platform perlu memahami topik akunmu dan audiens yang merespons.' },
+];
+const howTo = {
+  name: 'Cara Optimasi Social Media SEO',
+  steps: [
+    { name: 'Riset keyword di aplikasi', text: 'Gunakan autocomplete TikTok/YouTube dan search Instagram untuk menemukan frasa yang dicari audiens.' },
+    { name: 'Pilih 1 keyword utama', text: 'Fokus pada satu intent per konten agar pesan jelas.' },
+    { name: 'Tempatkan keyword secara alami', text: 'Masukkan keyword di caption, teks layar/audio, judul, dan deskripsi sesuai platform.' },
+    { name: 'Posting konsisten', text: 'Jadwalkan konten topik serupa secara rutin untuk membangun topical authority.' },
+    { name: 'Evaluasi performa', text: 'Cek konten mana yang mendapat traffic pencarian/impression dan ulangi pola yang berhasil.' },
+  ],
+};
+---
+<BlogArticle post={post} toc={toc} tldr="Social Media SEO adalah cara mengoptimasi video, caption, teks di layar, audio, dan profil agar kontenmu muncul di pencarian TikTok, Instagram, dan YouTube. Hasilnya bukan cuma viral sesaat, tapi discovery yang lebih tahan lama. Kuncinya: riset keyword di dalam aplikasi, taruh keyword secara alami, lalu posting konsisten." faqs={faqs} howTo={howTo}
+  ctaTitle="Bangun konsistensi posting SEO-friendly"
+  ctaText="Jadwalkan konten YouTube, Instagram, Facebook, dan TikTok secara rutin dengan Postinger Gratis MVP."
+  ctaHref="/harga"
+  ctaLabel="Coba Postinger Gratis →"
+>
+  <p>Dulu, banyak kreator hanya mengandalkan hashtag dan berharap masuk FYP. Sekarang, perilaku audiens berubah: orang mencari langsung di TikTok, Instagram, dan YouTube seperti memakai mesin pencari. Itulah kenapa <strong>SEO TikTok</strong> dan Social Media SEO makin penting.</p>
+  <p>Social Media SEO bukan trik rumit. Intinya membuat kontenmu mudah dipahami platform dan mudah ditemukan manusia.</p>
+
+  <h2 id="apa-itu-social-seo" class="blog-h2">Apa Itu Social Media SEO?</h2>
+  <p>Social Media SEO adalah proses mengoptimasi elemen konten agar muncul saat orang mencari topik tertentu di platform sosial. Berbeda dari SEO Google, sinyalnya juga mencakup perilaku video: watch time, relevansi, dan engagement.</p>
+  <ul class="blog-ul">
+    <li><strong>Evergreen discovery:</strong> konten bisa tetap ditemukan berminggu-minggu setelah diposting.</li>
+    <li><strong>Intent tinggi:</strong> orang yang mencari biasanya memang butuh jawabannya.</li>
+    <li><strong>Topical authority:</strong> akun yang konsisten di topik tertentu lebih mudah dipercaya.</li>
+  </ul>
+
+  <h2 id="riset-keyword" class="blog-h2">Step-by-Step Riset Keyword Gratis di Dalam Aplikasi</h2>
+  <h3 class="blog-h3">TikTok</h3>
+  <ol class="blog-ol">
+    <li>Ketik topik di search bar TikTok.</li>
+    <li>Lihat autocomplete (saran otomatis).</li>
+    <li>Buka hasil relevan, lalu perhatikan frasa "Others searched for".</li>
+    <li>Catat frasa yang spesifik dan sesuai audiensmu.</li>
+  </ol>
+  <h3 class="blog-h3">Instagram</h3>
+  <ol class="blog-ol">
+    <li>Gunakan search bar Instagram untuk topik/niche.</li>
+    <li>Amati akun, hashtag, dan frasa yang muncul.</li>
+    <li>Pakai frasa natural dalam nama profil/bio dan caption.</li>
+  </ol>
+  <h3 class="blog-h3">YouTube</h3>
+  <ol class="blog-ol">
+    <li>Ketik topik di search YouTube.</li>
+    <li>Catat autocomplete.</li>
+    <li>Pilih frasa yang cocok dengan format video kamu (Shorts vs panjang).</li>
+  </ol>
+  <p>Setelah dapat keyword, buat konten yang benar-benar menjawabnya. Jangan cuma menempel keyword tanpa isi.</p>
+
+  <h2 id="checklist-optimasi" class="blog-h2">Tabel Checklist Optimasi Social SEO per Platform</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Platform</th><th>Tempat taruh keyword</th><th>Praktik terbaik</th></tr></thead>
+      <tbody>
+        <tr><td>TikTok</td><td>Caption awal, teks di layar/OCR, ucapan di audio, komentar yang di-pin, bio</td><td>Sebut keyword secara natural di 3 detik pertama & caption</td></tr>
+        <tr><td>Instagram</td><td>Nama profil, bio, caption deskriptif, 3–5 hashtag broad+niche, alt text</td><td>Tulis caption yang menjelaskan konteks, bukan cuma emoji</td></tr>
+        <tr><td>YouTube</td><td>Judul, 2 baris pertama deskripsi, chapter/timestamp, spoken words</td><td>Judul jelas + deskripsi awal yang menjawab intent</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Untuk hasil terbaik, kombinasikan SEO dengan kualitas konten: hook kuat, retensi baik, dan topik konsisten. Lihat juga <a href="/blog/algoritma-instagram-reels-tiktok-terbaru/">cara kerja algoritma Reels & TikTok</a>.</p>
+
+  <h2 id="kesalahan-umum" class="blog-h2">Kesalahan Umum Social Media SEO</h2>
+  <ul class="blog-ul">
+    <li><strong>Keyword stuffing:</strong> memaksa keyword berulang-ulang sampai tidak enak dibaca.</li>
+    <li><strong>Hashtag tidak relevan:</strong> pakai 30 tag acak yang tidak sesuai topik.</li>
+    <li><strong>Topik tidak konsisten:</strong> hari ini masak, besok crypto, lusa jualan alat berat tanpa niche jelas.</li>
+    <li><strong>Tidak ada hook:</strong> keyword ada, tapi video tidak ditonton.</li>
+    <li><strong>Tidak mengukur hasil:</strong> tidak tahu konten mana yang mendatangkan discovery.</li>
+  </ul>
+
+  <h2 id="bangun-topical-authority" class="blog-h2">Bangun Topical Authority dengan Jadwal Konsisten</h2>
+  <p>Social SEO bekerja lebih baik saat kamu rutin membahas topik yang saling berhubungan. Misalnya UMKM kuliner: konten resep, packing, testimoni, dan promo. Semua masih dalam satu niche.</p>
+  <p>Gunakan Postinger untuk menjaga ritme publish. Kamu bisa menjadwalkan YouTube, Instagram, Facebook, dan TikTok dari satu dashboard (Paket Gratis MVP). Saat distribusi konsisten, kamu punya lebih banyak kesempatan muncul di pencarian dan rekomendasi.</p>
+  <p>Untuk mempercepat produksi, gabungkan dengan <a href="/blog/cara-repurpose-konten-youtube-tiktok-reels/">strategi repurpose konten</a> dan <a href="/blog/template-content-calendar-media-sosial/">template content calendar</a>.</p>
+
+  <h2 id="contoh-penerapan" class="blog-h2">Contoh Penerapan SEO TikTok/IG/YouTube</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Keyword</th><th>Format konten</th><th>Penempatan keyword</th></tr></thead>
+      <tbody>
+        <tr><td>"cara jadwal posting tiktok"</td><td>Video tutorial 30–45 detik</td><td>Teks layar + caption awal + ucapan</td></tr>
+        <tr><td>"ukuran reels instagram"</td><td>Carousel + Reels</td><td>Caption deskriptif + alt text + nama topik</td></tr>
+        <tr><td>"cara menjadwalkan youtube shorts"</td><td>Shorts + video panjang</td><td>Judul, 2 baris deskripsi, chapter</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Contoh di atas menunjukkan satu hal: keyword harus sesuai format. Video pendek butuh keyword yang langsung terlihat/terdengar. YouTube butuh struktur judul dan deskripsi yang jelas.</p>
+  <p>Jangan lupa intent. Orang yang mencari "cara" ingin langkah. Orang yang mencari "terbaik" ingin perbandingan. Orang yang mencari "ukuran" ingin angka cepat. Sesuaikan bentuk konten dengan intent agar watch time dan kepuasan pencari lebih tinggi.</p>
+</BlogArticle>

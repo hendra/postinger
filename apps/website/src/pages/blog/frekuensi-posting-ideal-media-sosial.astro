@@ -1,0 +1,95 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('frekuensi-posting-ideal-media-sosial')!;
+const toc = [
+  { id: 'kenapa-konsistensi', label: 'Kenapa konsistensi penting' },
+  { id: 'tabel-frekuensi', label: 'Tabel frekuensi ideal' },
+  { id: 'terlalu-sering-vs-jarang', label: 'Terlalu sering vs terlalu jarang' },
+  { id: 'cara-menjaga-cadence', label: 'Cara menjaga cadence' },
+  { id: 'contoh-cadence', label: 'Contoh cadence mingguan' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Berapa kali ideal posting TikTok per minggu?', a: 'Untuk kebanyakan akun, 3–5 kali per minggu sudah kuat jika konsisten. Akun yang punya kapasitas produksi bisa lebih sering, tapi jangan sampai kualitas dan retensi turun.' },
+  { q: 'Apakah harus posting Reels setiap hari?', a: 'Tidak wajib. Lebih baik 3–4 Reels per minggu yang rapi daripada posting tiap hari lalu berhenti lama. Konsistensi dan kualitas hook/watch time lebih penting.' },
+  { q: 'Berapa kali upload YouTube yang ideal?', a: 'Untuk video panjang, 1x per minggu atau 2x per bulan yang konsisten sudah bagus. Untuk Shorts, 2–4x per minggu bisa jadi pelengkap distribusi.' },
+  { q: 'Bagaimana kalau saya hanya punya waktu 2 jam per minggu?', a: 'Gunakan batch content: siapkan 3–5 konten sekaligus, lalu jadwalkan. Postinger bisa membantu menjadwalkan YouTube, Instagram, Facebook, dan TikTok dari satu dashboard.' },
+  { q: 'Apakah frekuensi posting memengaruhi algoritma?', a: 'Secara tidak langsung, ya. Konsistensi membantu platform dan audiens memahami ritme akunmu. Tapi kualitas konten (watch time, saves, shares, relevansi) tetap sinyal utama.' },
+];
+---
+<BlogArticle post={post} toc={toc} tldr="Frekuensi posting ideal bukan soal paling banyak, tapi paling konsisten. Untuk kebanyakan kreator/UMKM, 3–5 konten per minggu lebih efektif daripada posting 3x sehari lalu menghilang dua minggu. Tentukan ritme sesuai kapasitas tim, lalu kunci jadwal mingguan agar cadence tidak putus." faqs={faqs}
+  ctaTitle="Kunci jadwal posting mingguanmu"
+  ctaText="Pakai Postinger Gratis MVP untuk menjadwalkan YouTube, Instagram, Facebook, dan TikTok dan menjaga konsistensi posting."
+  ctaHref="/harga"
+  ctaLabel="Mulai Jadwalkan Gratis →"
+>
+  <p>Salah satu pertanyaan paling umum dari kreator dan UMKM adalah: <strong>berapa kali harus posting per minggu?</strong> Jawaban yang jujur: tidak ada angka ajaib untuk semua akun. Tapi ada prinsip yang hampir selalu benar: <strong>konsistensi yang realistis mengalahkan ledakan posting sesaat</strong>.</p>
+  <p>Kalau kamu posting 3x sehari selama 3 hari lalu hilang 2 minggu, algoritma dan audiens sama-sama kehilangan sinyal. Sebaliknya, 3–5 konten per minggu yang stabil memberi ritme belajar yang lebih sehat.</p>
+
+  <h2 id="kenapa-konsistensi" class="blog-h2">Kenapa Konsistensi Lebih Penting dari Frekuensi Tinggi</h2>
+  <p>Platform distribusi konten butuh data perilaku. Saat kamu posting konsisten, platform bisa belajar siapa audiensmu, kapan mereka aktif, dan konten apa yang membuat mereka bertahan. Audiens juga punya ekspektasi.</p>
+  <ul class="blog-ul">
+    <li><strong>Kepercayaan algoritma:</strong> ritme stabil memberi sinyal akun aktif.</li>
+    <li><strong>Kebiasaan audiens:</strong> follower tahu kapan bisa menunggu kontenmu.</li>
+    <li><strong>Kualitas lebih terjaga:</strong> kamu punya waktu riset, edit, dan evaluasi.</li>
+    <li><strong>Burnout turun:</strong> target realistis lebih mudah dipertahankan.</li>
+  </ul>
+  <p>Kalau kamu sering kehabisan waktu, kombinasikan cadence dengan <a href="/blog/panduan-content-batching-media-sosial/">content batching</a> agar produksi lebih ringan.</p>
+
+  <h2 id="tabel-frekuensi" class="blog-h2">Tabel Frekuensi Posting Ideal Berdasarkan Kapasitas Tim</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Platform/Format</th><th>UMKM / Solo Owner</th><th>Kreator Aktif</th><th>Tim Konten / Agensi</th></tr></thead>
+      <tbody>
+        <tr><td>Instagram Reels</td><td>2–3x/minggu</td><td>4–6x/minggu</td><td>5–7x/minggu</td></tr>
+        <tr><td>Instagram Feed/Carousel</td><td>1–2x/minggu</td><td>2–3x/minggu</td><td>3–5x/minggu</td></tr>
+        <tr><td>Instagram Story</td><td>3–5x/minggu</td><td>Hampir harian</td><td>Harian</td></tr>
+        <tr><td>TikTok</td><td>3–5x/minggu</td><td>5–7x/minggu</td><td>7–14x/minggu</td></tr>
+        <tr><td>Facebook Feed/Reels</td><td>2–4x/minggu</td><td>4–6x/minggu</td><td>5–10x/minggu</td></tr>
+        <tr><td>YouTube Shorts</td><td>2–3x/minggu</td><td>3–5x/minggu</td><td>5–7x/minggu</td></tr>
+        <tr><td>YouTube Panjang</td><td>1x/2 minggu atau 1x/minggu</td><td>1x/minggu</td><td>1–2x/minggu</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Angka ini adalah panduan kapasitas, bukan aturan wajib. Mulai dari level yang kamu bisa jaga selama 8 minggu.</p>
+
+  <h2 id="terlalu-sering-vs-jarang" class="blog-h2">Terlalu Sering vs Terlalu Jarang</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Pola</th><th>Risiko</th><th>Tanda</th></tr></thead>
+      <tbody>
+        <tr><td>Terlalu sering</td><td>Kualitas turun, hook lemah, tim burnout</td><td>Watch time/retensi turun, ide makin repetitif</td></tr>
+        <tr><td>Terlalu jarang</td><td>Audiens lupa, sinyal konsistensi lemah</td><td>Reach tidak stabil, akun terasa "mati"</td></tr>
+        <tr><td>Konsisten realistis</td><td>Paling seimbang</td><td>Produksi jalan, ada ruang evaluasi</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Kalau kamu harus memilih, pilih kualitas + konsistensi. Satu konten yang ditonton sampai habis dan dibagikan lebih bernilai daripada lima konten yang di-skip dalam 2 detik.</p>
+
+  <h2 id="cara-menjaga-cadence" class="blog-h2">Cara Menjaga Cadence Tanpa Burnout</h2>
+  <ol class="blog-ol">
+    <li><strong>Tetapkan angka minimum.</strong> Misalnya 3 konten/minggu, bukan 7.</li>
+    <li><strong>Pilih slot tetap.</strong> Contoh: Senin, Rabu, Jumat.</li>
+    <li><strong>Batch produksi.</strong> Rekam/edit sekaligus di awal minggu.</li>
+    <li><strong>Jadwalkan lebih awal.</strong> Masukkan ke Postinger agar publish jalan otomatis.</li>
+    <li><strong>Review mingguan.</strong> Lihat performa, pertahankan format yang bekerja.</li>
+  </ol>
+  <p>Postinger membantu di langkah 4: kamu bisa menghubungkan akun YouTube, Instagram, Facebook, dan TikTok, lalu menjadwalkan posting dari satu dashboard. Saat jadwal sudah terkunci, kamu bisa fokus ke ide dan kualitas konten, bukan panik upload manual. Untuk menentukan slot waktu, gunakan <a href="/blog/jam-terbaik-posting-2026/">panduan jam terbaik posting</a> dan <a href="/blog/jam-terbaik-upload-youtube-facebook/">jam terbaik YouTube/Facebook</a>.</p>
+  <p>Untuk UMKM, mulailah dari ritme yang bisa dijaga saat toko sedang ramai. Dua sampai tiga posting yang benar-benar tayang jauh lebih baik dari rencana tujuh posting yang tidak pernah dieksekusi.</p>
+
+  <h2 id="contoh-cadence" class="blog-h2">Contoh Cadence Mingguan Realistis</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Hari</th><th>Konten</th><th>Platform</th></tr></thead>
+      <tbody>
+        <tr><td>Senin</td><td>Video tips/edukasi</td><td>TikTok + Reels + Shorts</td></tr>
+        <tr><td>Rabu</td><td>Carousel/testimoni</td><td>Instagram + Facebook</td></tr>
+        <tr><td>Jumat</td><td>Promo/CTA</td><td>IG + Facebook + TikTok</td></tr>
+        <tr><td>Minggu (opsional)</td><td>Behind-the-scenes</td><td>Story/Reels</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Cadence seperti ini cukup realistis untuk solo owner. Kalau kapasitas naik, tambah satu slot dulu, bukan langsung dua kali lipat. Evaluasi kualitas dan respons selama 2–4 minggu.</p>
+  <p>Yang penting, kalender bisa dipertahankan. Konsistensi kecil yang lama mengalahkan sprint konten yang cepat habis. Gunakan <a href="/blog/template-content-calendar-media-sosial/">template content calendar</a> agar jadwal mudah dilihat dan dieksekusi.</p>
+</BlogArticle>
