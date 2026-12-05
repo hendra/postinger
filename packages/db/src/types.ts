@@ -310,6 +310,90 @@ export interface Database {
         };
         Relationships: [];
       };
+      bulk_imports: {
+        Row: {
+          id: string;
+          user_id: string;
+          idempotency_key: string;
+          file_name: string;
+          file_hash: string;
+          status: 'processing' | 'completed' | 'completed_with_errors' | 'failed';
+          total_rows: number;
+          created_count: number;
+          failed_count: number;
+          duplicate_count: number;
+          error_summary: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          idempotency_key: string;
+          file_name: string;
+          file_hash: string;
+          status?: 'processing' | 'completed' | 'completed_with_errors' | 'failed';
+          total_rows?: number;
+          created_count?: number;
+          failed_count?: number;
+          duplicate_count?: number;
+          error_summary?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          idempotency_key?: string;
+          file_name?: string;
+          file_hash?: string;
+          status?: 'processing' | 'completed' | 'completed_with_errors' | 'failed';
+          total_rows?: number;
+          created_count?: number;
+          failed_count?: number;
+          duplicate_count?: number;
+          error_summary?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      bulk_import_rows: {
+        Row: {
+          id: string;
+          import_id: string;
+          user_id: string;
+          row_number: number;
+          row_key: string;
+          status: 'created' | 'rejected' | 'duplicate' | 'failed';
+          post_id: string | null;
+          error_message: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          import_id: string;
+          user_id: string;
+          row_number: number;
+          row_key: string;
+          status: 'created' | 'rejected' | 'duplicate' | 'failed';
+          post_id?: string | null;
+          error_message?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          import_id?: string;
+          user_id?: string;
+          row_number?: number;
+          row_key?: string;
+          status?: 'created' | 'rejected' | 'duplicate' | 'failed';
+          post_id?: string | null;
+          error_message?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       email_logs: {
         Row: {
           id: string;
