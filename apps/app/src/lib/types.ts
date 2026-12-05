@@ -75,6 +75,5 @@ export interface MediaAsset {
   status: 'pending' | 'attached' | 'deleted';
   attached_post_id?: string | null;
   created_at: string;
-  updated_at?: string;
   previewUrl?: string | null;
 }
