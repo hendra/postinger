@@ -10,7 +10,8 @@ MVP scheduler untuk creator dan UMKM Indonesia: hubungkan akun sosial, buat post
 - `apps/api` — Hono API on Cloudflare Workers (OAuth, uploads, posts, cron publisher)
 - `packages/shared` — shared constants/schemas (Zod)
 - `packages/db` — Supabase types/client helpers
-- `migrations/` — Supabase/Postgres migrations
+- `packages/db/supabase/migrations/` — canonical Supabase/Postgres migrations (only source of truth)
+- `migrations/` — legacy history only; do not use for deploys
 
 ## Stack
 
@@ -36,9 +37,22 @@ bun run dev -w @postinger/website  # http://localhost:4321
 
 Public frontend env values live in `.env.development` / `.env.staging` / `.env.production` inside each web app. Only public `PUBLIC_*` values belong there (no service-role secrets).
 
+## Database migrations
+
+- Canonical migration source: `packages/db/supabase/migrations/`
+- Deploy CI validates and applies pending migrations automatically before app deploys (`supabase db push`, no DB reset in CI).
+- Manual pre-launch reset (only for a confirmed empty/pre-launch Supabase project, never production):
+
+```bash
+# STOP: verify project ref/environment and confirm no data to preserve.
+supabase link --project-ref <PRELAUNCH_PROJECT_REF>
+supabase db reset --linked
+```
+
 ## Verification
 
 ```bash
+bun run validate:migrations
 bun run test
 bun run typecheck
 bun run build
