@@ -154,10 +154,18 @@ from public.workspaces w
 where w.owner_user_id = p.user_id and w.is_personal = true and p.workspace_id is null;
 
 update public.post_targets pt
-set workspace_id = coalesce(p.workspace_id, w.id)
+set workspace_id = coalesce(
+  p.workspace_id,
+  (
+    select w.id
+    from public.workspaces w
+    where w.owner_user_id = pt.user_id
+      and w.is_personal = true
+  )
+)
 from public.posts p
-left join public.workspaces w on w.owner_user_id = pt.user_id and w.is_personal = true
-where p.id = pt.post_id and pt.workspace_id is null;
+where p.id = pt.post_id
+  and pt.workspace_id is null;
 
 update public.caption_templates ct
 set workspace_id = w.id
@@ -170,10 +178,18 @@ from public.workspaces w
 where w.owner_user_id = bi.user_id and w.is_personal = true and bi.workspace_id is null;
 
 update public.bulk_import_rows bir
-set workspace_id = coalesce(bi.workspace_id, w.id)
+set workspace_id = coalesce(
+  bi.workspace_id,
+  (
+    select w.id
+    from public.workspaces w
+    where w.owner_user_id = bir.user_id
+      and w.is_personal = true
+  )
+)
 from public.bulk_imports bi
-left join public.workspaces w on w.owner_user_id = bir.user_id and w.is_personal = true
-where bi.id = bir.import_id and bir.workspace_id is null;
+where bi.id = bir.import_id
+  and bir.workspace_id is null;
 
 update public.publish_logs pl
 set workspace_id = coalesce(p.workspace_id, w.id)
