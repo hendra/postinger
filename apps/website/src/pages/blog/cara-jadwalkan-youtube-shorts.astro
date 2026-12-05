@@ -1,0 +1,137 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('cara-jadwalkan-youtube-shorts')!;
+const toc = [
+  { id: 'kenapa-jadwalkan-youtube', label: 'Kenapa jadwalkan YouTube' },
+  { id: 'cara-1-youtube-studio', label: 'Cara 1: YouTube Studio' },
+  { id: 'cara-2-postinger', label: 'Cara 2: Postinger' },
+  { id: 'perbandingan', label: 'Perbandingan' },
+  { id: 'tips-checklist-shorts', label: 'Tips & checklist Shorts' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apakah YouTube Shorts bisa dijadwalkan?', a: 'Bisa. Kamu bisa menjadwalkan YouTube Shorts lewat YouTube Studio dengan memilih visibilitas Scheduled saat upload. Kamu juga bisa menyiapkannya di Postinger dengan akun YouTube yang terhubung lewat login resmi (OAuth), lalu memantau statusnya di Antrian Posting.' },
+  { q: 'Apa bedanya menjadwalkan di YouTube Studio vs Postinger?', a: 'YouTube Studio fokus ke channel YouTube saja dan cocok untuk workflow native. Postinger cocok kalau kamu ingin menyiapkan YouTube bersama Instagram, Facebook, dan TikTok dari satu dashboard, dengan status antrian per target yang terlihat jelas.' },
+  { q: 'Kenapa jadwal YouTube saya tidak langsung terlihat publik?', a: 'Video yang dijadwalkan di YouTube tetap private sampai waktu publish tiba. Selain itu, tanggal di watch page publik bisa mengikuti referensi Pacific Time. Pastikan juga channel tidak sedang terkena masalah kebijakan yang menahan upload terjadwal.' },
+  { q: 'Apakah Postinger bisa auto-post YouTube Shorts?', a: 'Di MVP, Postinger mendukung YouTube lewat login resmi (OAuth): kamu upload media, isi judul/deskripsi, pilih jadwal atau terbitkan sekarang, lalu pantau status di Antrian Posting. Postinger tidak meminta password YouTube mentah.' },
+  { q: 'Apakah menjadwalkan YouTube di Postinger gratis?', a: 'Ya, Paket Gratis MVP Postinger bisa dipakai tanpa kartu kredit. Kamu bisa hubungkan akun YouTube dan platform lain yang didukung, lalu menjadwalkan posting sesuai batas harian platform. Paket berbayar belum dibuka.' },
+];
+const howTo = {
+  name: 'Cara Menjadwalkan YouTube Shorts dan Video Panjang',
+  steps: [
+    { name: 'Hubungkan akun YouTube', text: 'Sambungkan channel YouTube lewat login resmi Google/OAuth di Postinger, tanpa password mentah.' },
+    { name: 'Upload video', text: 'Upload file video vertikal untuk Shorts atau video biasa, lalu pastikan format dan ukuran siap publish.' },
+    { name: 'Isi judul dan deskripsi', text: 'Tulis judul YouTube yang jelas, deskripsi, dan caption yang relevan dengan topik video.' },
+    { name: 'Pilih jadwal', text: 'Tentukan tanggal dan jam tayang sesuai audiens (WIB/WITA/WIT) dan jadwalkan 45–60 menit sebelum jam puncak.' },
+    { name: 'Pantau antrian', text: 'Klik Jadwalkan lalu cek status publish di Antrian Posting Postinger.' },
+  ],
+};
+---
+<BlogArticle post={post} toc={toc} tldr="Cara menjadwalkan YouTube Shorts dan video panjang bisa lewat dua jalur aman: YouTube Studio (native, khusus YouTube) atau Postinger (login resmi OAuth, bisa bareng TikTok/IG/Facebook dalam satu dashboard). Di YouTube Studio, video terjadwal tetap private sampai waktu publish; tanggal publik mengacu ke Pacific Time; dan pelanggaran Community Guidelines bisa menahan upload terjadwal. Di Postinger, kamu upload video, isi judul, pilih waktu WIB/WITA/WIT, lalu pantau status di Antrian Posting." faqs={faqs} howTo={howTo}
+  ctaTitle="Jadwalkan YouTube bareng platform lain"
+  ctaText="Pakai Postinger Gratis MVP untuk menjadwalkan YouTube, Instagram, Facebook, dan TikTok dari satu dashboard. Tanpa kartu kredit."
+  ctaHref="/harga"
+  ctaLabel="Coba Postinger Gratis →"
+>
+  <p>Upload video di jam ramai itu ideal, tapi tidak realistis kalau kamu harus selalu online. Itulah kenapa banyak kreator mencari <strong>cara menjadwalkan YouTube Shorts</strong> sekaligus video panjang: supaya konten tetap tayang konsisten tanpa mengganggu jadwal produksi.</p>
+  <p>Di artikel ini, kamu dapat dua cara yang aman: <strong>YouTube Studio</strong> untuk workflow native YouTube, dan <strong>Postinger</strong> untuk workflow multi-platform. Keduanya sama-sama tidak butuh password mentah dibagikan ke tool sembarangan. Kalau kamu juga membangun rutinitas lintas channel, panduan ini cocok dipakai bersama <a href="/blog/cara-jadwalkan-tiktok/">cara jadwalkan TikTok</a> dan <a href="/blog/cara-jadwalkan-instagram-reels/">cara jadwalkan Instagram Reels</a>.</p>
+
+  <h2 id="kenapa-jadwalkan-youtube" class="blog-h2">Kenapa Menjadwalkan YouTube Shorts & Video Panjang Itu Penting?</h2>
+  <p>YouTube punya dua format yang perilakunya berbeda: <strong>Shorts</strong> untuk konsumsi cepat vertikal, dan <strong>video panjang</strong> untuk watch time yang lebih dalam. Tapi keduanya punya kebutuhan yang sama: konsistensi. Saat kamu menjadwalkan upload, kamu bisa:</p>
+  <ul class="blog-ul">
+    <li><strong>Menjaga ritme publish:</strong> audiens terbiasa dengan pola tayang channel kamu.</li>
+    <li><strong>Kerja batch:</strong> rekam/edit beberapa video sekaligus, lalu atur jadwalnya.</li>
+    <li><strong>Masuk jam aktif:</strong> video mulai tayang saat penonton punya waktu menonton.</li>
+    <li><strong>Mengurangi error manual:</strong> judul, deskripsi, dan waktu sudah dicek sebelum publish.</li>
+  </ul>
+  <p>Untuk memilih slot waktu, jangan asal tebak. Gunakan data dari YouTube Studio dan padukan dengan panduan <a href="/blog/jam-terbaik-posting-2026/">jam terbaik posting di Indonesia</a> sebagai titik awal eksperimen.</p>
+
+  <h2 id="cara-1-youtube-studio" class="blog-h2">Cara 1: Jadwalkan Lewat YouTube Studio (Bawaan)</h2>
+  <p>YouTube Studio adalah cara native paling langsung untuk channel YouTube. Cocok kalau fokus kamu hanya di YouTube dan kamu ingin kontrol penuh di dashboard resmi.</p>
+  <p><strong>Langkah-langkah (desktop):</strong></p>
+  <ol class="blog-ol">
+    <li>Buka <strong>YouTube Studio</strong> dan klik tombol <strong>Create</strong> &gt; <strong>Upload videos</strong>.</li>
+    <li>Pilih file video. Untuk Shorts, gunakan video vertikal (rasio 9:16) dengan durasi yang memenuhi kriteria Shorts.</li>
+    <li>Isi <strong>Title</strong>, <strong>Description</strong>, thumbnail, audience, dan checks yang dibutuhkan.</li>
+    <li>Pada langkah <strong>Visibility</strong>, pilih <strong>Schedule</strong>.</li>
+    <li>Tentukan tanggal dan jam publish, lalu simpan.</li>
+  </ol>
+  <p><strong>Nuansa penting yang perlu kamu tahu:</strong></p>
+  <ul class="blog-ul">
+    <li><strong>Tetap private sampai waktu publish:</strong> video terjadwal tidak langsung publik; ia akan berubah status saat jadwal tiba.</li>
+    <li><strong>Referensi waktu publik:</strong> tanggal di watch page publik dapat mengacu ke <strong>Pacific Time</strong>. Karena itu, saat menarget audiens Indonesia (WIB/WITA/WIT), cek kembali konversi waktunya agar tidak meleset.</li>
+    <li><strong>Risiko kebijakan:</strong> jika channel terkena <strong>Community Guidelines strike</strong>, upload terjadwal bisa ditahan/diblokir selama periode penalti. Pastikan konten aman sebelum dijadwalkan.</li>
+  </ul>
+  <div class="blog-callout">
+    <p class="blog-callout-title">Catatan praktis</p>
+    <p>Untuk Shorts, jadwalkan sekitar <strong>45–60 menit sebelum jam puncak</strong> audiens agar video punya waktu diproses dan mulai didistribusikan saat penonton aktif.</p>
+  </div>
+
+  <h2 id="cara-2-postinger" class="blog-h2">Cara 2: Jadwalkan Lewat Postinger (OAuth Resmi + Multi-Platform)</h2>
+  <p>Kalau kamu tidak hanya posting ke YouTube, Postinger membantu menyatukan workflow. Kamu bisa menyiapkan YouTube bersama Instagram, Facebook, dan TikTok dari satu dashboard, tanpa pindah tab terus-menerus.</p>
+  <ol class="blog-ol">
+    <li><strong>Hubungkan akun YouTube</strong> lewat login resmi Google/OAuth. Postinger tidak meminta password YouTube mentah.</li>
+    <li><strong>Upload video.</strong> Pilih file vertikal untuk Shorts atau video panjang sesuai kebutuhan konten.</li>
+    <li><strong>Tulis judul & deskripsi.</strong> Isi judul YouTube (wajib untuk YouTube) dan caption/deskripsi yang relevan.</li>
+    <li><strong>Pilih waktu tayang.</strong> Atur jadwal berdasarkan zona waktu kamu (WIB/WITA/WIT).</li>
+    <li><strong>Jadwalkan / terbitkan sekarang.</strong> Setelah klik jadwal, pantau hasilnya di <strong>Antrian Posting</strong> untuk melihat status per target.</li>
+  </ol>
+  <p>Postinger MVP saat ini fokus pada alur yang jelas: upload media, tulis caption manual, pilih akun, jadwalkan, lalu pantau status. Fitur AI Caption <strong>belum tersedia</strong> di MVP, jadi kamu tetap menulis caption sendiri (atau menyiapkan draft dari template). Kalau butuh bantuan menulis draft, gunakan <a href="/blog/ai-caption-bahasa-indonesia/">template & formula caption Bahasa Indonesia</a> sebagai bahan copy-paste.</p>
+
+  <h2 id="perbandingan" class="blog-h2">Perbandingan: YouTube Studio vs Postinger</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Aspek</th><th>YouTube Studio</th><th>Postinger</th></tr></thead>
+      <tbody>
+        <tr><td>Fokus platform</td><td>Khusus YouTube</td><td>YouTube + Instagram + Facebook + TikTok</td></tr>
+        <tr><td>Login</td><td>Akun Google/YouTube</td><td>OAuth resmi per platform (token terenkripsi)</td></tr>
+        <tr><td>Penjadwalan</td><td>Native YouTube (Scheduled)</td><td>Jadwalkan/terbitkan sekarang dari dashboard</td></tr>
+        <tr><td>Manajemen antrian</td><td>Di YouTube Studio</td><td>Antrian Posting lintas platform + status per target</td></tr>
+        <tr><td>Judul/caption workflow</td><td>Form YouTube native</td><td>Form posting dengan opsi platform (termasuk judul YouTube)</td></tr>
+        <tr><td>Cocok untuk</td><td>Kreator yang hanya fokus YouTube</td><td>Kreator/UMKM yang posting ke beberapa platform</td></tr>
+        <tr><td>Biaya MVP</td><td>Gratis (fitur bawaan)</td><td>Paket Gratis MVP (tanpa kartu kredit)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="tips-checklist-shorts" class="blog-h2">Tips Waktu & Checklist Sebelum Jadwalkan YouTube Shorts</h2>
+  <p>Penjadwalan yang rapi tidak akan menolong video yang belum siap. Gunakan checklist ini sebelum klik jadwal:</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Item</th><th>Kenapa penting</th><th>Cek cepat</th></tr></thead>
+      <tbody>
+        <tr><td>Rasio & durasi</td><td>Shorts butuh format vertikal dan durasi yang sesuai</td><td>9:16, durasi memenuhi kriteria Shorts</td></tr>
+        <tr><td>Judul jelas</td><td>Membantu orang paham topik video</td><td>Pakai kata kunci utama secara natural</td></tr>
+        <tr><td>Deskripsi/caption</td><td>Memberi konteks dan CTA</td><td>1–2 kalimat inti + ajakan tindakan</td></tr>
+        <tr><td>Waktu publish</td><td>Menangkap jam aktif audiens</td><td>Jadwalkan 45–60 menit sebelum jam puncak</td></tr>
+        <tr><td>Zona waktu</td><td>Mencegah salah jam tayang</td><td>Konfirmasi WIB/WITA/WIT dan konversi Pacific Time bila perlu</td></tr>
+        <tr><td>Kesehatan channel</td><td>Strike bisa menahan upload terjadwal</td><td>Pastikan tidak ada masalah kebijakan aktif</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Untuk menentukan jam puncak, cek <strong>YouTube Studio &gt; Analytics &gt; Audience &gt; When your viewers are on YouTube</strong>. Lalu kombinasikan dengan kebiasaan audiens lokal. Kalau kamu juga mengelola TikTok/IG, samakan ritme dengan panduan <a href="/blog/jam-terbaik-upload-youtube-facebook/">jam terbaik upload YouTube & Facebook</a> agar tidak bentrok antar platform.</p>
+  <ul class="blog-ul">
+    <li><strong>Batch mingguan:</strong> siapkan 3–5 Shorts sekaligus agar ritme tidak putus.</li>
+    <li><strong>Uji 2 slot waktu:</strong> misalnya siang dan malam WIB, lalu bandingkan performa 2 minggu.</li>
+    <li><strong>Jaga konsistensi judul:</strong> hindari clickbait yang tidak sesuai isi video.</li>
+    <li><strong>Pantau status:</strong> setelah menjadwalkan di Postinger, cek Antrian Posting untuk memastikan target YouTube sukses.</li>
+  </ul>
+
+  <h2 id="kesalahan-umum" class="blog-h2">Kesalahan Umum Saat Menjadwalkan YouTube (dan Cara Menghindarinya)</h2>
+  <p>Banyak jadwal gagal bukan karena tool-nya, tapi karena detail kecil terlewat. Ini kesalahan yang paling sering terjadi:</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Kesalahan</th><th>Dampak</th><th>Solusi</th></tr></thead>
+      <tbody>
+        <tr><td>Salah konversi waktu (WIB vs Pacific Time)</td><td>Video tayang di jam yang tidak kamu maksud</td><td>Konfirmasi jam lokal dan cek tampilan jadwal sebelum simpan</td></tr>
+        <tr><td>Upload terlalu mepet jam puncak</td><td>Video belum selesai diproses saat audiens aktif</td><td>Jadwalkan 45–60 menit sebelum puncak</td></tr>
+        <tr><td>Judul terlalu umum</td><td>Orang tidak paham nilai videonya</td><td>Pakai judul spesifik + kata kunci utama</td></tr>
+        <tr><td>Lupa cek kesehatan channel</td><td>Upload terjadwal bisa tertahan</td><td>Pastikan tidak ada strike/pelanggaran aktif</td></tr>
+        <tr><td>Tidak cek status antrian</td><td>Posting gagal tanpa kamu sadari</td><td>Buka Antrian Posting setelah jadwal dibuat</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Kalau kamu mengelola beberapa platform sekaligus, buat SOP kecil: setelah menjadwalkan, cek status; setelah tayang, catat performa 24 jam pertama; lalu putuskan apakah slot waktu itu dipertahankan. Workflow sederhana ini lebih efektif daripada sering ganti strategi setiap hari.</p>
+  <p>Untuk tim kecil atau solo creator, prinsipnya sama dengan <a href="/blog/panduan-content-batching-media-sosial/">content batching</a>: siapkan konten dalam batch, jadwalkan sekaligus, lalu sisakan energi untuk evaluasi dan balas komentar. Dengan begitu, YouTube tidak jadi beban harian yang mengganggu produksi konten berikutnya.</p>
+</BlogArticle>
