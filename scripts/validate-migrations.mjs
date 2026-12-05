@@ -121,34 +121,37 @@ check(
   'canonical public.posts still uses a text primary key'
 );
 
-// Atomic quota invariant.
-check(
-  lowerSql.includes('create trigger enforce_monthly_post_quota'),
-  'missing enforce_monthly_post_quota trigger'
-);
+// Concurrency invariants.
 check(
   lowerSql.includes('pg_advisory_xact_lock'),
-  'quota trigger does not serialize concurrent checks with an advisory lock'
+  'migrations do not use advisory locks for concurrency-sensitive checks'
 );
-check(lowerSql.includes("errcode = 'pt429'"), 'quota trigger does not raise SQLSTATE PT429');
 
-// Atomic "one active account per platform" invariant.
+// Account-limit invariant (max active accounts per platform).
 check(
   lowerSql.includes('create trigger enforce_one_active_social_account'),
   'missing enforce_one_active_social_account trigger'
 );
 check(lowerSql.includes("errcode = 'pt409'"), 'account trigger does not raise SQLSTATE PT409');
-
-// SQL quota must match the shared application constant.
-const constants = readFileSync(constantsPath, 'utf8');
-const sharedQuota = constants.match(/maxScheduledPostsPerMonth:\s*(\d+)/)?.[1];
-const sqlQuota = lowerSql.match(/if\s+v_count\s*>=\s*(\d+)\s+then/)?.[1];
-check(Boolean(sharedQuota), 'could not read maxScheduledPostsPerMonth from shared constants');
-check(Boolean(sqlQuota), 'could not read quota limit from canonical migrations');
 check(
-  sharedQuota && sqlQuota && sharedQuota === sqlQuota,
-  `quota drift: shared=${sharedQuota ?? '?'} sql=${sqlQuota ?? '?'}`
+  lowerSql.includes('active social account limit exceeded for platform') || lowerSql.includes('active social account already exists for platform'),
+  'account limit trigger message missing'
 );
+
+// Daily publish limit primitives.
+check(lowerSql.includes('create table if not exists public.account_daily_publish_usage'), 'missing account_daily_publish_usage table');
+check(lowerSql.includes('create or replace function public.reserve_daily_publish_slot'), 'missing reserve_daily_publish_slot()');
+check(lowerSql.includes('create or replace function public.finalize_daily_publish_slot'), 'missing finalize_daily_publish_slot()');
+check(lowerSql.includes('create or replace function public.release_daily_publish_slot'), 'missing release_daily_publish_slot()');
+
+// Monthly scheduled-post quota is intentionally removed (unlimited scheduling).
+check(
+  lowerSql.includes('drop trigger if exists enforce_monthly_post_quota'),
+  'missing migration to drop enforce_monthly_post_quota (scheduling is unlimited)'
+);
+const constants = readFileSync(constantsPath, 'utf8');
+const sharedQuota = constants.match(/maxScheduledPostsPerMonth:\s*(null|\d+)/)?.[1];
+check(sharedQuota === 'null', `expected unlimited scheduled content (maxScheduledPostsPerMonth null), got ${sharedQuota ?? '?'}`);
 
 if (failures.length > 0) {
   console.error('Migration validation failed:');

@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { MESSAGES_ID, PHASE1_PLATFORMS, type Phase1Platform } from '@postinger/shared';
+import { MESSAGES_ID, PHASE1_PLATFORMS, FREE_TIER_QUOTAS, DAILY_PUBLISH_LIMITS, type Phase1Platform } from '@postinger/shared';
 import { encryptToken } from '../lib/crypto';
 import { authMiddleware } from '../middleware/auth';
 import { userRateLimit } from '../middleware/rate-limit';
@@ -48,7 +48,32 @@ socialAccountRoutes.get('/', authMiddleware, async (c) => {
 
   const { data, error } = await q.order('created_at', { ascending: false });
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  return c.json({ accounts: data ?? [] });
+
+  const accounts = data ?? [];
+  const dayStart = new Date();
+  dayStart.setUTCHours(0,0,0,0);
+  const dayEnd = new Date(dayStart); dayEnd.setUTCDate(dayEnd.getUTCDate()+1);
+  const ids = accounts.map((a: any) => a.id);
+  let usageByAccount: Record<string, number> = {};
+  if (ids.length > 0) {
+    const { data: targets } = await supabaseUser
+      .from('post_targets')
+      .select('social_account_id')
+      .in('social_account_id', ids)
+      .eq('status', 'published')
+      .gte('published_at', dayStart.toISOString())
+      .lt('published_at', dayEnd.toISOString());
+    for (const t of (targets ?? []) as any[]) {
+      usageByAccount[t.social_account_id] = (usageByAccount[t.social_account_id] ?? 0) + 1;
+    }
+  }
+  const dailyLimits = DAILY_PUBLISH_LIMITS as Record<string, number>;
+  const enriched = accounts.map((a: any) => ({
+    ...a,
+    daily_published_today: usageByAccount[a.id] ?? 0,
+    daily_publish_limit: dailyLimits[a.platform] ?? null,
+  }));
+  return c.json({ accounts: enriched });
 });
 
 // GET /connect/:platform - returns OAuth URL
@@ -64,11 +89,10 @@ socialAccountRoutes.get('/connect/:platform', authMiddleware, userRateLimit('oau
     .select('id')
     .eq('user_id', user.id)
     .eq('platform', platform)
-    .in('status', ['connected', 'expired', 'error'])
-    .limit(1);
+    .in('status', ['connected', 'expired', 'error']);
 
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  if (active && active.length > 0) {
+  if ((active?.length ?? 0) >= FREE_TIER_QUOTAS.maxAccountsPerPlatform) {
     return c.json({ error: MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED }, 409);
   }
 
@@ -166,10 +190,9 @@ socialAccountRoutes.get('/callback/:platform', async (c) => {
       .select('id')
       .eq('user_id', state.userId)
       .eq('platform', platform)
-      .in('status', ['connected', 'expired', 'error'])
-      .limit(1);
+      .in('status', ['connected', 'expired', 'error']);
     if (quotaErr) return appRedirect(env, { error: 'oauth_exchange_failed' });
-    if (active && active.length > 0) {
+    if ((active?.length ?? 0) >= FREE_TIER_QUOTAS.maxAccountsPerPlatform) {
       return appRedirect(env, { error: 'quota_exceeded' });
     }
   }
@@ -214,10 +237,9 @@ socialAccountRoutes.post('/:id/activate', authMiddleware, async (c) => {
     .select('id')
     .eq('user_id', user.id)
     .eq('platform', candidate.platform)
-    .in('status', ['connected', 'expired', 'error'])
-    .limit(1);
+    .in('status', ['connected', 'expired', 'error']);
   if (quotaErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  if (active && active.length > 0) {
+  if ((active?.length ?? 0) >= FREE_TIER_QUOTAS.maxAccountsPerPlatform) {
     return c.json({ error: MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED }, 409);
   }
 

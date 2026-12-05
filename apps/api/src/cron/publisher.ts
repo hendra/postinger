@@ -3,9 +3,21 @@ import { decryptToken, encryptToken } from '../lib/crypto';
 import { getPublisher, PublisherError } from '../publishers';
 import { createPresignedGetUrl, deleteTigrisObject } from '../lib/tigris';
 import { sendBrevoEmail } from '../lib/brevo';
-import { MESSAGES_ID } from '@postinger/shared';
+import { MESSAGES_ID, getDailyPublishLimit, type Phase1Platform } from '@postinger/shared';
 import { nextPacificMidnight } from './time';
 import type { Env } from '../types';
+
+function utcDayStart(d = new Date()): Date {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+}
+function nextUtcMidnight(d = new Date()): string {
+  const next = utcDayStart(d);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString();
+}
+function utcDayString(d = new Date()): string {
+  return utcDayStart(d).toISOString().slice(0, 10);
+}
 
 const BACKOFF_MIN = [1, 5, 15];
 
@@ -93,6 +105,31 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
         }
       }
 
+      const dayUtc = utcDayString();
+      const dayDate = dayUtc;
+      const dailyLimit = getDailyPublishLimit(row.platform as Phase1Platform);
+      let slotReserved = false;
+      try {
+        const { data: reserved, error: reserveErr } = await (db as any).rpc('reserve_daily_publish_slot', {
+          p_social_account_id: row.social_account_id,
+          p_day_utc: dayDate,
+          p_limit: dailyLimit,
+        });
+        if (reserveErr) throw reserveErr;
+        slotReserved = reserved === true;
+      } catch (reserveErr) {
+        console.error(JSON.stringify({ event: 'publisher.daily_limit.reserve_failed', runId, targetId: row.id, platform: row.platform, error: reserveErr instanceof Error ? reserveErr.message : String(reserveErr) }));
+        await db.from('post_targets').update({ status: 'pending', next_retry_at: new Date(Date.now() + 5 * 60000).toISOString(), locked_at: null, last_error: MESSAGES_ID.INTERNAL_ERROR, updated_at: new Date().toISOString() }).eq('id', row.id);
+        stats.deferred++;
+        return;
+      }
+      if (!slotReserved) {
+        await db.from('post_targets').update({ status: 'pending', next_retry_at: nextUtcMidnight(), locked_at: null, last_error: MESSAGES_ID.DAILY_PUBLISH_LIMIT_REACHED, updated_at: new Date().toISOString() }).eq('id', row.id);
+        await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: null, error_message: MESSAGES_ID.DAILY_PUBLISH_LIMIT_REACHED });
+        stats.deferred++;
+        return;
+      }
+
       try {
         const publisher = getPublisher(row.platform);
         const result = await publisher.publish({
@@ -107,10 +144,14 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
           status: 'published', published_at: new Date().toISOString(), external_post_id: result.externalPostId,
           attempts: row.attempts + 1, locked_at: null, updated_at: new Date().toISOString(), last_error: null,
         }).eq('id', row.id);
+        const { error: finErr } = await (db as any).rpc('finalize_daily_publish_slot', { p_social_account_id: row.social_account_id, p_day_utc: dayDate });
+        if (finErr) console.error(JSON.stringify({ event: 'publisher.daily_limit.finalize_failed', targetId: row.id, error: String(finErr.message ?? finErr) }));
         await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'success', attempt: row.attempts + 1, response_code: 200, error_message: null });
         stats.published++;
       } catch (e: any) {
         console.warn(JSON.stringify({ event: 'publisher.target.error', runId, postId: row.post_id, targetId: row.id, platform: row.platform, attempt: row.attempts + 1, retryable: e instanceof PublisherError ? e.retryable : true, deferral: e instanceof PublisherError ? e.deferral ?? null : null, code: e instanceof PublisherError ? e.code ?? null : null, message: String(e?.message ?? 'error') }));
+        const { error: relErr } = await (db as any).rpc('release_daily_publish_slot', { p_social_account_id: row.social_account_id, p_day_utc: dayDate });
+        if (relErr) console.error(JSON.stringify({ event: 'publisher.daily_limit.release_failed', targetId: row.id, error: String(relErr.message ?? relErr) }));
         if (e instanceof PublisherError && e.deferral === 'youtube_quota') {
           await db.from('post_targets').update({ status: 'pending', next_retry_at: nextPacificMidnight(), locked_at: null, updated_at: new Date().toISOString() }).eq('id', row.id);
           await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: e.status ?? null, error_message: e.message });

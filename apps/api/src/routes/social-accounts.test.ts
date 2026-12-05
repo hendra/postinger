@@ -82,10 +82,20 @@ describe('social account routes', () => {
     expect(buildOAuthArgs[3]).toBe('http://localhost:8789/v1/social-accounts/callback/youtube');
   });
 
-  it('GET /connect/youtube returns 409 when active account exists', async () => {
+  it('GET /connect/youtube allows connect when below per-platform account limit', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
-      if (table === 'social_accounts') return createBuilder({ data: [{ id: 'acc-1' }], error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: 'acc-1' }, { id: 'acc-2' }], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request('http://localhost/v1/social-accounts/connect/youtube', { headers: authHeaders() }, TEST_ENV);
+    expect(res.status).toBe(200);
+  });
+
+  it('GET /connect/youtube returns 409 when platform account limit reached', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: 'acc-1' }, { id: 'acc-2' }, { id: 'acc-3' }], error: null });
       return createBuilder({ data: null, error: null });
     });
     const res = await app.request('http://localhost/v1/social-accounts/connect/youtube', { headers: authHeaders() }, TEST_ENV);
@@ -102,15 +112,16 @@ describe('social account routes', () => {
     expect(res.headers.get('location')).toContain('error=oauth_state_invalid');
   });
 
-  it('POST /:id/activate returns 409 when active account exists', async () => {
+  it('POST /:id/activate returns 409 when platform account limit reached', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'social_accounts') {
         const b: any = createBuilder({ data: { id: 'acc-1', user_id: USER_ID, platform: 'youtube', pending_group_id: 'g1', status: 'pending' }, error: null });
-        // first call fetches candidate, second checks active
         b.maybeSingle = vi.fn()
           .mockResolvedValueOnce({ data: { id: 'acc-1', user_id: USER_ID, platform: 'youtube', pending_group_id: 'g1', status: 'pending' }, error: null });
-        b.limit = vi.fn().mockResolvedValueOnce({ data: [{ id: 'active-1' }], error: null });
+        // active count query returns 3 accounts (no .limit() in new code)
+        b.then = undefined;
+        b.in = vi.fn().mockReturnValue({ ...b, then: (resolve: any) => resolve({ data: [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }], error: null }) });
         return b;
       }
       return createBuilder({ data: null, error: null });

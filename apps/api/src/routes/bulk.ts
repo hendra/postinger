@@ -312,21 +312,6 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
   }
 
   const validRows = results.filter((r) => r.status === 'valid');
-  // Quota policy: reject whole import if valid rows exceed remaining monthly quota.
-  const startOfMonth = new Date(); startOfMonth.setUTCDate(1); startOfMonth.setUTCHours(0,0,0,0);
-  const nextMonth = new Date(startOfMonth); nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
-  const { count: monthCount, error: countError } = await supabaseUser
-    .from('posts')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-    .neq('status', 'cancelled')
-    .gte('scheduled_at', startOfMonth.toISOString())
-    .lt('scheduled_at', nextMonth.toISOString());
-  if (countError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  const remaining = Math.max(0, FREE_TIER_QUOTAS.maxScheduledPostsPerMonth - (monthCount ?? 0));
-  if (validRows.length > remaining) {
-    return c.json({ error: `Kuota tidak cukup. Sisa kuota bulan ini: ${remaining}, baris valid: ${validRows.length}. Kurangi baris atau hapus jadwal lain.` }, 409);
-  }
 
   // Create import record
   const { data: imp, error: impErr } = await (supabaseUser as any).from('bulk_imports')
@@ -394,7 +379,6 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
         .select('id')
         .single();
       if (postError || !post) {
-        if (isDbError(postError, DB_ERROR_CODES.POST_QUOTA_EXCEEDED)) throw new Error(MESSAGES_ID.QUOTA_POSTS_EXCEEDED);
         throw new Error(postError?.message || 'Gagal membuat post.');
       }
 

@@ -19,6 +19,8 @@ export interface SocialAccount {
   status: 'pending' | 'connected' | 'expired' | 'error' | 'revoked';
   token_expires_at: string | null;
   pending_group_id?: string | null;
+  daily_published_today?: number;
+  daily_publish_limit?: number | null;
 }
 
 export interface PostTarget {

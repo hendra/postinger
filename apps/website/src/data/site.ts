@@ -27,12 +27,12 @@ export const plans: Plan[] = [
     tag: "Tersedia sekarang",
     blurb: "Untuk creator dan UMKM yang mulai menjadwalkan konten.",
     features: [
-      "1 akun per platform (YouTube, Instagram, Facebook, TikTok)",
-      "15 posting terjadwal / bulan",
-      "Upload 1 media (gambar/video) atau posting teks Facebook",
+      "Hingga 3 akun per platform (YouTube, Instagram, Facebook, TikTok)",
+      "Jadwal konten tanpa batas bulanan",
+      "Batas publikasi harian per akun: YouTube 2, Instagram 5, Facebook 5, TikTok 3",
       "Jadwalkan atau terbitkan sekarang",
+      "Upload 1 media (gambar/video) atau posting teks Facebook",
       "Status antrian & error per platform",
-      "Zona waktu WIB / WITA / WIT",
     ],
     cta: "Mulai Gratis",
   },
@@ -81,11 +81,12 @@ export const steps = [
 ];
 
 export const faqs = [
-  { q: "Platform apa saja yang didukung saat ini?", a: "MVP saat ini mendukung YouTube, Instagram, Facebook, dan TikTok. Dukungan platform lain akan dipertimbangkan setelah kebutuhan tervalidasi." },
-  { q: "Apakah saya perlu kartu kredit untuk mulai?", a: "Tidak. Paket Gratis MVP bisa dipakai tanpa kartu kredit." },
-  { q: "Apakah postingan bisa dijadwalkan per zona waktu Indonesia?", a: "Bisa. Kamu bisa memilih WIB, WITA, atau WIT di Pengaturan, dan waktu jadwal mengikuti zona waktu tersebut." },
+  { q: "Apakah Postinger gratis?", a: "Ya. Paket Gratis MVP bisa dipakai tanpa kartu kredit." },
+  { q: "Berapa akun sosial media yang bisa saya hubungkan?", a: "Hingga 3 akun per platform yang didukung (YouTube, Instagram, Facebook, TikTok). Batas ini dihitung terpisah untuk setiap platform." },
+  { q: "Apakah ada batas jadwal bulanan?", a: "Tidak ada batas bulanan untuk membuat jadwal konten. Kamu tetap perlu memperhatikan batas publikasi harian per akun dan batas dari platform tujuan." },
+  { q: "Berapa banyak posting yang bisa dipublikasikan per hari?", a: "Batas publikasi harian dihitung per akun terhubung: YouTube 2/akun/hari, Instagram 5/akun/hari, Facebook 5/akun/hari, TikTok 3/akun/hari. Jadwal tanpa batas bulanan tidak berarti publikasi harian tanpa batas." },
+  { q: "Apa yang terjadi saat batas harian tercapai?", a: "Postingan yang tidak bisa dipublikasikan karena batas harian akan ditunda dengan status yang jelas, lalu bisa diproses saat kuota tersedia. Batas internal Postinger berbeda dari batas/rate limit resmi platform." },
   { q: "Apakah akun sosial media saya aman?", a: "Koneksi akun memakai OAuth resmi platform. Token akses disimpan terenkripsi di sistem dan kamu bisa mencabut koneksi akun dari dashboard." },
-  { q: "Bagaimana jika posting gagal?", a: "Status gagal ditampilkan di antrian beserta pesan error per target. Untuk kegagalan tertentu kamu bisa memeriksa koneksi akun, media, atau pengaturan platform lalu membuat/memproses ulang sesuai kebutuhan." },
 ];
 
 export const testimonials = [
@@ -105,9 +106,9 @@ export const navLinks: [label: string, href: string][] = [
 
 export const stats = [
   { value: 4, suffix: "", label: "platform didukung di MVP", decimals: 0 },
-  { value: 15, suffix: "", label: "post terjadwal / bulan (Gratis)", decimals: 0 },
+  { value: 3, suffix: "", label: "akun per platform (Gratis)", decimals: 0 },
+  { value: 0, suffix: "", label: "batas bulanan jadwal (tanpa kuota)", decimals: 0 },
   { value: 3, suffix: "", label: "zona waktu Indonesia (WIB/WITA/WIT)", decimals: 0 },
-  { value: 1, suffix: "", label: "media per posting (sesuai aturan platform)", decimals: 0 },
 ];
 
 export const heroWeek = [

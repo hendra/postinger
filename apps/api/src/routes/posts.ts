@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { createPresignedPutUrl, headTigrisObject } from '../lib/tigris';
 import { authMiddleware } from '../middleware/auth';
 import { userRateLimit } from '../middleware/rate-limit';
-import { MESSAGES_ID, CreatePostSchema, FREE_TIER_QUOTAS, type Platform } from '@postinger/shared';
+import { MESSAGES_ID, CreatePostSchema, type Platform } from '@postinger/shared';
 
 const UpdatePostSchema = z.object({
   caption: z.string().max(2200).optional(),
@@ -11,7 +11,6 @@ const UpdatePostSchema = z.object({
 });
 import { mediaRequirementError } from '@postinger/shared';
 import { createSupabaseAdmin } from '@postinger/db';
-import { DB_ERROR_CODES, isDbError } from '../lib/db-errors';
 import { dispatchInBackground } from '../lib/background';
 import { runScheduledPublisher } from '../cron/publisher';
 import type { AppEnv } from '../types';
@@ -114,22 +113,6 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
   // cron pass cannot publish the same target twice.
   const scheduledAt = publishNow ? new Date().toISOString() : requestedScheduledAt;
 
-  // Quota check
-  const startOfMonth = new Date();
-  startOfMonth.setUTCDate(1); startOfMonth.setUTCHours(0, 0, 0, 0);
-  const nextMonth = new Date(startOfMonth); nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
-
-  const { count, error: countError } = await supabaseUser
-    .from('posts')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-    .neq('status', 'cancelled')
-    .gte('scheduled_at', startOfMonth.toISOString())
-    .lt('scheduled_at', nextMonth.toISOString());
-  if (countError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  if ((count ?? 0) >= FREE_TIER_QUOTAS.maxScheduledPostsPerMonth) {
-    return c.json({ error: MESSAGES_ID.QUOTA_POSTS_EXCEEDED }, 429);
-  }
 
   // Fetch target accounts
   const uniqueTargetIds = [...new Set(targetAccountIds)];
@@ -233,9 +216,6 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     .select('id, user_id, caption, media_asset_ids, scheduled_at, status, created_at, updated_at')
     .single();
 
-  if (isDbError(postError, DB_ERROR_CODES.POST_QUOTA_EXCEEDED)) {
-    return c.json({ error: MESSAGES_ID.QUOTA_POSTS_EXCEEDED }, 429);
-  }
   if (postError || !post) {
     console.error('POST /v1/posts insert failed:', {
       code: postError?.code,
@@ -318,27 +298,12 @@ postRoutes.patch('/:id', async (c) => {
   if (!existing) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
   if (existing.status !== 'scheduled') return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 409);
 
-  if (parsed.data.scheduledAt !== undefined) {
-    const oldD = new Date(existing.scheduled_at);
-    const newD = new Date(parsed.data.scheduledAt);
-    const moved = oldD.getUTCMonth() !== newD.getUTCMonth() || oldD.getUTCFullYear() !== newD.getUTCFullYear();
-    if (moved) {
-      const start = new Date(Date.UTC(newD.getUTCFullYear(), newD.getUTCMonth(), 1));
-      const end = new Date(Date.UTC(newD.getUTCFullYear(), newD.getUTCMonth() + 1, 1));
-      const { count, error: countErr } = await supabaseUser.from('posts').select('id', { count: 'exact', head: true }).eq('user_id', user.id).neq('status', 'cancelled').gte('scheduled_at', start.toISOString()).lt('scheduled_at', end.toISOString());
-      if (countErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-      if ((count ?? 0) >= FREE_TIER_QUOTAS.maxScheduledPostsPerMonth) return c.json({ error: MESSAGES_ID.QUOTA_POSTS_EXCEEDED }, 429);
-    }
-  }
 
   const update: { caption?: string; scheduled_at?: string; updated_at: string } = { updated_at: new Date().toISOString() };
   if (parsed.data.caption !== undefined) update.caption = parsed.data.caption;
   if (parsed.data.scheduledAt !== undefined) update.scheduled_at = parsed.data.scheduledAt;
 
   const { data, error } = await supabaseUser.from('posts').update(update).eq('id', postId).eq('user_id', user.id).select('id, caption, scheduled_at, status, updated_at').single();
-  if (isDbError(error, DB_ERROR_CODES.POST_QUOTA_EXCEEDED)) {
-    return c.json({ error: MESSAGES_ID.QUOTA_POSTS_EXCEEDED }, 429);
-  }
   if (error || !data) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   return c.json({ post: data });
 });
