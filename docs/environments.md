@@ -103,22 +103,7 @@ Manual staging checks (requires real connected test accounts): connect one Threa
 
 ## Database migrations (canonical)
 
-- Canonical source: `packages/db/supabase/migrations/` only.
-- CI deploy workflow runs `node scripts/validate-migrations.mjs`, then `supabase db push` before app deploys (automatic pending migrations; no `db reset` in CI).
-- CI secrets/vars used for migration target: `SUPABASE_ACCESS_TOKEN` + `SUPABASE_PROJECT_ID` (preferred) or `SUPABASE_DB_URL` (session pooler URL). These are configured in the GitHub `production` environment used by deploy workflows.
-- One-time pre-launch cleanup/reset is manual only, and must target an explicitly confirmed pre-launch Supabase project with no data to preserve (never production):
-
-```bash
-# STOP: verify project ref/environment and confirm no data to preserve.
-supabase link --project-ref <PRELAUNCH_PROJECT_REF>
-supabase db reset --linked
-# then confirm migrations are clean
-supabase migration list --linked
-```
-
-## Database migrations (canonical)
-
-- Canonical source: `packages/db/supabase/migrations/` only.
+- Canonical source: `packages/db/supabase/migrations/` (the only migration directory).
 - CI deploy workflow runs `node scripts/validate-migrations.mjs`, then `supabase db push` before app deploys (automatic pending migrations; no `db reset` in CI).
 - CI secrets/vars used for migration target: `SUPABASE_ACCESS_TOKEN` + `SUPABASE_PROJECT_ID` (preferred) or `SUPABASE_DB_URL` (session pooler URL). These are configured in the GitHub `production` environment used by deploy workflows.
 - One-time pre-launch cleanup/reset is manual only, and must target an explicitly confirmed pre-launch Supabase project with no data to preserve (never production):

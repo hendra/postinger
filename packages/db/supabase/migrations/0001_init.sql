@@ -177,7 +177,7 @@ alter table public.newsletter_subscribers enable row level security;
 
 -- Policies are dropped first so this migration is safe to apply to a project
 -- whose canonical schema exists but whose migration history predates it (the
--- legacy deploy flow pushed only the root migrations/ versions).
+-- legacy deploy flow pushed an older, non-canonical migration set).
 drop policy if exists "profiles_select_own" on public.profiles;
 drop policy if exists "profiles_update_own" on public.profiles;
 drop policy if exists "social_accounts_select_own" on public.social_accounts;

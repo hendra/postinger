@@ -47,10 +47,6 @@ check(
   'deploy workflow does not copy packages/db/supabase/migrations into the Supabase workdir'
 );
 check(
-  !workflow.includes('cp migrations/*.sql') && !workflow.includes('cp "$f" "$TMP/supabase/migrations'),
-  'deploy workflow copies legacy root migration contents into the deployment set'
-);
-check(
   !workflow.includes('legacy-migration-placeholder'),
   'deploy workflow still contains legacy migration placeholder logic'
 );

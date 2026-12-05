@@ -262,7 +262,7 @@ Expected: PASS.
 git rm -r src public astro.config.mjs wrangler.toml tsconfig.json
 ```
 
-Be careful not to delete `tsconfig.base.json`, `workspaces in root package.json`, `turbo.json`, `package.json`, `migrations/`, `workers/`, `docs/`.
+Be careful not to delete `tsconfig.base.json`, `workspaces in root package.json`, `turbo.json`, `package.json`, `packages/db/supabase/migrations/`, `workers/`, `docs/`.
 
 - [ ] **Step 3: Update root package.json**
 
