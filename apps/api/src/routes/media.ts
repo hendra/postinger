@@ -8,7 +8,7 @@ import type { AppEnv } from '../types';
 export const mediaRoutes = new Hono<AppEnv>();
 mediaRoutes.use('*', authMiddleware);
 
-const SELECT = 'id, user_id, object_key, content_type, size_bytes, status, attached_post_id, created_at, updated_at';
+const SELECT = 'id, user_id, object_key, content_type, size_bytes, status, attached_post_id, created_at';
 
 mediaRoutes.get('/', async (c) => {
   const user = c.get('user');
