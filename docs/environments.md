@@ -71,3 +71,17 @@ npm run deploy:production -w @postinger/app
 ## Shared resources (current limitation)
 
 Staging currently uses the **same Supabase project and Tigris bucket** as production. Before running staging against real users, provision separate staging resources and set them via `wrangler secret put ... --env staging`. The API publishing cron is enabled only in production, so staging will not publish posts.
+
+## Media (Tigris) verification
+
+Before launch, verify staging/production media config:
+
+- `TIGRIS_ENDPOINT`, `TIGRIS_REGION`, `TIGRIS_BUCKET` point to the intended bucket.
+- `MEDIA_PUBLIC_BASE_URL` resolves and serves uploaded objects (or use the correct Tigris public/custom-domain URL). Do not leave a non-resolving custom domain.
+- Smoke test: presign upload -> PUT object -> `HEAD`/GET object URL -> create post with media -> publisher can fetch media.
+
+The API presign endpoint returns `publicUrl` based on `MEDIA_PUBLIC_BASE_URL`; broken values will produce broken media references.
+
+## Abuse protection
+
+The API includes baseline in-isolate rate limits for upload presign, post creation, OAuth connect initiation, and admin endpoints. Configure Cloudflare WAF/rate limiting rules for stronger cross-isolate enforcement before public launch.

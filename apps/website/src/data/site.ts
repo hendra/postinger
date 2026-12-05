@@ -1,74 +1,113 @@
 import {
-  ChartColumn,
   CalendarDays,
+  Clock3,
+  ImageUp,
   Layers,
   LinkHorizontal,
-  Sparkles,
-  Users,
+  ShieldCheck,
 } from "@lucide/astro";
 
 export type Plan = {
   name: string;
-  monthly: number;
-  yearly: number;
+  monthly: number | null;
+  yearly: number | null;
   tag: string;
   blurb: string;
   features: string[];
   popular?: boolean;
   cta: string;
+  comingSoon?: boolean;
 };
 
 export const plans: Plan[] = [
-  { name: "Starter", monthly: 0, yearly: 0, tag: "Mulai dari nol", blurb: "Untuk creator yang baru konsisten.", features: ["1 akun per platform (4 platform total)", "15 post / bulan", "Kalender konten", "AI Caption Bahasa Indonesia"], cta: "Mulai Gratis" },
-  { name: "Pro", monthly: 99000, yearly: 82500, tag: "Paling populer", blurb: "Untuk creator & brand yang tumbuh cepat.", features: ["10 akun sosial", "Scheduling tanpa batas", "AI Caption Bahasa Indonesia", "Analitik lengkap + laporan", "Content Library"], popular: true, cta: "Coba Pro 14 Hari" },
-  { name: "Business", monthly: 249000, yearly: 207500, tag: "Untuk tim & agensi", blurb: "Skala besar, approval rapi, brand aman.", features: ["Channel tanpa batas", "Tim, role & approval", "Komentar kolaborasi", "White-label laporan", "Prioritas support Indonesia"], cta: "Hubungi Tim Kami" },
+  {
+    name: "Gratis (MVP)",
+    monthly: 0,
+    yearly: 0,
+    tag: "Tersedia sekarang",
+    blurb: "Untuk creator dan UMKM yang mulai menjadwalkan konten.",
+    features: [
+      "1 akun per platform (YouTube, Instagram, Facebook, TikTok)",
+      "15 posting terjadwal / bulan",
+      "Upload 1 media (gambar/video) atau posting teks Facebook",
+      "Jadwalkan atau terbitkan sekarang",
+      "Status antrian & error per platform",
+      "Zona waktu WIB / WITA / WIT",
+    ],
+    cta: "Mulai Gratis",
+  },
+  {
+    name: "Pro",
+    monthly: null,
+    yearly: null,
+    tag: "Segera hadir",
+    blurb: "Paket berbayar sedang disiapkan. Fokus MVP saat ini: penjadwalan yang andal.",
+    features: [
+      "Kuota & akun lebih banyak",
+      "Fitur lanjutan setelah validasi kebutuhan",
+      "Harga akan diumumkan saat siap",
+    ],
+    comingSoon: true,
+    cta: "Ikuti info rilis",
+  },
+  {
+    name: "Business",
+    monthly: null,
+    yearly: null,
+    tag: "Segera hadir",
+    blurb: "Untuk tim/agensi setelah fondasi MVP stabil.",
+    features: [
+      "Kebutuhan tim & operasional lanjutan",
+      "Akan diumumkan setelah MVP tervalidasi",
+    ],
+    comingSoon: true,
+    cta: "Ikuti info rilis",
+  },
 ];
 
 export const features = [
-  { icon: CalendarDays, title: "Smart Scheduling", desc: "Antrean otomatis memilih jam terbaik untuk tiap platform. Atur sekali, Postinger yang bekerja.", visual: "Sen 09.00 • IG Reels", color: "#7C5CFF" },
-  { icon: Sparkles, title: "AI Caption Indonesia", desc: "Caption, hashtag, dan hook yang terasa lokal — dalam satu klik, bukan satu jam.", visual: "Hook baru: 3 ide siap pakai", color: "#FF6B6B" },
-  { icon: Layers, title: "Semua Platform", desc: "Instagram, TikTok, Facebook, YouTube dalam satu dashboard.", visual: "4 platform • 1 antrean", color: "#0B0B1A" },
-  { icon: ChartColumn, title: "Analitik Real-time", desc: "Insight yang mudah dibaca: apa yang naik, apa yang perlu diubah minggu ini.", visual: "+38% engagement", color: "#5B3DF5" },
-  { icon: Users, title: "Manajemen Konten", desc: "Simpan, organisasi, dan kelola semua media Anda di satu tempat.", visual: "Library", color: "#FF6B6B" },
-  { icon: LinkHorizontal, title: "Dashboard Terintegrasi", desc: "Semua fitur postingan terhubung dalam satu antarmuka yang konsisten.", visual: "postinger.id", color: "#7C5CFF" },
+  { icon: CalendarDays, title: "Jadwalkan atau Terbitkan Sekarang", desc: "Tulis caption, pilih akun tujuan, lalu jadwalkan sesuai zona waktu atau proses sekarang.", visual: "Jadwal / terbitkan sekarang", color: "#7C5CFF" },
+  { icon: Layers, title: "4 Platform dalam Satu Alur", desc: "Kelola posting ke YouTube, Instagram, Facebook, dan TikTok dari satu dashboard.", visual: "4 platform • 1 alur", color: "#0B0B1A" },
+  { icon: ImageUp, title: "Upload Media Aman", desc: "Upload 1 gambar atau video dengan validasi tipe/ukuran sebelum diproses, sesuai aturan tiap platform.", visual: "JPG/PNG/WebP/MP4/MOV/WebM", color: "#FF6B6B" },
+  { icon: Clock3, title: "Antrian & Status Jelas", desc: "Lihat status terjadwal, diproses, terbit, atau gagal beserta detail error per target platform.", visual: "Status per target", color: "#5B3DF5" },
+  { icon: ShieldCheck, title: "Koneksi Akun Resmi", desc: "Hubungkan akun lewat OAuth resmi platform. Token disimpan terenkripsi dan bisa dicabut kapan saja.", visual: "OAuth + token terenkripsi", color: "#0B0B1A" },
+  { icon: LinkHorizontal, title: "Zona Waktu Indonesia", desc: "Jadwalkan posting dengan WIB, WITA, atau WIT agar waktu tayang sesuai audiensmu.", visual: "WIB / WITA / WIT", color: "#7C5CFF" },
 ];
 
 export const steps = [
-  { n: "01", icon: LinkHorizontal, t: "Hubungkan Akun", d: "Sambungkan Instagram, TikTok, dan platform lain dalam 2 menit dengan koneksi resmi.", tag: "2 menit" },
-  { n: "02", icon: Sparkles, t: "Buat & Jadwalkan", d: "Tulis draf, minta AI bantu caption dan hashtag, lalu atur jadwal terbaikmu.", tag: "AI bantu" },
-  { n: "03", icon: ChartColumn, t: "Posting Otomatis & Pantau", d: "Postinger mempublikasikan tepat waktu, lalu menampilkan insight yang bisa langsung dipakai.", tag: "Otomatis" },
+  { n: "01", icon: LinkHorizontal, t: "Hubungkan Akun", d: "Sambungkan akun YouTube, Instagram, Facebook, atau TikTok lewat koneksi resmi.", tag: "OAuth resmi" },
+  { n: "02", icon: CalendarDays, t: "Buat & Jadwalkan", d: "Tulis caption, pilih media bila perlu, atur waktu, lalu pilih akun tujuan.", tag: "Manual & jelas" },
+  { n: "03", icon: Clock3, t: "Terbit & Pantau", d: "Postinger memproses posting sesuai jadwal dan menampilkan status hasilnya per platform.", tag: "Status transparan" },
 ];
 
 export const faqs = [
-  { q: "Apakah Postinger bisa untuk TikTok?", a: "Bisa. Kamu bisa menjadwalkan video TikTok dan Reels. Setiap platform tetap memakai format dan durasi terbaiknya." },
-  { q: "Apakah saya perlu kartu kredit untuk mulai?", a: "Tidak. Uji coba 14 hari tidak meminta kartu kredit. Kamu bisa mulai dengan paket Starter gratis, lalu naik ke Pro kapan pun sudah siap." },
-  { q: "Bisakah saya batalkan kapan saja?", a: "Bisa. Batalkan dari pengaturan dalam dua klik. Akses Pro tetap aktif sampai akhir periode berjalan, tanpa biaya tersembunyi." },
-  { q: "Apakah akun sosial media saya aman?", a: "Ya. Postinger memakai koneksi resmi tiap platform, enkripsi untuk token akun, dan kamu bisa mencabut akses kapan saja dari pengaturan." },
-  { q: "Metode pembayaran apa saja yang tersedia?", a: "QRIS, transfer bank, kartu debit/kredit, dan e-wallet Indonesia. Semua tagihan dalam Rupiah, dengan invoice yang bisa diunduh." },
+  { q: "Platform apa saja yang didukung saat ini?", a: "MVP saat ini mendukung YouTube, Instagram, Facebook, dan TikTok. Dukungan platform lain akan dipertimbangkan setelah kebutuhan tervalidasi." },
+  { q: "Apakah saya perlu kartu kredit untuk mulai?", a: "Tidak. Paket Gratis MVP bisa dipakai tanpa kartu kredit." },
+  { q: "Apakah postingan bisa dijadwalkan per zona waktu Indonesia?", a: "Bisa. Kamu bisa memilih WIB, WITA, atau WIT di Pengaturan, dan waktu jadwal mengikuti zona waktu tersebut." },
+  { q: "Apakah akun sosial media saya aman?", a: "Koneksi akun memakai OAuth resmi platform. Token akses disimpan terenkripsi di sistem dan kamu bisa mencabut koneksi akun dari dashboard." },
+  { q: "Bagaimana jika posting gagal?", a: "Status gagal ditampilkan di antrian beserta pesan error per target. Untuk kegagalan tertentu kamu bisa memeriksa koneksi akun, media, atau pengaturan platform lalu membuat/memproses ulang sesuai kebutuhan." },
 ];
 
 export const testimonials = [
-  { initials: "AR", name: "Ayu Rahma", role: "Content Creator • Bandung", quote: "Dulu saya menghabiskan malam Minggu untuk jadwal konten. Sekarang satu sore selesai untuk seminggu. Engagement naik, burnout turun.", stars: 5 },
-  { initials: "BP", name: "Bimo Prasetyo", role: "Owner Kopi • Yogyakarta", quote: "AI Caption-nya terasa seperti ditulis tim lokal, bukan diterjemahkan. Promo harian kami akhirnya konsisten dan pelanggan mulai hafal jadwalnya.", stars: 5 },
-  { initials: "SM", name: "Sari Melati", role: "Social Media Manager • Agensi Jakarta", quote: "Approval klien jadi 10 menit, bukan 3 hari. Laporan white-label membuat agensi kami terlihat jauh lebih profesional di mata klien.", stars: 5 },
+  { initials: "KR", name: "Kreator Lokal", role: "Creator", quote: "Saya butuh tempat sederhana untuk menjadwalkan konten tanpa pindah-pindah aplikasi. Alur jadwal dan statusnya jelas.", stars: 5 },
+  { initials: "UM", name: "Pelaku UMKM", role: "Pemilik usaha", quote: "Yang penting buat saya: bisa pilih akun, atur waktu, dan tahu postingnya berhasil atau gagal.", stars: 5 },
+  { initials: "SM", name: "Pengelola Sosial Media", role: "Freelancer", quote: "Tampilan antriannya membantu melihat target platform mana yang sudah terbit dan mana yang perlu dicek.", stars: 5 },
 ];
 
-export const logos = ["SKALA STUDIO", "Kopi Nusantara", "DAILY DOSE", "Brand Lokal", "AGENSI KREATIF", "Ruang Rasa", "Tumbuh Co.", "Kala Studio"];
+export const logos = ["YouTube", "Instagram", "Facebook", "TikTok", "WIB", "WITA", "WIT", "MVP"];
 
 export const navLinks: [label: string, href: string][] = [
   ["Fitur", "#fitur"],
-  ["Demo", "#demo"],
   ["Cara Kerja", "#cara-kerja"],
   ["Harga", "#harga"],
-  ["Testimoni", "#testimoni"],
   ["FAQ", "#faq"],
 ];
 
 export const stats = [
-  { value: 12.4, suffix: "rb+", label: "pengguna aktif di Indonesia", decimals: 1 },
-  { value: 4.9, suffix: "/5", label: "rating dari ribuan ulasan", decimals: 1 },
-  { value: 2.1, suffix: "jt", label: "post terjadwal lewat Postinger", decimals: 1 },
-  { value: 38, suffix: "%", label: "rata-rata growth engagement", decimals: 0 },
+  { value: 4, suffix: "", label: "platform didukung di MVP", decimals: 0 },
+  { value: 15, suffix: "", label: "post terjadwal / bulan (Gratis)", decimals: 0 },
+  { value: 3, suffix: "", label: "zona waktu Indonesia (WIB/WITA/WIT)", decimals: 0 },
+  { value: 1, suffix: "", label: "media per posting (sesuai aturan platform)", decimals: 0 },
 ];
 
 export const heroWeek = [
@@ -84,28 +123,28 @@ export const heroWeek = [
 export const weekDays = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
 export const demoCalendar: [day: string, type: string, color: string, title: string][] = [
-  ["Sen 14", "Reels", "#7C5CFF", "Tips kopi pagi"],
+  ["Sen 14", "IG", "#7C5CFF", "Tips kopi pagi"],
   ["Sel 15", "TikTok", "#FF6B6B", "Behind the scenes"],
-  ["Rab 16", "IG Feed", "#7C5CFF", "Menu baru minggu ini"],
-  ["Kam 17", "YT Shorts", "#C6F24E", "Review pelanggan"],
-  ["Jum 18", "FB Post", "#0B0B1A", "Promo Jumat"],
+  ["Rab 16", "IG", "#7C5CFF", "Menu baru minggu ini"],
+  ["Kam 17", "YouTube", "#C6F24E", "Review pelanggan"],
+  ["Jum 18", "FB", "#0B0B1A", "Promo Jumat"],
   ["Sab 19", "TikTok", "#FF6B6B", "Story brand"],
-  ["Min 20", "YT Upload", "#C6F24E", "Cerita founder"],
+  ["Min 20", "YouTube", "#C6F24E", "Cerita founder"],
 ];
 
 export const demoQueue: [time: string, platform: string, title: string, status: string][] = [
-  ["09.00", "Instagram Reels", "Tips kopi pagi", "Siap tayang"],
-  ["12.30", "TikTok", "Behind the scenes", "Dalam antrean"],
-  ["15.00", "YouTube", "Review pelanggan", "Siap tayang"],
-  ["19.30", "Facebook", "Promo akhir pekan", "Draf"],
+  ["09.00", "Instagram", "Tips kopi pagi", "Terjadwal"],
+  ["12.30", "TikTok", "Behind the scenes", "Diproses"],
+  ["15.00", "YouTube", "Review pelanggan", "Terbit"],
+  ["19.30", "Facebook", "Promo akhir pekan", "Gagal (cek detail)"],
 ];
 
 export const comparison: [label: string, external: boolean][] = [
-  ["Harga dalam Rupiah", false],
-  ["Support Bahasa Indonesia", false],
-  ["AI Caption Bahasa Indonesia", false],
-  ["Pembayaran QRIS / Transfer", false],
-  ["Scheduling semua platform", true],
+  ["Jadwalkan ke YouTube/Instagram/Facebook/TikTok", true],
+  ["Zona waktu WIB/WITA/WIT", false],
+  ["Status antrian & error per target", false],
+  ["OAuth resmi + token terenkripsi", true],
+  ["Harga dalam Rupiah & paket gratis MVP", false],
 ];
 
 export function formatIDR(n: number) {

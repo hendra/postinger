@@ -4,6 +4,9 @@ import { readJson } from './http';
 export const tiktokPublisher: SocialPublisher = {
   async publish(input: PublishInput): Promise<PublishResult> {
     if (!input.media) throw new PublisherError('Media required', { retryable: false });
+    if (!input.media.contentType.startsWith('video/')) {
+      throw new PublisherError('TikTok requires a video file', { retryable: false, code: 'tiktok_video_required' });
+    }
     const initRes = await fetch('https://open.tiktokapis.com/v2/post/publish/video/init/', {
       method: 'POST',
       headers: { Authorization: `Bearer ${input.accessToken}`, 'Content-Type': 'application/json; charset=UTF-8' },

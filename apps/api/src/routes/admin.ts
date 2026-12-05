@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
 import { authMiddleware, adminMiddleware } from '../middleware/auth';
+import { userRateLimit } from '../middleware/rate-limit';
 import { MESSAGES_ID } from '@postinger/shared';
 import { createSupabaseAdmin } from '@postinger/db';
 import type { AppEnv } from '../types';
 
 export const adminRoutes = new Hono<AppEnv>();
-adminRoutes.use('*', authMiddleware, adminMiddleware);
+adminRoutes.use('*', authMiddleware, adminMiddleware, userRateLimit('admin', 120, 60_000));
 
 adminRoutes.get('/stats', async (c) => {
   const db = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -74,4 +75,19 @@ adminRoutes.get('/logs', async (c) => {
   const { data, error } = await db.from(table).select('*').order('created_at', { ascending: false }).limit(limit);
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   return c.json({ logs: data ?? [] });
+});
+
+adminRoutes.get('/publisher-status', async (c) => {
+  const db = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
+  const [latest, failed, pendingDue] = await Promise.all([
+    db.from('publish_logs').select('id, created_at, status, platform, post_id, post_target_id, attempt, error_message').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('post_targets').select('id', { count: 'exact', head: true }).eq('status', 'failed'),
+    db.from('post_targets').select('id', { count: 'exact', head: true }).eq('status', 'pending').lte('next_retry_at', new Date().toISOString()),
+  ]);
+  return c.json({
+    lastPublishLog: latest.data ?? null,
+    failedTargets: failed.count ?? 0,
+    pendingDueTargets: pendingDue.count ?? 0,
+    checkedAt: new Date().toISOString(),
+  });
 });
