@@ -22,7 +22,7 @@ port = 8789
 
 [vars]
 TIGRIS_ENDPOINT = "https://t3.storage.dev"
-TIGRIS_REGION = "auto"
+TIGRIS_REGION = "sin"
 TIGRIS_BUCKET = "postinger"
 MEDIA_PUBLIC_BASE_URL = "https://t3.storage.dev/postinger"
 BREVO_SENDER_EMAIL = "noreply@postinger.id"
@@ -37,7 +37,7 @@ name = "postinger-api"
 
 [env.staging.vars]
 TIGRIS_ENDPOINT = "https://t3.storage.dev"
-TIGRIS_REGION = "auto"
+TIGRIS_REGION = "sin"
 TIGRIS_BUCKET = "postinger"
 MEDIA_PUBLIC_BASE_URL = "https://t3.storage.dev/postinger"
 BREVO_SENDER_EMAIL = "noreply@postinger.id"
@@ -54,7 +54,7 @@ routes = [{ pattern = "api.postinger.id", custom_domain = true }]
 
 [env.production.vars]
 TIGRIS_ENDPOINT = "https://t3.storage.dev"
-TIGRIS_REGION = "auto"
+TIGRIS_REGION = "sin"
 TIGRIS_BUCKET = "postinger"
 MEDIA_PUBLIC_BASE_URL = "https://t3.storage.dev/postinger"
 BREVO_SENDER_EMAIL = "noreply@postinger.id"
