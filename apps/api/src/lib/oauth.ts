@@ -20,6 +20,16 @@ export const TIKTOK_AUTHORIZE_ENDPOINT = 'https://www.tiktok.com/v2/auth/authori
 export const TIKTOK_TOKEN_ENDPOINT = 'https://open.tiktokapis.com/v2/oauth/token/';
 export const TIKTOK_USER_INFO_ENDPOINT = 'https://open.tiktokapis.com/v2/user/info/';
 
+export const THREADS_AUTH_ENDPOINT = 'https://threads.net/oauth/authorize';
+export const THREADS_TOKEN_ENDPOINT = 'https://graph.threads.net/oauth/access_token';
+export const THREADS_GRAPH_ENDPOINT = 'https://graph.threads.net/v1.0';
+export const THREADS_LONG_LIVED_ENDPOINT = 'https://graph.threads.net/access_token';
+export const THREADS_REFRESH_ENDPOINT = 'https://graph.threads.net/refresh_access_token';
+
+export const PINTEREST_AUTH_ENDPOINT = 'https://www.pinterest.com/oauth/';
+export const PINTEREST_TOKEN_ENDPOINT = 'https://api.pinterest.com/v5/oauth/token';
+export const PINTEREST_API_ENDPOINT = 'https://api.pinterest.com/v5';
+
 export const GOOGLE_YOUTUBE_SCOPES = [
   'https://www.googleapis.com/auth/youtube.upload',
   'https://www.googleapis.com/auth/youtube.readonly',
@@ -33,6 +43,18 @@ export const META_FACEBOOK_SCOPES = [
 
 export const TIKTOK_SCOPES = ['user.info.basic', 'video.publish', 'video.upload'] as const;
 
+export const THREADS_SCOPES = [
+  'threads_basic',
+  'threads_content_publish',
+] as const;
+
+export const PINTEREST_SCOPES = [
+  'boards:read',
+  'pins:read',
+  'pins:write',
+  'user_accounts:read',
+] as const;
+
 export const META_ACCOUNTS_FIELDS =
   'id,name,access_token,picture,instagram_business_account{id,username,profile_picture_url}';
 
@@ -40,6 +62,8 @@ export const META_IG_ACCOUNTS_ENDPOINT = `https://graph.facebook.com/${META_GRAP
 export const META_IG_ACCOUNTS_FIELDS = 'id,username,profile_picture_url';
 
 export const TIKTOK_USER_INFO_FIELDS = 'open_id,union_id,avatar_url,display_name';
+
+export const THREADS_PROFILE_FIELDS = 'id,username,threads_profile_picture_url';
 
 /** Env keys needed to talk to OAuth providers. */
 export interface OAuthProviderEnv {
@@ -50,6 +74,10 @@ export interface OAuthProviderEnv {
   META_INSTAGRAM_LOGIN_CONFIG_ID?: string;
   TIKTOK_CLIENT_KEY?: string;
   TIKTOK_CLIENT_SECRET?: string;
+  THREADS_APP_ID?: string;
+  THREADS_APP_SECRET?: string;
+  PINTEREST_APP_ID?: string;
+  PINTEREST_APP_SECRET?: string;
 }
 
 export interface OAuthTokens {
@@ -250,6 +278,16 @@ export function buildOAuthUrl(
       }
       return `${TIKTOK_AUTHORIZE_ENDPOINT}?${params.toString()}`;
     }
+    case 'threads': {
+      params.set('client_id', env.THREADS_APP_ID ?? '');
+      params.set('scope', THREADS_SCOPES.join(','));
+      return `${THREADS_AUTH_ENDPOINT}?${params.toString()}`;
+    }
+    case 'pinterest': {
+      params.set('client_id', env.PINTEREST_APP_ID ?? '');
+      params.set('scope', PINTEREST_SCOPES.join(','));
+      return `${PINTEREST_AUTH_ENDPOINT}?${params.toString()}`;
+    }
     default:
       throw new OAuthProviderError('invalid_platform', 'Unknown platform');
   }
@@ -370,6 +408,32 @@ async function postForm(
   return body;
 }
 
+async function postFormBasicAuth(
+  url: string,
+  clientId: string,
+  clientSecret: string,
+  params: Record<string, string>,
+  errorCode: OAuthProviderErrorCode
+): Promise<unknown> {
+  const basic = btoa(`${clientId}:${clientSecret}`);
+  const res = await fetchOrThrow(
+    url,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: `Basic ${basic}`,
+      },
+      body: new URLSearchParams(params).toString(),
+    },
+    errorCode
+  );
+  const body = await readJsonBody(res);
+  if (!res.ok) throw providerError(errorCode, res.status, body);
+  if (hasProviderError(body)) throw providerError(errorCode, res.status, body);
+  return body;
+}
+
 async function getJson(url: string, headers: Record<string, string>, errorCode: OAuthProviderErrorCode): Promise<unknown> {
   const res = await fetchOrThrow(url, { method: 'GET', headers }, errorCode);
   const body = await readJsonBody(res);
@@ -458,6 +522,50 @@ export async function exchangeOAuthCode(
         expiresAt: expiresAtFrom(b.expires_in),
       };
     }
+    case 'threads': {
+      const shortBody = await postForm(
+        THREADS_TOKEN_ENDPOINT,
+        {
+          client_id: env.THREADS_APP_ID ?? '',
+          client_secret: env.THREADS_APP_SECRET ?? '',
+          grant_type: 'authorization_code',
+          redirect_uri: redirectUri,
+          code,
+        },
+        'oauth_exchange_failed'
+      );
+      const shortToken = requireAccessToken(shortBody, 'oauth_exchange_failed', null);
+      // Exchange for long-lived token (60 days).
+      const longParams = new URLSearchParams({
+        grant_type: 'th_exchange_token',
+        client_secret: env.THREADS_APP_SECRET ?? '',
+        access_token: shortToken,
+      });
+      const longBody = await getJson(`${THREADS_LONG_LIVED_ENDPOINT}?${longParams.toString()}`, {}, 'oauth_exchange_failed');
+      const longToken = requireAccessToken(longBody, 'oauth_exchange_failed', null);
+      const b = longBody as Record<string, unknown>;
+      return {
+        accessToken: longToken,
+        refreshToken: longToken, // Threads refresh uses the long-lived token itself.
+        expiresAt: expiresAtFrom(b.expires_in),
+      };
+    }
+    case 'pinterest': {
+      const body = await postFormBasicAuth(
+        PINTEREST_TOKEN_ENDPOINT,
+        env.PINTEREST_APP_ID ?? '',
+        env.PINTEREST_APP_SECRET ?? '',
+        { grant_type: 'authorization_code', code, redirect_uri: redirectUri },
+        'oauth_exchange_failed'
+      );
+      const accessToken = requireAccessToken(body, 'oauth_exchange_failed', null);
+      const b = body as Record<string, unknown>;
+      return {
+        accessToken,
+        refreshToken: readString(b.refresh_token),
+        expiresAt: expiresAtFrom(b.expires_in),
+      };
+    }
     default:
       throw new OAuthProviderError('invalid_platform', 'Unknown platform');
   }
@@ -524,6 +632,35 @@ export async function refreshOAuthToken(
     case 'facebook':
       // Meta Page tokens are long-lived; no refresh token. On 190 -> mark account expired.
       throw new OAuthProviderError('oauth_refresh_failed', 'Meta platforms have no refresh token', null);
+    case 'threads': {
+      // Threads long-lived tokens are refreshed using the token itself.
+      const token = refreshToken;
+      const params = new URLSearchParams({ grant_type: 'th_refresh_token', access_token: token });
+      const body = await getJson(`${THREADS_REFRESH_ENDPOINT}?${params.toString()}`, {}, 'oauth_refresh_failed');
+      const accessToken = requireAccessToken(body, 'oauth_refresh_failed', null);
+      const b = body as Record<string, unknown>;
+      return {
+        accessToken,
+        refreshToken: accessToken,
+        expiresAt: expiresAtFrom(b.expires_in),
+      };
+    }
+    case 'pinterest': {
+      const body = await postFormBasicAuth(
+        PINTEREST_TOKEN_ENDPOINT,
+        env.PINTEREST_APP_ID ?? '',
+        env.PINTEREST_APP_SECRET ?? '',
+        { grant_type: 'refresh_token', refresh_token: refreshToken },
+        'oauth_refresh_failed'
+      );
+      const accessToken = requireAccessToken(body, 'oauth_refresh_failed', null);
+      const b = body as Record<string, unknown>;
+      return {
+        accessToken,
+        refreshToken: readString(b.refresh_token) ?? refreshToken,
+        expiresAt: expiresAtFrom(b.expires_in),
+      };
+    }
     default:
       throw new OAuthProviderError('invalid_platform', 'Unknown platform');
   }
@@ -619,6 +756,44 @@ export async function discoverAccounts(
         },
       ];
     }
+    case 'threads': {
+      const params = new URLSearchParams({
+        fields: THREADS_PROFILE_FIELDS,
+        access_token: tokens.accessToken,
+      });
+      const body = await getJson(`${THREADS_GRAPH_ENDPOINT}/me?${params.toString()}`, {}, 'oauth_exchange_failed');
+      const b = isRecord(body) ? body : {};
+      const id = readString(b.id);
+      if (!id) return [];
+      return [
+        {
+          platformAccountId: id,
+          accountName: readString(b.username) ?? '',
+          avatarUrl: readString(b.threads_profile_picture_url),
+          accessToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken,
+          expiresAt: tokens.expiresAt,
+        },
+      ];
+    }
+    case 'pinterest': {
+      const body = await getJson(`${PINTEREST_API_ENDPOINT}/user_account`, authHeader, 'oauth_exchange_failed');
+      const b = isRecord(body) ? body : {};
+      const username = readString(b.username);
+      const id = readString(b.id) ?? username;
+      if (!id) return [];
+      const avatar = readString(b.profile_image) ?? readPinterestProfileImage(b.profile_image);
+      return [
+        {
+          platformAccountId: id,
+          accountName: username ?? id,
+          avatarUrl: avatar,
+          accessToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken,
+          expiresAt: tokens.expiresAt,
+        },
+      ];
+    }
     default:
       throw new OAuthProviderError('invalid_platform', 'Unknown platform');
   }
@@ -638,4 +813,29 @@ function readThumbnailUrl(thumbnails: unknown): string | null {
     if (isRecord(t) && readString(t.url)) return readString(t.url);
   }
   return null;
+}
+
+function readPinterestProfileImage(value: unknown): string | null {
+  if (typeof value === 'string' && value.length > 0) return value;
+  if (!isRecord(value)) return null;
+  // Pinterest may return sizes map; pick any string URL.
+  for (const v of Object.values(value)) {
+    if (typeof v === 'string' && v.startsWith('http')) return v;
+    if (isRecord(v) && typeof v.url === 'string') return v.url;
+  }
+  return null;
+}
+
+export interface PinterestBoard {
+  id: string;
+  name: string;
+}
+
+export async function listPinterestBoards(accessToken: string): Promise<PinterestBoard[]> {
+  const body = await getJson(`${PINTEREST_API_ENDPOINT}/boards?page_size=100`, { Authorization: `Bearer ${accessToken}` }, 'oauth_exchange_failed');
+  const items = isRecord(body) && Array.isArray(body.items) ? body.items : [];
+  return items
+    .filter(isRecord)
+    .map((b) => ({ id: readString(b.id) ?? '', name: readString(b.name) ?? '' }))
+    .filter((b) => b.id !== '');
 }

@@ -1,0 +1,118 @@
+import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
+import { readJson } from './http';
+
+const GRAPH = 'https://graph.threads.net/v1.0';
+const POLL_INTERVAL_MS = 2000;
+const MAX_POLLS = 30; // ~60s max
+
+function isVideo(contentType: string | undefined): boolean {
+  return typeof contentType === 'string' && contentType.startsWith('video/');
+}
+
+function isImage(contentType: string | undefined): boolean {
+  return typeof contentType === 'string' && contentType.startsWith('image/');
+}
+
+function classifyThreadsError(status: number, body: any): PublisherError {
+  const err = body?.error ?? {};
+  const code = err.code ?? body?.error_code;
+  const subcode = err.error_subcode;
+  const message = String(err.message ?? body?.error_message ?? 'Threads publish failed');
+  const retryable =
+    status === 429 ||
+    status >= 500 ||
+    Number(code) === 1 || // transient
+    Number(code) === 2 || // transient
+    Number(subcode) === 2207027; // media not ready / transient in some cases
+  // Auth/permission errors
+  if (status === 401 || status === 403 || Number(code) === 190) {
+    return new PublisherError(message, { retryable: false, status, code: code != null ? String(code) : undefined });
+  }
+  // Rate limit
+  if (status === 429 || Number(code) === 613 || Number(code) === 4) {
+    return new PublisherError(message, { retryable: true, status, code: code != null ? String(code) : undefined });
+  }
+  return new PublisherError(message, { retryable, status, code: code != null ? String(code) : undefined });
+}
+
+async function sleep(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function createContainer(input: PublishInput): Promise<string> {
+  const params = new URLSearchParams();
+  params.set('access_token', input.accessToken);
+  if (!input.media) {
+    params.set('media_type', 'TEXT');
+    params.set('text', input.caption);
+  } else if (isImage(input.media.contentType)) {
+    params.set('media_type', 'IMAGE');
+    params.set('image_url', input.media.url);
+    params.set('text', input.caption);
+  } else if (isVideo(input.media.contentType)) {
+    params.set('media_type', 'VIDEO');
+    params.set('video_url', input.media.url);
+    params.set('text', input.caption);
+  } else {
+    throw new PublisherError('Unsupported Threads media type', { retryable: false, code: 'unsupported_media' });
+  }
+
+  const res = await fetch(`${GRAPH}/${encodeURIComponent(input.platformAccountId)}/threads`, {
+    method: 'POST',
+    body: params,
+  });
+  const body = await readJson(res);
+  if (!res.ok) throw classifyThreadsError(res.status, body);
+  const id = body?.id;
+  if (typeof id !== 'string' || !id) {
+    throw new PublisherError('Threads container response missing id', { retryable: true, status: res.status, code: 'invalid_response' });
+  }
+  return id;
+}
+
+async function waitForContainer(containerId: string, accessToken: string): Promise<void> {
+  for (let i = 0; i < MAX_POLLS; i++) {
+    const url = `${GRAPH}/${encodeURIComponent(containerId)}?fields=status,error_message&access_token=${encodeURIComponent(accessToken)}`;
+    const res = await fetch(url);
+    const body = await readJson(res);
+    if (!res.ok) throw classifyThreadsError(res.status, body);
+    const status = String(body?.status ?? '');
+    if (status === 'FINISHED') return;
+    if (status === 'ERROR') {
+      const msg = typeof body?.error_message === 'string' && body.error_message ? body.error_message : 'Threads media processing failed';
+      throw new PublisherError(msg, { retryable: false, status: res.status, code: 'container_error' });
+    }
+    // IN_PROGRESS or unknown - wait
+    await sleep(POLL_INTERVAL_MS);
+  }
+  throw new PublisherError('Threads media processing timed out', { retryable: true, code: 'container_timeout' });
+}
+
+async function publishContainer(userId: string, creationId: string, accessToken: string): Promise<string> {
+  const params = new URLSearchParams();
+  params.set('creation_id', creationId);
+  params.set('access_token', accessToken);
+  const res = await fetch(`${GRAPH}/${encodeURIComponent(userId)}/threads_publish`, { method: 'POST', body: params });
+  const body = await readJson(res);
+  if (!res.ok) throw classifyThreadsError(res.status, body);
+  const id = body?.id;
+  if (typeof id !== 'string' || !id) {
+    throw new PublisherError('Threads publish response missing id', { retryable: true, status: res.status, code: 'invalid_response' });
+  }
+  return id;
+}
+
+export const threadsPublisher: SocialPublisher = {
+  async publish(input: PublishInput): Promise<PublishResult> {
+    if (!input.platformAccountId) {
+      throw new PublisherError('Missing Threads account id', { retryable: false, code: 'invalid_account' });
+    }
+    const containerId = await createContainer(input);
+    // Threads recommends polling for video; safe for image/text too.
+    if (input.media) {
+      await waitForContainer(containerId, input.accessToken);
+    }
+    const externalPostId = await publishContainer(input.platformAccountId, containerId, input.accessToken);
+    return { externalPostId };
+  },
+};

@@ -23,6 +23,14 @@ const FALLBACK: Record<Platform | 'default', Suggestion[]> = {
     { label: 'Sore', hour: 16, minute: 0, reason: 'Menjelang selesai aktivitas, waktu nonton video.' },
     { label: 'Malam', hour: 20, minute: 0, reason: 'Waktu utama menonton video di Indonesia.' },
   ],
+  threads: [
+    { label: 'Siang', hour: 12, minute: 0, reason: 'Jam istirahat siang, percakapan Threads cenderung aktif.' },
+    { label: 'Malam', hour: 20, minute: 0, reason: 'Waktu santai malam audiens Indonesia.' },
+  ],
+  pinterest: [
+    { label: 'Sore', hour: 17, minute: 0, reason: 'Waktu browsing inspirasi setelah aktivitas.' },
+    { label: 'Malam', hour: 21, minute: 0, reason: 'Waktu santai untuk eksplorasi ide di Pinterest.' },
+  ],
   default: [
     { label: 'Siang', hour: 12, minute: 0, reason: 'Jam istirahat siang audiens Indonesia.' },
     { label: 'Malam', hour: 19, minute: 0, reason: 'Waktu santai malam audiens Indonesia.' },

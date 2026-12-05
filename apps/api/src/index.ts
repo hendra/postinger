@@ -96,6 +96,10 @@ export const app = createApp({
   META_INSTAGRAM_LOGIN_CONFIG_ID: '',
   TIKTOK_CLIENT_KEY: '',
   TIKTOK_CLIENT_SECRET: '',
+  THREADS_APP_ID: '',
+  THREADS_APP_SECRET: '',
+  PINTEREST_APP_ID: '',
+  PINTEREST_APP_SECRET: '',
 });
 
 // Default export for Cloudflare Workers

@@ -27,7 +27,7 @@ describe('FREE_TIER_QUOTAS & PHASE1_PLATFORMS', () => {
   });
 
   it('defines Phase 1 platforms', () => {
-    expect(PHASE1_PLATFORMS).toEqual(['youtube', 'instagram', 'facebook', 'tiktok']);
+    expect(PHASE1_PLATFORMS).toEqual(['youtube', 'instagram', 'facebook', 'tiktok', 'threads', 'pinterest']);
   });
 
   it('exposes Bahasa Indonesia messages', () => {
@@ -150,6 +150,22 @@ describe('PlatformOptionsSchema', () => {
     ).toBe(true);
   });
 
+  it('accepts threads and pinterest options', () => {
+    expect(PlatformOptionsSchema.safeParse({ threads: {} }).success).toBe(true);
+    expect(
+      PlatformOptionsSchema.safeParse({
+        pinterest: { boardId: '123', link: 'https://postinger.id/promo', title: 'Promo' },
+      }).success
+    ).toBe(true);
+  });
+
+  it('rejects pinterest options without board/link and invalid links', () => {
+    expect(PlatformOptionsSchema.safeParse({ pinterest: { link: 'https://postinger.id' } }).success).toBe(false);
+    expect(PlatformOptionsSchema.safeParse({ pinterest: { boardId: '123' } }).success).toBe(false);
+    expect(PlatformOptionsSchema.safeParse({ pinterest: { boardId: '123', link: 'http://postinger.id' } }).success).toBe(false);
+    expect(PlatformOptionsSchema.safeParse({ pinterest: { boardId: '123', link: 'not-a-url' } }).success).toBe(false);
+  });
+
   it('returns Bahasa Indonesia messages for invalid option values', () => {
     const messagesFor = (input: unknown) => {
       const res = PlatformOptionsSchema.safeParse(
@@ -262,6 +278,19 @@ describe('mediaRequirementError', () => {
   it('requires video when YouTube or TikTok is selected without media', () => {
     expect(mediaRequirementError(['youtube'], null)).toBe(MESSAGES_ID.YOUTUBE_VIDEO_REQUIRED);
     expect(mediaRequirementError(['tiktok'], null)).toBe(MESSAGES_ID.TIKTOK_VIDEO_REQUIRED);
+  });
+
+  it('requires media for pinterest but allows supported image/video', () => {
+    expect(mediaRequirementError(['pinterest'], null)).toBe(MESSAGES_ID.PINTEREST_MEDIA_REQUIRED);
+    expect(mediaRequirementError(['pinterest'], 'image/png')).toBeNull();
+    expect(mediaRequirementError(['pinterest'], 'video/mp4')).toBeNull();
+  });
+
+  it('allows threads text post and rejects unsupported threads media type', () => {
+    expect(mediaRequirementError(['threads'], null)).toBeNull();
+    expect(mediaRequirementError(['threads'], 'image/jpeg')).toBeNull();
+    expect(mediaRequirementError(['threads'], 'video/mp4')).toBeNull();
+    expect(mediaRequirementError(['threads'], 'application/pdf')).toBe(MESSAGES_ID.THREADS_IMAGE_NOT_SUPPORTED);
   });
 });
 

@@ -40,6 +40,10 @@ const TEST_ENV: Env = {
   META_INSTAGRAM_LOGIN_CONFIG_ID: 'test-ig-config-id',
   TIKTOK_CLIENT_KEY: 'test-tiktok-client-key',
   TIKTOK_CLIENT_SECRET: 'test-tiktok-secret',
+  THREADS_APP_ID: 'test-threads-app-id',
+  THREADS_APP_SECRET: 'test-threads-app-secret',
+  PINTEREST_APP_ID: 'test-pinterest-app-id',
+  PINTEREST_APP_SECRET: 'test-pinterest-app-secret',
 };
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';

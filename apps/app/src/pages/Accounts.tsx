@@ -10,6 +10,8 @@ const PLATFORMS: { id: Platform; label: string; hint: string }[] = [
   { id: 'instagram', label: 'Instagram', hint: 'Akun profesional' },
   { id: 'facebook', label: 'Facebook', hint: 'Halaman Facebook' },
   { id: 'tiktok', label: 'TikTok', hint: 'Akun TikTok' },
+  { id: 'threads', label: 'Threads', hint: 'Profil Threads' },
+  { id: 'pinterest', label: 'Pinterest', hint: 'Akun Pinterest' },
 ];
 
 const statusLabel: Record<string, string> = {

@@ -115,6 +115,10 @@ jobs:
           META_INSTAGRAM_LOGIN_CONFIG_ID: ${{ secrets.META_INSTAGRAM_LOGIN_CONFIG_ID }}
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          THREADS_APP_ID: ${{ secrets.THREADS_APP_ID }}
+          THREADS_APP_SECRET: ${{ secrets.THREADS_APP_SECRET }}
+          PINTEREST_APP_ID: ${{ secrets.PINTEREST_APP_ID }}
+          PINTEREST_APP_SECRET: ${{ secrets.PINTEREST_APP_SECRET }}
         run: |
           JSON=$(jq -n \
             --arg SUPABASE_URL "$SUPABASE_URL" \
@@ -134,6 +138,10 @@ jobs:
             --arg META_INSTAGRAM_LOGIN_CONFIG_ID "$META_INSTAGRAM_LOGIN_CONFIG_ID" \
             --arg TIKTOK_CLIENT_KEY "$TIKTOK_CLIENT_KEY" \
             --arg TIKTOK_CLIENT_SECRET "$TIKTOK_CLIENT_SECRET" \
+            --arg THREADS_APP_ID "$THREADS_APP_ID" \
+            --arg THREADS_APP_SECRET "$THREADS_APP_SECRET" \
+            --arg PINTEREST_APP_ID "$PINTEREST_APP_ID" \
+            --arg PINTEREST_APP_SECRET "$PINTEREST_APP_SECRET" \
             '$ARGS.named | with_entries(select(.value != ""))')
           if [ -n "$JSON" ] && [ "$JSON" != "{}" ]; then
             echo "$JSON" | bunx wrangler secret bulk --config apps/api/wrangler.toml --env "$DEPLOY_ENV"
