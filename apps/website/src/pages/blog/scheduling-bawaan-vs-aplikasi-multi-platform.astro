@@ -1,0 +1,108 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('scheduling-bawaan-vs-aplikasi-multi-platform')!;
+const toc = [
+  { id: 'kapan-pakai-bawaan', label: 'Kapan pakai tool bawaan' },
+  { id: 'perbandingan-4-vs-1', label: 'Perbandingan 4 tool vs 1 dashboard' },
+  { id: 'biaya-waktu', label: 'Biaya waktu per minggu' },
+  { id: 'checklist-keputusan', label: 'Checklist 4 pertanyaan' },
+  { id: 'rekomendasi-praktis', label: 'Rekomendasi praktis' },
+  { id: 'contoh-skenario', label: 'Contoh skenario' },
+  { id: 'langkah-transisi', label: 'Langkah transisi aman' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apakah tool scheduling bawaan platform sudah cukup?', a: 'Cukup jika kamu hanya aktif di 1 platform atau hanya Facebook+Instagram. Tapi saat kamu rutin posting ke 3–4 platform, workflow pindah-pindah tool biasanya memakan waktu dan rawan terlewat.' },
+  { q: 'Apa keuntungan aplikasi multi-platform seperti Postinger?', a: 'Keuntungannya adalah satu dashboard untuk upload media, tulis caption, pilih akun, jadwalkan, dan memantau status. Postinger MVP mendukung YouTube, Instagram, Facebook, dan TikTok dengan login resmi OAuth.' },
+  { q: 'Apakah Meta Business Suite bisa menggantikan scheduler multi-platform?', a: 'Tidak sepenuhnya. Meta Business Suite hanya mencakup Facebook dan Instagram. Untuk TikTok dan YouTube, kamu tetap butuh tool lain atau workflow terpisah.' },
+  { q: 'Apakah aplikasi multi-platform aman?', a: 'Aman jika memakai login resmi (OAuth/API resmi) dan tidak meminta password mentah. Postinger menggunakan OAuth resmi dan menyimpan token secara terenkripsi.' },
+  { q: 'Kapan saya harus pindah dari tool bawaan ke scheduler?', a: 'Pertimbangkan pindah saat kamu posting di 2–4 platform, mulai batch konten mingguan, atau sering kehilangan waktu karena harus login ke banyak dashboard.' },
+];
+---
+<BlogArticle post={post} toc={toc} tldr="Pakai scheduling bawaan kalau kamu hanya posting di 1 platform: YouTube Studio untuk YouTube, TikTok Studio untuk TikTok, atau Meta Business Suite untuk Facebook+Instagram. Tapi saat kamu rutin publish di 2–4 platform, aplikasi multi-platform seperti Postinger lebih efisien karena satu dashboard untuk jadwal, caption, dan status antrian. Pilihan terbaik tergantung jumlah platform, volume posting, dan waktu yang bisa kamu hemat." faqs={faqs}
+  ctaTitle="Satu dashboard untuk 4 platform"
+  ctaText="Postinger Gratis MVP membantu kamu menjadwalkan YouTube, Instagram, Facebook, dan TikTok tanpa pindah-pindah tool."
+  ctaHref="/harga"
+  ctaLabel="Coba Postinger Gratis →"
+>
+  <p>Pertanyaan ini sering muncul setelah kreator mulai serius posting: lebih baik pakai <strong>scheduling bawaan platform</strong> atau pakai <strong>aplikasi multi-platform</strong>? Jawabannya tidak selalu "pakai tool". Tapi juga bukan "selalu pakai bawaan".</p>
+  <p>Kalau kamu hanya fokus di satu platform, tool bawaan biasanya sudah cukup. Tapi begitu kamu mengelola TikTok, Reels, YouTube Shorts, dan Facebook sekaligus, pekerjaan kecil seperti login, upload ulang, dan cek status mulai memakan waktu. Artikel ini membantu kamu memutuskan dengan angka dan checklist, bukan sekadar opini.</p>
+
+  <h2 id="kapan-pakai-bawaan" class="blog-h2">Kapan Scheduling Bawaan Sudah Cukup?</h2>
+  <p>Tool bawaan punya keunggulan utama: resmi, gratis, dan dekat dengan fitur native platform. Gunakan tool bawaan jika:</p>
+  <ul class="blog-ul">
+    <li>Kamu hanya aktif di <strong>1 platform</strong>.</li>
+    <li>Volume posting masih kecil (misalnya 2–3 konten per minggu).</li>
+    <li>Kamu butuh fitur native spesifik yang hanya tersedia di dashboard resmi.</li>
+    <li>Tim belum butuh antrian lintas platform.</li>
+  </ul>
+  <p>Contoh: YouTube Studio untuk channel YouTube saja, TikTok Studio untuk TikTok saja, atau Meta Business Suite untuk kombinasi Facebook dan Instagram. Untuk detail langkah per platform, kamu bisa lihat <a href="/blog/cara-jadwalkan-youtube-shorts/">panduan YouTube</a>, <a href="/blog/cara-jadwalkan-tiktok/">panduan TikTok</a>, dan <a href="/blog/cara-jadwalkan-instagram-reels/">panduan Instagram Reels</a>.</p>
+
+  <h2 id="perbandingan-4-vs-1" class="blog-h2">Perbandingan 4 Tool Bawaan vs 1 Dashboard Postinger</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Aspek</th><th>YouTube Studio + TikTok Studio + Meta Business Suite + IG App</th><th>Postinger (1 dashboard)</th></tr></thead>
+      <tbody>
+        <tr><td>Platform tercakup</td><td>Terpecah: YouTube saja, TikTok saja, FB+IG saja</td><td>YouTube, Instagram, Facebook, TikTok</td></tr>
+        <tr><td>Login/tab switching</td><td>Perlu pindah 3–4 dashboard/aplikasi</td><td>Satu dashboard web</td></tr>
+        <tr><td>Horizon jadwal (contoh)</td><td>Beda-beda per platform (mis. TikTok sampai 10 hari; Meta umumnya sampai 29–30 hari tergantung fitur)</td><td>Mengikuti alur jadwal Postinger + aturan platform</td></tr>
+        <tr><td>Queue/overview</td><td>Tersebar di tiap tool</td><td>Antrian Posting terpusat + status per target</td></tr>
+        <tr><td>Workflow upload ulang</td><td>Sering upload/copy-paste berulang</td><td>Satu alur upload media, caption, pilih akun, jadwal</td></tr>
+        <tr><td>Waktu mingguan (12 post/minggu, 4 platform)</td><td>Lebih tinggi karena switching & cek status manual</td><td>Lebih rendah karena batch dalam satu antrian</td></tr>
+        <tr><td>Cocok untuk</td><td>Single-platform creator</td><td>Multi-platform creator/UMKM/tim kecil</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Poin penting: Postinger MVP <strong>tidak menggantikan semua fitur native</strong>. Postinger fokus pada workflow penjadwalan yang jelas: upload, caption manual, jadwalkan/terbitkan sekarang, pantau status. AI Caption belum tersedia di MVP.</p>
+
+  <h2 id="biaya-waktu" class="blog-h2">Perkiraan Waktu yang Bisa Dihemat</h2>
+  <p>Anggap kamu mempublikasikan <strong>12 konten per minggu</strong> yang didistribusikan ke 4 platform (total 48 slot publish). Ini contoh realistis, bukan janji hasil.</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Aktivitas</th><th>4 tool bawaan</th><th>1 dashboard Postinger</th></tr></thead>
+      <tbody>
+        <tr><td>Login & pindah dashboard</td><td>10–15 menit/minggu</td><td>2–3 menit/minggu</td></tr>
+        <tr><td>Upload & paste caption berulang</td><td>60–90 menit/minggu</td><td>35–50 menit/minggu</td></tr>
+        <tr><td>Cek status publish</td><td>15–25 menit/minggu</td><td>5–10 menit/minggu</td></tr>
+        <tr><td>Perbaikan posting gagal/terlewat</td><td>10–20 menit/minggu</td><td>5–10 menit/minggu</td></tr>
+        <tr><td><strong>Total estimasi</strong></td><td><strong>~95–150 menit</strong></td><td><strong>~47–73 menit</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Hemat waktu terbesar bukan dari "satu klik ajaib", tapi dari mengurangi pengulangan: satu batch, satu antrian, satu tempat cek status.</p>
+
+  <h2 id="checklist-keputusan" class="blog-h2">Checklist 4 Pertanyaan untuk Menentukan Pilihanmu</h2>
+  <ol class="blog-ol">
+    <li><strong>Berapa platform yang kamu kelola aktif?</strong> Jika 1 platform, bawaan. Jika 2–4 platform, pertimbangkan multi-platform.</li>
+    <li><strong>Berapa volume posting per minggu?</strong> Semakin sering posting, semakin terasa biaya switching tool.</li>
+    <li><strong>Apakah kamu kerja batch?</strong> Kalau kamu menyiapkan konten mingguan, dashboard terpusat lebih nyaman. Lihat juga <a href="/blog/panduan-content-batching-media-sosial/">panduan content batching</a>.</li>
+    <li><strong>Apakah kamu butuh visibilitas status?</strong> Kalau sering ada posting gagal diam-diam, antrian terpusat membantu.</li>
+  </ol>
+  <p>Jika jawabannya banyak ke arah multi-platform dan batching, mulai dari tool yang ringan dulu. Postinger bisa dipakai sebagai langkah awal karena Paket Gratis MVP tersedia tanpa kartu kredit.</p>
+
+  <h2 id="rekomendasi-praktis" class="blog-h2">Rekomendasi Praktis Berdasarkan Tahap</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Tahap</th><th>Setup yang disarankan</th><th>Alasan</th></tr></thead>
+      <tbody>
+        <tr><td>Pemula (1 platform)</td><td>Tool bawaan</td><td>Belajar ritme dulu tanpa tambah kompleksitas</td></tr>
+        <tr><td>Tumbuh (2 platform)</td><td>Bawaan atau mulai uji scheduler</td><td>Mulai terasa duplikasi kerja</td></tr>
+        <tr><td>Multi-platform (3–4 platform)</td><td>Scheduler multi-platform</td><td>Hemat waktu switching dan cek status</td></tr>
+        <tr><td>Tim kecil/UMKM sibuk</td><td>Scheduler + content calendar</td><td>Batching lebih mudah dijalankan</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Jangan pindah tool hanya karena tren. Pindahlah karena ada friksi yang nyata: lupa posting, salah jam, caption tidak konsisten, atau terlalu banyak waktu habis untuk admin. Saat masalahnya adalah koordinasi lintas platform, dashboard terpusat biasanya memberi dampak paling cepat.</p>
+  <p>Untuk melengkapi keputusan ini, lihat juga <a href="/blog/alternatif-hootsuite-later-indonesia/">alternatif Hootsuite & Later</a> jika kamu sedang membandingkan tool berbayar, atau mulai dari <a href="/blog/aplikasi-social-media-management-umkm/">stack social media management UMKM</a> jika prioritasmu adalah workflow hemat.</p>
+
+  <h2 id="contoh-skenario" class="blog-h2">Contoh Skenario Nyata</h2>
+  <p><strong>Skenario A: Kreator solo, fokus TikTok saja.</strong> Kamu posting 4 video per minggu di satu platform. Tool bawaan TikTok Studio sudah cukup. Fokusmu adalah kualitas hook dan konsistensi.</p>
+  <p><strong>Skenario B: UMKM, aktif di IG + Facebook + TikTok.</strong> Kamu posting 3 kali per minggu per platform. Setiap minggu ada 9 slot publish. Kalau pakai tool bawaan terpisah, kamu harus upload/copy-paste berulang dan cek 3 dashboard. Di sini scheduler multi-platform mulai terasa manfaatnya: satu batch kerja, satu antrian, satu tempat pantau status.</p>
+  <p><strong>Skenario C: Tim kecil agensi, 4 platform + klien butuh laporan.</strong> Kamu butuh scheduler sekaligus proses review. Mulai dari scheduler ringan untuk operasional harian, lalu tambah tool laporan jika memang dibutuhkan. Jangan beli paket besar hanya karena "siapa tahu perlu".</p>
+  <p>Intinya, efisiensi bukan soal alat paling canggih. Efisiensi adalah mengurangi langkah yang tidak memberi nilai. Kalau langkah pindah dashboard tidak membuat konten lebih baik, itu kandidat yang harus disederhanakan.</p>
+
+  <h2 id="langkah-transisi" class="blog-h2">Langkah Transisi yang Aman</h2>
+  <p>Kalau kamu memutuskan pindah ke scheduler multi-platform, jangan migrasi semua sekaligus di hari pertama. Mulai dari 1 platform tambahan, uji 1 minggu, cek apakah posting tayang sesuai jadwal dan statusnya jelas. Setelah yakin, baru pindahkan workflow platform lain.</p>
+  <p>Pendekatan bertahap ini mengurangi risiko. Kamu juga bisa membandingkan kualitas workflow lama vs baru dengan data nyata: berapa menit yang dihemat, berapa posting yang gagal, dan seberapa cepat kamu mendeteksi masalah. Saat metrik operasional membaik, barulah jadikan scheduler sebagai workflow utama.</p>
+</BlogArticle>

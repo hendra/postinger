@@ -1,0 +1,125 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('jam-terbaik-upload-youtube-facebook')!;
+const toc = [
+  { id: 'ringkasan-jam', label: 'Ringkasan jam terbaik' },
+  { id: 'tabel-jam-format', label: 'Tabel jam per format' },
+  { id: 'tabel-niche', label: 'Jam terbaik per niche' },
+  { id: 'cara-cek-insight', label: 'Cara cek jam aktif sendiri' },
+  { id: 'catatan-penting', label: 'Catatan penting' },
+  { id: 'eksperimen-14-hari', label: 'Eksperimen 14 hari' },
+  { id: 'kesalahan-timing', label: 'Kesalahan umum timing' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Jam berapa terbaik upload YouTube di Indonesia?', a: 'Untuk banyak channel Indonesia, window awal yang aman adalah sore sampai malam WIB (sekitar 16.00–21.00) saat penonton punya waktu menonton, terutama untuk video panjang. Untuk Shorts, coba juga slot istirahat siang (11.00–13.00 WIB). Tetap validasi dengan data "When your viewers are on YouTube" di YouTube Studio.' },
+  { q: 'Apakah jam upload YouTube Shorts sama dengan video panjang?', a: 'Tidak selalu. Shorts sering cocok di sela waktu singkat seperti istirahat siang atau sore-malam, sedangkan video panjang butuh waktu nonton lebih longgar (sore-malam atau akhir pekan). Karena itu, uji keduanya terpisah.' },
+  { q: 'Jam berapa terbaik posting Facebook di Indonesia?', a: 'Titik awal yang umum: pagi 07.00–09.00 WIB, siang 12.00–13.00 WIB, dan malam 19.00–21.00 WIB. Untuk FB Pro/Page, cek Meta Business Suite > Insights untuk melihat kapan audiens kamu paling aktif.' },
+  { q: 'Kenapa video YouTube saya sepi walau upload di jam ramai?', a: 'Jam tayang membantu distribusi awal, tapi retensi, hook 10–30 detik pertama, thumbnail/judul, dan konsistensi upload biasanya lebih menentukan. Gunakan jam ramai sebagai penguat, bukan satu-satunya strategi.' },
+  { q: 'Bagaimana cara menjadwalkan YouTube dan Facebook di jam terbaik?', a: 'Kamu bisa menjadwalkan YouTube via YouTube Studio dan Facebook via Meta Business Suite. Jika ingin satu dashboard lintas platform, Postinger (Paket Gratis MVP) mendukung YouTube, Instagram, Facebook, dan TikTok dengan login resmi OAuth dan Antrian Posting.' },
+];
+---
+<BlogArticle post={post} toc={toc} tldr="Titik awal jam terbaik untuk audiens Indonesia: YouTube video panjang cenderung kuat di sore–malam WIB (16.00–21.00) dan akhir pekan; YouTube Shorts cocok diuji di istirahat siang (11.00–13.00) dan sore–malam (17.00–21.00) dengan jadwal 45–60 menit sebelum puncak; Facebook Feed/Reels aman diuji di pagi 07.00–09.00, siang 12.00–13.00, dan malam 19.00–21.00 WIB. Artikel ini melengkapi panduan jam posting TikTok & IG, bukan menggantikannya — cek insight channel/halamanmu untuk hasil paling akurat." faqs={faqs}
+  ctaTitle="Jadwalkan YouTube & Facebook di jam terbaik"
+  ctaText="Gunakan Postinger Gratis MVP untuk menjadwalkan YouTube, Facebook, Instagram, dan TikTok dari satu dashboard. Tanpa kartu kredit."
+  ctaHref="/harga"
+  ctaLabel="Mulai Jadwalkan Gratis →"
+>
+  <p>Banyak kreator sudah tahu "jam ramai itu penting", tapi data yang beredar sering campur-aduk antara TikTok, Instagram, YouTube, dan Facebook. Padahal perilaku audiensnya beda. Orang buka YouTube untuk menonton lebih lama; orang buka Facebook untuk cek update cepat, grup, atau Reels.</p>
+  <p>Artikel ini fokus ke <strong>jam terbaik upload YouTube (Shorts & panjang) dan jam terbaik posting Facebook</strong> di Indonesia. Kalau kamu butuh acuan TikTok/Instagram, buka juga <a href="/blog/jam-terbaik-posting-2026/">jam terbaik posting TikTok & IG Indonesia</a> — dua artikel ini saling melengkapi.</p>
+
+  <h2 id="ringkasan-jam" class="blog-h2">Ringkasan Jam Terbaik (Titik Awal Uji)</h2>
+  <p>Gunakan angka di bawah sebagai <em>starting point</em>, bukan kebenaran mutlak. Tujuannya memberi baseline agar eksperimen kamu tidak mulai dari nol.</p>
+  <ul class="blog-ul">
+    <li><strong>YouTube Panjang:</strong> sore–malam (16.00–21.00 WIB), plus akhir pekan pagi/siang saat waktu nonton lebih longgar.</li>
+    <li><strong>YouTube Shorts:</strong> istirahat siang (11.00–13.00 WIB) dan sore–malam (17.00–21.00 WIB). Jadwalkan 45–60 menit sebelum puncak.</li>
+    <li><strong>Facebook Page/Reels:</strong> pagi (07.00–09.00 WIB), siang (12.00–13.00 WIB), malam (19.00–21.00 WIB).</li>
+  </ul>
+
+  <h2 id="tabel-jam-format" class="blog-h2">Tabel Jam Terbaik Upload per Format (WIB/WITA/WIT)</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Format</th><th>Slot WIB</th><th>Slot WITA</th><th>Slot WIT</th><th>Kenapa dicoba</th></tr></thead>
+      <tbody>
+        <tr><td>YouTube Video Panjang</td><td>16.00–21.00 (weekday) / 09.00–12.00 (akhir pekan)</td><td>17.00–22.00 / 10.00–13.00</td><td>18.00–23.00 / 11.00–14.00</td><td>Audiens punya waktu nonton lebih panjang setelah aktivitas utama.</td></tr>
+        <tr><td>YouTube Shorts</td><td>11.00–13.00 & 17.00–21.00</td><td>12.00–14.00 & 18.00–22.00</td><td>13.00–15.00 & 19.00–23.00</td><td>Cocok untuk konsumsi cepat saat istirahat/senggang. Jadwalkan 45–60 menit sebelum puncak.</td></tr>
+        <tr><td>Facebook Feed</td><td>07.00–09.00, 12.00–13.00, 19.00–21.00</td><td>08.00–10.00, 13.00–14.00, 20.00–22.00</td><td>09.00–11.00, 14.00–15.00, 21.00–23.00</td><td>Momen cek HP: sebelum kerja, istirahat siang, setelah malam.</td></tr>
+        <tr><td>Facebook Reels</td><td>12.00–14.00 & 19.00–22.00</td><td>13.00–15.00 & 20.00–23.00</td><td>14.00–16.00 & 21.00–00.00</td><td>Reels sering diputar saat pengguna punya waktu scroll lebih santai.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Catatan: untuk YouTube, jam "upload" sebaiknya berarti <strong>waktu publish terjadwal</strong>, bukan waktu kamu mulai upload file. Jadwalkan lebih awal agar proses processing selesai sebelum jam puncak.</p>
+
+  <h2 id="tabel-niche" class="blog-h2">Tabel Jam Terbaik Berdasarkan Niche di Indonesia</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Niche</th><th>YouTube (Panjang/Shorts)</th><th>Facebook (Feed/Reels)</th><th>Catatan</th></tr></thead>
+      <tbody>
+        <tr><td>Edukasi/Tutorial</td><td>16.00–20.00 WIB / 11.30–13.00 WIB</td><td>07.00–09.00 & 19.00–21.00 WIB</td><td>Audiens butuh waktu fokus; beri judul yang jelas manfaatnya.</td></tr>
+        <tr><td>Kuliner/UMKM lokal</td><td>10.00–12.00 & 16.00–19.00 WIB</td><td>11.00–13.00 & 17.00–20.00 WIB</td><td>Dekat jam makan/pulang kerja; CTA ke WA/DM efektif.</td></tr>
+        <tr><td>Hiburan/Vlog</td><td>17.00–22.00 WIB (weekday) / akhir pekan</td><td>12.00–14.00 & 19.00–22.00 WIB</td><td>Waktu santai; hook awal sangat menentukan.</td></tr>
+        <tr><td>Bisnis/B2B</td><td>07.00–09.00 atau 19.00–21.00 WIB</td><td>07.00–09.00 & 12.00–13.00 WIB</td><td>Jam sebelum kerja / istirahat; tone lebih informatif.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Kalau niche kamu tidak ada di tabel, tidak masalah. Gunakan baris yang perilaku audiensnya paling mirip, lalu jalankan eksperimen 2 minggu.</p>
+
+  <h2 id="cara-cek-insight" class="blog-h2">Cara Cek Jam Aktif Penonton Sendiri</h2>
+  <p>Data global itu berguna, tapi data channel/halaman kamu lebih penting. Berikut cara ceknya:</p>
+  <h3 class="blog-h3">YouTube Studio</h3>
+  <ol class="blog-ol">
+    <li>Buka <strong>YouTube Studio</strong>.</li>
+    <li>Masuk ke <strong>Analytics</strong>.</li>
+    <li>Pilih tab <strong>Audience</strong>.</li>
+    <li>Cari kartu <strong>When your viewers are on YouTube</strong>.</li>
+    <li>Catat hari dan jam dengan warna paling gelap, lalu jadwalkan publish 45–60 menit sebelumnya.</li>
+  </ol>
+  <h3 class="blog-h3">Meta Business Suite (Facebook)</h3>
+  <ol class="blog-ol">
+    <li>Buka <strong>Meta Business Suite</strong> dan pilih Page yang benar.</li>
+    <li>Masuk ke <strong>Insights</strong>.</li>
+    <li>Buka bagian <strong>Audience</strong> / <strong>Active times</strong> (tampilan bisa berbeda tergantung update).</li>
+    <li>Catat hari/jam aktif tertinggi.</li>
+    <li>Uji 2–3 slot waktu selama 2 minggu dan bandingkan reach/interaksi.</li>
+  </ol>
+  <p>Setelah dapat slot terbaik, kamu bisa mengeksekusinya dengan <a href="/blog/cara-jadwalkan-youtube-shorts/">jadwal YouTube Shorts/video</a> dan <a href="/blog/cara-jadwalkan-postingan-facebook/">jadwal postingan Facebook</a> agar publish tetap konsisten.</p>
+
+  <h2 id="catatan-penting" class="blog-h2">Catatan Penting: Jam Bukan Satu-Satunya Faktor</h2>
+  <p>Jam posting membantu distribusi awal, tapi tidak bisa menyelamatkan konten yang tidak relevan. Prioritaskan hal-hal ini:</p>
+  <ul class="blog-ul">
+    <li><strong>Retention & hook:</strong> 3–10 detik pertama menentukan apakah orang lanjut menonton.</li>
+    <li><strong>Judul/thumbnail:</strong> khusus YouTube, ini sangat memengaruhi klik.</li>
+    <li><strong>Konsistensi:</strong> algoritma dan audiens sama-sama butuh pola.</li>
+    <li><strong>Kesesuaian format:</strong> video pendek untuk Shorts/Reels, visual jelas untuk Facebook.</li>
+    <li><strong>Distribusi lintas platform:</strong> satu ide bisa diadaptasi ke beberapa channel tanpa terlihat duplikat.</li>
+  </ul>
+  <p>Kalau kamu ingin membagikan satu video ke beberapa platform dengan aman, ikuti <a href="/blog/cara-cross-post-tiktok-reels-shorts/">panduan cross-post TikTok, Reels, dan Shorts</a> agar caption, cover, dan timingnya tidak terasa copy-paste.</p>
+
+  <h2 id="eksperimen-14-hari" class="blog-h2">Eksperimen 14 Hari untuk Menemukan Jam Terbaikmu</h2>
+  <p>Jangan mengubah semua variabel sekaligus. Pakai eksperimen sederhana ini:</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Hari</th><th>Yang diuji</th><th>Yang dicatat</th></tr></thead>
+      <tbody>
+        <tr><td>Hari 1–3</td><td>Slot A (mis. siang)</td><td>Views/reach 1 jam pertama, retensi, like/komen</td></tr>
+        <tr><td>Hari 4–6</td><td>Slot B (mis. malam)</td><td>Metrik yang sama dengan Slot A</td></tr>
+        <tr><td>Hari 7</td><td>Evaluasi</td><td>Pilih slot pemenang sementara</td></tr>
+        <tr><td>Hari 8–13</td><td>Ulangi Slot A vs B</td><td>Validasi konsistensi hasil</td></tr>
+        <tr><td>Hari 14</td><td>Keputusan</td><td>Tetapkan 1 slot utama + 1 slot cadangan</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Selama eksperimen, jaga format konten relatif sama agar perbandingan adil. Kalau kamu mengubah topik, durasi, hook, dan jam sekaligus, kamu tidak akan tahu faktor mana yang benar-benar berpengaruh.</p>
+  <p>Setelah jam terbaik mulai terlihat, kunci dengan jadwal rutin. Kamu bisa menyiapkannya lewat <a href="/blog/cara-jadwalkan-youtube-shorts/">jadwal YouTube</a> dan <a href="/blog/cara-jadwalkan-postingan-facebook/">jadwal Facebook</a> supaya eksekusinya tidak bergantung pada mood atau kesibukan harian.</p>
+
+  <h2 id="kesalahan-timing" class="blog-h2">Kesalahan Umum Saat Menentukan Jam Upload</h2>
+  <ul class="blog-ul">
+    <li><strong>Meniru jam global tanpa cek lokal:</strong> audiens Indonesia punya ritme WIB/WITA/WIT yang spesifik.</li>
+    <li><strong>Mengganti jam tiap hari:</strong> data jadi sulit dibandingkan.</li>
+    <li><strong>Hanya mengejar jam, lupa konten:</strong> judul, thumbnail, dan hook tetap penentu utama.</li>
+    <li><strong>Tidak memisahkan format:</strong> Shorts dan video panjang punya perilaku konsumsi berbeda.</li>
+    <li><strong>Tidak mencatat hasil:</strong> tanpa catatan, keputusan jadwal cuma berdasarkan feeling.</li>
+  </ul>
+  <p>Gunakan jam sebagai kerangka eksperimen, lalu biarkan data channel/halaman kamu menentukan keputusan final.</p>
+</BlogArticle>

@@ -1,0 +1,106 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('alternatif-hootsuite-later-indonesia')!;
+const toc = [
+  { id: 'kenapa-cari-alternatif', label: 'Kenapa cari alternatif' },
+  { id: 'siapa-cocok-hootsuite-later', label: 'Siapa tetap cocok Hootsuite/Later' },
+  { id: 'tabel-alternatif', label: 'Tabel 6 alternatif' },
+  { id: 'rekomendasi-per-kebutuhan', label: 'Rekomendasi per kebutuhan' },
+  { id: 'cara-memilih', label: 'Cara memilih cepat' },
+  { id: 'contoh-kasus', label: 'Contoh kasus' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apa alternatif Hootsuite yang lebih murah untuk UMKM Indonesia?', a: 'Untuk kebutuhan penjadwalan dasar, opsi yang sering dipertimbangkan adalah Buffer, Metricool, Publer, SocialBee, atau Postinger (Paket Gratis MVP). Pilihan terbaik tergantung platform yang kamu pakai dan apakah kamu butuh fitur seperti inbox, listening, atau analytics mendalam.' },
+  { q: 'Apakah Later cocok untuk TikTok dan YouTube?', a: 'Later kuat untuk workflow visual Instagram, tetapi dukungan dan pengalaman tiap platform bisa berbeda tergantung paket/fitur. Kalau kebutuhan utamamu menjadwalkan YouTube, Instagram, Facebook, dan TikTok dari satu alur sederhana, cek juga tool yang memang fokus ke multi-platform tersebut.' },
+  { q: 'Apakah Postinger bisa jadi alternatif Hootsuite/Later?', a: 'Untuk kasus MVP yang fokus pada penjadwalan dan publish workflow (YouTube, Instagram, Facebook, TikTok) dengan login resmi OAuth, Postinger bisa jadi alternatif ringan. Tapi Postinger MVP belum punya AI caption, social inbox, atau listening seperti tool enterprise.' },
+  { q: 'Kapan sebaiknya tetap pakai Hootsuite?', a: 'Tetap pakai Hootsuite jika timmu butuh manajemen approval kompleks, social listening, inbox tim besar, atau governance enterprise. Biaya per user bisa masuk akal jika fitur tersebut memang dipakai harian.' },
+  { q: 'Bagaimana cara memilih tool tanpa salah beli?', a: 'Mulai dari platform prioritas, jumlah akun, volume posting, dan fitur wajib (jadwal, analytics, inbox, approval). Uji free plan/MVP dulu, hitung total biaya per bulan, lalu cek apakah workflow-nya benar-benar menghemat waktu tim.' },
+];
+---
+<BlogArticle post={post} toc={toc} tldr="Hootsuite dan Later tetap bagus untuk tim yang butuh fitur matang (inbox, listening, approval, workflow visual). Tapi untuk UMKM/kreator Indonesia yang utamanya butuh menjadwalkan konten dengan biaya terkendali, alternatif seperti Postinger (Gratis MVP), Buffer, Metricool, Publer, SocialBee, atau Meta Business Suite bisa lebih masuk akal. Pilih berdasarkan platform prioritas dan fitur yang benar-benar dipakai, bukan sekadar daftar fitur panjang." faqs={faqs}
+  ctaTitle="Butuh scheduler ringan untuk mulai?"
+  ctaText="Postinger Gratis MVP bisa dipakai untuk menjadwalkan YouTube, Instagram, Facebook, dan TikTok tanpa kartu kredit."
+  ctaHref="/harga"
+  ctaLabel="Coba Postinger Gratis →"
+>
+  <p>Kalau kamu mencari <strong>alternatif Hootsuite</strong> atau <strong>alternatif Later</strong>, biasanya alasannya sama: tool-nya terasa terlalu mahal, terlalu kompleks, atau tidak pas dengan workflow kamu di Indonesia. Ini wajar. Kebutuhan agensi enterprise dengan 10 orang tim jelas beda dengan UMKM yang adminnya satu orang.</p>
+  <p>Artikel ini membandingkan opsi yang realistis untuk kreator dan UMKM Indonesia. Fokusnya bukan "mana yang paling banyak fitur", tapi mana yang paling cocok untuk pekerjaan kamu. Kalau kamu ingin membandingkan opsi Buffer juga, lihat <a href="/blog/alternatif-buffer-terbaik-indonesia/">alternatif Buffer terbaik untuk Indonesia</a>.</p>
+
+  <h2 id="kenapa-cari-alternatif" class="blog-h2">Kenapa UMKM & Solo Creator Mencari Alternatif Hootsuite/Later?</h2>
+  <p><strong>Hootsuite</strong> kuat di sisi manajemen tim, inbox, dan listening. Tapi untuk bisnis kecil, paketnya sering terasa "enterprise-first": biaya per user, fitur yang tidak semua dipakai, dan onboarding yang lebih berat. Jika kebutuhanmu hanya menjadwalkan konten dan cek status publish, kamu mungkin membayar hal yang tidak kamu butuhkan.</p>
+  <p><strong>Later</strong> populer untuk workflow visual Instagram (planner/grid). Ini bagus untuk brand yang sangat visual. Tapi kreator yang fokus ke distribusi multi-platform (TikTok, YouTube, Facebook) bisa merasa batas profil/post dan orientasi produknya kurang pas.</p>
+  <ul class="blog-ul">
+    <li><strong>Budget:</strong> harga USD + struktur per user/profil bisa cepat membengkak.</li>
+    <li><strong>Kompleksitas:</strong> fitur banyak, tapi waktu belajar juga banyak.</li>
+    <li><strong>Kebutuhan lokal:</strong> tim kecil butuh workflow sederhana: upload, caption, jadwal, pantau.</li>
+    <li><strong>Platform prioritas:</strong> beberapa bisnis Indonesia lebih butuh TikTok/YouTube/Facebook daripada fitur social listening.</li>
+  </ul>
+
+  <h2 id="siapa-cocok-hootsuite-later" class="blog-h2">Kapan Hootsuite atau Later Masih Lebih Cocok?</h2>
+  <p>Supaya adil: ada kasus di mana Hootsuite/Later tetap pilihan tepat.</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Tool</th><th>Tetap cocok kalau...</th><th>Kurang cocok kalau...</th></tr></thead>
+      <tbody>
+        <tr><td>Hootsuite</td><td>Kamu butuh inbox tim, approval, listening, dan governance multi-user.</td><td>Kamu hanya butuh scheduler sederhana dengan biaya rendah.</td></tr>
+        <tr><td>Later</td><td>Kamu sangat fokus ke Instagram visual planning dan workflow konten kreatif.</td><td>Kamu butuh distribusi lintas TikTok/YouTube/Facebook dengan alur ringan.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Kalau kamu tidak memakai fitur-fitur berat itu setiap minggu, pindah ke tool yang lebih sederhana bisa menghemat biaya dan waktu.</p>
+
+  <h2 id="tabel-alternatif" class="blog-h2">Tabel Perbandingan 6 Alternatif Hootsuite & Later</h2>
+  <p>Catatan: harga paket berubah sering. Tabel ini fokus ke <strong>model pricing dan kecocokan</strong>; cek halaman harga resmi sebelum memutuskan.</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Tool</th><th>Model harga</th><th>Free plan</th><th>Platform utama</th><th>Cocok untuk</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Postinger</strong></td><td>Gratis MVP (paket berbayar belum dibuka)</td><td>Ya, tanpa kartu kredit</td><td>YouTube, Instagram, Facebook, TikTok</td><td>UMKM/kreator yang butuh jadwal lintas 4 platform dengan alur sederhana</td></tr>
+        <tr><td><strong>Buffer</strong></td><td>Per channel/bulan (umumnya transparan)</td><td>Ada, dengan batas channel/post</td><td>Platform sosial utama (cek dukungan terbaru)</td><td>Tim kecil yang ingin UI simpel dan publishing stabil</td></tr>
+        <tr><td><strong>Metricool</strong></td><td>Tier berdasarkan brand/fitur</td><td>Ada, terbatas</td><td>Multi-platform + analytics/ads (tergantung paket)</td><td>Kreator/UMKM yang ingin gabungan jadwal + analitik</td></tr>
+        <tr><td><strong>Publer</strong></td><td>Tier per workspace/social account</td><td>Ada, terbatas</td><td>Multi-platform</td><td>Pengguna yang butuh scheduler fleksibel dengan harga menengah</td></tr>
+        <tr><td><strong>SocialBee</strong></td><td>Tier per workspace/profil</td><td>Trial/plan terbatas (cek resmi)</td><td>Multi-platform</td><td>Tim kecil yang butuh kategori konten & recycling workflow</td></tr>
+        <tr><td><strong>Meta Business Suite</strong></td><td>Gratis (bawaan Meta)</td><td>Ya</td><td>Facebook + Instagram saja</td><td>Yang fokus di ekosistem Meta dan tidak perlu TikTok/YouTube</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="rekomendasi-per-kebutuhan" class="blog-h2">Rekomendasi Berdasarkan Kebutuhan Nyata</h2>
+  <ul class="blog-ul">
+    <li><strong>Butuh gratis untuk mulai:</strong> mulai dari Postinger Gratis MVP atau Meta Business Suite (jika hanya FB/IG).</li>
+    <li><strong>Butuh multi-platform sederhana:</strong> Postinger cocok untuk workflow jadwal YouTube+IG+FB+TikTok dengan OAuth resmi dan antrian status.</li>
+    <li><strong>Butuh analytics lebih dalam:</strong> pertimbangkan Metricool atau tool analytics terpisah, lalu tetap pakai scheduler yang ringan.</li>
+    <li><strong>Butuh approval tim kompleks:</strong> Hootsuite atau tool enterprise lain bisa lebih tepat.</li>
+    <li><strong>Butuh Instagram-first visual planning:</strong> Later masih relevan.</li>
+  </ul>
+  <p>Apapun pilihannya, gunakan kriteria yang sama dengan panduan <a href="/blog/aplikasi-jadwal-posting-media-sosial-terbaik/">aplikasi jadwal posting media sosial terbaik</a>: keamanan login (OAuth), platform yang didukung, batas paket, dan kejelasan status publish. Kalau workflow kamu makin padat, baca juga <a href="/blog/cara-kelola-banyak-akun-media-sosial/">cara kelola banyak akun media sosial</a> supaya tool tidak menambah kekacauan.</p>
+
+  <h2 id="cara-memilih" class="blog-h2">Cara Memilih Cepat dalam 15 Menit</h2>
+  <p>Kalau kamu masih bimbang, pakai metode cepat ini sebelum bayar langganan:</p>
+  <ol class="blog-ol">
+    <li><strong>Tulis 4 platform prioritas.</strong> Contoh: TikTok, Instagram, Facebook, YouTube.</li>
+    <li><strong>Hitung volume posting.</strong> Berapa post per minggu per platform?</li>
+    <li><strong>Tentukan fitur wajib.</strong> Jadwal saja? Atau butuh inbox/approval/analytics?</li>
+    <li><strong>Uji 1 workflow nyata.</strong> Coba jadwalkan 1 konten ke 2 platform dan cek statusnya.</li>
+    <li><strong>Hitung biaya total.</strong> Jangan hanya lihat harga awal; cek batas user/profil/post.</li>
+  </ol>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Pertanyaan</th><th>Jika jawabannya "ya"</th><th>Arah pilihan</th></tr></thead>
+      <tbody>
+        <tr><td>Hanya butuh jadwal & status publish?</td><td>Fitur enterprise tidak penting</td><td>Tool ringan / Postinger MVP</td></tr>
+        <tr><td>Butuh inbox tim & listening?</td><td>Operasional sosial lebih kompleks</td><td>Hootsuite / tool enterprise</td></tr>
+        <tr><td>Fokus visual Instagram?</td><td>Perencanaan grid penting</td><td>Later / tool IG-first</td></tr>
+        <tr><td>Budget sensitif?</td><td>Harus mulai hemat</td><td>Free plan/MVP + evaluasi 30 hari</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Keputusan yang baik biasanya bukan tool "paling terkenal", tapi tool yang paling sering dipakai timmu tanpa friksi. Mulai kecil, ukur hasil, lalu upgrade hanya saat kebutuhan nyata muncul.</p>
+
+  <h2 id="contoh-kasus" class="blog-h2">Contoh Kasus Sederhana</h2>
+  <p><strong>UMKM kopi lokal:</strong> posting 4x/minggu ke IG, Facebook, TikTok. Tidak butuh listening. Kebutuhan utama: jadwal, caption, status publish. Tool ringan + free plan biasanya cukup.</p>
+  <p><strong>Agensi 8 orang:</strong> banyak klien, butuh approval, inbox, laporan lintas tim. Hootsuite atau platform enterprise bisa lebih masuk akal karena biaya sebanding dengan waktu koordinasi yang dihemat.</p>
+  <p><strong>Solo creator edukasi:</strong> fokus YouTube Shorts, IG Reels, TikTok. Butuh distribusi cepat dan jadwal konsisten. Scheduler multi-platform seperti Postinger (Gratis MVP) bisa jadi titik awal sebelum menambah tool analitik terpisah.</p>
+</BlogArticle>

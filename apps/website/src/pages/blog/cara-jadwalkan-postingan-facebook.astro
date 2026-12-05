@@ -1,0 +1,147 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+const post = getBlogPost('cara-jadwalkan-postingan-facebook')!;
+const toc = [
+  { id: 'kenapa-jadwalkan-facebook', label: 'Kenapa jadwalkan Facebook' },
+  { id: 'cara-1-meta-business-suite', label: 'Cara 1: Meta Business Suite' },
+  { id: 'cara-2-postinger', label: 'Cara 2: Postinger' },
+  { id: 'perbandingan', label: 'Perbandingan' },
+  { id: 'checklist-facebook', label: 'Checklist sebelum jadwalkan' },
+  { id: 'kesalahan-umum', label: 'Kesalahan umum' },
+  { id: 'contoh-jadwal-mingguan', label: 'Contoh jadwal mingguan' },
+  { id: 'faq', label: 'FAQ' },
+];
+const faqs = [
+  { q: 'Apakah postingan Facebook Page bisa dijadwalkan gratis?', a: 'Bisa. Kamu bisa menjadwalkan lewat Meta Business Suite secara gratis untuk Facebook dan Instagram. Alternatifnya, Postinger Paket Gratis MVP juga bisa dipakai tanpa kartu kredit untuk menjadwalkan Facebook bersama YouTube, Instagram, dan TikTok.' },
+  { q: 'Berapa jauh jadwal posting Facebook bisa diatur?', a: 'Di Meta Business Suite, jadwal umumnya bisa diatur dari 20 menit ke depan sampai 29 hari ke depan. Karena aturan platform bisa berubah, selalu cek pilihan tanggal yang tersedia saat menjadwalkan.' },
+  { q: 'Apakah Facebook Reels bisa dijadwalkan?', a: 'Bisa, tergantung jenis akun dan ketersediaan fitur di tool yang kamu pakai. Di Postinger, kamu bisa menyiapkan media video, menulis caption manual, memilih akun Facebook yang terhubung, lalu menjadwalkan atau terbitkan sekarang dan memantau statusnya di Antrian Posting.' },
+  { q: 'Apa bedanya Meta Business Suite dan Postinger?', a: 'Meta Business Suite fokus ke Facebook dan Instagram. Postinger cocok saat kamu juga perlu menjadwalkan TikTok dan YouTube dalam satu dashboard, dengan antrian status per target agar lebih mudah dipantau.' },
+  { q: 'Kenapa posting Facebook terjadwal gagal tayang?', a: 'Penyebab umum: koneksi akun kedaluwarsa, izin halaman bermasalah, format media tidak sesuai, atau jadwal melewati batas platform. Coba reconnect akun lewat login resmi dan cek detail status/error di dashboard.' },
+];
+const howTo = {
+  name: 'Cara Menjadwalkan Postingan Facebook Page dan Reels',
+  steps: [
+    { name: 'Hubungkan akun Facebook', text: 'Sambungkan akun/halaman Facebook lewat login resmi Meta (OAuth) di Postinger.' },
+    { name: 'Pilih media dan caption', text: 'Upload gambar/video atau siapkan teks, lalu tulis caption manual yang sesuai audiens.' },
+    { name: 'Pilih akun tujuan', text: 'Tentukan akun Facebook yang akan menerima postingan.' },
+    { name: 'Atur jadwal', text: 'Pilih tanggal dan jam tayang sesuai WIB/WITA/WIT dan kebiasaan audiens.' },
+    { name: 'Pantau antrian', text: 'Jadwalkan posting lalu cek status di Antrian Posting Postinger.' },
+  ],
+};
+---
+<BlogArticle post={post} toc={toc} tldr="Cara menjadwalkan postingan Facebook bisa lewat Meta Business Suite (gratis, fokus FB+IG, jadwal 20 menit sampai 29 hari ke depan) atau Postinger (login resmi OAuth, satu dashboard untuk Facebook, Instagram, TikTok, dan YouTube). Untuk UMKM dan FB Pro, kuncinya: siapkan caption yang jelas, pilih waktu aktif audiens, lalu pantau status tayang agar tidak ada posting yang gagal diam-diam." faqs={faqs} howTo={howTo}
+  ctaTitle="Jadwalkan Facebook bareng semua platform"
+  ctaText="Pakai Postinger Gratis MVP untuk menjadwalkan Facebook, Instagram, TikTok, dan YouTube dari satu dashboard. Tanpa kartu kredit."
+  ctaHref="/harga"
+  ctaLabel="Coba Postinger Gratis →"
+>
+  <p>Buat UMKM yang jualan di WhatsApp, Shopee, atau Tokopedia, Facebook masih jadi kanal penting untuk bangun kepercayaan: update produk, testimoni, promo, sampai Reels pendek. Masalahnya, admin sering merangkap semua: balas chat, packing, sampai posting. Akibatnya, <strong>cara menjadwalkan postingan Facebook</strong> jadi kebutuhan, bukan sekadar fitur "nice to have".</p>
+  <p>Panduan ini memberi dua metode aman. Pertama, Meta Business Suite untuk workflow native FB+IG. Kedua, Postinger untuk kamu yang ingin mengelola Facebook bersama TikTok, Instagram, dan YouTube dalam satu antrian. Kalau kamu juga aktif di Reels Instagram, baca sekalian <a href="/blog/cara-jadwalkan-instagram-reels/">cara jadwalkan Instagram Reels</a> supaya workflow lintas Meta lebih rapi.</p>
+
+  <h2 id="kenapa-jadwalkan-facebook" class="blog-h2">Kenapa UMKM & FB Pro Perlu Menjadwalkan Postingan Facebook?</h2>
+  <p>Facebook bukan cuma tempat posting katalog. Untuk banyak bisnis lokal di Indonesia, Facebook Page dan Reels membantu menjaga visibilitas saat calon pembeli sedang membandingkan. Penjadwalan memberi manfaat praktis:</p>
+  <ul class="blog-ul">
+    <li><strong>Konsisten tanpa standby:</strong> promo tetap tayang saat kamu sedang melayani pembeli.</li>
+    <li><strong>Waktu lebih strategis:</strong> posting bisa masuk jam ramai, bukan jam senggang admin.</li>
+    <li><strong>Workflow lebih tenang:</strong> konten disiapkan batch, bukan dibuat dadakan.</li>
+    <li><strong>Lebih mudah dievaluasi:</strong> kamu bisa membandingkan jam dan format yang performanya lebih baik.</li>
+  </ul>
+  <p>Kalau kamu masih menentukan jam tayang, pakai <a href="/blog/jam-terbaik-posting-2026/">panduan jam terbaik posting</a> sebagai baseline, lalu sesuaikan dengan insight audiensmu.</p>
+
+  <h2 id="cara-1-meta-business-suite" class="blog-h2">Cara 1: Meta Business Suite (HP & Desktop)</h2>
+  <p>Meta Business Suite adalah tool bawaan Meta untuk mengelola Facebook dan Instagram. Ini pilihan paling langsung kalau kebutuhanmu hanya di ekosistem Meta.</p>
+  <p><strong>Langkah-langkah umum:</strong></p>
+  <ol class="blog-ol">
+    <li>Buka <strong>Meta Business Suite</strong> (web/desktop atau aplikasi mobile) dan pilih Page/business yang benar.</li>
+    <li>Klik <strong>Create post</strong> / <strong>Buat postingan</strong>.</li>
+    <li>Pilih penempatan Facebook (dan Instagram jika perlu), lalu upload media atau tulis teks.</li>
+    <li>Isi caption, tambahkan link/CTA yang relevan, dan cek preview.</li>
+    <li>Pilih opsi <strong>Schedule</strong>, atur tanggal/jam, lalu simpan.</li>
+  </ol>
+  <p><strong>Batasan penting:</strong> jadwal di Meta Business Suite umumnya bisa dibuat dari <strong>20 menit</strong> sampai <strong>29 hari</strong> ke depan. Tool ini juga mencakup <strong>Facebook dan Instagram saja</strong>, jadi kalau kamu juga posting ke TikTok atau YouTube, kamu tetap perlu workflow tambahan.</p>
+  <div class="blog-callout">
+    <p class="blog-callout-title">Cocok untuk siapa?</p>
+    <p>Meta Business Suite cocok untuk tim yang memang hanya fokus FB+IG dan nyaman mengelola konten di dalam ekosistem Meta.</p>
+  </div>
+
+  <h2 id="cara-2-postinger" class="blog-h2">Cara 2: Postinger (Satu Dashboard untuk FB + IG + TikTok + YouTube)</h2>
+  <p>Postinger cocok saat kamu ingin satu alur kerja untuk semua platform yang didukung. Daripada pindah dari Meta Business Suite ke TikTok Studio lalu ke YouTube Studio, kamu bisa menyiapkan jadwal dari satu tempat.</p>
+  <ol class="blog-ol">
+    <li><strong>Hubungkan akun Facebook</strong> lewat login resmi Meta (OAuth). Token disimpan terenkripsi; Postinger tidak meminta password mentah.</li>
+    <li><strong>Siapkan konten.</strong> Upload media (gambar/video) atau gunakan teks untuk postingan Facebook yang sesuai kebutuhanmu.</li>
+    <li><strong>Tulis caption manual.</strong> Sesuaikan gaya bahasa dengan audiens UMKM/komunitasmu. AI Caption belum tersedia di MVP.</li>
+    <li><strong>Pilih waktu.</strong> Atur jadwal WIB/WITA/WIT sesuai jam aktif audiens.</li>
+    <li><strong>Jadwalkan dan pantau.</strong> Cek status di <strong>Antrian Posting</strong> agar kamu tahu apakah posting sudah terjadwal, diproses, atau perlu tindakan.</li>
+  </ol>
+  <p>Untuk kreator yang juga aktif di YouTube, kamu bisa menggabungkan workflow ini dengan <a href="/blog/cara-jadwalkan-youtube-shorts/">cara jadwalkan YouTube Shorts</a> agar distribusi video pendek lebih efisien.</p>
+
+  <h2 id="perbandingan" class="blog-h2">Perbandingan: Meta Business Suite vs Postinger</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Aspek</th><th>Meta Business Suite</th><th>Postinger</th></tr></thead>
+      <tbody>
+        <tr><td>Platform</td><td>Facebook + Instagram</td><td>Facebook + Instagram + TikTok + YouTube</td></tr>
+        <tr><td>Rentang jadwal</td><td>Umumnya 20 menit s/d 29 hari ke depan</td><td>Mengikuti alur jadwal Postinger dan aturan platform</td></tr>
+        <tr><td>Batch workflow</td><td>Bisa, tapi terbatas ekosistem Meta</td><td>Satu dashboard untuk lintas platform yang didukung</td></tr>
+        <tr><td>Visibilitas antrian</td><td>Di dalam Meta</td><td>Antrian Posting dengan status per target</td></tr>
+        <tr><td>Cocok untuk</td><td>Fokus FB/IG</td><td>UMKM/kreator yang juga posting ke TikTok/YouTube</td></tr>
+        <tr><td>Keamanan</td><td>Login resmi Meta</td><td>Login resmi OAuth + token terenkripsi</td></tr>
+        <tr><td>Biaya</td><td>Gratis</td><td>Paket Gratis MVP (tanpa kartu kredit)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="checklist-facebook" class="blog-h2">Checklist Sebelum Jadwalkan Postingan & Reels Facebook</h2>
+  <p>Sebelum klik jadwal, cek hal-hal ini supaya posting tidak gagal atau kurang efektif:</p>
+  <ul class="blog-ul">
+    <li><strong>Caption ramah baca:</strong> buka dengan kalimat yang jelas, hindari paragraf terlalu panjang.</li>
+    <li><strong>Visual/Reels siap:</strong> pastikan rasio video/gambar sesuai dan kualitas tidak blur.</li>
+    <li><strong>CTA spesifik:</strong> ajak komentar, DM, klik WhatsApp, atau kunjungi toko sesuai tujuan.</li>
+    <li><strong>Link dicek:</strong> jika ada link, pastikan bisa dibuka dan relevan.</li>
+    <li><strong>Zona waktu benar:</strong> konfirmasi WIB/WITA/WIT, terutama saat tim lintas kota.</li>
+    <li><strong>Status akun sehat:</strong> pastikan koneksi akun masih aktif agar tidak gagal publish.</li>
+  </ul>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Jenis konten Facebook</th><th>Tujuan</th><th>Contoh CTA</th></tr></thead>
+      <tbody>
+        <tr><td>Foto produk/promo</td><td>Penjualan & klik chat</td><td>"DM/WA untuk order"</td></tr>
+        <tr><td>Reels pendek</td><td>Jangkauan & discovery</td><td>"Simpan dulu, komen 'MAU' kalau perlu link"</td></tr>
+        <tr><td>Testimoni</td><td>Kepercayaan</td><td>"Tanya detail di komentar"</td></tr>
+        <tr><td>Edukasi singkat</td><td>Authority lokal</td><td>"Share ke teman yang butuh"</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Setelah posting tayang, evaluasi hasilnya dan sesuaikan jam berikutnya. Kalau kamu ingin menyatukan evaluasi lintas platform, baca <a href="/blog/cara-membaca-analitik-media-sosial/">cara membaca analitik media sosial</a> untuk framework 7/30/90 hari.</p>
+
+  <h2 id="kesalahan-umum" class="blog-h2">Kesalahan Umum Saat Menjadwalkan Postingan Facebook</h2>
+  <p>Supaya jadwal tidak sia-sia, hindari kesalahan ini:</p>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Kesalahan</th><th>Akibat</th><th>Cara memperbaiki</th></tr></thead>
+      <tbody>
+        <tr><td>Menjadwalkan terlalu dekat (di bawah batas platform)</td><td>Jadwal ditolak</td><td>Beri jarak minimal sesuai aturan (di Meta umumnya 20 menit ke depan)</td></tr>
+        <tr><td>Caption terlalu panjang tanpa inti</td><td>Orang scroll lewat</td><td>Tulis 1 kalimat pembuka jelas + detail singkat + CTA</td></tr>
+        <tr><td>Tidak cek koneksi akun</td><td>Posting gagal publish</td><td>Reconnect akun via login resmi dan cek Antrian Posting</td></tr>
+        <tr><td>Satu konten dipaksa untuk semua platform tanpa adaptasi</td><td>Engagement turun</td><td>Sesuaikan caption/CTA per platform</td></tr>
+        <tr><td>Tidak punya cadangan konten</td><td>Jadwal kosong saat sibuk</td><td>Batch konten mingguan dan siapkan draft</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Untuk UMKM, konsistensi sederhana lebih baik daripada rencana rumit yang tidak jalan. Mulai dari 3 posting per minggu: 1 promo, 1 edukasi/testimoni, 1 konten komunitas. Setelah ritme terbentuk, baru tambah frekuensi atau distribusi ke platform lain.</p>
+  <p>Kalau kamu ingin menggabungkan Facebook dengan channel lain tanpa kerja dua kali lipat, gunakan workflow dari <a href="/blog/scheduling-bawaan-vs-aplikasi-multi-platform/">perbandingan scheduling bawaan vs aplikasi multi-platform</a> untuk menentukan kapan saatnya pindah ke dashboard terpusat.</p>
+
+  <h2 id="contoh-jadwal-mingguan" class="blog-h2">Contoh Jadwal Mingguan Facebook untuk UMKM</h2>
+  <div class="blog-table-wrap">
+    <table class="blog-table">
+      <thead><tr><th>Hari</th><th>Konten</th><th>Jam (WIB)</th><th>Tujuan</th></tr></thead>
+      <tbody>
+        <tr><td>Senin</td><td>Tips/edukasi singkat</td><td>08.00</td><td>Awareness</td></tr>
+        <tr><td>Rabu</td><td>Reels produk/testimoni</td><td>12.30</td><td>Engagement</td></tr>
+        <tr><td>Jumat</td><td>Promo + CTA WhatsApp</td><td>19.00</td><td>Penjualan</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Pola ini sederhana tapi cukup untuk membangun kebiasaan. Setelah 2–4 minggu, cek posting mana yang menghasilkan komentar, DM, atau klik. Lalu pertahankan format yang bekerja dan ganti yang tidak.</p>
+</BlogArticle>
