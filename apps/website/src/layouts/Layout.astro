@@ -56,5 +56,9 @@ const pageJsonLd = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
   </head>
   <body>
     <slot />
+
+    <script>
+      import "../scripts/main.ts";
+    </script>
   </body>
 </html>

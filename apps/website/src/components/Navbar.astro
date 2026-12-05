@@ -2,6 +2,8 @@
 import { Menu, X, Zap } from "@lucide/astro";
 import { navLinks } from "../data/site";
 const appUrl = import.meta.env.PUBLIC_APP_URL || "https://app.postinger.id";
+const siteUrl = import.meta.env.PUBLIC_SITE_URL || "https://postinger.id";
+const signOutHref = `${appUrl}/signout?next=${encodeURIComponent(`${siteUrl}/`)}`;
 ---
 
 <header class="sticky top-0 z-40 border-b border-[#E7E3FF]/80 bg-white/85 backdrop-blur-xl">
@@ -16,8 +18,9 @@ const appUrl = import.meta.env.PUBLIC_APP_URL || "https://app.postinger.id";
     </div>
 
     <div class="hidden items-center gap-2 lg:flex">
-      <a href={`${appUrl}/signin`} class="rounded-full px-4 py-2.5 text-sm font-bold hover:bg-[#F7F5FF]">Masuk</a>
-      <a href={`${appUrl}/signup`} class="rounded-full bg-[#0B0B1A] px-5 py-2.5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-[#7C5CFF]">Coba Gratis</a>
+      <a data-auth-anonymous href={`${appUrl}/signin`} class="rounded-full px-4 py-2.5 text-sm font-bold hover:bg-[#F7F5FF]">Masuk</a>
+      <a data-auth-anonymous href={`${appUrl}/signup`} class="rounded-full bg-[#0B0B1A] px-5 py-2.5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-[#7C5CFF]">Coba Gratis</a>
+      <a data-auth-authenticated hidden href={signOutHref} class="rounded-full border border-[#E7E3FF] px-5 py-2.5 text-sm font-bold text-[#0B0B1A] transition hover:bg-[#F7F5FF]">Keluar</a>
     </div>
 
     <button
@@ -37,6 +40,22 @@ const appUrl = import.meta.env.PUBLIC_APP_URL || "https://app.postinger.id";
     <div class="grid gap-1 text-[15px] font-semibold">
       {navLinks.map(([label, href]) => <a href={href} data-close-menu class="rounded-xl px-3 py-3 hover:bg-[#F7F5FF]">{label}</a>)}
     </div>
-    <a href={`${appUrl}/signup`} class="mt-4 block w-full rounded-full bg-[#0B0B1A] py-3 text-center text-sm font-bold text-white">Coba Gratis</a>
+    <div class="mt-4 grid gap-2">
+      <a data-auth-anonymous data-close-menu href={`${appUrl}/signin`} class="block w-full rounded-full border border-[#E7E3FF] py-3 text-center text-sm font-bold">Masuk</a>
+      <a data-auth-anonymous data-close-menu href={`${appUrl}/signup`} class="block w-full rounded-full bg-[#0B0B1A] py-3 text-center text-sm font-bold text-white">Coba Gratis</a>
+      <a data-auth-authenticated hidden data-close-menu href={signOutHref} class="block w-full rounded-full border border-[#E7E3FF] py-3 text-center text-sm font-bold">Keluar</a>
+    </div>
   </div>
+
+  <iframe
+    data-session-bridge
+    src={`${appUrl}/session-bridge`}
+    title="Status sesi akun"
+    aria-hidden="true"
+    tabindex="-1"
+    width="0"
+    height="0"
+    loading="eager"
+    class="hidden"
+  ></iframe>
 </header>

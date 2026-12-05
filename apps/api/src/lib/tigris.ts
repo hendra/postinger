@@ -73,8 +73,21 @@ export async function deleteTigrisObject(params: DeleteObjectParams): Promise<vo
  */
 export async function headTigrisObject(params: DeleteObjectParams): Promise<boolean> {
   const client = createTigrisClient(params);
-  const res = await client.fetch(buildObjectUrl(params, params.objectKey), { method: 'HEAD' });
+  const url = buildObjectUrl(params, params.objectKey);
+  const res = await client.fetch(url, { method: 'HEAD' });
   if (res.status === 404) return false;
+  // Some Tigris credentials/bucket policies reject HEAD while allowing object
+  // reads. Probe a single byte with a signed GET before reporting failure.
+  if (res.status === 403 || res.status === 405 || res.status === 501) {
+    const probe = await client.fetch(url, {
+      method: 'GET',
+      headers: { Range: 'bytes=0-0' },
+    });
+    if (probe.body) await probe.body.cancel().catch(() => undefined);
+    if (probe.status === 404) return false;
+    if (!probe.ok) throw new Error(`Tigris GET probe failed with status ${probe.status}`);
+    return true;
+  }
   if (!res.ok) throw new Error(`Tigris HEAD failed with status ${res.status}`);
   return true;
 }

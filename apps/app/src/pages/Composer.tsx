@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { useLocation } from 'wouter-preact';
+import { CAPTION_MAX_LENGTH, validateMediaFile } from '@postinger/shared';
 import { Layout } from '../components/Layout';
+import { Field, RequiredMark } from '../components/Field';
 import { api } from '../lib/api';
-import { datetimeLocalToIso, nowDatetimeLocal, tzConfig } from '../lib/timezone';
-import { validateComposerInput } from '../lib/composer-validation';
+import { datetimeLocalToIso, defaultScheduledLocal, tzConfig } from '../lib/timezone';
+import { validateComposerInput, type ComposerField } from '../lib/composer-validation';
 import type { Platform, PresignResponse, Profile, SocialAccount } from '../lib/types';
 
 const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
+const MEDIA_ACCEPT = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm';
 
 function uploadWithProgress(url: string, file: File, onProgress: (pct: number) => void) {
   return new Promise<void>((resolve, reject) => {
@@ -40,6 +43,8 @@ export function Composer() {
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
   const [hasPendingUploads, setHasPendingUploads] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [touched, setTouched] = useState<Partial<Record<ComposerField, boolean>>>({});
 
   const [ytTitle, setYtTitle] = useState('');
   const [ytDesc, setYtDesc] = useState('');
@@ -49,8 +54,12 @@ export function Composer() {
   const [ttDuet, setTtDuet] = useState(false);
   const [ttStitch, setTtStitch] = useState(false);
 
+  // Default and minimum schedule are now + 5 minutes in the user's timezone.
+  // Recomputed on mount and whenever the timezone changes (never at module load).
   useEffect(() => {
-    setMinLocal(nowDatetimeLocal(tz));
+    const next = defaultScheduledLocal(tz);
+    setMinLocal(next);
+    setScheduledLocal(next);
   }, [tz]);
 
   const selectedAccounts = accounts.filter((a) => selected.includes(a.id));
@@ -58,22 +67,48 @@ export function Composer() {
   const hasYouTube = platforms.includes('youtube');
   const hasTikTok = platforms.includes('tiktok');
 
+  const validation = validateComposerInput({
+    caption,
+    platforms,
+    selectedAccountCount: selected.length,
+    publishNow,
+    scheduledLocal,
+    minLocal,
+    timezone: tz,
+    file,
+    youtubeTitle: ytTitle,
+    tiktokPrivacy: ttPrivacy,
+  });
+
+  function fieldError(field: ComposerField) {
+    return submitted || touched[field] ? validation.errors[field] : undefined;
+  }
+
+  function markTouched(field: ComposerField) {
+    setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+  }
+
   function toggle(id: string) {
+    markTouched('accounts');
     setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
   }
 
-  function validate(): string | null {
-    return validateComposerInput({
-      caption,
-      platforms,
-      selectedAccountCount: selected.length,
-      publishNow,
-      scheduledLocal,
-      timezone: tz,
-      file,
-      youtubeTitle: ytTitle,
-      tiktokPrivacy: ttPrivacy,
-    }).firstError;
+  function onFileChange(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const picked = input.files?.[0] ?? null;
+    setErr('');
+    setMsg('');
+    if (picked) {
+      // Reject bad type/size here so no pending upload row is ever created.
+      const fileError = validateMediaFile({ contentType: picked.type, sizeBytes: picked.size });
+      if (fileError) {
+        setFile(null);
+        input.value = '';
+        setErr(fileError);
+        return;
+      }
+    }
+    setFile(picked);
   }
 
   async function cleanupUploads() {
@@ -90,8 +125,11 @@ export function Composer() {
   async function onSubmit(e: Event) {
     e.preventDefault();
     setErr(''); setMsg('');
-    const v = validate();
-    if (v) { setErr(v); return; }
+    setSubmitted(true);
+    if (validation.firstError) {
+      setErr(validation.firstError);
+      return;
+    }
     setLoading(true); setProgress(0);
     try {
       let mediaAssetIds: string[] = [];
@@ -119,7 +157,7 @@ export function Composer() {
         ? new Date().toISOString()
         : datetimeLocalToIso(scheduledLocal, tz);
 
-      await api('/v1/posts', {
+      const result = await api<{ dispatch?: 'scheduled' | 'immediate' | 'fallback' }>('/v1/posts', {
         method: 'POST',
         body: JSON.stringify({
           caption: caption.trim(),
@@ -127,16 +165,26 @@ export function Composer() {
           targetAccountIds: selected,
           mediaAssetIds,
           platformOptions,
+          publishNow,
         }),
       });
-      setMsg(publishNow ? 'Postingan dikirim untuk diproses sekarang.' : 'Postingan berhasil dijadwalkan.');
-      setTimeout(() => setLocation('/'), 700);
+
+      setMsg(
+        !publishNow
+          ? `Postingan dijadwalkan pada ${scheduledLocal.replace('T', ' ')} ${tzLabel}.`
+          : result.dispatch === 'fallback'
+            ? 'Postingan tersimpan, tetapi pemrosesan langsung belum bisa dimulai. Sistem akan mencoba lagi secara otomatis.'
+            : 'Postingan diterima dan sedang diproses sekarang di latar belakang.'
+      );
+      setTimeout(() => setLocation('/'), 900);
     } catch (e: any) {
       setErr(e.message || 'Gagal membuat postingan.');
     } finally {
       setLoading(false);
     }
   }
+
+  const atCaptionLimit = caption.length >= CAPTION_MAX_LENGTH;
 
   return (
     <Layout>
@@ -148,8 +196,19 @@ export function Composer() {
       </div>
 
       <form class="card composer-form" onSubmit={onSubmit}>
-        {err && <div class="alert error" style="margin:16px 20px 0">{err}</div>}
-        {msg && <div class="alert ok" style="margin:16px 20px 0">{msg}</div>}
+        <div class="composer-alerts">
+          <div aria-live="assertive">
+            {err && <div class="alert error" role="alert">{err}</div>}
+          </div>
+          <div aria-live="polite">
+            {msg && <div class="alert ok" role="status">{msg}</div>}
+          </div>
+        </div>
+
+        <p class="form-note">
+          Kolom bertanda <span class="req" aria-hidden="true">*</span>
+          <span class="sr-only">wajib diisi</span> harus diisi sebelum postingan dikirim.
+        </p>
 
         <div class="composer-grid">
           <section class="form-section">
@@ -158,30 +217,36 @@ export function Composer() {
                 <h2>Konten</h2>
                 <p class="muted small">Caption untuk semua platform tujuan.</p>
               </div>
-              <span class="small">{caption.trim().length}/2200</span>
+              <span class={`counter${atCaptionLimit ? ' limit' : ''}`} aria-live="polite">
+                {caption.length}/{CAPTION_MAX_LENGTH}
+              </span>
             </div>
-            <label>Caption <span class="req">*</span>
-              <textarea class="caption-input" value={caption} onInput={(e) => setCaption((e.target as HTMLTextAreaElement).value)} maxLength={2200} placeholder="Tulis caption postingan..." required />
-            </label>
-            <label>Media
-              <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" onChange={(e) => {
-                const picked = (e.target as HTMLInputElement).files?.[0] ?? null;
-                setMsg('');
-                if (!picked) { setFile(null); return; }
-                // File-level check gives immediate feedback; platform compatibility is
-                // enforced again on submit before any presign/upload request.
-                const sizeErr = picked.size <= 0 ? 'Data yang dikirim tidak valid.'
-                  : (picked.type.startsWith('image/') && picked.size > 10 * 1024 * 1024) ? 'Ukuran gambar maksimal 10 MB untuk paket Gratis.'
-                  : (picked.type.startsWith('video/') && picked.size > 50 * 1024 * 1024) ? 'Ukuran video maksimal 50 MB untuk paket Gratis.'
-                  : (!['image/jpeg','image/png','image/webp','video/mp4','video/quicktime','video/webm'].includes(picked.type)) ? 'Format file tidak didukung. Gunakan JPG, PNG, WebP, MP4, MOV, atau WebM.'
-                  : null;
-                if (sizeErr) { setErr(sizeErr); setFile(null); (e.target as HTMLInputElement).value = ''; return; }
-                setErr('');
-                setFile(picked);
-              }} />
-            </label>
+
+            <Field
+              label="Caption"
+              required
+              hint={`Maksimal ${CAPTION_MAX_LENGTH} karakter.`}
+              error={fieldError('caption')}
+            >
+              <textarea
+                class="caption-input"
+                value={caption}
+                onInput={(e) => setCaption((e.target as HTMLTextAreaElement).value)}
+                onBlur={() => markTouched('caption')}
+                placeholder="Tulis caption postingan..."
+              />
+            </Field>
+
+            <Field
+              label="Media"
+              hint="Maks. 1 file: gambar JPG/PNG/WebP (10 MB) atau video MP4/MOV/WebM (50 MB)."
+              error={fieldError('media')}
+            >
+              <input type="file" accept={MEDIA_ACCEPT} onChange={onFileChange} />
+            </Field>
+
             <div class="row" style="justify-content:space-between">
-              {file ? <span class="small">Dipilih: <strong>{file.name}</strong> ({Math.ceil(file.size / 1024 / 1024)} MB)</span> : <span class="small muted">Maks. 1 file (gambar/video).</span>}
+              {file ? <span class="small">Dipilih: <strong>{file.name}</strong> ({Math.ceil(file.size / 1024 / 1024)} MB)</span> : <span class="small muted">Belum ada media dipilih.</span>}
               {hasPendingUploads && <button type="button" class="link-btn" onClick={cleanupUploads} disabled={loading}>Bersihkan upload tertunda</button>}
             </div>
             {loading && file && <div class="progress"><div style={`width:${progress}%`} /></div>}
@@ -190,24 +255,41 @@ export function Composer() {
           <section class="form-section">
             <div class="section-head">
               <div>
-                <h2>Jadwal & Tujuan</h2>
+                <h2>Jadwal &amp; Tujuan</h2>
                 <p class="muted small">Zona waktu {tzLabel}. <a href="/settings">Ubah</a></p>
               </div>
             </div>
+
             <div class="segmented">
               <button type="button" class={publishNow ? 'seg' : 'seg active'} onClick={() => setPublishNow(false)}>Jadwalkan</button>
-              <button type="button" class={publishNow ? 'seg active' : 'seg'} onClick={() => { setPublishNow(true); setScheduledLocal(''); }}>Terbitkan sekarang</button>
+              <button type="button" class={publishNow ? 'seg active' : 'seg'} onClick={() => setPublishNow(true)}>Terbitkan sekarang</button>
             </div>
+
             {!publishNow ? (
-              <label>Waktu ({tzLabel}) <span class="req">*</span>
-                <input type="datetime-local" value={scheduledLocal} min={minLocal} onInput={(e) => setScheduledLocal((e.target as HTMLInputElement).value)} required={!publishNow} />
-              </label>
+              <Field
+                label={`Waktu (${tzLabel})`}
+                required
+                hint={`Zona waktu ${tzLabel}. Pilih minimal 5 menit dari sekarang.`}
+                error={fieldError('schedule')}
+              >
+                <input
+                  type="datetime-local"
+                  value={scheduledLocal}
+                  min={minLocal}
+                  onInput={(e) => setScheduledLocal((e.target as HTMLInputElement).value)}
+                  onBlur={() => markTouched('schedule')}
+                />
+              </Field>
             ) : (
-              <div class="hint-box">Akan diproses pada siklus berikutnya.</div>
+              <div class="hint-box">Diproses sekarang di latar belakang.</div>
             )}
 
             <div>
-              <div class="label-row"><span>Akun tujuan <span class="req">*</span></span><span class="small muted">{selected.length} dipilih</span></div>
+              <div class="label-row">
+                <span>Akun tujuan <RequiredMark /></span>
+                <span class="small muted">{selected.length} dipilih</span>
+              </div>
+              {fieldError('accounts') && <span class="field-error" role="alert">{fieldError('accounts')}</span>}
               {accounts.length === 0 ? <p class="muted small">Belum ada akun. <a href="/accounts">Hubungkan akun</a>.</p> : (
                 <div class="choice-grid compact">
                   {accounts.map((a) => {
@@ -234,29 +316,38 @@ export function Composer() {
               <section class="form-section">
                 <div class="section-head"><div><h2>Opsi YouTube</h2><p class="muted small">Wajib untuk YouTube.</p></div></div>
                 <div class="inline-fields">
-                  <label>Judul <span class="req">*</span><input value={ytTitle} onInput={(e) => setYtTitle((e.target as HTMLInputElement).value)} maxLength={100} required /></label>
-                  <label>Privasi
+                  <Field label="Judul" required error={fieldError('youtubeTitle')}>
+                    <input
+                      value={ytTitle}
+                      onInput={(e) => setYtTitle((e.target as HTMLInputElement).value)}
+                      onBlur={() => markTouched('youtubeTitle')}
+                      maxLength={100}
+                    />
+                  </Field>
+                  <Field label="Privasi">
                     <select value={ytPrivacy} onChange={(e) => setYtPrivacy((e.target as HTMLSelectElement).value as any)}>
                       <option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option>
                     </select>
-                  </label>
+                  </Field>
                 </div>
-                <label>Deskripsi<textarea rows={2} value={ytDesc} onInput={(e) => setYtDesc((e.target as HTMLTextAreaElement).value)} maxLength={5000} /></label>
+                <Field label="Deskripsi">
+                  <textarea rows={2} value={ytDesc} onInput={(e) => setYtDesc((e.target as HTMLTextAreaElement).value)} maxLength={5000} />
+                </Field>
               </section>
             )}
 
             {hasTikTok && (
               <section class="form-section">
                 <div class="section-head"><div><h2>Opsi TikTok</h2><p class="muted small">Wajib untuk TikTok.</p></div></div>
-                <label>Privasi <span class="req">*</span>
-                  <select value={ttPrivacy} onChange={(e) => setTtPrivacy((e.target as HTMLSelectElement).value)}>
+                <Field label="Privasi" required error={fieldError('tiktokPrivacy')}>
+                  <select value={ttPrivacy} onChange={(e) => setTtPrivacy((e.target as HTMLSelectElement).value)} onBlur={() => markTouched('tiktokPrivacy')}>
                     <option value="">Pilih privasi...</option>
                     <option value="PUBLIC_TO_EVERYONE">Publik</option>
                     <option value="MUTUAL_FOLLOW_FRIENDS">Teman</option>
                     <option value="FOLLOWER_OF_CREATOR">Pengikut</option>
                     <option value="SELF_ONLY">Hanya saya</option>
                   </select>
-                </label>
+                </Field>
                 <div class="choice-grid compact">
                   <label class="choice"><input type="checkbox" checked={ttComment} onChange={(e) => setTtComment((e.target as HTMLInputElement).checked)} /><span class="choice-main"><span class="choice-title">Nonaktifkan komentar</span></span></label>
                   <label class="choice"><input type="checkbox" checked={ttDuet} onChange={(e) => setTtDuet((e.target as HTMLInputElement).checked)} /><span class="choice-main"><span class="choice-title">Nonaktifkan duet</span></span></label>
@@ -269,7 +360,11 @@ export function Composer() {
 
         <div class="form-actions">
           <button class="btn primary" type="submit" disabled={loading}>{loading ? 'Menyimpan...' : (publishNow ? 'Terbitkan Sekarang' : 'Jadwalkan Postingan')}</button>
-          <span class="small muted">{publishNow ? 'Akan diproses secepatnya.' : `Zona waktu: ${tzLabel}`}</span>
+          <span class="small muted">
+            {publishNow
+              ? 'Diproses sekarang di latar belakang, tanpa menunggu jadwal cron.'
+              : `Zona waktu: ${tzLabel}${scheduledLocal ? ` · ${scheduledLocal.replace('T', ' ')} ${tzLabel}` : ''}`}
+          </span>
         </div>
       </form>
     </Layout>

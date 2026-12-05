@@ -11,6 +11,8 @@ const UpdatePostSchema = z.object({
 import { mediaRequirementError } from '@postinger/shared';
 import { createSupabaseAdmin } from '@postinger/db';
 import { DB_ERROR_CODES, isDbError } from '../lib/db-errors';
+import { dispatchInBackground } from '../lib/background';
+import { runScheduledPublisher } from '../cron/publisher';
 import type { AppEnv } from '../types';
 
 export const postRoutes = new Hono<AppEnv>();
@@ -80,7 +82,20 @@ postRoutes.post('/', async (c) => {
   const user = c.get('user');
   const supabaseUser = c.get('supabaseUser');
   const env = c.env;
-  const { caption, scheduledAt, targetAccountIds, mediaAssetIds, platformOptions } = parsed.data;
+  const {
+    caption,
+    scheduledAt: requestedScheduledAt,
+    targetAccountIds,
+    mediaAssetIds,
+    platformOptions,
+    publishNow,
+  } = parsed.data;
+
+  // Immediate publishing reuses the scheduled pipeline: the post is stored as
+  // `scheduled` with a due timestamp, then the existing claim/publish/finalize
+  // run is dispatched right after commit. Claiming is atomic, so a concurrent
+  // cron pass cannot publish the same target twice.
+  const scheduledAt = publishNow ? new Date().toISOString() : requestedScheduledAt;
 
   // Quota check
   const startOfMonth = new Date();
@@ -145,7 +160,14 @@ postRoutes.post('/', async (c) => {
       .eq('user_id', user.id)
       .maybeSingle();
     const asset = Array.isArray(assetRaw) ? assetRaw[0] : assetRaw;
-    if (assetError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+    if (assetError) {
+      console.error('POST /v1/posts media asset lookup failed:', {
+        code: assetError.code,
+        message: assetError.message,
+        assetId,
+      });
+      return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+    }
     if (!asset) return c.json({ error: MESSAGES_ID.MEDIA_OWNERSHIP_INVALID }, 400);
     if ((asset as any).status !== 'pending') return c.json({ error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED }, 409);
     mediaContentType = asset.content_type;
@@ -154,14 +176,26 @@ postRoutes.post('/', async (c) => {
     const mediaErr = mediaRequirementError(platforms, mediaContentType);
     if (mediaErr) return c.json({ error: mediaErr }, 400);
 
-    const exists = await headTigrisObject({
-      accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
-      secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
-      bucket: env.TIGRIS_BUCKET,
-      endpoint: env.TIGRIS_ENDPOINT,
-      region: env.TIGRIS_REGION,
-      objectKey: mediaObjectKey!,
-    }).catch(() => null);
+    let exists: boolean | null;
+    try {
+      exists = await headTigrisObject({
+        accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
+        secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
+        bucket: env.TIGRIS_BUCKET,
+        endpoint: env.TIGRIS_ENDPOINT,
+        region: env.TIGRIS_REGION,
+        objectKey: mediaObjectKey!,
+      });
+    } catch (error) {
+      console.error('POST /v1/posts Tigris media check failed:', {
+        endpoint: env.TIGRIS_ENDPOINT,
+        region: env.TIGRIS_REGION,
+        bucket: env.TIGRIS_BUCKET,
+        objectKey: mediaObjectKey,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      exists = null;
+    }
     if (exists === null) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
     if (exists === false) return c.json({ error: MESSAGES_ID.MEDIA_UPLOAD_INCOMPLETE }, 400);
   } else {
@@ -185,7 +219,14 @@ postRoutes.post('/', async (c) => {
   if (isDbError(postError, DB_ERROR_CODES.POST_QUOTA_EXCEEDED)) {
     return c.json({ error: MESSAGES_ID.QUOTA_POSTS_EXCEEDED }, 429);
   }
-  if (postError || !post) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (postError || !post) {
+    console.error('POST /v1/posts insert failed:', {
+      code: postError?.code,
+      message: postError?.message,
+      hasMedia: uniqueMediaIds.length > 0,
+    });
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
 
   // Atomically attach media
   if (uniqueMediaIds.length > 0) {
@@ -219,6 +260,11 @@ postRoutes.post('/', async (c) => {
     .select('id, post_id, social_account_id, platform, status, platform_options, created_at');
 
   if (targetsError) {
+    console.error('POST /v1/posts target insert failed:', {
+      code: targetsError.code,
+      message: targetsError.message,
+      postId: post.id,
+    });
     if (uniqueMediaIds.length > 0) {
       const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
       await supabaseAdmin.from('media_assets').update({ status: 'pending', attached_post_id: null }).eq('id', uniqueMediaIds[0]).eq('user_id', user.id);
@@ -227,7 +273,19 @@ postRoutes.post('/', async (c) => {
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   }
 
-  return c.json({ post, targets: targets ?? [] }, 201);
+  // `dispatch` tells the client whether the immediate background run started.
+  // It is never a claim that the post was published.
+  let dispatch: 'scheduled' | 'immediate' | 'fallback' = 'scheduled';
+  if (publishNow) {
+    dispatch = dispatchInBackground(
+      () => c.executionCtx,
+      () => runScheduledPublisher(env)
+    )
+      ? 'immediate'
+      : 'fallback';
+  }
+
+  return c.json({ post, targets: targets ?? [], dispatch }, 201);
 });
 
 postRoutes.patch('/:id', async (c) => {
