@@ -71,8 +71,21 @@ adminRoutes.get('/logs', async (c) => {
   const type = c.req.query('type');
   const limit = Math.min(Number(c.req.query('limit') ?? 50), 100);
   if (type !== 'email' && type !== 'publish') return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-  const table = type === 'email' ? 'email_logs' : 'publish_logs';
-  const { data, error } = await db.from(table).select('*').order('created_at', { ascending: false }).limit(limit);
+  if (type === 'email') {
+    const { data, error } = await db
+      .from('email_logs')
+      .select('id, recipient, template_name, subject, status, provider_message_id, error_message, created_at')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+    return c.json({ logs: data ?? [] });
+  }
+
+  const { data, error } = await db
+    .from('publish_logs')
+    .select('id, post_id, post_target_id, platform, status, attempt, response_code, error_message, created_at')
+    .order('created_at', { ascending: false })
+    .limit(limit);
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   return c.json({ logs: data ?? [] });
 });
