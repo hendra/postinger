@@ -45,3 +45,24 @@ export function isoToDatetimeLocal(iso: string, tz?: string | null): string {
 export function nowDatetimeLocal(tz?: string | null): string {
   return isoToDatetimeLocal(new Date().toISOString(), tz);
 }
+
+/** Minimum lead time for a scheduled post, mirrored by the composer's min value. */
+export const SCHEDULE_LEAD_MINUTES = 5;
+
+export function datetimeLocalPlusMinutes(
+  tz: string | null | undefined,
+  minutes: number,
+  from: Date = new Date()
+): string {
+  return isoToDatetimeLocal(new Date(from.getTime() + minutes * 60_000).toISOString(), tz);
+}
+
+/**
+ * Default schedule: now + 5 minutes in the user's timezone.
+ *
+ * Computed on demand (never at module load) so it stays correct when the
+ * composer mounts and whenever the selected timezone changes.
+ */
+export function defaultScheduledLocal(tz?: string | null, from: Date = new Date()): string {
+  return datetimeLocalPlusMinutes(tz, SCHEDULE_LEAD_MINUTES, from);
+}

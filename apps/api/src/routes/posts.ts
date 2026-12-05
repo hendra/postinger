@@ -11,6 +11,8 @@ const UpdatePostSchema = z.object({
 import { mediaRequirementError } from '@postinger/shared';
 import { createSupabaseAdmin } from '@postinger/db';
 import { DB_ERROR_CODES, isDbError } from '../lib/db-errors';
+import { dispatchInBackground } from '../lib/background';
+import { runScheduledPublisher } from '../cron/publisher';
 import type { AppEnv } from '../types';
 
 export const postRoutes = new Hono<AppEnv>();
@@ -80,7 +82,20 @@ postRoutes.post('/', async (c) => {
   const user = c.get('user');
   const supabaseUser = c.get('supabaseUser');
   const env = c.env;
-  const { caption, scheduledAt, targetAccountIds, mediaAssetIds, platformOptions } = parsed.data;
+  const {
+    caption,
+    scheduledAt: requestedScheduledAt,
+    targetAccountIds,
+    mediaAssetIds,
+    platformOptions,
+    publishNow,
+  } = parsed.data;
+
+  // Immediate publishing reuses the scheduled pipeline: the post is stored as
+  // `scheduled` with a due timestamp, then the existing claim/publish/finalize
+  // run is dispatched right after commit. Claiming is atomic, so a concurrent
+  // cron pass cannot publish the same target twice.
+  const scheduledAt = publishNow ? new Date().toISOString() : requestedScheduledAt;
 
   // Quota check
   const startOfMonth = new Date();
@@ -227,7 +242,19 @@ postRoutes.post('/', async (c) => {
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   }
 
-  return c.json({ post, targets: targets ?? [] }, 201);
+  // `dispatch` tells the client whether the immediate background run started.
+  // It is never a claim that the post was published.
+  let dispatch: 'scheduled' | 'immediate' | 'fallback' = 'scheduled';
+  if (publishNow) {
+    dispatch = dispatchInBackground(
+      () => c.executionCtx,
+      () => runScheduledPublisher(env)
+    )
+      ? 'immediate'
+      : 'fallback';
+  }
+
+  return c.json({ post, targets: targets ?? [], dispatch }, 201);
 });
 
 postRoutes.patch('/:id', async (c) => {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CAPTION_MAX_LENGTH,
+  CAPTION_TOO_LONG_MESSAGE,
   CreatePostSchema,
   FREE_TIER_QUOTAS,
   MESSAGES_ID,
@@ -8,6 +10,9 @@ import {
   PresignUploadSchema,
   SubscribeSchema,
   mediaRequirementError,
+  validateCaption,
+  validateMediaFile,
+  validateMediaSelection,
 } from './index';
 
 describe('FREE_TIER_QUOTAS & PHASE1_PLATFORMS', () => {
@@ -234,5 +239,124 @@ describe('mediaRequirementError', () => {
     expect(mediaRequirementError(['youtube', 'instagram'], 'image/png')).toBe(
       MESSAGES_ID.MEDIA_TYPE_MISMATCH
     );
+  });
+});
+
+describe('validateCaption (shared client/server rule)', () => {
+  it('rejects captions that are empty after trimming', () => {
+    expect(validateCaption('')).toBe(MESSAGES_ID.CAPTION_REQUIRED);
+    expect(validateCaption('   \n\t ')).toBe(MESSAGES_ID.CAPTION_REQUIRED);
+  });
+
+  it('accepts a caption of exactly the maximum length', () => {
+    expect(CAPTION_MAX_LENGTH).toBe(2200);
+    expect(validateCaption('a'.repeat(CAPTION_MAX_LENGTH))).toBeNull();
+  });
+
+  it('rejects a caption over the maximum length', () => {
+    expect(validateCaption('a'.repeat(CAPTION_MAX_LENGTH + 1))).toBe(CAPTION_TOO_LONG_MESSAGE);
+  });
+
+  it('matches CreatePostSchema for the same inputs', () => {
+    const inputs = ['', '   ', 'Halo', 'a'.repeat(CAPTION_MAX_LENGTH + 1)];
+    for (const caption of inputs) {
+      const schema = CreatePostSchema.safeParse({
+        caption,
+        scheduledAt: '2026-12-10T10:00:00Z',
+        targetAccountIds: ['550e8400-e29b-41d4-a716-446655440000'],
+      });
+      expect(schema.success).toBe(validateCaption(caption) === null);
+    }
+  });
+});
+
+describe('validateMediaFile', () => {
+  it('rejects unsupported MIME types with the shared message', () => {
+    expect(validateMediaFile({ contentType: 'application/pdf', sizeBytes: 1024 })).toBe(
+      MESSAGES_ID.UNSUPPORTED_MIME_TYPE
+    );
+  });
+
+  it('rejects images over 10 MB and accepts exactly 10 MB', () => {
+    expect(
+      validateMediaFile({ contentType: 'image/jpeg', sizeBytes: FREE_TIER_QUOTAS.maxImageBytes })
+    ).toBeNull();
+    expect(
+      validateMediaFile({ contentType: 'image/png', sizeBytes: FREE_TIER_QUOTAS.maxImageBytes + 1 })
+    ).toBe(MESSAGES_ID.FILE_TOO_LARGE_IMAGE);
+  });
+
+  it('rejects videos over 50 MB and accepts QuickTime and WebM', () => {
+    expect(
+      validateMediaFile({ contentType: 'video/mp4', sizeBytes: FREE_TIER_QUOTAS.maxVideoBytes })
+    ).toBeNull();
+    expect(
+      validateMediaFile({ contentType: 'video/quicktime', sizeBytes: 1024 })
+    ).toBeNull();
+    expect(
+      validateMediaFile({ contentType: 'video/webm', sizeBytes: 1024 })
+    ).toBeNull();
+    expect(
+      validateMediaFile({ contentType: 'video/mp4', sizeBytes: FREE_TIER_QUOTAS.maxVideoBytes + 1 })
+    ).toBe(MESSAGES_ID.FILE_TOO_LARGE_VIDEO);
+  });
+
+  it('rejects empty and non-finite sizes', () => {
+    expect(validateMediaFile({ contentType: 'image/webp', sizeBytes: 0 })).toBe(
+      MESSAGES_ID.INVALID_INPUT
+    );
+    expect(validateMediaFile({ contentType: 'image/webp', sizeBytes: Number.NaN })).toBe(
+      MESSAGES_ID.INVALID_INPUT
+    );
+  });
+});
+
+describe('validateMediaSelection (file + platform rules)', () => {
+  it('allows Facebook text-only posts', () => {
+    expect(validateMediaSelection(['facebook'], null)).toBeNull();
+  });
+
+  it('requires media for Instagram, YouTube and TikTok', () => {
+    expect(validateMediaSelection(['instagram'], null)).toBe(MESSAGES_ID.MEDIA_REQUIRED);
+    expect(validateMediaSelection(['youtube'], null)).toBe(MESSAGES_ID.MEDIA_REQUIRED);
+    expect(validateMediaSelection(['tiktok'], null)).toBe(MESSAGES_ID.MEDIA_REQUIRED);
+  });
+
+  it('rejects an unsupported file before any platform rule runs', () => {
+    expect(
+      validateMediaSelection(['facebook'], { contentType: 'application/pdf', sizeBytes: 1024 })
+    ).toBe(MESSAGES_ID.UNSUPPORTED_MIME_TYPE);
+  });
+
+  it('rejects a YouTube image and accepts a YouTube video', () => {
+    expect(
+      validateMediaSelection(['youtube'], { contentType: 'image/jpeg', sizeBytes: 1024 })
+    ).toBe(MESSAGES_ID.MEDIA_TYPE_MISMATCH);
+    expect(
+      validateMediaSelection(['youtube'], { contentType: 'video/mp4', sizeBytes: 1024 })
+    ).toBeNull();
+  });
+});
+
+describe('CreatePostSchema publishNow intent', () => {
+  it('defaults publishNow to false so scheduled posts are unchanged', () => {
+    const res = CreatePostSchema.safeParse({
+      caption: 'Halo',
+      scheduledAt: '2026-12-10T10:00:00Z',
+      targetAccountIds: ['550e8400-e29b-41d4-a716-446655440000'],
+    });
+    expect(res.success).toBe(true);
+    expect(res.success && res.data.publishNow).toBe(false);
+  });
+
+  it('accepts an explicit publishNow=true intent', () => {
+    const res = CreatePostSchema.safeParse({
+      caption: 'Halo',
+      scheduledAt: '2026-12-10T10:00:00Z',
+      targetAccountIds: ['550e8400-e29b-41d4-a716-446655440000'],
+      publishNow: true,
+    });
+    expect(res.success).toBe(true);
+    expect(res.success && res.data.publishNow).toBe(true);
   });
 });
