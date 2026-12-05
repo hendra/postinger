@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { MESSAGES_ID } from '@postinger/shared';
+import { sanitizeErrorForSlack, sendSlackMessage } from './lib/slack';
 import { adminRoutes } from './routes/admin';
 import { healthRoutes } from './routes/health';
 import { meRoutes } from './routes/me';
@@ -13,6 +14,7 @@ import { mediaRoutes } from './routes/media';
 import { templateRoutes } from './routes/templates';
 import { aiRoutes } from './routes/ai';
 import { bulkRoutes } from './routes/bulk';
+import { internalNotificationRoutes } from './routes/internal-notifications';
 import { runScheduledPublisher } from './cron/publisher';
 import type { AppEnv, Env } from './types';
 
@@ -63,11 +65,53 @@ function createApp(env: Env): Hono<AppEnv> {
   app.route('/v1/social-accounts', socialAccountRoutes);
   app.route('/v1/me', meRoutes);
   app.route('/v1/admin', adminRoutes);
+  app.route('/v1/internal/notifications', internalNotificationRoutes);
 
   app.notFound((c) => c.json({ error: 'Endpoint tidak ditemukan.' }, 404));
 
   app.onError((err, c) => {
     console.error('Unhandled API error:', err);
+
+    const status = typeof (err as any)?.status === 'number' ? (err as any).status as number : 500;
+
+    // Notify only for unexpected unhandled server errors (5xx / unknown thrown errors).
+    if (status >= 500) {
+      const method = c.req.method;
+      const path = new URL(c.req.url).pathname;
+      const requestId = c.req.header('cf-ray') || c.req.header('x-request-id') || crypto.randomUUID();
+      const timestamp = new Date().toISOString();
+      const envName = (c.env.API_PUBLIC_URL || '').includes('localhost') ? 'development'
+        : (c.env.API_PUBLIC_URL || '').includes('workers.dev') ? 'staging'
+        : c.env.API_PUBLIC_URL ? 'production' : 'unknown';
+      const sanitized = sanitizeErrorForSlack(err);
+      const text = [
+        'Postinger API unexpected error',
+        `Environment: ${envName}`,
+        `Method: ${method}`,
+        `Path: ${path}`,
+        `Status: 500`,
+        `Error: ${sanitized.name}: ${sanitized.message}`,
+        `Request ID: ${requestId}`,
+        `Timestamp: ${timestamp}`,
+      ].join('\n');
+
+      const notify = () => sendSlackMessage(
+        { botToken: c.env.SLACK_BOT_TOKEN, channelId: c.env.SLACK_CHANNEL_ID },
+        text
+      ).catch(() => undefined);
+
+      try {
+        const ctx = c.executionCtx;
+        if (ctx && typeof ctx.waitUntil === 'function') {
+          ctx.waitUntil(Promise.resolve().then(notify));
+        } else {
+          void notify();
+        }
+      } catch {
+        void notify();
+      }
+    }
+
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   });
 
@@ -100,6 +144,9 @@ export const app = createApp({
   THREADS_APP_SECRET: '',
   PINTEREST_APP_ID: '',
   PINTEREST_APP_SECRET: '',
+  SLACK_BOT_TOKEN: '',
+  SLACK_CHANNEL_ID: '',
+  SUPABASE_SIGNUP_WEBHOOK_SECRET: '',
 });
 
 // Default export for Cloudflare Workers

@@ -29,6 +29,9 @@ export const TEST_ENV: Env = {
   THREADS_APP_SECRET: 'test-threads-app-secret',
   PINTEREST_APP_ID: 'test-pinterest-app-id',
   PINTEREST_APP_SECRET: 'test-pinterest-app-secret',
+  SLACK_BOT_TOKEN: '',
+  SLACK_CHANNEL_ID: '',
+  SUPABASE_SIGNUP_WEBHOOK_SECRET: '',
 };
 
 export const USER_ID = '11111111-1111-4111-8111-111111111111';
