@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks';
 import { Link } from 'wouter-preact';
 import { supabase } from '../lib/supabase';
+import { AuthShell } from '../components/AuthShell';
+import { Field } from '../components/Field';
 
 export function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -10,43 +12,52 @@ export function ForgotPassword() {
 
   async function onSubmit(e: Event) {
     e.preventDefault();
-    setLoading(true); setError('');
-    const { error: err } = await supabase.auth.resetPasswordForEmail(email, {
+    if (loading) return;
+    setLoading(true);
+    setError('');
+    const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${location.origin}/auth/callback`,
     });
     setLoading(false);
-    if (err) setError(err.message); else setOk(true);
+    if (err) setError(err.message);
+    else setOk(true);
   }
 
   return (
-    <div class="auth-page">
-      <div class="auth-shell">
-        <div class="auth-brand">
-          <a class="brand auth-brand-mark" href="https://postinger.id">Postinger<span>.id</span></a>
-          <p class="muted">Jadwalkan dan kelola posting sosial media dari satu tempat.</p>
-        </div>
-
-        <form class="card auth-card" onSubmit={onSubmit}>
-          <div class="auth-card-head">
-            <h1>Lupa password</h1>
-            <p class="muted">Masukkan email akunmu. Kami akan kirim tautan reset password.</p>
-          </div>
-
-          {error && <div class="alert error">{error}</div>}
-          {ok ? (
-            <div class="alert ok">Jika email terdaftar, tautan reset password sudah dikirim. Cek inbox kamu.</div>
-          ) : (
-            <>
-              <label>Email
-                <input type="email" value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} placeholder="nama@email.com" required />
-              </label>
-              <button class="btn primary btn-block" disabled={loading} type="submit">{loading ? 'Mengirim...' : 'Kirim tautan reset'}</button>
-            </>
-          )}
-
-          <p class="auth-foot muted"><Link href="/signin">Kembali ke halaman masuk</Link></p>
-        </form>
+    <AuthShell
+      title="Lupa password"
+      subtitle="Masukkan email akunmu. Kami akan kirim tautan untuk membuat password baru."
+      footer={<Link href="/signin">Kembali ke halaman masuk</Link>}
+    >
+      <div class="auth-feedback" aria-live="assertive">
+        {error && <div class="alert error" role="alert">{error}</div>}
       </div>
-    </div>
+
+      {ok ? (
+        <div class="alert ok" role="status">
+          Jika email terdaftar, tautan reset password sudah dikirim. Cek inbox kamu.
+        </div>
+      ) : (
+        <form class="auth-form" onSubmit={onSubmit}>
+          <Field label="Email" required>
+            <input
+              type="email"
+              name="email"
+              autocomplete="email"
+              inputmode="email"
+              value={email}
+              onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
+              placeholder="nama@email.com"
+              disabled={loading}
+              required
+            />
+          </Field>
+
+          <button class="btn primary btn-block" disabled={loading} type="submit">
+            {loading ? 'Mengirim...' : 'Kirim tautan reset'}
+          </button>
+        </form>
+      )}
+    </AuthShell>
   );
 }

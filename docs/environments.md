@@ -59,6 +59,15 @@ npm run deploy:production -w @postinger/app
 3. **Supabase Auth**: add the app origins (`http://localhost:5173`, staging app URL, `https://app.postinger.id`) to Site URL / redirect allow list.
 4. **DNS**: the `postinger.id` zone must be on the same Cloudflare account; `wrangler deploy --env production` creates the custom domains.
 
+## Website ↔ app session hand-off
+
+`postinger.id` and `app.postinger.id` are different origins, so the static website cannot read the app's Supabase session and must not trust a client-side flag.
+
+- The app exposes `/session-bridge`, which the website navbar embeds as a hidden same-site iframe. It reads the real Supabase session on the app origin and reports only `{ authenticated: boolean }` to allowlisted website origins — never a token.
+- The website's **Keluar** action is a full-page navigation to `app.postinger.id/signout?next=<website>`, so the app clears the real session and returns the visitor to an allowlisted page. `next` is validated to prevent open redirects.
+- Each app `.env.<mode>` sets `PUBLIC_SITE_URL` to the matching website origin; it is the allowlist source for both the bridge and sign-out hand-off.
+- If the bridge cannot run (blocked iframe, disabled JS, or partitioned storage when app and website are cross-site on a `workers.dev` hostname), the navbar stays anonymous. It never guesses a logged-in state.
+
 ## Shared resources (current limitation)
 
 Staging currently uses the **same Supabase project and Tigris bucket** as production. Before running staging against real users, provision separate staging resources and set them via `wrangler secret put ... --env staging`. The API publishing cron is enabled only in production, so staging will not publish posts.

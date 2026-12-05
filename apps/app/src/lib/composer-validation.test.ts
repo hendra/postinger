@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import { CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE, MESSAGES_ID } from '@postinger/shared';
+import {
+  SCHEDULE_LEAD_ERROR,
+  validateComposerInput,
+  type ComposerValidationInput,
+} from './composer-validation';
+
+const MIN = '2026-12-05T10:05';
+
+function input(overrides: Partial<ComposerValidationInput> = {}): ComposerValidationInput {
+  return {
+    caption: 'Halo kreator Indonesia!',
+    platforms: ['facebook'],
+    selectedAccountCount: 1,
+    publishNow: false,
+    scheduledLocal: '2026-12-05T10:30',
+    minLocal: MIN,
+    timezone: 'Asia/Jakarta',
+    file: null,
+    youtubeTitle: '',
+    tiktokPrivacy: '',
+    ...overrides,
+  };
+}
+
+describe('composer caption validation', () => {
+  it('rejects an empty or whitespace-only caption', () => {
+    expect(validateComposerInput(input({ caption: '' })).errors.caption).toBe(
+      MESSAGES_ID.CAPTION_REQUIRED
+    );
+    expect(validateComposerInput(input({ caption: '   ' })).errors.caption).toBe(
+      MESSAGES_ID.CAPTION_REQUIRED
+    );
+  });
+
+  it('accepts the maximum length and rejects one character more', () => {
+    expect(
+      validateComposerInput(input({ caption: 'a'.repeat(CAPTION_MAX_LENGTH) })).errors.caption
+    ).toBeUndefined();
+    expect(
+      validateComposerInput(input({ caption: 'a'.repeat(CAPTION_MAX_LENGTH + 1) })).errors.caption
+    ).toBe(CAPTION_TOO_LONG_MESSAGE);
+  });
+
+  it('blocks submission with the first caption error', () => {
+    const result = validateComposerInput(input({ caption: '' }));
+    expect(result.firstError).toBe(MESSAGES_ID.CAPTION_REQUIRED);
+  });
+});
+
+describe('composer destination and schedule validation', () => {
+  it('requires at least one destination account', () => {
+    expect(validateComposerInput(input({ selectedAccountCount: 0 })).errors.accounts).toBe(
+      'Pilih minimal satu akun tujuan.'
+    );
+  });
+
+  it('requires a schedule time when not publishing now', () => {
+    expect(validateComposerInput(input({ scheduledLocal: '' })).errors.schedule).toBe(
+      'Waktu jadwal wajib diisi.'
+    );
+  });
+
+  it('enforces the now + 5 minutes minimum shown by the control', () => {
+    expect(
+      validateComposerInput(input({ scheduledLocal: '2026-12-05T10:04' })).errors.schedule
+    ).toBe(SCHEDULE_LEAD_ERROR);
+    expect(
+      validateComposerInput(input({ scheduledLocal: MIN })).errors.schedule
+    ).toBeUndefined();
+  });
+
+  it('skips schedule validation for immediate publishing', () => {
+    expect(
+      validateComposerInput(input({ publishNow: true, scheduledLocal: '' })).errors.schedule
+    ).toBeUndefined();
+  });
+});
+
+describe('composer media validation', () => {
+  it('allows text-only Facebook posts', () => {
+    expect(validateComposerInput(input({ platforms: ['facebook'], file: null })).errors.media).toBeUndefined();
+  });
+
+  it('requires media for Instagram', () => {
+    expect(
+      validateComposerInput(input({ platforms: ['instagram'], file: null })).errors.media
+    ).toBe(MESSAGES_ID.MEDIA_REQUIRED);
+  });
+
+  it('requires video for YouTube and TikTok', () => {
+    expect(
+      validateComposerInput(input({ platforms: ['youtube'], file: { type: 'image/jpeg', size: 1024 } }))
+        .errors.media
+    ).toBe(MESSAGES_ID.MEDIA_TYPE_MISMATCH);
+    expect(
+      validateComposerInput(input({ platforms: ['tiktok'], file: { type: 'video/mp4', size: 1024 } }))
+        .errors.media
+    ).toBeUndefined();
+  });
+
+  it('rejects unsupported types and oversized files before upload', () => {
+    expect(
+      validateComposerInput(input({ platforms: ['facebook'], file: { type: 'application/pdf', size: 10 } }))
+        .errors.media
+    ).toBe(MESSAGES_ID.UNSUPPORTED_MIME_TYPE);
+    expect(
+      validateComposerInput(input({ platforms: ['instagram'], file: { type: 'image/png', size: 10 * 1024 * 1024 + 1 } }))
+        .errors.media
+    ).toBe(MESSAGES_ID.FILE_TOO_LARGE_IMAGE);
+    expect(
+      validateComposerInput(input({ platforms: ['youtube'], file: { type: 'video/mp4', size: 50 * 1024 * 1024 + 1 } }))
+        .errors.media
+    ).toBe(MESSAGES_ID.FILE_TOO_LARGE_VIDEO);
+  });
+});
+
+describe('composer platform option validation', () => {
+  it('requires a YouTube title', () => {
+    expect(
+      validateComposerInput(
+        input({ platforms: ['youtube'], file: { type: 'video/mp4', size: 1024 }, youtubeTitle: '  ' })
+      ).errors.youtubeTitle
+    ).toBe(MESSAGES_ID.YOUTUBE_TITLE_INVALID);
+    expect(
+      validateComposerInput(
+        input({ platforms: ['youtube'], file: { type: 'video/mp4', size: 1024 }, youtubeTitle: 'Judul' })
+      ).errors.youtubeTitle
+    ).toBeUndefined();
+  });
+
+  it('requires a TikTok privacy level', () => {
+    expect(
+      validateComposerInput(input({ platforms: ['tiktok'], file: { type: 'video/mp4', size: 1024 } }))
+        .errors.tiktokPrivacy
+    ).toBe(MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED);
+    expect(
+      validateComposerInput(
+        input({
+          platforms: ['tiktok'],
+          file: { type: 'video/mp4', size: 1024 },
+          tiktokPrivacy: 'SELF_ONLY',
+        })
+      ).errors.tiktokPrivacy
+    ).toBeUndefined();
+  });
+});

@@ -1,8 +1,11 @@
 import { Route, Switch, Redirect } from 'wouter-preact';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { PublicOnlyRoute } from './components/PublicOnlyRoute';
 import { SignIn } from './pages/SignIn';
 import { SignUp } from './pages/SignUp';
 import { ForgotPassword } from './pages/ForgotPassword';
+import { SignOut } from './pages/SignOut';
+import { SessionBridge } from './pages/SessionBridge';
 import { AuthCallback } from './pages/AuthCallback';
 import { Dashboard } from './pages/Dashboard';
 import { Composer } from './pages/Composer';
@@ -12,10 +15,15 @@ import { Settings } from './pages/Settings';
 export function App() {
   return (
     <Switch>
-      <Route path="/signin" component={SignIn} />
-      <Route path="/signup" component={SignUp} />
-      <Route path="/forgot-password" component={ForgotPassword} />
+      {/* Public-only: an existing session is redirected to the dashboard. */}
+      <PublicOnlyRoute path="/signin" component={SignIn} />
+      <PublicOnlyRoute path="/signup" component={SignUp} />
+      <PublicOnlyRoute path="/forgot-password" component={ForgotPassword} />
+      {/* Must stay unwrapped so it can process OAuth/email/reset tokens first. */}
       <Route path="/auth/callback" component={AuthCallback} />
+      {/* App-owned sign-out hand-off for the marketing website. */}
+      <Route path="/signout" component={SignOut} />
+      <Route path="/session-bridge" component={SessionBridge} />
       <ProtectedRoute path="/" component={Dashboard} />
       <ProtectedRoute path="/composer" component={Composer} />
       <ProtectedRoute path="/accounts" component={Accounts} />

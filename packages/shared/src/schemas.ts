@@ -10,6 +10,56 @@ import {
 
 const imageMimeSet = new Set<string>(ALLOWED_IMAGE_MIME_TYPES);
 const videoMimeSet = new Set<string>(ALLOWED_VIDEO_MIME_TYPES);
+const allMediaMimeSet = new Set<string>(ALLOWED_MEDIA_MIME_TYPES);
+
+/** Caption limits are shared so the composer counter and the API agree. */
+export const CAPTION_MAX_LENGTH = 2200;
+export const CAPTION_TOO_LONG_MESSAGE = `Caption maksimal ${CAPTION_MAX_LENGTH} karakter.`;
+
+/**
+ * Caption rule used by both the composer (inline feedback) and the API
+ * (`CreatePostSchema`). Returns the first problem, or null when valid.
+ */
+export function validateCaption(caption: string): string | null {
+  const trimmed = caption.trim();
+  if (trimmed.length === 0) return MESSAGES_ID.CAPTION_REQUIRED;
+  if (trimmed.length > CAPTION_MAX_LENGTH) return CAPTION_TOO_LONG_MESSAGE;
+  return null;
+}
+
+export interface SelectedMedia {
+  contentType: string;
+  sizeBytes: number;
+}
+
+/**
+ * Type/size rule for a selected file. Mirrors `PresignUploadSchema` so the
+ * composer can reject a file before a pending upload row exists.
+ */
+export function validateMediaFile(media: SelectedMedia): string | null {
+  if (!allMediaMimeSet.has(media.contentType)) return MESSAGES_ID.UNSUPPORTED_MIME_TYPE;
+  if (!Number.isFinite(media.sizeBytes) || media.sizeBytes <= 0) return MESSAGES_ID.INVALID_INPUT;
+  if (imageMimeSet.has(media.contentType) && media.sizeBytes > FREE_TIER_QUOTAS.maxImageBytes) {
+    return MESSAGES_ID.FILE_TOO_LARGE_IMAGE;
+  }
+  if (videoMimeSet.has(media.contentType) && media.sizeBytes > FREE_TIER_QUOTAS.maxVideoBytes) {
+    return MESSAGES_ID.FILE_TOO_LARGE_VIDEO;
+  }
+  return null;
+}
+
+/**
+ * File rule plus platform requirement rule (YouTube/TikTok need video,
+ * Instagram needs media, Facebook may be text-only). `null` media means the
+ * user selected no file.
+ */
+export function validateMediaSelection(
+  platforms: readonly Phase1Platform[],
+  media: SelectedMedia | null
+): string | null {
+  if (!media) return mediaRequirementError(platforms, null);
+  return validateMediaFile(media) ?? mediaRequirementError(platforms, media.contentType);
+}
 
 export const PresignUploadSchema = z
   .object({
@@ -100,13 +150,23 @@ export function mediaRequirementError(
 
 export const CreatePostSchema = z
   .object({
-    caption: z.string().trim().min(1, MESSAGES_ID.CAPTION_REQUIRED).max(2200, 'Caption maksimal 2200 karakter.'),
+    caption: z
+      .string()
+      .trim()
+      .min(1, MESSAGES_ID.CAPTION_REQUIRED)
+      .max(CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE),
     scheduledAt: z.string().datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT }),
     targetAccountIds: z
       .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))
       .min(1, MESSAGES_ID.TARGET_ACCOUNTS_REQUIRED),
     mediaAssetIds: z.array(z.string().uuid(MESSAGES_ID.INVALID_INPUT)).max(1).optional().default([]),
     platformOptions: PlatformOptionsSchema.optional().default({}),
+    /**
+     * Explicit "publish now" intent from the composer. The post is still
+     * persisted as a scheduled post; the API dispatches the existing
+     * claim/publish/finalize publisher in the background right after commit.
+     */
+    publishNow: z.boolean().optional().default(false),
   })
   .refine((data) => new Set(data.targetAccountIds).size === data.targetAccountIds.length, {
     path: ['targetAccountIds'],

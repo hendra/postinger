@@ -12,11 +12,14 @@ const { runScheduledPublisher } = await import('./publisher');
 
 type Row = Record<string, any>;
 
-function makeDb(row: Row, captured: { updates: Row[]; logs: Row[]; rpc: Array<[string, any]> }) {
+function makeDb(row: Row, captured: { updates: Row[]; logs: Row[]; rpc: Array<[string, any]> }, claims?: Array<Array<{ id: string }>>) {
+  let claimCalls = 0;
   mockRpc.mockImplementation(async (name: string, args: any) => {
     captured.rpc.push([name, args]);
     if (name === 'claim_due_targets') {
-      return { data: [{ id: row.id }], error: null };
+      const data = claims ? (claims[claimCalls] ?? []) : [{ id: row.id }];
+      claimCalls += 1;
+      return { data, error: null };
     }
     return { data: null, error: null };
   });
@@ -99,5 +102,31 @@ describe('scheduled publisher relation failures', () => {
     });
     expect(captured.logs[0].error_message).toBeTruthy();
     expect(captured.rpc).toContainEqual(['finalize_post', { p_post_id: 'post-1' }]);
+  });
+
+  it('only acts on targets returned by the atomic claim, so a concurrent run cannot double-publish', async () => {
+    const captured = { updates: [] as Row[], logs: [] as Row[], rpc: [] as Array<[string, any]> };
+    const row = {
+      id: 'target-1',
+      post_id: 'post-1',
+      platform: 'facebook',
+      attempts: 0,
+      platform_options: {},
+      posts: { id: 'post-1', caption: 'hello', media_asset_ids: [] },
+      social_accounts: null,
+    };
+    // Simulates a cron pass and an immediate dispatch racing: only the first
+    // claim (claim_due_targets ... for update skip locked) returns the target.
+    makeDb(row, captured, [[{ id: row.id }], []]);
+
+    const first = await runScheduledPublisher(TEST_ENV);
+    const second = await runScheduledPublisher(TEST_ENV);
+
+    expect(first.claimed).toBe(1);
+    expect(second.claimed).toBe(0);
+    expect(captured.rpc.filter(([name]) => name === 'claim_due_targets')).toHaveLength(2);
+    // Exactly one terminal write and one publish log across both runs.
+    expect(captured.updates).toHaveLength(1);
+    expect(captured.logs).toHaveLength(1);
   });
 });
