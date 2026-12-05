@@ -15,10 +15,6 @@ on:
         type: choice
         options: [all, api, website, app, admin]
         default: all
-      run_migrations:
-        description: Run Supabase migrations before deploy
-        type: boolean
-        default: false
       health_check:
         description: Run health checks after deploy
         type: boolean
@@ -41,7 +37,8 @@ jobs:
   migrate:
     name: Run migrations
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_migrations == true }}
+    # Secrets and vars are defined on the `production` GitHub environment for both
+    # staging and production deploys.
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -57,28 +54,13 @@ jobs:
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
         run: |
           set -euo pipefail
-          # Source of truth: packages/db/supabase/migrations. The root migrations/
-          # folder is the historical legacy schema and is NOT deployed.
-          #
-          # Remote migration history already contains the legacy 20261204*/20261205*
-          # versions pushed by earlier workflow revisions. The canonical set uses
-          # 0000.. versions, which sort before that history, so --include-all is
-          # required to apply them to an existing project. 0000 reconciles the
-          # legacy posts/email_logs tables by renaming (never dropping) them; a
-          # fresh project simply creates the canonical schema.
+          # Canonical source of truth: packages/db/supabase/migrations.
+          # Migrations run automatically on every deploy; supabase db push applies
+          # only pending versions (safe no-op when there are none).
+          # Do NOT run DB resets in CI. Pre-launch reset is a manual operator action.
           TMP=$(mktemp -d)
           mkdir -p "$TMP/supabase/migrations"
           cp packages/db/supabase/migrations/*.sql "$TMP/supabase/migrations/"
-
-          # Supabase CLI v3 rejects a push when remote history has versions that
-          # are absent locally. Register the legacy version names as no-op
-          # placeholders so existing projects pass that check. The placeholders
-          # never create schema; on a fresh project they are harmless no-ops.
-          for f in migrations/*.sql; do
-            base=$(basename "$f")
-            printf -- '-- legacy-migration-placeholder: %s\n' "$base" > "$TMP/supabase/migrations/$base"
-          done
-
           cp packages/db/supabase/config.toml "$TMP/supabase/config.toml"
 
           if [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] && [ -n "${SUPABASE_PROJECT_ID:-}" ]; then
@@ -86,10 +68,10 @@ jobs:
             printf 'machine api.supabase.com login api.supabase.com password %s\n' "$SUPABASE_ACCESS_TOKEN" > ~/.netrc
             chmod 600 ~/.netrc
             supabase link --project-ref "$SUPABASE_PROJECT_ID" --workdir "$TMP"
-            supabase db push --remote --workdir "$TMP" --include-all --yes
+            supabase db push --remote --workdir "$TMP" --yes
           elif [ -n "${SUPABASE_DB_URL:-}" ]; then
             # Fallback: direct/pooler Postgres URL. Use the Supabase *session pooler* (IPv4) URL, not db.<ref>.supabase.co.
-            supabase db push --remote="$SUPABASE_DB_URL" --workdir "$TMP" --include-all --yes
+            supabase db push --remote="$SUPABASE_DB_URL" --workdir "$TMP" --yes
           else
             echo "Missing SUPABASE_ACCESS_TOKEN+SUPABASE_PROJECT_ID (preferred) or SUPABASE_DB_URL." >&2
             exit 1
@@ -99,7 +81,7 @@ jobs:
     name: Deploy API
     runs-on: ubuntu-latest
     needs: [migrate]
-    if: ${{ always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'api') }}
+    if: ${{ always() && needs.migrate.result == 'success' && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'api') }}
     # Secrets and vars are defined on the `production` GitHub environment for both
     # staging and production deploys.
     environment: production
@@ -161,7 +143,7 @@ jobs:
     name: Deploy Website
     runs-on: ubuntu-latest
     needs: [migrate]
-    if: ${{ always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'website') }}
+    if: ${{ always() && needs.migrate.result == 'success' && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'website') }}
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -179,7 +161,7 @@ jobs:
     name: Deploy App
     runs-on: ubuntu-latest
     needs: [migrate]
-    if: ${{ always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'app') }}
+    if: ${{ always() && needs.migrate.result == 'success' && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'app') }}
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -197,7 +179,7 @@ jobs:
     name: Deploy Admin
     runs-on: ubuntu-latest
     needs: [migrate]
-    if: ${{ always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'admin') }}
+    if: ${{ always() && needs.migrate.result == 'success' && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'admin') }}
     environment: production
     steps:
       - uses: actions/checkout@v4

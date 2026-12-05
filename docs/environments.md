@@ -68,6 +68,36 @@ npm run deploy:production -w @postinger/app
 - Each app `.env.<mode>` sets `PUBLIC_SITE_URL` to the matching website origin; it is the allowlist source for both the bridge and sign-out hand-off.
 - If the bridge cannot run (blocked iframe, disabled JS, or partitioned storage when app and website are cross-site on a `workers.dev` hostname), the navbar stays anonymous. It never guesses a logged-in state.
 
+## Database migrations (canonical)
+
+- Canonical source: `packages/db/supabase/migrations/` only.
+- CI deploy workflow runs `node scripts/validate-migrations.mjs`, then `supabase db push` before app deploys (automatic pending migrations; no `db reset` in CI).
+- CI secrets/vars used for migration target: `SUPABASE_ACCESS_TOKEN` + `SUPABASE_PROJECT_ID` (preferred) or `SUPABASE_DB_URL` (session pooler URL). These are configured in the GitHub `production` environment used by deploy workflows.
+- One-time pre-launch cleanup/reset is manual only, and must target an explicitly confirmed pre-launch Supabase project with no data to preserve (never production):
+
+```bash
+# STOP: verify project ref/environment and confirm no data to preserve.
+supabase link --project-ref <PRELAUNCH_PROJECT_REF>
+supabase db reset --linked
+# then confirm migrations are clean
+supabase migration list --linked
+```
+
+## Database migrations (canonical)
+
+- Canonical source: `packages/db/supabase/migrations/` only.
+- CI deploy workflow runs `node scripts/validate-migrations.mjs`, then `supabase db push` before app deploys (automatic pending migrations; no `db reset` in CI).
+- CI secrets/vars used for migration target: `SUPABASE_ACCESS_TOKEN` + `SUPABASE_PROJECT_ID` (preferred) or `SUPABASE_DB_URL` (session pooler URL). These are configured in the GitHub `production` environment used by deploy workflows.
+- One-time pre-launch cleanup/reset is manual only, and must target an explicitly confirmed pre-launch Supabase project with no data to preserve (never production):
+
+```bash
+# STOP: verify project ref/environment and confirm no data to preserve.
+supabase link --project-ref <PRELAUNCH_PROJECT_REF>
+supabase db reset --linked
+# then confirm migrations are clean
+supabase migration list --linked
+```
+
 ## Shared resources (current limitation)
 
 Staging currently uses the **same Supabase project and Tigris bucket** as production. Before running staging against real users, provision separate staging resources and set them via `wrangler secret put ... --env staging`. The API publishing cron is enabled only in production, so staging will not publish posts.

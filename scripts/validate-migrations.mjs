@@ -1,17 +1,14 @@
 #!/usr/bin/env node
 /**
- * Static validation for the deployment migration set.
+ * Static validation for the canonical Supabase migration set.
  *
- * The API's runtime types (packages/db/src/types.ts) depend on the canonical
- * schema in packages/db/supabase/migrations. The root migrations/ folder holds
- * the legacy schema; its contents must never be deployed again (only its version
- * names are reused as no-op history placeholders).
+ * Canonical source of truth: packages/db/supabase/migrations
  *
  * This script fails fast if:
  * - the deploy workflow stops using the canonical migrations,
- * - a required API table/function/column disappears from that set,
- * - the database-level quota/activation invariants are removed,
- * - the SQL quota limit drifts from FREE_TIER_QUOTAS.
+ * - migrations are not run before app deploys,
+ * - a required API table/function/column disappears from the canonical set,
+ * - database-level safety invariants are removed.
  *
  * Run: node scripts/validate-migrations.mjs (or bun scripts/validate-migrations.mjs)
  */
@@ -44,22 +41,34 @@ const sql = migrationFiles
   .join('\n');
 const lowerSql = sql.toLowerCase();
 
-// The deployment builds its temporary Supabase workdir from this directory.
+// Deployment must use only the canonical migrations and run them before app deploys.
 check(
   workflow.includes('cp packages/db/supabase/migrations/*.sql'),
   'deploy workflow does not copy packages/db/supabase/migrations into the Supabase workdir'
 );
 check(
-  !workflow.includes('cp "$f" "$TMP/supabase/migrations'),
+  !workflow.includes('cp migrations/*.sql') && !workflow.includes('cp "$f" "$TMP/supabase/migrations'),
   'deploy workflow copies legacy root migration contents into the deployment set'
 );
 check(
-  workflow.includes('legacy-migration-placeholder'),
-  'deploy workflow does not create no-op placeholders for existing legacy migration history'
+  !workflow.includes('legacy-migration-placeholder'),
+  'deploy workflow still contains legacy migration placeholder logic'
 );
 check(
-  (workflow.match(/--include-all/g) ?? []).length >= 2,
-  'deploy workflow must pass --include-all for both linked and db-url migration paths'
+  workflow.includes('supabase db push'),
+  'deploy workflow does not run supabase db push'
+);
+check(
+  workflow.includes('node scripts/validate-migrations.mjs'),
+  'deploy workflow does not validate migrations before deploy'
+);
+check(
+  workflow.includes('migrate:') && workflow.includes('needs: [migrate]'),
+  'deploy workflow does not gate app deploys on migration job'
+);
+check(
+  !workflow.includes('run_migrations'),
+  'deploy workflow still has manual run_migrations gating'
 );
 check(
   !workflow.includes('db push --linked') && !workflow.includes('--db-url'),
@@ -76,6 +85,7 @@ const requiredTables = [
   'publish_logs',
   'email_logs',
   'newsletter_subscribers',
+  'caption_templates',
 ];
 for (const table of requiredTables) {
   check(
