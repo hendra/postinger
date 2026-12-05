@@ -52,6 +52,11 @@ export function Composer() {
   const [submitted, setSubmitted] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<ComposerField, boolean>>>({});
   const [suggestions, setSuggestions] = useState<BestTimeRecommendation[] | null>(null);
+  const [aiTopic, setAiTopic] = useState('');
+  const [aiTone, setAiTone] = useState<'santai'|'profesional'|'promosi'|'informatif'>('santai');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiResult, setAiResult] = useState<{ caption: string; hashtags: string[] } | null>(null);
 
   function applyTemplate(id: string) {
     const t = templates.find((x) => x.id === id);
@@ -63,6 +68,33 @@ export function Composer() {
       setCaption(next.slice(0, CAPTION_MAX_LENGTH));
     }
     markTouched('caption');
+  }
+
+  async function generateAi() {
+    setAiError(''); setAiResult(null);
+    const topic = aiTopic.trim() || caption.trim();
+    if (topic.length < 3) { setAiError('Isi topik/konteks (min. 3 karakter) atau tulis caption dulu.'); return; }
+    setAiLoading(true);
+    try {
+      const res = await api<{ caption: string; hashtags: string[] }>('/v1/ai/caption', {
+        method: 'POST',
+        body: JSON.stringify({ topic, language: 'id', tone: aiTone, platforms, keywords: '' , outputSize: 'medium' }),
+      });
+      setAiResult(res);
+    } catch (e: any) {
+      setAiError(e?.message || 'Gagal menghasilkan caption AI.');
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
+  function insertAi(mode: 'replace' | 'append') {
+    if (!aiResult) return;
+    const text = [aiResult.caption.trim(), aiResult.hashtags.join(' ')].filter(Boolean).join('\n\n').trim();
+    if (mode === 'replace') setCaption(text.slice(0, CAPTION_MAX_LENGTH));
+    else setCaption((prev) => (prev.trim() ? prev.trimEnd() + '\n\n' + text : text).slice(0, CAPTION_MAX_LENGTH));
+    markTouched('caption');
+    setAiResult(null);
   }
 
   const [ytTitle, setYtTitle] = useState('');
@@ -214,7 +246,7 @@ export function Composer() {
       <div class="page-header">
         <div>
           <h1>Buat Postingan</h1>
-          <p class="muted">Tulis caption, pilih akun tujuan, lalu jadwalkan atau terbitkan sekarang.</p>
+          <p class="muted">Tulis caption, pilih akun tujuan, lalu jadwalkan atau terbitkan sekarang. <a href="/bulk">Impor CSV</a></p>
         </div>
       </div>
 
@@ -260,6 +292,33 @@ export function Composer() {
                 </select>
               </label>
             )}
+
+            <div class="card" style="padding:12px;background:#FAFAFF;border:1px solid #E7E3FF">
+              <div style="font-weight:700;margin-bottom:6px">Bantu tulis caption (AI draft)</div>
+              <p class="small muted" style="margin:0 0 8px">Draf AI bisa salah. Tinjau sebelum dipakai. Tidak mengirim token/data akun privat.</p>
+              <div class="row" style="gap:8px;flex-wrap:wrap">
+                <input type="text" value={aiTopic} maxLength={500} placeholder="Topik/konteks (contoh: promo kopi pagi)" onInput={(e) => setAiTopic((e.target as HTMLInputElement).value)} style="flex:1;min-width:220px" />
+                <select value={aiTone} onChange={(e) => setAiTone((e.target as HTMLSelectElement).value as any)}>
+                  <option value="santai">Santai</option>
+                  <option value="profesional">Profesional</option>
+                  <option value="promosi">Promosi</option>
+                  <option value="informatif">Informatif</option>
+                </select>
+                <button type="button" class="btn" disabled={aiLoading} onClick={() => void generateAi()}>{aiLoading ? 'Membuat...' : 'Generate draf'}</button>
+              </div>
+              {aiError && <div class="field-error" role="alert" style="margin-top:8px">{aiError}</div>}
+              {aiResult && (
+                <div style="margin-top:10px">
+                  <div class="small muted" style="margin-bottom:4px">Pratinjau draf (belum dipakai):</div>
+                  <div style="white-space:pre-wrap;background:#fff;border:1px solid #ECEAF5;border-radius:10px;padding:10px">{aiResult.caption}{aiResult.hashtags.length ? "\n\n" + aiResult.hashtags.join(' ') : ''}</div>
+                  <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
+                    <button type="button" class="btn primary" onClick={() => insertAi(caption.trim() ? 'replace' : 'append')}>{caption.trim() ? 'Ganti caption' : 'Pakai draf'}</button>
+                    {caption.trim() && <button type="button" class="btn" onClick={() => insertAi('append')}>Tambahkan ke akhir</button>}
+                    <button type="button" class="btn" onClick={() => setAiResult(null)}>Tutup</button>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <Field
               label="Caption"
@@ -310,18 +369,19 @@ export function Composer() {
           <section class="form-section">
             <div class="section-head">
               <div>
-                <h2>Jadwal &amp; Tujuan</h2>
+                <h2>{publishNow ? 'Publikasi & Tujuan' : 'Jadwal & Tujuan'}</h2>
                 <p class="muted small">Zona waktu {tzLabel}. <a href="/settings">Ubah</a></p>
               </div>
             </div>
 
-            <div class="segmented">
-              <button type="button" class={publishNow ? 'seg' : 'seg active'} onClick={() => setPublishNow(false)}>Jadwalkan</button>
-              <button type="button" class={publishNow ? 'seg active' : 'seg'} onClick={() => setPublishNow(true)}>Terbitkan sekarang</button>
+            <div class="segmented" role="group" aria-label="Mode publikasi">
+              <button type="button" aria-pressed={!publishNow} class={publishNow ? 'seg' : 'seg active'} onClick={() => setPublishNow(false)}>Jadwalkan</button>
+              <button type="button" aria-pressed={publishNow} class={publishNow ? 'seg publish active' : 'seg publish'} onClick={() => setPublishNow(true)}>Terbitkan sekarang</button>
             </div>
 
             {!publishNow ? (
               <>
+                <div class="hint-box">Postingan akan diproses pada waktu yang dipilih.</div>
                 <Field
                   label={`Waktu (${tzLabel})`}
                   required
@@ -355,7 +415,10 @@ export function Composer() {
                 </div>
               </>
             ) : (
-              <div class="hint-box">Diproses sekarang di latar belakang.</div>
+              <div class="hint-box publish-now-hint">
+                <strong>Terbitkan sekarang</strong>
+                <div class="small" style="margin-top:4px">Postingan akan dikirim ke antrian dan diproses di latar belakang.</div>
+              </div>
             )}
 
             <div>

@@ -1,13 +1,14 @@
 import type { Post, PostTarget } from './types';
 
-export type QueueFilter = 'all' | 'scheduled' | 'processing' | 'completed' | 'failed';
+export type QueueFilter = 'all' | 'scheduled' | 'processing' | 'published' | 'failed' | 'cancelled';
 
 export const QUEUE_FILTERS: Array<{ id: QueueFilter; label: string }> = [
   { id: 'all', label: 'Semua' },
   { id: 'scheduled', label: 'Terjadwal' },
   { id: 'processing', label: 'Diproses' },
-  { id: 'completed', label: 'Selesai' },
+  { id: 'published', label: 'Terbit' },
   { id: 'failed', label: 'Gagal' },
+  { id: 'cancelled', label: 'Dibatalkan' },
 ];
 
 export const POST_STATUS: Record<Post['status'], { label: string; tone: 'warn' | 'ok' | 'err' | 'muted' }> = {
@@ -29,8 +30,9 @@ export const TARGET_STATUS: Record<PostTarget['status'], { label: string; tone: 
 
 export function postMatchesFilter(post: Post, filter: QueueFilter): boolean {
   if (filter === 'all') return true;
-  if (filter === 'completed') return post.status === 'published';
+  if (filter === 'published') return post.status === 'published';
   if (filter === 'failed') return post.status === 'failed' || post.status === 'partial_failed';
+  if (filter === 'cancelled') return post.status === 'cancelled';
   return post.status === filter;
 }
 
@@ -46,6 +48,7 @@ export function summarizePosts(posts: readonly Post[]) {
     processing: posts.filter((p) => p.status === 'processing').length,
     published: posts.filter((p) => p.status === 'published').length,
     failed: posts.filter((p) => p.status === 'failed' || p.status === 'partial_failed').length,
+    cancelled: posts.filter((p) => p.status === 'cancelled').length,
   };
 }
 

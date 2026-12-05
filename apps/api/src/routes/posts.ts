@@ -67,8 +67,11 @@ postRoutes.get('/', async (c) => {
   const statusFilter = c.req.query('status');
   if (statusFilter) {
     const valid = new Set(['scheduled','processing','published','partial_failed','failed','cancelled']);
-    if (!valid.has(statusFilter)) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-    query = query.eq('status', statusFilter as any);
+    const statuses = statusFilter.split(',').map((s) => s.trim()).filter(Boolean);
+    if (statuses.length === 0 || statuses.length > 6 || statuses.some((s) => !valid.has(s))) {
+      return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+    }
+    query = statuses.length === 1 ? query.eq('status', statuses[0] as any) : query.in('status', statuses as any);
   }
   const { data, error } = await query;
   if (error) {

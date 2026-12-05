@@ -173,7 +173,7 @@ export function Settings() {
           </div>
         </div>
 
-        <form class="card stack" onSubmit={saveTemplate} style="grid-column: 1 / -1;">
+        <form class="card stack settings-templates" onSubmit={saveTemplate} style="grid-column: 1 / -1;">
           <div>
             <h2>Template Caption</h2>
             <p class="muted small">Simpan caption/hashtag yang sering dipakai. Template hanya milik akunmu.</p>
@@ -182,40 +182,44 @@ export function Settings() {
           {tplErr && <div class="alert error">{tplErr}</div>}
           {tplMsg && <div class="alert ok">{tplMsg}</div>}
 
-          <label>Judul template
-            <input type="text" value={draft.title} maxLength={120} placeholder="Contoh: Promo minggu ini" onInput={(e) => setDraft({ ...draft, title: (e.target as HTMLInputElement).value })} />
-          </label>
-          <label>Caption
-            <textarea value={draft.caption} maxLength={CAPTION_MAX_LENGTH} rows={4} placeholder="Tulis caption template..." onInput={(e) => setDraft({ ...draft, caption: (e.target as HTMLTextAreaElement).value })} />
-          </label>
-          <p class="small muted" style="margin-top:-4px">{draft.caption.length}/{CAPTION_MAX_LENGTH}</p>
-          <label>Hashtag (opsional)
-            <input type="text" value={draft.hashtags} maxLength={500} placeholder="#postinger #umkm" onInput={(e) => setDraft({ ...draft, hashtags: (e.target as HTMLInputElement).value })} />
-          </label>
-          <div class="row">
-            <button class="btn primary" type="submit" disabled={tplSaving}>{tplSaving ? 'Menyimpan...' : editingId ? 'Simpan perubahan' : 'Tambah template'}</button>
-            {editingId && <button class="btn" type="button" onClick={cancelEdit}>Batal edit</button>}
-          </div>
-
-          <div>
-            <h3 style="margin:8px 0 6px">Template tersimpan</h3>
-            {tplLoading ? <p class="muted small">Memuat template...</p> : tplError ? <p class="small" style="color:#b91c1c">Gagal memuat template.</p> : templates.length === 0 ? <p class="muted small">Belum ada template.</p> : (
-              <div class="stack" style="gap:10px">
-                {templates.map((t) => (
-                  <div key={t.id} class="tz-item" style="align-items:flex-start;justify-content:space-between;gap:12px">
-                    <div style="min-width:0">
-                      <div style="font-weight:700">{t.title}</div>
-                      <div class="small muted" style="white-space:pre-wrap;margin-top:4px">{t.caption.length > 160 ? t.caption.slice(0, 160) + '…' : t.caption}</div>
-                      {t.hashtags && <div class="small muted" style="margin-top:4px">{t.hashtags}</div>}
-                    </div>
-                    <div class="row" style="flex-shrink:0">
-                      <button class="btn" type="button" onClick={() => startEdit(t)}>Edit</button>
-                      <button class="btn danger" type="button" onClick={() => void deleteTemplate(t.id)}>Hapus</button>
-                    </div>
-                  </div>
-                ))}
+          <div class="settings-templates-grid">
+            <div class="stack" style="gap:10px">
+              <label>Judul template
+                <input type="text" value={draft.title} maxLength={120} placeholder="Contoh: Promo minggu ini" onInput={(e) => setDraft({ ...draft, title: (e.target as HTMLInputElement).value })} />
+              </label>
+              <label>Caption
+                <textarea value={draft.caption} maxLength={CAPTION_MAX_LENGTH} rows={3} placeholder="Tulis caption template..." onInput={(e) => setDraft({ ...draft, caption: (e.target as HTMLTextAreaElement).value })} />
+              </label>
+              <p class="small muted" style="margin-top:-4px">{draft.caption.length}/{CAPTION_MAX_LENGTH}</p>
+              <label>Hashtag (opsional)
+                <input type="text" value={draft.hashtags} maxLength={500} placeholder="#postinger #umkm" onInput={(e) => setDraft({ ...draft, hashtags: (e.target as HTMLInputElement).value })} />
+              </label>
+              <div class="row">
+                <button class="btn primary" type="submit" disabled={tplSaving}>{tplSaving ? 'Menyimpan...' : editingId ? 'Simpan perubahan' : 'Tambah template'}</button>
+                {editingId && <button class="btn" type="button" onClick={cancelEdit}>Batal edit</button>}
               </div>
-            )}
+            </div>
+
+            <div class="settings-template-list">
+              <h3 style="margin:0 0 8px;font-size:15px">Template tersimpan</h3>
+              {tplLoading ? <p class="muted small">Memuat template...</p> : tplError ? <p class="small" style="color:#b91c1c">Gagal memuat template.</p> : templates.length === 0 ? <p class="muted small">Belum ada template.</p> : (
+                <div class="stack" style="gap:10px;max-height:280px;overflow:auto;padding-right:4px">
+                  {templates.map((t) => (
+                    <div key={t.id} class="tz-item" style="align-items:flex-start;justify-content:space-between;gap:12px">
+                      <div style="min-width:0">
+                        <div style="font-weight:700">{t.title}</div>
+                        <div class="small muted" style="white-space:pre-wrap;margin-top:4px">{t.caption.length > 120 ? t.caption.slice(0, 120) + '…' : t.caption}</div>
+                        {t.hashtags && <div class="small muted" style="margin-top:4px">{t.hashtags}</div>}
+                      </div>
+                      <div class="row" style="flex-shrink:0">
+                        <button class="btn" type="button" onClick={() => startEdit(t)}>Edit</button>
+                        <button class="btn danger" type="button" onClick={() => void deleteTemplate(t.id)}>Hapus</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </form>
       </div>

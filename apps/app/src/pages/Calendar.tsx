@@ -134,15 +134,18 @@ export function Calendar() {
       {notice && <div class={`alert ${notice.tone === 'err' ? 'error' : 'ok'}`} style="margin-bottom:16px" role={notice.tone === 'err' ? 'alert' : 'status'}>{notice.text}</div>}
       {error && <div class="alert error" style="margin-bottom:16px" role="alert">{(error as any)?.message || 'Gagal memuat kalender.'}</div>}
 
-      <div class="card" style="margin-bottom:16px">
-        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px">
-          <div class="row" style="gap:8px">
-            <button class="btn" type="button" onClick={() => move(-1)} aria-label={view === 'week' ? 'Minggu sebelumnya' : 'Bulan sebelumnya'}>Sebelumnya</button>
+      <div class="card cal-toolbar">
+        <div class="cal-toolbar-inner">
+          <div class="cal-nav">
+            <button class="btn" type="button" onClick={() => move(-1)} aria-label={view === 'week' ? 'Minggu sebelumnya' : 'Bulan sebelumnya'}>←</button>
             <button class="btn" type="button" onClick={() => setAnchor(today)}>Hari ini</button>
-            <button class="btn" type="button" onClick={() => move(1)} aria-label={view === 'week' ? 'Minggu berikutnya' : 'Bulan berikutnya'}>Berikutnya</button>
+            <button class="btn" type="button" onClick={() => move(1)} aria-label={view === 'week' ? 'Minggu berikutnya' : 'Bulan berikutnya'}>→</button>
           </div>
-          <strong>{title}</strong>
-          <div class="row" style="gap:8px">
+          <div class="cal-title-wrap">
+            <h2 class="cal-title">{title}</h2>
+            <p class="small muted">Zona waktu {tzLabel}</p>
+          </div>
+          <div class="cal-view-switch" role="group" aria-label="Tampilan kalender">
             <button class={`btn${view === 'month' ? ' primary' : ''}`} type="button" aria-pressed={view === 'month'} onClick={() => setView('month')}>Bulan</button>
             <button class={`btn${view === 'week' ? ' primary' : ''}`} type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>Minggu</button>
           </div>
@@ -150,7 +153,7 @@ export function Calendar() {
       </div>
 
       <div class="cal-layout">
-        <div class="card" style="overflow:auto">
+        <div class="card cal-calendar-card">
           {isLoading ? <p class="muted">Memuat kalender...</p> : (
             <div class={`cal-grid ${view === 'week' ? 'week' : 'month'}`} role="grid" aria-label="Kalender posting">
               {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => <div key={d} class="cal-head" role="columnheader">{d}</div>)}
@@ -158,11 +161,15 @@ export function Calendar() {
                 const dayPosts = byDay.get(day) ?? [];
                 const inMonth = day.slice(0, 7) === anchor.slice(0, 7);
                 const isToday = day === today;
+                const weekday = new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', weekday: 'short' }).format(new Date(`${day}T12:00:00Z`));
                 return (
                   <div key={day} class={`cal-cell${!inMonth && view === 'month' ? ' muted-cell' : ''}${isToday ? ' today' : ''}`} role="gridcell">
                     <div class="cal-day">
-                      <span class="cal-day-num">{Number(day.slice(8, 10))}</span>
-                      {isToday && <span class="small muted">Hari ini</span>}
+                      <div class="cal-day-left">
+                        <span class={`cal-day-num${isToday ? ' is-today' : ''}`}>{Number(day.slice(8, 10))}</span>
+                        <span class="cal-day-weekday">{weekday}</span>
+                      </div>
+                      {dayPosts.length > 0 && <span class="cal-day-count">{dayPosts.length} post</span>}
                     </div>
                     <div class="cal-items">
                       {dayPosts.map((p) => {
@@ -189,10 +196,15 @@ export function Calendar() {
           )}
         </div>
 
-        <div class="card" aria-live="polite">
-          <h2 style="margin-bottom:8px">Detail</h2>
+        <div class="card cal-detail" aria-live="polite">
+          <div class="cal-detail-head">
+            <h2>Detail postingan</h2>
+            <p class="small muted">Klik item di kalender untuk melihat detail.</p>
+          </div>
           {!selected ? (
-            <p class="muted">Pilih postingan di kalender untuk melihat detail.</p>
+            <div class="cal-empty-detail">
+              <p class="muted">Belum ada postingan dipilih.</p>
+            </div>
           ) : (
             <div class="stack" style="gap:10px">
               <div><span class={`badge ${(POST_STATUS[selected.status] || {tone:'muted'}).tone}`}>{(POST_STATUS[selected.status] || {label:selected.status}).label}</span></div>

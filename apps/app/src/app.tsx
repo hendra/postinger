@@ -13,6 +13,7 @@ import { Composer } from './pages/Composer';
 import { Accounts } from './pages/Accounts';
 import { Settings } from './pages/Settings';
 import { Media } from './pages/Media';
+import { BulkImport } from './pages/BulkImport';
 
 export function App() {
   return (
@@ -31,6 +32,7 @@ export function App() {
       <ProtectedRoute path="/composer" component={Composer} />
       <ProtectedRoute path="/accounts" component={Accounts} />
       <ProtectedRoute path="/media" component={Media} />
+      <ProtectedRoute path="/bulk" component={BulkImport} />
       <ProtectedRoute path="/settings" component={Settings} />
       <Route><Redirect to="/" /></Route>
     </Switch>

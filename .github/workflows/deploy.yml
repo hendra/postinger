@@ -123,6 +123,9 @@ jobs:
           TIGRIS_ACCESS_KEY_ID: ${{ secrets.TIGRIS_ACCESS_KEY_ID }}
           TIGRIS_SECRET_ACCESS_KEY: ${{ secrets.TIGRIS_SECRET_ACCESS_KEY }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_API_URL: ${{ vars.GROQ_API_URL }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           META_APP_ID: ${{ secrets.META_APP_ID }}
@@ -139,6 +142,9 @@ jobs:
             --arg TIGRIS_ACCESS_KEY_ID "$TIGRIS_ACCESS_KEY_ID" \
             --arg TIGRIS_SECRET_ACCESS_KEY "$TIGRIS_SECRET_ACCESS_KEY" \
             --arg BREVO_API_KEY "$BREVO_API_KEY" \
+            --arg GROQ_API_KEY "$GROQ_API_KEY" \
+            --arg GROQ_API_URL "$GROQ_API_URL" \
+            --arg GROQ_MODEL "$GROQ_MODEL" \
             --arg GOOGLE_CLIENT_ID "$GOOGLE_CLIENT_ID" \
             --arg GOOGLE_CLIENT_SECRET "$GOOGLE_CLIENT_SECRET" \
             --arg META_APP_ID "$META_APP_ID" \

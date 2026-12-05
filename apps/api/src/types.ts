@@ -19,6 +19,10 @@ export interface Env {
   FRONTEND_SITE_URL?: string;
   /** Public base URL of this API, used to build OAuth redirect URIs. Defaults to the request origin. */
   API_PUBLIC_URL?: string;
+  /** Groq-compatible AI provider (optional). If unset, AI generation returns a clear not-configured error. */
+  GROQ_API_KEY?: string;
+  GROQ_API_URL?: string;
+  GROQ_MODEL?: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   META_APP_ID: string;

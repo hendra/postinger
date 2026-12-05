@@ -22,20 +22,32 @@ function statusLabel(status: keyof typeof POST_STATUS): string {
   return POST_STATUS[status]?.label ?? status;
 }
 
+const FILTER_STATUS_PARAM: Partial<Record<QueueFilter, string>> = {
+  scheduled: 'scheduled',
+  processing: 'processing',
+  published: 'published',
+  failed: 'failed,partial_failed',
+  cancelled: 'cancelled',
+};
+
 export function Dashboard() {
-  const { data, error, isLoading, isValidating, mutate } = useSWR('/v1/posts?limit=20', (p) => api<{ items: Post[] }>(p));
+  const [filter, setFilter] = useState<QueueFilter>('all');
+  const statusParam = FILTER_STATUS_PARAM[filter];
+  const listPath = statusParam ? `/v1/posts?limit=20&status=${encodeURIComponent(statusParam)}` : '/v1/posts?limit=20';
+  const { data, error, isLoading, isValidating, mutate } = useSWR(listPath, (p) => api<{ items: Post[] }>(p));
+  const { data: allData, mutate: mutateAll } = useSWR(filter === 'all' ? null : '/v1/posts?limit=20', (p) => api<{ items: Post[] }>(p));
   const { data: meData } = useSWR('/v1/me', (p) => api<{ profile: Profile }>(p));
   const tz = meData?.profile?.timezone;
 
-  const [filter, setFilter] = useState<QueueFilter>('all');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
   const items = data?.items ?? [];
-  const summary = useMemo(() => summarizePosts(items), [items]);
-  const visible = useMemo(() => filterPosts(items, filter), [items, filter]);
+  const summarySource = filter === 'all' ? items : (allData?.items ?? items);
+  const summary = useMemo(() => summarizePosts(summarySource), [summarySource]);
+  const visible = items;
   const pendingCancel = useMemo(() => items.find((p) => p.id === cancelId) ?? null, [items, cancelId]);
 
   function toggleExpanded(id: string) {
@@ -50,7 +62,7 @@ export function Dashboard() {
       await api(`/v1/posts/${pendingCancel.id}`, { method: 'DELETE' });
       setNotice({ tone: 'ok', text: 'Postingan dibatalkan.' });
       setCancelId(null);
-      await mutate();
+      await Promise.all([mutate(), mutateAll()]);
     } catch (e: any) {
       setNotice({ tone: 'err', text: e?.message || 'Gagal membatalkan postingan.' });
     } finally {
@@ -65,7 +77,10 @@ export function Dashboard() {
           <h1>Antrian Posting</h1>
           <p class="muted">Pantau jadwal, tujuan platform, dan hasil publikasi postingan kamu.</p>
         </div>
-        <Link href="/composer" class="btn primary">Buat Postingan</Link>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <Link href="/bulk" class="btn">Impor CSV</Link>
+          <Link href="/composer" class="btn primary">Buat Postingan</Link>
+        </div>
       </div>
 
       <div aria-live="polite" class="sr-live">
@@ -96,6 +111,7 @@ export function Dashboard() {
             <div class="queue-stat"><span class="queue-stat-label">Diproses</span><strong class="queue-stat-value">{summary.processing}</strong></div>
             <div class="queue-stat"><span class="queue-stat-label">Terbit</span><strong class="queue-stat-value">{summary.published}</strong></div>
             <div class="queue-stat"><span class="queue-stat-label">Gagal</span><strong class="queue-stat-value">{summary.failed}</strong></div>
+            <div class="queue-stat"><span class="queue-stat-label">Dibatalkan</span><strong class="queue-stat-value">{summary.cancelled}</strong></div>
           </section>
           <p class="small queue-summary-note">Ringkasan ini berdasarkan {summary.total} postingan yang dimuat.</p>
 
@@ -107,8 +123,9 @@ export function Dashboard() {
                   item.id === 'all' ? summary.total
                   : item.id === 'scheduled' ? summary.scheduled
                   : item.id === 'processing' ? summary.processing
-                  : item.id === 'completed' ? summary.published
-                  : summary.failed;
+                  : item.id === 'published' ? summary.published
+                  : item.id === 'failed' ? summary.failed
+                  : summary.cancelled;
                 return (
                   <button
                     key={item.id}
@@ -140,8 +157,8 @@ export function Dashboard() {
         </div>
       ) : !error && visible.length === 0 ? (
         <div class="card queue-state-card">
-          <h2>Tidak ada postingan untuk filter ini</h2>
-          <p class="muted" style="margin:6px 0 0">Coba pilih filter lain untuk melihat postingan yang dimuat.</p>
+          <h2>{filter === 'cancelled' ? 'Tidak ada postingan dibatalkan.' : 'Tidak ada postingan untuk filter ini'}</h2>
+          <p class="muted" style="margin:6px 0 0">{filter === 'cancelled' ? 'Postingan yang dibatalkan akan muncul di sini.' : 'Coba pilih filter lain untuk melihat postingan yang dimuat.'}</p>
           <div style="margin-top:14px">
             <button class="btn" type="button" onClick={() => setFilter('all')}>Tampilkan semua</button>
           </div>

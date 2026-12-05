@@ -19,41 +19,43 @@ const appUrl = import.meta.env.PUBLIC_APP_URL || "https://app.postinger.id";
   </div>
 
   <div class="mt-10 grid gap-5 lg:grid-cols-3">
-    {plans.map((p) => (
-      <article class={`relative rounded-[26px] border p-6 sm:p-7 ${p.popular ? "border-[#7C5CFF] bg-[#0B0B1A] text-white shadow-2xl shadow-violet-300 lg:-translate-y-3" : "card-hover border-[#E7E3FF] bg-white"}`}>
+    {plans.map((p) => {
+      const featured = Boolean(p.popular) || (p.monthly === 0 && !p.comingSoon);
+      return (
+      <article class={`relative rounded-[26px] border p-6 sm:p-7 ${featured ? "border-[#7C5CFF] bg-[#0B0B1A] text-white shadow-2xl shadow-violet-300 lg:-translate-y-3" : "card-hover border-[#E7E3FF] bg-white"}`}>
         {p.popular && <span class="absolute -top-3 left-6 rounded-full bg-[#FF6B6B] px-3 py-1 text-xs font-extrabold text-white">PALING POPULER</span>}
 
         <div class="flex items-start justify-between">
           <h3 class="font-display text-2xl font-extrabold">{p.name}</h3>
-          <span class={`rounded-full px-3 py-1 text-[11px] font-extrabold ${p.popular ? "bg-white/10 text-[#C6F24E]" : "bg-[#F7F5FF] text-[#7C5CFF]"}`}>{p.tag}</span>
+          <span class={`rounded-full px-3 py-1 text-[11px] font-extrabold ${featured ? "bg-white/10 text-[#C6F24E]" : "bg-[#F7F5FF] text-[#7C5CFF]"}`}>{p.tag}</span>
         </div>
-        <p class={`mt-2 text-sm ${p.popular ? "text-white/65" : "text-[#5B5B72]"}`}>{p.blurb}</p>
+        <p class={`mt-2 text-sm ${featured ? "text-white/65" : "text-[#5B5B72]"}`}>{p.blurb}</p>
 
         <div class="mt-6 flex items-end gap-1">
           <span class="font-display text-4xl font-extrabold tracking-tight">
             {p.monthly === null ? "Segera hadir" : formatIDR(p.monthly)}
           </span>
-          {p.monthly !== null && <span class={`pb-1 text-sm font-semibold ${p.popular ? "text-white/60" : "text-[#5B5B72]"}`}>/ bulan</span>}
+          {p.monthly !== null && <span class={`pb-1 text-sm font-semibold ${featured ? "text-white/60" : "text-[#5B5B72]"}`}>/ bulan</span>}
         </div>
-        <p class={`mt-1 text-xs font-semibold ${p.popular ? "text-white/55" : "text-[#5B5B72]"}`}>
+        <p class={`mt-1 text-xs font-semibold ${featured ? "text-white/55" : "text-[#5B5B72]"}`}>
           {p.monthly === 0 ? "Gratis selama MVP" : "Belum dibuka untuk pembelian"}
         </p>
 
         <ul class="mt-6 space-y-3">
           {p.features.map((f) => (
             <li class="flex gap-2.5 text-sm font-medium">
-              <span class={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full ${p.popular ? "bg-[#C6F24E] text-[#0B0B1A]" : "bg-[#E9E5FF] text-[#5B3DF5]"}`}><Check class="h-3 w-3" stroke-width={3} /></span>{f}
+              <span class={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full ${featured ? "bg-[#C6F24E] text-[#0B0B1A]" : "bg-[#E9E5FF] text-[#5B3DF5]"}`}><Check class="h-3 w-3" stroke-width={3} /></span>{f}
             </li>
           ))}
         </ul>
 
         {p.comingSoon ? (
-          <a href="#mulai" class={`mt-7 block w-full rounded-full py-3.5 text-center text-sm font-bold transition hover:-translate-y-0.5 ${p.popular ? "bg-[#C6F24E] text-[#0B0B1A]" : "bg-[#F7F5FF] text-[#3B3B55] border border-[#E7E3FF]"}`}>{p.cta}</a>
+          <a href="#mulai" class={`mt-7 block w-full rounded-full py-3.5 text-center text-sm font-bold transition hover:-translate-y-0.5 ${featured ? "bg-[#C6F24E] text-[#0B0B1A] hover:bg-[#d8f56a]" : "bg-[#F7F5FF] text-[#3B3B55] border border-[#E7E3FF]"}`}>{p.cta}</a>
         ) : (
-          <a href={`${appUrl}/signup`} class={`mt-7 block w-full rounded-full py-3.5 text-center text-sm font-bold transition hover:-translate-y-0.5 ${p.popular ? "bg-[#C6F24E] text-[#0B0B1A]" : "bg-[#0B0B1A] text-white hover:bg-[#7C5CFF]"}`}>{p.cta}</a>
+          <a href={`${appUrl}/signup`} class={`mt-7 block w-full rounded-full py-3.5 text-center text-sm font-bold transition hover:-translate-y-0.5 ${featured ? "bg-[#C6F24E] text-[#0B0B1A] hover:bg-[#d8f56a]" : "bg-[#0B0B1A] text-white hover:bg-[#7C5CFF]"}`}>{p.cta}</a>
         )}
       </article>
-    ))}
+    )})}
   </div>
 
   <p class="mt-6 text-center text-sm text-[#5B5B72]">Paket Gratis MVP tersedia sekarang. Belum ada pembayaran/tagihan aktif.</p>
