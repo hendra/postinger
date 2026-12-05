@@ -86,18 +86,54 @@ describe('composer media validation', () => {
   it('requires media for Instagram', () => {
     expect(
       validateComposerInput(input({ platforms: ['instagram'], file: null })).errors.media
-    ).toBe(MESSAGES_ID.MEDIA_REQUIRED);
+    ).toBe(MESSAGES_ID.INSTAGRAM_MEDIA_REQUIRED);
   });
 
-  it('requires video for YouTube and TikTok', () => {
+  it('rejects YouTube image with an explicit unsupported message and accepts video', () => {
     expect(
       validateComposerInput(input({ platforms: ['youtube'], file: { type: 'image/jpeg', size: 1024 } }))
         .errors.media
-    ).toBe(MESSAGES_ID.MEDIA_TYPE_MISMATCH);
+    ).toBe(MESSAGES_ID.YOUTUBE_IMAGE_NOT_SUPPORTED);
     expect(
-      validateComposerInput(input({ platforms: ['tiktok'], file: { type: 'video/mp4', size: 1024 } }))
-        .errors.media
+      validateComposerInput(
+        input({ platforms: ['youtube'], file: { type: 'video/mp4', size: 1024 }, youtubeTitle: 'Judul' })
+      ).errors.media
     ).toBeUndefined();
+  });
+
+  it('rejects TikTok image and accepts TikTok video', () => {
+    expect(
+      validateComposerInput(
+        input({ platforms: ['tiktok'], file: { type: 'image/png', size: 1024 }, tiktokPrivacy: 'SELF_ONLY' })
+      ).errors.media
+    ).toBe(MESSAGES_ID.TIKTOK_VIDEO_REQUIRED);
+    expect(
+      validateComposerInput(
+        input({ platforms: ['tiktok'], file: { type: 'video/mp4', size: 1024 }, tiktokPrivacy: 'SELF_ONLY' })
+      ).errors.media
+    ).toBeUndefined();
+  });
+
+  it('rejects mixed YouTube/TikTok and Instagram/TikTok image selections before presign', () => {
+    expect(
+      validateComposerInput(
+        input({
+          platforms: ['youtube', 'tiktok'],
+          file: { type: 'image/png', size: 1024 },
+          youtubeTitle: 'Judul',
+          tiktokPrivacy: 'SELF_ONLY',
+        })
+      ).errors.media
+    ).toBe(MESSAGES_ID.YOUTUBE_IMAGE_NOT_SUPPORTED);
+    expect(
+      validateComposerInput(
+        input({
+          platforms: ['instagram', 'tiktok'],
+          file: { type: 'image/jpeg', size: 1024 },
+          tiktokPrivacy: 'SELF_ONLY',
+        })
+      ).errors.media
+    ).toBe(MESSAGES_ID.TIKTOK_VIDEO_REQUIRED);
   });
 
   it('rejects unsupported types and oversized files before upload', () => {

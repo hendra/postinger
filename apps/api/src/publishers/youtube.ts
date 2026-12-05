@@ -4,6 +4,15 @@ import { readJson } from './http';
 export const youtubePublisher: SocialPublisher = {
   async publish(input: PublishInput): Promise<PublishResult> {
     if (!input.media) throw new PublisherError('Media required', { retryable: false });
+    if (!input.media.contentType.startsWith('video/')) {
+      // The YouTube Data API videos.insert path only accepts video uploads.
+      // There is no supported image-post path in this product; validation must
+      // reject this earlier, so this is a defensive non-retryable guard.
+      throw new PublisherError('YouTube image posts are not supported', {
+        retryable: false,
+        code: 'youtube_image_not_supported',
+      });
+    }
     const title = String(input.options.title ?? 'Video');
     const description = String(input.options.description ?? input.caption ?? '');
     const privacyStatus = String(input.options.privacyStatus ?? 'private');

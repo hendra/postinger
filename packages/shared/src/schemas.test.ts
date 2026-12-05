@@ -217,14 +217,14 @@ describe('CreatePostSchema platform options and uniqueness', () => {
 });
 
 describe('mediaRequirementError', () => {
-  it('rejects YouTube with an image', () => {
+  it('rejects YouTube with an image (no supported image-post path)', () => {
     expect(mediaRequirementError(['youtube'], 'image/jpeg')).toBe(
-      MESSAGES_ID.MEDIA_TYPE_MISMATCH
+      MESSAGES_ID.YOUTUBE_IMAGE_NOT_SUPPORTED
     );
   });
 
   it('rejects Instagram with no media', () => {
-    expect(mediaRequirementError(['instagram'], null)).toBe(MESSAGES_ID.MEDIA_REQUIRED);
+    expect(mediaRequirementError(['instagram'], null)).toBe(MESSAGES_ID.INSTAGRAM_MEDIA_REQUIRED);
   });
 
   it('allows Facebook with no media', () => {
@@ -237,8 +237,71 @@ describe('mediaRequirementError', () => {
 
   it('rejects an image for mixed YouTube and Instagram', () => {
     expect(mediaRequirementError(['youtube', 'instagram'], 'image/png')).toBe(
-      MESSAGES_ID.MEDIA_TYPE_MISMATCH
+      MESSAGES_ID.YOUTUBE_IMAGE_NOT_SUPPORTED
     );
+  });
+
+  it('rejects TikTok image but allows TikTok video', () => {
+    expect(mediaRequirementError(['tiktok'], 'image/png')).toBe(MESSAGES_ID.TIKTOK_VIDEO_REQUIRED);
+    expect(mediaRequirementError(['tiktok'], 'video/mp4')).toBeNull();
+  });
+
+  it('rejects Instagram+TikTok mixed selection with an image', () => {
+    expect(mediaRequirementError(['instagram', 'tiktok'], 'image/jpeg')).toBe(
+      MESSAGES_ID.TIKTOK_VIDEO_REQUIRED
+    );
+  });
+
+  it('rejects YouTube/TikTok mixed selection with an image', () => {
+    expect(mediaRequirementError(['youtube', 'tiktok'], 'image/webp')).toBe(
+      MESSAGES_ID.YOUTUBE_IMAGE_NOT_SUPPORTED
+    );
+  });
+
+  it('requires video when YouTube or TikTok is selected without media', () => {
+    expect(mediaRequirementError(['youtube'], null)).toBe(MESSAGES_ID.YOUTUBE_VIDEO_REQUIRED);
+    expect(mediaRequirementError(['tiktok'], null)).toBe(MESSAGES_ID.TIKTOK_VIDEO_REQUIRED);
+  });
+});
+
+describe('validateMediaFile', () => {
+  it('rejects unsupported MIME types', () => {
+    expect(validateMediaFile({ contentType: 'application/pdf', sizeBytes: 100 })).toBe(
+      MESSAGES_ID.UNSUPPORTED_MIME_TYPE
+    );
+  });
+
+  it('enforces image and video size limits', () => {
+    expect(validateMediaFile({ contentType: 'image/jpeg', sizeBytes: FREE_TIER_QUOTAS.maxImageBytes })).toBeNull();
+    expect(validateMediaFile({ contentType: 'image/jpeg', sizeBytes: FREE_TIER_QUOTAS.maxImageBytes + 1 })).toBe(
+      MESSAGES_ID.FILE_TOO_LARGE_IMAGE
+    );
+    expect(validateMediaFile({ contentType: 'video/mp4', sizeBytes: FREE_TIER_QUOTAS.maxVideoBytes })).toBeNull();
+    expect(validateMediaFile({ contentType: 'video/mp4', sizeBytes: FREE_TIER_QUOTAS.maxVideoBytes + 1 })).toBe(
+      MESSAGES_ID.FILE_TOO_LARGE_VIDEO
+    );
+  });
+
+  it('rejects zero/invalid sizes', () => {
+    expect(validateMediaFile({ contentType: 'image/png', sizeBytes: 0 })).toBe(MESSAGES_ID.INVALID_INPUT);
+  });
+});
+
+describe('validateMediaSelection', () => {
+  it('allows Facebook-only text post', () => {
+    expect(validateMediaSelection(['facebook'], null)).toBeNull();
+  });
+
+  it('validates file type before platform compatibility', () => {
+    expect(validateMediaSelection(['facebook'], { contentType: 'application/pdf', sizeBytes: 10 })).toBe(
+      MESSAGES_ID.UNSUPPORTED_MIME_TYPE
+    );
+  });
+
+  it('rejects oversized image before upload', () => {
+    expect(
+      validateMediaSelection(['instagram'], { contentType: 'image/png', sizeBytes: FREE_TIER_QUOTAS.maxImageBytes + 1 })
+    ).toBe(MESSAGES_ID.FILE_TOO_LARGE_IMAGE);
   });
 });
 
@@ -317,9 +380,9 @@ describe('validateMediaSelection (file + platform rules)', () => {
   });
 
   it('requires media for Instagram, YouTube and TikTok', () => {
-    expect(validateMediaSelection(['instagram'], null)).toBe(MESSAGES_ID.MEDIA_REQUIRED);
-    expect(validateMediaSelection(['youtube'], null)).toBe(MESSAGES_ID.MEDIA_REQUIRED);
-    expect(validateMediaSelection(['tiktok'], null)).toBe(MESSAGES_ID.MEDIA_REQUIRED);
+    expect(validateMediaSelection(['instagram'], null)).toBe(MESSAGES_ID.INSTAGRAM_MEDIA_REQUIRED);
+    expect(validateMediaSelection(['youtube'], null)).toBe(MESSAGES_ID.YOUTUBE_VIDEO_REQUIRED);
+    expect(validateMediaSelection(['tiktok'], null)).toBe(MESSAGES_ID.TIKTOK_VIDEO_REQUIRED);
   });
 
   it('rejects an unsupported file before any platform rule runs', () => {
@@ -331,7 +394,7 @@ describe('validateMediaSelection (file + platform rules)', () => {
   it('rejects a YouTube image and accepts a YouTube video', () => {
     expect(
       validateMediaSelection(['youtube'], { contentType: 'image/jpeg', sizeBytes: 1024 })
-    ).toBe(MESSAGES_ID.MEDIA_TYPE_MISMATCH);
+    ).toBe(MESSAGES_ID.YOUTUBE_IMAGE_NOT_SUPPORTED);
     expect(
       validateMediaSelection(['youtube'], { contentType: 'video/mp4', sizeBytes: 1024 })
     ).toBeNull();

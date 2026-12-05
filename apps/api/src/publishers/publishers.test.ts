@@ -32,6 +32,18 @@ describe('publishers', () => {
     await expect(youtubePublisher.publish(base as any)).rejects.toMatchObject({ deferral: 'youtube_quota' });
   });
 
+  it('youtube rejects image media deterministically (no supported image-post path)', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(
+      youtubePublisher.publish({
+        ...base,
+        media: { url: 'https://media/img.jpg', contentType: 'image/jpeg', sizeBytes: 100 },
+      } as any)
+    ).rejects.toMatchObject({ retryable: false, code: 'youtube_image_not_supported' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('facebook posts text to feed', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => { expect(String(url)).toContain('/feed'); return jsonRes({ id: 'fb1' }); }));
     const r = await facebookPublisher.publish({ ...base, platform:'facebook', media: null } as any);

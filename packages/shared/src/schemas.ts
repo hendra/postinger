@@ -32,10 +32,7 @@ export interface SelectedMedia {
   sizeBytes: number;
 }
 
-/**
- * Type/size rule for a selected file. Mirrors `PresignUploadSchema` so the
- * composer can reject a file before a pending upload row exists.
- */
+/** File-level rule (type/size) shared by client precheck and server presign. */
 export function validateMediaFile(media: SelectedMedia): string | null {
   if (!allMediaMimeSet.has(media.contentType)) return MESSAGES_ID.UNSUPPORTED_MIME_TYPE;
   if (!Number.isFinite(media.sizeBytes) || media.sizeBytes <= 0) return MESSAGES_ID.INVALID_INPUT;
@@ -46,19 +43,6 @@ export function validateMediaFile(media: SelectedMedia): string | null {
     return MESSAGES_ID.FILE_TOO_LARGE_VIDEO;
   }
   return null;
-}
-
-/**
- * File rule plus platform requirement rule (YouTube/TikTok need video,
- * Instagram needs media, Facebook may be text-only). `null` media means the
- * user selected no file.
- */
-export function validateMediaSelection(
-  platforms: readonly Phase1Platform[],
-  media: SelectedMedia | null
-): string | null {
-  if (!media) return mediaRequirementError(platforms, null);
-  return validateMediaFile(media) ?? mediaRequirementError(platforms, media.contentType);
 }
 
 export const PresignUploadSchema = z
@@ -131,21 +115,60 @@ export type YouTubeOptions = z.infer<typeof YouTubeOptionsSchema>;
 export type TikTokOptions = z.infer<typeof TikTokOptionsSchema>;
 export type PlatformOptions = z.infer<typeof PlatformOptionsSchema>;
 
+/**
+ * Platform/media compatibility rule. Uses stored MIME types (server) or the
+ * selected file type (client) so both sides enforce the same matrix.
+ *
+ * Matrix (current, honest to publisher capabilities):
+ * - Facebook: text/image/video allowed.
+ * - Instagram: image/video required.
+ * - TikTok: video required (images rejected).
+ * - YouTube: video required. Image posts are NOT supported by the current
+ *   YouTube videos.insert publisher path; we reject deterministically.
+ */
 export function mediaRequirementError(
   platforms: readonly Phase1Platform[],
   contentType: string | null
 ): string | null {
-  const needsVideo = platforms.some((p) => p === 'youtube' || p === 'tiktok');
-  const needsMedia = needsVideo || platforms.includes('instagram');
+  const needsMedia = platforms.some((p) => p === 'youtube' || p === 'tiktok' || p === 'instagram');
   const isVideo = contentType !== null && videoMimeSet.has(contentType);
   const isImage = contentType !== null && imageMimeSet.has(contentType);
 
-  if (needsMedia && contentType === null) return MESSAGES_ID.MEDIA_REQUIRED;
-  if (needsVideo && !isVideo) return MESSAGES_ID.MEDIA_TYPE_MISMATCH;
+  if (needsMedia && contentType === null) {
+    // Name the most restrictive missing requirement.
+    if (platforms.includes('youtube')) return MESSAGES_ID.YOUTUBE_VIDEO_REQUIRED;
+    if (platforms.includes('tiktok')) return MESSAGES_ID.TIKTOK_VIDEO_REQUIRED;
+    return MESSAGES_ID.INSTAGRAM_MEDIA_REQUIRED;
+  }
+
+  // YouTube has no supported image-post path in this product (videos.insert only).
+  if (platforms.includes('youtube') && isImage) {
+    return MESSAGES_ID.YOUTUBE_IMAGE_NOT_SUPPORTED;
+  }
+  // TikTok only accepts video.
+  if (platforms.includes('tiktok') && !isVideo) {
+    return MESSAGES_ID.TIKTOK_VIDEO_REQUIRED;
+  }
+  // YouTube requires a video (covers non-image, non-video content types).
+  if (platforms.includes('youtube') && !isVideo) {
+    return MESSAGES_ID.YOUTUBE_VIDEO_REQUIRED;
+  }
+  // Instagram requires image or video.
   if (platforms.includes('instagram') && !isVideo && !isImage) {
     return MESSAGES_ID.MEDIA_TYPE_MISMATCH;
   }
   return null;
+}
+
+/** Full selection rule: file validity (when present) + platform compatibility. */
+export function validateMediaSelection(
+  platforms: readonly Phase1Platform[],
+  media: SelectedMedia | null
+): string | null {
+  if (!media) return mediaRequirementError(platforms, null);
+  const fileError = validateMediaFile(media);
+  if (fileError) return fileError;
+  return mediaRequirementError(platforms, media.contentType);
 }
 
 export const CreatePostSchema = z

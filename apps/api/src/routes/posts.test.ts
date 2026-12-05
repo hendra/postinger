@@ -47,14 +47,38 @@ describe('posts task5', () => {
     expect(res.status).toBe(400);
   });
 
-  it('rejects YouTube with image', async () => {
+  it('rejects YouTube with image (no supported image-post path)', async () => {
     baseMocks({
       social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'youtube', status: 'connected' }], error: null }),
       media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/jpeg', status:'pending' }, error: null }),
     });
     const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET], platformOptions:{ youtube:{ title:'T', privacyStatus:'private' } } }) }, TEST_ENV);
     expect(res.status).toBe(400);
-    expect((await res.json() as any).error).toBe(MESSAGES_ID.MEDIA_TYPE_MISMATCH);
+    expect((await res.json() as any).error).toBe(MESSAGES_ID.YOUTUBE_IMAGE_NOT_SUPPORTED);
+  });
+
+  it('rejects TikTok with image before publication', async () => {
+    baseMocks({
+      social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'tiktok', status: 'connected' }], error: null }),
+      media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/jpeg', status:'pending' }, error: null }),
+    });
+    const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET], platformOptions:{ tiktok:{ privacyLevel:'SELF_ONLY' } } }) }, TEST_ENV);
+    expect(res.status).toBe(400);
+    expect((await res.json() as any).error).toBe(MESSAGES_ID.TIKTOK_VIDEO_REQUIRED);
+  });
+
+  it('rejects mixed YouTube+Instagram selection with an image', async () => {
+    const ACC2 = '22222222-2222-4222-8222-222222222223';
+    baseMocks({
+      social_accounts: () => createBuilder({ data: [
+        { id: ACC, platform: 'youtube', status: 'connected' },
+        { id: ACC2, platform: 'instagram', status: 'connected' },
+      ], error: null }),
+      media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/png', status:'pending' }, error: null }),
+    });
+    const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC, ACC2], mediaAssetIds:[ASSET], platformOptions:{ youtube:{ title:'T', privacyStatus:'private' } } }) }, TEST_ENV);
+    expect(res.status).toBe(400);
+    expect((await res.json() as any).error).toBe(MESSAGES_ID.YOUTUBE_IMAGE_NOT_SUPPORTED);
   });
 
   it('allows Facebook with no media', async () => {
