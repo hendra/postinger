@@ -45,11 +45,28 @@ export interface AuthUser {
   role: ProfileRole;
 }
 
+export type WorkspaceRole = 'owner' | 'admin' | 'member';
+export type AgentTokenScope = 'read' | 'draft' | 'schedule';
+
+export interface WorkspaceContext {
+  id: string;
+  name: string;
+  role: WorkspaceRole;
+}
+
+export interface AgentTokenContext {
+  id: string;
+  workspaceId: string;
+  scopes: AgentTokenScope[];
+}
+
 export interface AppVariables {
   user: AuthUser;
   jwt: string;
   supabaseUser: TypedSupabaseClient;
   supabaseAdmin: TypedSupabaseClient;
+  workspace: WorkspaceContext;
+  agentToken?: AgentTokenContext;
 }
 
 export interface AppEnv {

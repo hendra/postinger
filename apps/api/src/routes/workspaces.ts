@@ -1,0 +1,224 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { MESSAGES_ID } from '@postinger/shared';
+import { authMiddleware } from '../middleware/auth';
+import { workspaceMiddleware, requireWorkspaceRole } from '../lib/workspace';
+import type { AppEnv } from '../types';
+import { generateAgentToken, hashAgentToken, normalizeScopes } from '../lib/agent-tokens';
+
+export const workspaceRoutes = new Hono<AppEnv>();
+
+workspaceRoutes.use('*', authMiddleware);
+
+// List workspaces for current user
+workspaceRoutes.get('/', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const { data, error } = await supabaseAdmin
+    .from('workspace_members')
+    .select('role, workspace_id, workspaces!inner(id, name, is_personal, owner_user_id, created_at)')
+    .eq('user_id', user.id)
+    .eq('status', 'active')
+    .order('created_at', { ascending: true });
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  const items = (data ?? []).map((row: any) => ({
+    id: row.workspaces.id,
+    name: row.workspaces.name,
+    isPersonal: row.workspaces.is_personal,
+    ownerUserId: row.workspaces.owner_user_id,
+    role: row.role,
+  }));
+  return c.json({ workspaces: items });
+});
+
+workspaceRoutes.post('/', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const body = await c.req.json().catch(() => null);
+  const parsed = z.object({ name: z.string().trim().min(1).max(80) }).safeParse(body);
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
+  const name = parsed.data.name;
+  const slug = `ws-${crypto.randomUUID().slice(0, 8)}`;
+  const { data: ws, error } = await supabaseAdmin
+    .from('workspaces')
+    .insert({ name, slug, owner_user_id: user.id, is_personal: false })
+    .select('id, name, is_personal, owner_user_id')
+    .single();
+  if (error || !ws) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  const { error: mErr } = await supabaseAdmin.from('workspace_members').insert({
+    workspace_id: (ws as any).id,
+    user_id: user.id,
+    role: 'owner',
+    status: 'active',
+  });
+  if (mErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  return c.json({ workspace: { id: (ws as any).id, name: (ws as any).name, isPersonal: (ws as any).is_personal, role: 'owner' } }, 201);
+});
+
+// Switch active workspace
+workspaceRoutes.post('/:id/activate', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const workspaceId = c.req.param('id');
+  const { data: member } = await supabaseAdmin
+    .from('workspace_members')
+    .select('role')
+    .eq('workspace_id', workspaceId)
+    .eq('user_id', user.id)
+    .eq('status', 'active')
+    .maybeSingle();
+  if (!member) return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+  await supabaseAdmin.from('profiles').update({ active_workspace_id: workspaceId, updated_at: new Date().toISOString() }).eq('id', user.id);
+  return c.json({ ok: true });
+});
+
+// Members (requires workspace context via header or active)
+workspaceRoutes.get('/:id/members', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const workspaceId = c.req.param('id');
+  const { data: me } = await supabaseAdmin.from('workspace_members').select('role').eq('workspace_id', workspaceId).eq('user_id', user.id).eq('status', 'active').maybeSingle();
+  if (!me) return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+  const { data, error } = await supabaseAdmin
+    .from('workspace_members')
+    .select('user_id, role, status, created_at, profiles!inner(email, full_name)')
+    .eq('workspace_id', workspaceId)
+    .eq('status', 'active')
+    .order('created_at', { ascending: true });
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  const members = (data ?? []).map((r: any) => ({ userId: r.user_id, role: r.role, status: r.status, email: r.profiles?.email ?? null, fullName: r.profiles?.full_name ?? null, createdAt: r.created_at }));
+  return c.json({ members });
+});
+
+workspaceRoutes.post('/:id/invitations', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const workspaceId = c.req.param('id');
+  const { data: me } = await supabaseAdmin.from('workspace_members').select('role').eq('workspace_id', workspaceId).eq('user_id', user.id).eq('status', 'active').maybeSingle();
+  if (!me || !['owner','admin'].includes((me as any).role)) return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+  const body = await c.req.json().catch(() => null);
+  const parsed = z.object({ email: z.string().trim().email(), role: z.enum(['admin','member']).default('member') }).safeParse(body);
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
+  const rawToken = crypto.randomUUID() + crypto.randomUUID();
+  const tokenHash = await hashAgentToken(rawToken); // reuse sha256 helper
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabaseAdmin.from('workspace_invitations').insert({
+    workspace_id: workspaceId,
+    email: parsed.data.email.toLowerCase(),
+    role: parsed.data.role,
+    token_hash: tokenHash,
+    invited_by: user.id,
+    status: 'pending',
+    expires_at: expiresAt,
+  }).select('id, email, role, status, expires_at, created_at').single();
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  // Return invite token once (for acceptance link/manual use). Not a secret like provider creds.
+  return c.json({ invitation: data, inviteToken: rawToken }, 201);
+});
+
+workspaceRoutes.get('/:id/invitations', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const workspaceId = c.req.param('id');
+  const { data: me } = await supabaseAdmin.from('workspace_members').select('role').eq('workspace_id', workspaceId).eq('user_id', user.id).eq('status', 'active').maybeSingle();
+  if (!me || !['owner','admin'].includes((me as any).role)) return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+  const { data, error } = await supabaseAdmin.from('workspace_invitations').select('id, email, role, status, expires_at, created_at, accepted_at').eq('workspace_id', workspaceId).order('created_at', { ascending: false }).limit(50);
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  return c.json({ invitations: data ?? [] });
+});
+
+workspaceRoutes.post('/invitations/accept', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const body = await c.req.json().catch(() => null);
+  const parsed = z.object({ token: z.string().min(10) }).safeParse(body);
+  if (!parsed.success) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  const tokenHash = await hashAgentToken(parsed.data.token);
+  const { data: inv } = await supabaseAdmin.from('workspace_invitations').select('*').eq('token_hash', tokenHash).maybeSingle();
+  if (!inv) return c.json({ error: 'Undangan tidak valid.' }, 404);
+  const row = inv as any;
+  if (row.status !== 'pending') return c.json({ error: 'Undangan sudah tidak aktif.' }, 409);
+  if (new Date(row.expires_at).getTime() <= Date.now()) {
+    await supabaseAdmin.from('workspace_invitations').update({ status: 'expired', updated_at: new Date().toISOString() }).eq('id', row.id);
+    return c.json({ error: 'Undangan kedaluwarsa.' }, 410);
+  }
+  if (String(row.email).toLowerCase() !== String(user.email).toLowerCase()) {
+    return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+  }
+  const { error: mErr } = await supabaseAdmin.from('workspace_members').upsert({ workspace_id: row.workspace_id, user_id: user.id, role: row.role, status: 'active', updated_at: new Date().toISOString() }, { onConflict: 'workspace_id,user_id' });
+  if (mErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  await supabaseAdmin.from('workspace_invitations').update({ status: 'accepted', accepted_by: user.id, accepted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', row.id);
+  return c.json({ ok: true, workspaceId: row.workspace_id });
+});
+
+workspaceRoutes.delete('/:id/members/:userId', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const workspaceId = c.req.param('id');
+  const targetUserId = c.req.param('userId');
+  const { data: me } = await supabaseAdmin.from('workspace_members').select('role').eq('workspace_id', workspaceId).eq('user_id', user.id).eq('status', 'active').maybeSingle();
+  if (!me || !['owner','admin'].includes((me as any).role)) return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+  // don't remove owner
+  const { data: target } = await supabaseAdmin.from('workspace_members').select('role').eq('workspace_id', workspaceId).eq('user_id', targetUserId).maybeSingle();
+  if (!target) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+  if ((target as any).role === 'owner') return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+  await supabaseAdmin.from('workspace_members').delete().eq('workspace_id', workspaceId).eq('user_id', targetUserId);
+  return c.json({ ok: true });
+});
+
+// Agent tokens
+workspaceRoutes.get('/:id/agent-tokens', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const workspaceId = c.req.param('id');
+  const { data: me } = await supabaseAdmin.from('workspace_members').select('role').eq('workspace_id', workspaceId).eq('user_id', user.id).eq('status', 'active').maybeSingle();
+  if (!me || !['owner','admin'].includes((me as any).role)) return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+  const { data, error } = await supabaseAdmin.from('workspace_agent_tokens')
+    .select('id, name, token_prefix, scopes, last_used_at, expires_at, revoked_at, created_at, created_by')
+    .eq('workspace_id', workspaceId)
+    .order('created_at', { ascending: false });
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  return c.json({ tokens: data ?? [] });
+});
+
+workspaceRoutes.post('/:id/agent-tokens', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const workspaceId = c.req.param('id');
+  const { data: me } = await supabaseAdmin.from('workspace_members').select('role').eq('workspace_id', workspaceId).eq('user_id', user.id).eq('status', 'active').maybeSingle();
+  if (!me || !['owner','admin'].includes((me as any).role)) return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+  const body = await c.req.json().catch(() => null);
+  const parsed = z.object({
+    name: z.string().trim().min(1).max(80),
+    scopes: z.array(z.enum(['read','draft','schedule'])).min(1),
+    expiresAt: z.string().datetime({ offset: true }).optional(),
+  }).safeParse(body);
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
+  const scopes = normalizeScopes(parsed.data.scopes);
+  if (!scopes) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  const { raw, prefix } = generateAgentToken();
+  const tokenHash = await hashAgentToken(raw);
+  const { data, error } = await supabaseAdmin.from('workspace_agent_tokens').insert({
+    workspace_id: workspaceId,
+    created_by: user.id,
+    name: parsed.data.name,
+    token_hash: tokenHash,
+    token_prefix: prefix,
+    scopes,
+    expires_at: parsed.data.expiresAt ?? null,
+  }).select('id, name, token_prefix, scopes, expires_at, created_at').single();
+  if (error || !data) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  return c.json({ token: data, rawToken: raw }, 201);
+});
+
+workspaceRoutes.post('/:id/agent-tokens/:tokenId/revoke', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const workspaceId = c.req.param('id');
+  const tokenId = c.req.param('tokenId');
+  const { data: me } = await supabaseAdmin.from('workspace_members').select('role').eq('workspace_id', workspaceId).eq('user_id', user.id).eq('status', 'active').maybeSingle();
+  if (!me || !['owner','admin'].includes((me as any).role)) return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+  const { data } = await supabaseAdmin.from('workspace_agent_tokens').update({ revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', tokenId).eq('workspace_id', workspaceId).is('revoked_at', null).select('id').maybeSingle();
+  if (!data) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+  return c.json({ ok: true });
+});

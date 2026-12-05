@@ -77,3 +77,43 @@ export interface MediaAsset {
   created_at: string;
   previewUrl?: string | null;
 }
+
+
+export interface Workspace {
+  id: string;
+  name: string;
+  isPersonal: boolean;
+  ownerUserId: string;
+  role: 'owner' | 'admin' | 'member';
+}
+
+export interface WorkspaceMember {
+  userId: string;
+  role: 'owner' | 'admin' | 'member';
+  status: string;
+  email: string | null;
+  fullName: string | null;
+  createdAt: string;
+}
+
+export interface WorkspaceInvitation {
+  id: string;
+  email: string;
+  role: 'admin' | 'member';
+  status: string;
+  expires_at: string;
+  created_at: string;
+  accepted_at?: string | null;
+}
+
+export interface AgentToken {
+  id: string;
+  name: string;
+  token_prefix: string;
+  scopes: string[];
+  last_used_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+  created_by: string;
+}

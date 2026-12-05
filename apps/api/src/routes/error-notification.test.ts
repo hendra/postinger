@@ -34,6 +34,8 @@ describe('unexpected API error Slack notification', () => {
 
   it('sends one sanitized Slack notification for unhandled 500 error', async () => {
     mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'newsletter_subscribers') return createBuilder({ data: { id: 'sub-1' }, error: null });
       if (table === 'email_logs') return createBuilder({ data: { id: 'log-1' }, error: null });
       return createBuilder({ data: null, error: null });
@@ -103,6 +105,8 @@ describe('unexpected API error Slack notification', () => {
 
   it('missing Slack config is a safe no-op (no fetch call) on unhandled error', async () => {
     mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'newsletter_subscribers') return createBuilder({ data: { id: 'sub-1' }, error: null });
       return createBuilder({ data: null, error: null });
     });

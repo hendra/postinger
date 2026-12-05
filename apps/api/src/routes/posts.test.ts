@@ -26,6 +26,8 @@ describe('posts task5', () => {
     mockFrom.mockImplementation((table: string) => {
       if (overrides[table]) return overrides[table](table);
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'c', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [], created_at:'',updated_at:'' }, error: null, count: 0 });
       if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, platform: 'facebook', status: 'connected' }], error: null });
       if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', post_id:'p1', social_account_id:ACC, platform:'facebook', status:'pending', platform_options:{}, created_at:'' }], error: null });
@@ -114,6 +116,8 @@ describe('posts task5', () => {
   it('allows creating scheduled posts without a monthly quota limit', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'c', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [], created_at:'',updated_at:'' }, error: null, count: 999 });
       if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, platform: 'facebook', status: 'connected' }], error: null });
       if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', post_id: 'p1', social_account_id: ACC, platform: 'facebook', status: 'pending', platform_options: {} }], error: null });
@@ -134,6 +138,8 @@ describe('posts task5', () => {
   it('DELETE processing with in-flight target returns 409', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'processing', finalized_at: null }, error: null });
       if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', status: 'processing' }], error: null });
       return createBuilder({ data: null, error: null });
@@ -146,6 +152,8 @@ describe('posts task5', () => {
   it('DELETE published returns 409 POST_NOT_CANCELLABLE', async () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'published', finalized_at: 'x' }, error: null });
       if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', status: 'published' }], error: null });
       return createBuilder({ data: null, error: null });

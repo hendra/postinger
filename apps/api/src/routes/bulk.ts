@@ -10,6 +10,7 @@ import {
   type Phase1Platform,
 } from '@postinger/shared';
 import { authMiddleware } from '../middleware/auth';
+import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
 import { createSupabaseAdmin } from '@postinger/db';
 import { DB_ERROR_CODES, isDbError } from '../lib/db-errors';
@@ -20,6 +21,7 @@ import type { AppEnv } from '../types';
 
 export const bulkRoutes = new Hono<AppEnv>();
 bulkRoutes.use('*', authMiddleware);
+bulkRoutes.use('*', workspaceMiddleware);
 
 const MAX_ROWS = 50;
 const MAX_FILE_BYTES = 256 * 1024;
@@ -74,10 +76,11 @@ function makeRowKey(row: Record<string, string>) {
 
 async function loadOwnedResources(c: any) {
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
   const [{ data: accounts, error: accErr }, { data: media, error: mediaErr }] = await Promise.all([
-    supabaseUser.from('social_accounts').select('id, platform, platform_account_id, account_name, status').eq('user_id', user.id),
-    supabaseUser.from('media_assets').select('id, object_key, content_type, size_bytes, status').eq('user_id', user.id).neq('status', 'deleted'),
+    supabaseUser.from('social_accounts').select('id, platform, platform_account_id, account_name, status').eq('workspace_id', workspace.id),
+    supabaseUser.from('media_assets').select('id, object_key, content_type, size_bytes, status').eq('workspace_id', workspace.id).neq('status', 'deleted'),
   ]);
   if (accErr || mediaErr) throw new Error('LOAD_FAILED');
   return {
@@ -268,6 +271,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
   if (new TextEncoder().encode(csv).byteLength > MAX_FILE_BYTES) return c.json({ error: `Ukuran CSV maksimal ${MAX_FILE_BYTES / 1024} KB.` }, 400);
 
   const user = c.get('user');
+  const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
   const env = c.env;
 
@@ -284,7 +288,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
   // Idempotency: existing import for same user+key
   const { data: existing } = await (supabaseUser as any).from('bulk_imports')
     .select('id, status, total_rows, created_count, failed_count, duplicate_count, error_summary')
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .eq('idempotency_key', idempotencyKey)
     .maybeSingle();
   if (existing) {
@@ -317,6 +321,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
   const { data: imp, error: impErr } = await (supabaseUser as any).from('bulk_imports')
     .insert({
       user_id: user.id,
+      workspace_id: workspace.id,
       idempotency_key: idempotencyKey,
       file_name: fileName,
       file_hash: fileHash,
@@ -331,7 +336,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
   if (impErr || !imp) {
     // unique conflict => concurrent same import
     if (isDbError(impErr, '23505')) {
-      const { data: ex2 } = await (supabaseUser as any).from('bulk_imports').select('id, status, total_rows, created_count, failed_count, duplicate_count, error_summary').eq('user_id', user.id).eq('idempotency_key', idempotencyKey).maybeSingle();
+      const { data: ex2 } = await (supabaseUser as any).from('bulk_imports').select('id, status, total_rows, created_count, failed_count, duplicate_count, error_summary').eq('workspace_id', workspace.id).eq('idempotency_key', idempotencyKey).maybeSingle();
       return c.json({ import: ex2, rows: [], duplicateImport: true }, 200);
     }
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
@@ -371,6 +376,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
         .from('posts')
         .insert({
           user_id: user.id,
+          workspace_id: workspace.id,
           caption: n.caption,
           media_asset_ids: n.mediaAssetId ? [n.mediaAssetId] : [],
           scheduled_at: n.scheduledAtIso,
@@ -389,12 +395,12 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
           .from('media_assets')
           .update({ status: 'attached', attached_post_id: (post as any).id })
           .eq('id', n.mediaAssetId)
-          .eq('user_id', user.id)
+          .eq('workspace_id', workspace.id)
           .eq('status', 'pending')
           .select('id')
           .maybeSingle();
         if (!attached) {
-          await supabaseUser.from('posts').delete().eq('id', (post as any).id).eq('user_id', user.id);
+          await supabaseUser.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspace.id);
           throw new Error(MESSAGES_ID.MEDIA_ALREADY_ATTACHED);
         }
         // mark as used so later rows can't reuse same pending asset
@@ -406,6 +412,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
       const targetInserts = targetAccounts.map((acc: any) => ({
         post_id: (post as any).id,
         user_id: user.id,
+        workspace_id: workspace.id,
         social_account_id: acc.id,
         platform: acc.platform,
         status: 'pending' as const,
@@ -415,11 +422,11 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
       if (targetsError) {
         if (n.mediaAssetId) {
           const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-          await supabaseAdmin.from('media_assets').update({ status: 'pending', attached_post_id: null }).eq('id', n.mediaAssetId).eq('user_id', user.id);
+          await supabaseAdmin.from('media_assets').update({ status: 'pending', attached_post_id: null }).eq('id', n.mediaAssetId).eq('workspace_id', workspace.id);
           const m = resources.media.find((x: any) => x.id === n.mediaAssetId);
           if (m) m.status = 'pending';
         }
-        await supabaseUser.from('posts').delete().eq('id', (post as any).id).eq('user_id', user.id);
+        await supabaseUser.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspace.id);
         throw new Error('Gagal membuat target posting.');
       }
 
@@ -440,18 +447,18 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
     duplicate_count: duplicateCount,
     error_summary: errorSummary,
     updated_at: new Date().toISOString(),
-  }).eq('id', (imp as any).id).eq('user_id', user.id);
+  }).eq('id', (imp as any).id).eq('workspace_id', workspace.id);
 
   // insert row results (best-effort; import summary is already persisted)
   if (rowOut.length > 0) {
-    const payload = rowOut.map((r) => ({ import_id: (imp as any).id, user_id: user.id, ...r }));
+    const payload = rowOut.map((r) => ({ import_id: (imp as any).id, user_id: user.id, workspace_id: workspace.id, ...r }));
     await (supabaseUser as any).from('bulk_import_rows').insert(payload);
   }
 
   const { data: finalImport } = await (supabaseUser as any).from('bulk_imports')
     .select('id, status, total_rows, created_count, failed_count, duplicate_count, error_summary, created_at')
     .eq('id', (imp as any).id)
-    .eq('user_id', user.id)
+    .eq('workspace_id', workspace.id)
     .maybeSingle();
 
   return c.json({ import: finalImport, rows: rowOut.map(({ row_key, ...r }) => r), duplicateImport: false }, 200);

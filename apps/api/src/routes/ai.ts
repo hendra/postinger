@@ -2,11 +2,13 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { CAPTION_MAX_LENGTH, MESSAGES_ID, PHASE1_PLATFORMS } from '@postinger/shared';
 import { authMiddleware } from '../middleware/auth';
+import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
 import type { AppEnv } from '../types';
 
 export const aiRoutes = new Hono<AppEnv>();
 aiRoutes.use('*', authMiddleware);
+aiRoutes.use('*', workspaceMiddleware);
 
 const InputSchema = z.object({
   topic: z.string().trim().min(3, 'Topik/konteks minimal 3 karakter.').max(500, 'Topik/konteks maksimal 500 karakter.'),

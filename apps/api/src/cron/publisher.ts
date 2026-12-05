@@ -125,7 +125,7 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
       }
       if (!slotReserved) {
         await db.from('post_targets').update({ status: 'pending', next_retry_at: nextUtcMidnight(), locked_at: null, last_error: MESSAGES_ID.DAILY_PUBLISH_LIMIT_REACHED, updated_at: new Date().toISOString() }).eq('id', row.id);
-        await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: null, error_message: MESSAGES_ID.DAILY_PUBLISH_LIMIT_REACHED });
+        await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: null, error_message: MESSAGES_ID.DAILY_PUBLISH_LIMIT_REACHED });
         stats.deferred++;
         return;
       }
@@ -146,7 +146,7 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
         }).eq('id', row.id);
         const { error: finErr } = await (db as any).rpc('finalize_daily_publish_slot', { p_social_account_id: row.social_account_id, p_day_utc: dayDate });
         if (finErr) console.error(JSON.stringify({ event: 'publisher.daily_limit.finalize_failed', targetId: row.id, error: String(finErr.message ?? finErr) }));
-        await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'success', attempt: row.attempts + 1, response_code: 200, error_message: null });
+        await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'success', attempt: row.attempts + 1, response_code: 200, error_message: null });
         stats.published++;
       } catch (e: any) {
         console.warn(JSON.stringify({ event: 'publisher.target.error', runId, postId: row.post_id, targetId: row.id, platform: row.platform, attempt: row.attempts + 1, retryable: e instanceof PublisherError ? e.retryable : true, deferral: e instanceof PublisherError ? e.deferral ?? null : null, code: e instanceof PublisherError ? e.code ?? null : null, message: String(e?.message ?? 'error') }));
@@ -154,7 +154,7 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
         if (relErr) console.error(JSON.stringify({ event: 'publisher.daily_limit.release_failed', targetId: row.id, error: String(relErr.message ?? relErr) }));
         if (e instanceof PublisherError && e.deferral === 'youtube_quota') {
           await db.from('post_targets').update({ status: 'pending', next_retry_at: nextPacificMidnight(), locked_at: null, updated_at: new Date().toISOString() }).eq('id', row.id);
-          await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: e.status ?? null, error_message: e.message });
+          await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: e.status ?? null, error_message: e.message });
           stats.deferred++;
           return;
         }
@@ -167,7 +167,7 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
           await db.from('post_targets').update({ status: 'failed', attempts, locked_at: null, last_error: String(e?.message ?? 'error'), updated_at: new Date().toISOString() }).eq('id', row.id);
           stats.failed++;
         }
-        await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'failed', attempt: attempts, response_code: e?.status ?? null, error_message: String(e?.message ?? 'error') });
+        await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'failed', attempt: attempts, response_code: e?.status ?? null, error_message: String(e?.message ?? 'error') });
       }
     });
 
