@@ -1279,4 +1279,143 @@ describe('OAuth 2.1 Authorization, Consent, Token Exchange, Rotation & Revocatio
       expect(unknownRes.status).toBe(200);
     });
   });
+
+  describe('Workspace OAuth Grant Management', () => {
+    const WORKSPACE_ID = '22222222-2222-4222-8222-222222222222';
+
+    it('GET /v1/workspaces/:id/oauth-grants enforces owner/admin and returns grants with client_name', async () => {
+      // Member -> 403
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'profiles') return createBuilder({ data: { role: 'user' }, error: null });
+        if (table === 'workspace_members') return createBuilder({ data: { role: 'member' }, error: null });
+        return createBuilder({ data: null, error: null });
+      });
+
+      const forbiddenRes = await app.request(
+        `http://localhost/v1/workspaces/${WORKSPACE_ID}/oauth-grants`,
+        {
+          method: 'GET',
+          headers: { Authorization: 'Bearer user-jwt' },
+        },
+        TEST_ENV
+      );
+      expect(forbiddenRes.status).toBe(403);
+
+      // Admin -> 200
+      const grantRows = [
+        {
+          id: GRANT_ID,
+          client_id: CLIENT_ID,
+          user_id: USER_ID,
+          scopes: ['read', 'draft'],
+          last_used_at: '2026-12-06T12:00:00Z',
+          revoked_at: null,
+          created_at: '2026-12-06T10:00:00Z',
+          mcp_oauth_clients: { client_name: 'Claude Desktop' },
+        },
+      ];
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'profiles') return createBuilder({ data: { role: 'user' }, error: null });
+        if (table === 'workspace_members') return createBuilder({ data: { role: 'admin' }, error: null });
+        if (table === 'mcp_oauth_grants') return createBuilder({ data: grantRows, error: null });
+        return createBuilder({ data: null, error: null });
+      });
+
+      const okRes = await app.request(
+        `http://localhost/v1/workspaces/${WORKSPACE_ID}/oauth-grants`,
+        {
+          method: 'GET',
+          headers: { Authorization: 'Bearer user-jwt' },
+        },
+        TEST_ENV
+      );
+      expect(okRes.status).toBe(200);
+      const body = (await okRes.json()) as { grants: Array<Record<string, unknown>> };
+      expect(body.grants).toEqual([
+        {
+          id: GRANT_ID,
+          client_id: CLIENT_ID,
+          client_name: 'Claude Desktop',
+          scopes: ['read', 'draft'],
+          created_by: USER_ID,
+          last_used_at: '2026-12-06T12:00:00Z',
+          revoked_at: null,
+          created_at: '2026-12-06T10:00:00Z',
+        },
+      ]);
+    });
+
+    it('POST /v1/workspaces/:id/oauth-grants/:grantId/revoke enforces owner/admin, revokes grant & tokens, and audits oauth.revoke', async () => {
+      // Member -> 403
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'profiles') return createBuilder({ data: { role: 'user' }, error: null });
+        if (table === 'workspace_members') return createBuilder({ data: { role: 'member' }, error: null });
+        return createBuilder({ data: null, error: null });
+      });
+
+      const forbiddenRes = await app.request(
+        `http://localhost/v1/workspaces/${WORKSPACE_ID}/oauth-grants/${GRANT_ID}/revoke`,
+        {
+          method: 'POST',
+          headers: { Authorization: 'Bearer user-jwt' },
+        },
+        TEST_ENV
+      );
+      expect(forbiddenRes.status).toBe(403);
+
+      // Owner -> 200 and revokes grant + tokens + logs audit
+      const grantUpdates: Array<Record<string, unknown>> = [];
+      const tokenUpdates: Array<Record<string, unknown>> = [];
+      const auditInserts: Array<Record<string, unknown>> = [];
+
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'profiles') return createBuilder({ data: { role: 'user' }, error: null });
+        if (table === 'workspace_members') return createBuilder({ data: { role: 'owner' }, error: null });
+        if (table === 'mcp_oauth_grants') {
+          const b = createBuilder({ data: { id: GRANT_ID, client_id: CLIENT_ID }, error: null });
+          b.update = mock((patch: Record<string, unknown>) => {
+            grantUpdates.push(patch);
+            return b;
+          });
+          return b;
+        }
+        if (table === 'mcp_oauth_tokens') {
+          const b = createBuilder({ data: null, error: null });
+          b.update = mock((patch: Record<string, unknown>) => {
+            tokenUpdates.push(patch);
+            return b;
+          });
+          return b;
+        }
+        if (table === 'workspace_audit_logs') {
+          const b = createBuilder({ data: null, error: null });
+          b.insert = mock((row: Record<string, unknown>) => {
+            auditInserts.push(row);
+            return b;
+          });
+          return b;
+        }
+        return createBuilder({ data: null, error: null });
+      });
+
+      const okRes = await app.request(
+        `http://localhost/v1/workspaces/${WORKSPACE_ID}/oauth-grants/${GRANT_ID}/revoke`,
+        {
+          method: 'POST',
+          headers: { Authorization: 'Bearer user-jwt' },
+        },
+        TEST_ENV
+      );
+      expect(okRes.status).toBe(200);
+      expect(await okRes.json()).toEqual({ ok: true });
+      expect(grantUpdates.some((u) => typeof u.revoked_at === 'string')).toBe(true);
+      expect(tokenUpdates.some((u) => typeof u.revoked_at === 'string')).toBe(true);
+      expect(auditInserts.length).toBe(1);
+      expect(auditInserts[0]?.workspace_id).toBe(WORKSPACE_ID);
+      expect(auditInserts[0]?.action).toBe('oauth.revoke');
+      expect(auditInserts[0]?.target_type).toBe('mcp_oauth_grant');
+      expect(auditInserts[0]?.target_id).toBe(GRANT_ID);
+      expect(auditInserts[0]?.status).toBe('success');
+    });
+  });
 });
