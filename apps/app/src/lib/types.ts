@@ -140,3 +140,14 @@ export interface AgentToken {
   created_at: string;
   created_by: string;
 }
+
+export interface OAuthGrant {
+  id: string;
+  client_id: string;
+  client_name: string;
+  scopes: string[];
+  created_by: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}

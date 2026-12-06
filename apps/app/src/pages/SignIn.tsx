@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { Link, useLocation } from 'wouter-preact';
 import { supabase } from '../lib/supabase';
+import { sanitizeRelativeRedirect } from '../lib/redirect';
 import { AuthShell } from '../components/AuthShell';
 import { Field } from '../components/Field';
 import { GoogleMark } from '../components/GoogleMark';
@@ -12,6 +13,10 @@ export function SignIn() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  function getPostAuthTarget(): string {
+    return sanitizeRelativeRedirect(new URLSearchParams(window.location.search).get('redirect'));
+  }
+
   async function onSubmit(e: Event) {
     e.preventDefault();
     if (loading) return;
@@ -20,14 +25,18 @@ export function SignIn() {
     const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setLoading(false);
     if (err) setError(err.message);
-    else setLocation('/', { replace: true });
+    else setLocation(getPostAuthTarget(), { replace: true });
   }
 
   async function google() {
     setError('');
+    const target = getPostAuthTarget();
+    const redirectTo = target !== '/'
+      ? `${location.origin}/auth/callback?redirect=${encodeURIComponent(target)}`
+      : `${location.origin}/auth/callback`;
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${location.origin}/auth/callback` },
+      options: { redirectTo },
     });
     if (err) setError(err.message);
   }
