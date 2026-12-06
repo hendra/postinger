@@ -60,8 +60,9 @@ export async function listWorkspacePosts(params: {
   from?: string | null;
   to?: string | null;
   status?: string | null;
+  paginateRange?: boolean;
 }): Promise<ListWorkspacePostsResult> {
-  const { db, workspaceId } = params;
+  const { db, workspaceId, paginateRange = false } = params;
   const rawLimit = params.limit ?? DEFAULT_PAGE_LIMIT;
   const limit = Number.isFinite(rawLimit)
     ? Math.min(Math.max(1, Math.trunc(rawLimit)), MAX_PAGE_LIMIT)
@@ -100,6 +101,7 @@ export async function listWorkspacePosts(params: {
   }
 
   const useRange = Boolean(from || to);
+  const shouldPaginate = !useRange || paginateRange;
 
   let query = db
     .from('posts')
@@ -107,13 +109,15 @@ export async function listWorkspacePosts(params: {
     .eq('workspace_id', workspaceId)
     .order('scheduled_at', { ascending: useRange })
     .order('id', { ascending: useRange })
-    .limit(useRange ? 200 : limit + 1);
+    .limit(shouldPaginate ? limit + 1 : 200);
 
   if (from) query = query.gte('scheduled_at', from);
   if (to) query = query.lt('scheduled_at', to);
-  if (!useRange && cursor) {
+  if (shouldPaginate && cursor) {
     query = query.or(
-      `scheduled_at.lt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.lt.${cursor.id})`
+      useRange
+        ? `scheduled_at.gt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.gt.${cursor.id})`
+        : `scheduled_at.lt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.lt.${cursor.id})`
     );
   }
 
@@ -153,7 +157,7 @@ export async function listWorkspacePosts(params: {
   }
 
   const rows = data ?? [];
-  if (useRange) {
+  if (!shouldPaginate) {
     return { ok: true, items: rows, nextCursor: null };
   }
 

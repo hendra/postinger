@@ -294,6 +294,86 @@ describe('/v1/api/* Workspace REST API', () => {
       expect(typeof body.pagination.nextCursor).toBe('string');
     });
 
+    it('GET /v1/api/posts with from/to date range is keyset-paginated and supports cursor', async () => {
+      let orCalls: string[] = [];
+      let pageCall = 0;
+
+      setupBaseSupabase({ scopes: ['read'] }, (table) => {
+        if (table === 'posts') {
+          pageCall += 1;
+          const rows =
+            pageCall === 1
+              ? [
+                  { id: POST_ID, caption: 'Range 1', scheduled_at: '2026-12-10T10:00:00.000Z', status: 'scheduled' },
+                  { id: POST_ID_2, caption: 'Range 2', scheduled_at: '2026-12-11T10:00:00.000Z', status: 'scheduled' },
+                ]
+              : [
+                  { id: POST_ID_2, caption: 'Range 2', scheduled_at: '2026-12-11T10:00:00.000Z', status: 'scheduled' },
+                ];
+          const b = createBuilder({ data: rows, error: null });
+          b.or = mock((expr: string) => {
+            orCalls.push(expr);
+            return b;
+          });
+          return b;
+        }
+        return null;
+      });
+
+      const res1 = await app.request(
+        'http://localhost/v1/api/posts?from=2026-12-01T00:00:00.000Z&to=2026-12-31T00:00:00.000Z&limit=1',
+        { headers: apiHeaders() },
+        TEST_ENV
+      );
+
+      expect(res1.status).toBe(200);
+      const body1 = (await res1.json()) as {
+        data: Array<{ id: string }>;
+        pagination: { limit: number; nextCursor: string | null; hasMore: boolean };
+      };
+      expect(body1.data).toHaveLength(1);
+      expect(body1.data[0]?.id).toBe(POST_ID);
+      expect(body1.pagination.hasMore).toBe(true);
+      expect(typeof body1.pagination.nextCursor).toBe('string');
+
+      const res2 = await app.request(
+        `http://localhost/v1/api/posts?from=2026-12-01T00:00:00.000Z&to=2026-12-31T00:00:00.000Z&limit=1&cursor=${encodeURIComponent(body1.pagination.nextCursor!)}`,
+        { headers: apiHeaders() },
+        TEST_ENV
+      );
+
+      expect(res2.status).toBe(200);
+      const body2 = (await res2.json()) as {
+        data: Array<{ id: string }>;
+        pagination: { limit: number; nextCursor: string | null; hasMore: boolean };
+      };
+      expect(body2.data).toHaveLength(1);
+      expect(body2.data[0]?.id).toBe(POST_ID_2);
+      expect(body2.pagination.hasMore).toBe(false);
+      expect(body2.pagination.nextCursor).toBeNull();
+      expect(orCalls).toHaveLength(1);
+      expect(orCalls[0]).toContain('scheduled_at.gt.2026-12-10T10:00:00.000Z');
+      expect(orCalls[0]).toContain(`id.gt.${POST_ID}`);
+    });
+
+    it('GET /v1/api/posts/not-a-uuid and /v1/api/media/not-a-uuid return 400 problem+json', async () => {
+      setupBaseSupabase({ scopes: ['read'] });
+
+      const postRes = await app.request(
+        'http://localhost/v1/api/posts/not-a-uuid',
+        { headers: apiHeaders() },
+        TEST_ENV
+      );
+      await expectProblem(postRes, 400, 'VALIDATION_ERROR');
+
+      const mediaRes = await app.request(
+        'http://localhost/v1/api/media/not-a-uuid',
+        { headers: apiHeaders() },
+        TEST_ENV
+      );
+      await expectProblem(mediaRes, 400, 'VALIDATION_ERROR');
+    });
+
     it('GET /v1/api/posts/:id returns 404 problem+json for cross-workspace or missing post', async () => {
       setupBaseSupabase({ scopes: ['read'] }, (table) => {
         if (table === 'posts') {

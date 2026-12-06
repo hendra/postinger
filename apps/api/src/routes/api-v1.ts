@@ -1,5 +1,5 @@
 import { Hono, type Context } from 'hono';
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
   MESSAGES_ID,
   PresignUploadSchema,
@@ -86,6 +86,29 @@ function zodValidationProblem(c: Context<AppEnv>, error: z.ZodError): Response {
   });
 }
 
+const UuidParamSchema = z.string().uuid();
+
+function parseUuidParam(
+  c: Context<AppEnv>,
+  name = 'id'
+): { ok: true; value: string } | { ok: false; response: Response } {
+  const raw = c.req.param(name);
+  const parsed = UuidParamSchema.safeParse(raw);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      response: problemResponse(c, {
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        title: PROBLEM_TITLES.VALIDATION_ERROR,
+        detail: MESSAGES_ID.INVALID_INPUT,
+        errors: [{ field: name, message: 'Must be a valid UUID', code: 'invalid_string' }],
+      }),
+    };
+  }
+  return { ok: true, value: parsed.data };
+}
+
 export const apiV1Routes = new Hono<AppEnv>();
 
 apiV1Routes.use('*', agentTokenAuthMiddleware);
@@ -104,6 +127,7 @@ apiV1Routes.get('/posts', requireAgentScope('read'), async (c) => {
     from: c.req.query('from') ?? null,
     to: c.req.query('to') ?? null,
     status: c.req.query('status') ?? null,
+    paginateRange: true,
   });
 
   if (!result.ok) return serviceErrorResponse(c, result);
@@ -111,10 +135,13 @@ apiV1Routes.get('/posts', requireAgentScope('read'), async (c) => {
 });
 
 apiV1Routes.get('/posts/:id', requireAgentScope('read'), async (c) => {
+  const id = parseUuidParam(c);
+  if (!id.ok) return id.response;
+
   const result = await getWorkspacePost({
     db: c.get('supabaseAdmin'),
     workspaceId: c.get('workspace').id,
-    postId: c.req.param('id'),
+    postId: id.value,
   });
 
   if (!result.ok) return serviceErrorResponse(c, result);
@@ -197,6 +224,9 @@ apiV1Routes.post('/posts', async (c) => {
 });
 
 apiV1Routes.patch('/posts/:id', requireAgentScope('schedule'), async (c) => {
+  const id = parseUuidParam(c);
+  if (!id.ok) return id.response;
+
   const rawBody = await c.req.json().catch(() => null);
   const parsed = RestUpdatePostSchema.safeParse(rawBody);
   if (!parsed.success) {
@@ -206,7 +236,7 @@ apiV1Routes.patch('/posts/:id', requireAgentScope('schedule'), async (c) => {
   const result = await updateWorkspacePost({
     db: c.get('supabaseAdmin'),
     workspaceId: c.get('workspace').id,
-    postId: c.req.param('id'),
+    postId: id.value,
     input: parsed.data,
   });
 
@@ -215,11 +245,14 @@ apiV1Routes.patch('/posts/:id', requireAgentScope('schedule'), async (c) => {
 });
 
 apiV1Routes.post('/posts/:id/publish', requireAgentScope('publish'), async (c) => {
+  const id = parseUuidParam(c);
+  if (!id.ok) return id.response;
+
   const result = await publishWorkspacePostNow({
     db: c.get('supabaseAdmin'),
     env: c.env,
     workspaceId: c.get('workspace').id,
-    postId: c.req.param('id'),
+    postId: id.value,
     getExecutionCtx: () => c.executionCtx,
   });
 
@@ -228,10 +261,13 @@ apiV1Routes.post('/posts/:id/publish', requireAgentScope('publish'), async (c) =
 });
 
 apiV1Routes.delete('/posts/:id', requireAgentScope('schedule'), async (c) => {
+  const id = parseUuidParam(c);
+  if (!id.ok) return id.response;
+
   const result = await cancelWorkspacePost({
     db: c.get('supabaseAdmin'),
     workspaceId: c.get('workspace').id,
-    postId: c.req.param('id'),
+    postId: id.value,
   });
 
   if (!result.ok) return serviceErrorResponse(c, result);
@@ -256,11 +292,14 @@ apiV1Routes.get('/media', requireAgentScope('read'), async (c) => {
 });
 
 apiV1Routes.get('/media/:id', requireAgentScope('read'), async (c) => {
+  const id = parseUuidParam(c);
+  if (!id.ok) return id.response;
+
   const result = await getWorkspaceMedia({
     db: c.get('supabaseAdmin'),
     env: c.env,
     workspaceId: c.get('workspace').id,
-    mediaId: c.req.param('id'),
+    mediaId: id.value,
   });
 
   if (!result.ok) return serviceErrorResponse(c, result);
@@ -295,11 +334,14 @@ apiV1Routes.post('/media/uploads', requireAgentScope('draft'), async (c) => {
 });
 
 apiV1Routes.delete('/media/:id', requireAgentScope('draft'), async (c) => {
+  const id = parseUuidParam(c);
+  if (!id.ok) return id.response;
+
   const result = await deleteWorkspaceMedia({
     db: c.get('supabaseAdmin'),
     env: c.env,
     workspaceId: c.get('workspace').id,
-    mediaId: c.req.param('id'),
+    mediaId: id.value,
   });
 
   if (!result.ok) return serviceErrorResponse(c, result);
