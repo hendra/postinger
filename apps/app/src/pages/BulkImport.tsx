@@ -2,6 +2,12 @@ import { useState } from 'preact/hooks';
 import { Link } from 'wouter-preact';
 import { Layout } from '../components/Layout';
 import { api } from '../lib/api';
+import {
+  BULK_CSV_MAX_FILE_BYTES,
+  BULK_IMPORT_GUIDANCE,
+  canSubmitDryRun,
+  validateBulkCsvText,
+} from '../lib/bulk-csv';
 import { supabase } from '../lib/supabase';
 
 type DryRunRow = { rowNumber: number; status: 'valid' | 'invalid'; errors: string[] };
@@ -45,8 +51,20 @@ export function BulkImport() {
     const f = (e.target as HTMLInputElement).files?.[0];
     setDryRun(null); setResult(null); setErr(''); setMsg('');
     if (!f) { setCsv(''); setFileName(''); return; }
-    if (f.size > 256 * 1024) { setErr('Ukuran CSV maksimal 256 KB.'); return; }
+    if (f.size > BULK_CSV_MAX_FILE_BYTES) {
+      setCsv('');
+      setFileName('');
+      setErr('Ukuran CSV maksimal 256 KB.');
+      return;
+    }
     const text = await f.text();
+    const check = validateBulkCsvText(text);
+    if (!check.ok) {
+      setCsv('');
+      setFileName(f.name);
+      setErr(check.error || 'Jumlah baris CSV melebihi batas.');
+      return;
+    }
     setCsv(text);
     setFileName(f.name);
   }
@@ -54,6 +72,8 @@ export function BulkImport() {
   async function runDryRun() {
     setErr(''); setMsg(''); setResult(null);
     if (!csv.trim()) { setErr('Pilih file CSV dulu.'); return; }
+    const check = validateBulkCsvText(csv);
+    if (!check.ok) { setErr(check.error || 'Jumlah baris CSV melebihi batas.'); return; }
     setLoading(true);
     try {
       const res = await api<DryRunResult>('/v1/bulk/dry-run', { method: 'POST', body: JSON.stringify({ csv, fileName: fileName || 'import.csv' }) });
@@ -86,7 +106,7 @@ export function BulkImport() {
       <div class="page-header">
         <div>
           <h1>Impor CSV (Bulk)</h1>
-          <p class="muted">Unggah CSV untuk menjadwalkan banyak posting sekaligus. Maks. 50 baris, 256 KB.</p>
+          <p class="muted">{BULK_IMPORT_GUIDANCE}</p>
         </div>
         <Link href="/" class="btn">Kembali ke Antrian</Link>
       </div>
@@ -105,7 +125,7 @@ export function BulkImport() {
         </label>
         {fileName && <p class="small muted">File: {fileName}</p>}
         <div class="row" style="gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn primary" disabled={loading || !csv} onClick={() => void runDryRun()}>{loading ? 'Memeriksa...' : 'Dry-run (cek tanpa membuat post)'}</button>
+          <button type="button" class="btn primary" disabled={!canSubmitDryRun(csv, loading)} onClick={() => void runDryRun()}>{loading ? 'Memeriksa...' : 'Dry-run (cek tanpa membuat post)'}</button>
         </div>
       </div>
 
