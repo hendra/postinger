@@ -4,6 +4,7 @@ import {
   CAPTION_MAX_LENGTH,
   CreatePostSchema,
   FREE_TIER_QUOTAS,
+  MAX_BULK_CSV_ROWS,
   MESSAGES_ID,
   PHASE1_PLATFORMS,
   mediaRequirementError,
@@ -23,7 +24,6 @@ export const bulkRoutes = new Hono<AppEnv>();
 bulkRoutes.use('*', authMiddleware);
 bulkRoutes.use('*', workspaceMiddleware);
 
-const MAX_ROWS = 50;
 const MAX_FILE_BYTES = 256 * 1024;
 const EXPECTED_HEADERS = ['caption','scheduled_at','timezone','target_accounts','media_filename','youtube_title','youtube_privacy','tiktok_privacy'];
 
@@ -228,7 +228,7 @@ bulkRoutes.post('/dry-run', userRateLimit('bulk:dry-run', 10, 60_000), async (c)
   let resources;
   try { resources = await loadOwnedResources(c); } catch { return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500); }
 
-  const parsedCsv = parseCsv(csv, MAX_ROWS);
+  const parsedCsv = parseCsv(csv, MAX_BULK_CSV_ROWS);
   const headerErrors = parsedCsv.headers.length ? validateHeaders(parsedCsv.headers) : ['Header CSV tidak ditemukan.'];
   if (headerErrors.length > 0 || parsedCsv.errors.length > 0) {
     return c.json({ ok: false, errors: [...headerErrors, ...parsedCsv.errors], rows: [], summary: { total: 0, valid: 0, invalid: 0 } }, 200);
@@ -259,7 +259,7 @@ bulkRoutes.post('/dry-run', userRateLimit('bulk:dry-run', 10, 60_000), async (c)
     ok: invalid === 0,
     errors: [],
     rows: results.map((r) => ({ rowNumber: r.rowNumber, status: r.status, errors: r.errors })),
-    summary: { total: results.length, valid, invalid, maxRows: MAX_ROWS, maxFileBytes: MAX_FILE_BYTES },
+    summary: { total: results.length, valid, invalid, maxRows: MAX_BULK_CSV_ROWS, maxFileBytes: MAX_FILE_BYTES },
   }, 200);
 });
 
@@ -278,7 +278,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
   let resources;
   try { resources = await loadOwnedResources(c); } catch { return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500); }
 
-  const parsedCsv = parseCsv(csv, MAX_ROWS);
+  const parsedCsv = parseCsv(csv, MAX_BULK_CSV_ROWS);
   const headerErrors = parsedCsv.headers.length ? validateHeaders(parsedCsv.headers) : ['Header CSV tidak ditemukan.'];
   if (headerErrors.length > 0 || parsedCsv.errors.length > 0) {
     return c.json({ error: [...headerErrors, ...parsedCsv.errors][0] }, 400);

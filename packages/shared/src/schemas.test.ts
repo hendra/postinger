@@ -4,6 +4,7 @@ import {
   CAPTION_TOO_LONG_MESSAGE,
   CreatePostSchema,
   FREE_TIER_QUOTAS,
+  MAX_BULK_CSV_ROWS,
   MESSAGES_ID,
   PHASE1_PLATFORMS,
   PlatformOptionsSchema,
@@ -28,6 +29,10 @@ describe('FREE_TIER_QUOTAS & PHASE1_PLATFORMS', () => {
 
   it('defines Phase 1 platforms', () => {
     expect(PHASE1_PLATFORMS).toEqual(['youtube', 'instagram', 'facebook', 'tiktok', 'threads', 'pinterest']);
+  });
+
+  it('sets MAX_BULK_CSV_ROWS to 20', () => {
+    expect(MAX_BULK_CSV_ROWS).toBe(20);
   });
 
   it('exposes Bahasa Indonesia messages', () => {

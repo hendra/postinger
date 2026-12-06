@@ -2,6 +2,8 @@ export const PHASE1_PLATFORMS = ['youtube', 'instagram', 'facebook', 'tiktok', '
 
 export type Phase1Platform = (typeof PHASE1_PLATFORMS)[number];
 
+export const MAX_BULK_CSV_ROWS = 20;
+
 export const FREE_TIER_QUOTAS = {
   maxAccountsPerPlatform: 3,
   /** null = unlimited scheduled content (no monthly quota). */
