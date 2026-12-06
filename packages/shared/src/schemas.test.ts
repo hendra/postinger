@@ -150,7 +150,7 @@ describe('PlatformOptionsSchema', () => {
     expect(
       PlatformOptionsSchema.safeParse({
         youtube: { title: 'Cara bikin konten', privacyStatus: 'private' },
-        tiktok: { privacyLevel: 'SELF_ONLY', disableComment: true },
+        tiktok: { privacyLevel: 'SELF_ONLY', disableComment: true, musicConsent: true },
       }).success
     ).toBe(true);
   });
@@ -196,10 +196,10 @@ describe('PlatformOptionsSchema', () => {
     expect(messagesFor({ youtube: { title: 'Judul', privacyStatus: 'secret' } })).toEqual([
       MESSAGES_ID.YOUTUBE_PRIVACY_INVALID,
     ]);
-    expect(messagesFor({ tiktok: { privacyLevel: 'ENEMIES' } })).toEqual([
+    expect(messagesFor({ tiktok: { privacyLevel: 'ENEMIES', musicConsent: true } })).toEqual([
       MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED,
     ]);
-    expect(messagesFor({ tiktok: { disableComment: 'yes' } })).toEqual([
+    expect(messagesFor({ tiktok: { disableComment: 'yes', musicConsent: true } })).toEqual([
       MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED,
       MESSAGES_ID.INVALID_INPUT,
     ]);
@@ -478,5 +478,78 @@ describe('CreatePostSchema publishNow intent', () => {
     });
     expect(res.success).toBe(true);
     expect(res.success && res.data.publishNow).toBe(true);
+  });
+});
+
+describe('Platform options compliance (TASK-PLATFORM-RULES)', () => {
+  it('TikTok rejects SELF_ONLY with branded_content/both and requires musicConsent', () => {
+    expect(
+      PlatformOptionsSchema.safeParse({
+        tiktok: { privacyLevel: 'SELF_ONLY', commercialContent: 'branded_content', musicConsent: true },
+      }).success
+    ).toBe(false);
+    expect(
+      PlatformOptionsSchema.safeParse({
+        tiktok: { privacyLevel: 'SELF_ONLY', commercialContent: 'both', musicConsent: true },
+      }).success
+    ).toBe(false);
+    expect(
+      PlatformOptionsSchema.safeParse({
+        tiktok: { privacyLevel: 'PUBLIC_TO_EVERYONE', commercialContent: 'none', musicConsent: false },
+      }).success
+    ).toBe(false);
+    // Omitted musicConsent must be rejected at schema/API boundary.
+    const missing = PlatformOptionsSchema.safeParse({
+      tiktok: { privacyLevel: 'PUBLIC_TO_EVERYONE', commercialContent: 'none' },
+    });
+    expect(missing.success).toBe(false);
+    if (!missing.success) {
+      expect(missing.error.issues.some((i) => i.message === MESSAGES_ID.TIKTOK_MUSIC_CONSENT_REQUIRED)).toBe(true);
+    }
+    expect(
+      PlatformOptionsSchema.safeParse({
+        tiktok: { privacyLevel: 'PUBLIC_TO_EVERYONE', commercialContent: 'your_brand', musicConsent: true, captionOverride: 'short' },
+      }).success
+    ).toBe(true);
+  });
+
+  it('Threads validates topicTag and captionOverride', () => {
+    expect(PlatformOptionsSchema.safeParse({ threads: { topicTag: 'tech.news' } }).success).toBe(false);
+    expect(PlatformOptionsSchema.safeParse({ threads: { topicTag: 'a&b' } }).success).toBe(false);
+    expect(PlatformOptionsSchema.safeParse({ threads: { captionOverride: 'a'.repeat(501) } }).success).toBe(false);
+    expect(
+      PlatformOptionsSchema.safeParse({
+        threads: { replyControl: 'accounts_you_follow', altText: 'Alt', topicTag: 'AI Tools' },
+      }).success
+    ).toBe(true);
+  });
+
+  it('YouTube defaults selfDeclaredMadeForKids to false and validates tags length', () => {
+    const parsed = PlatformOptionsSchema.safeParse({ youtube: { title: 'Judul' } });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect((parsed.data.youtube as any).selfDeclaredMadeForKids).toBe(false);
+    }
+    expect(
+      PlatformOptionsSchema.safeParse({ youtube: { title: 'Judul', tags: ['tech', 'coding'] } }).success
+    ).toBe(true);
+    const longTags = ['a'.repeat(200), 'b'.repeat(200), 'c'.repeat(200)];
+    expect(PlatformOptionsSchema.safeParse({ youtube: { title: 'Judul', tags: longTags } }).success).toBe(false);
+  });
+
+  it('Pinterest rejects captionOverride/altText over 500 chars', () => {
+    expect(
+      PlatformOptionsSchema.safeParse({ pinterest: { boardId: 'b1', link: 'https://postinger.id', captionOverride: 'a'.repeat(501) } }).success
+    ).toBe(false);
+    expect(
+      PlatformOptionsSchema.safeParse({ pinterest: { boardId: 'b1', link: 'https://postinger.id', altText: 'a'.repeat(501) } }).success
+    ).toBe(false);
+  });
+
+  it('validatePlatformOptionsForPost enforces per-platform caption overrides', async () => {
+    const { validatePlatformOptionsForPost } = await import('./index');
+    const long = 'a'.repeat(600);
+    expect(validatePlatformOptionsForPost(long, ['threads'], {})).toBeTypeOf('string');
+    expect(validatePlatformOptionsForPost(long, ['threads'], { threads: { captionOverride: 'ok' } })).toBeNull();
   });
 });

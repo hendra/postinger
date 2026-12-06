@@ -7,6 +7,12 @@ import {
   MESSAGES_ID,
   type Phase1Platform,
 } from './constants';
+import {
+  PLATFORM_RULES,
+  resolvePlatformCaption,
+  validatePlatformCaption,
+  type MediaMetadata,
+} from './platform-rules';
 
 const imageMimeSet = new Set<string>(ALLOWED_IMAGE_MIME_TYPES);
 const videoMimeSet = new Set<string>(ALLOWED_VIDEO_MIME_TYPES);
@@ -72,6 +78,21 @@ export const PresignUploadSchema = z
 
 export type PresignUploadInput = z.infer<typeof PresignUploadSchema>;
 
+const CaptionOverrideSchema = (max: number, message: string) =>
+  z.string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).trim().max(max, message).optional();
+
+const AltTextLongSchema = z
+  .string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+  .trim()
+  .max(1000, MESSAGES_ID.ALT_TEXT_TOO_LONG)
+  .optional();
+
+const AltTextShortSchema = z
+  .string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+  .trim()
+  .max(500, MESSAGES_ID.PINTEREST_ALT_TEXT_TOO_LONG)
+  .optional();
+
 export const YouTubeOptionsSchema = z.object({
   title: z
     .string({
@@ -90,37 +111,116 @@ export const YouTubeOptionsSchema = z.object({
       errorMap: () => ({ message: MESSAGES_ID.YOUTUBE_PRIVACY_INVALID }),
     })
     .default('private'),
+  selfDeclaredMadeForKids: z
+    .boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+    .default(false),
+  tags: z
+    .array(z.string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).trim().min(1).max(100), {
+      invalid_type_error: MESSAGES_ID.INVALID_INPUT,
+    })
+    .optional()
+    .superRefine((tags, ctx) => {
+      if (!tags) return;
+      const total = tags.join(',').length;
+      if (total > 500) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: MESSAGES_ID.YOUTUBE_TAGS_TOO_LONG,
+        });
+      }
+    }),
+  captionOverride: CaptionOverrideSchema(PLATFORM_RULES.youtube.captionMaxLength, MESSAGES_ID.YOUTUBE_DESCRIPTION_TOO_LONG),
 });
 
-export const TikTokOptionsSchema = z.object({
-  privacyLevel: z.enum(
-    ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'],
-    { errorMap: () => ({ message: MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED }) }
-  ),
-  disableComment: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).default(false),
-  disableDuet: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).default(false),
-  disableStitch: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).default(false),
-});
+export const TikTokOptionsSchema = z
+  .object({
+    privacyLevel: z.enum(
+      ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'],
+      { errorMap: () => ({ message: MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED }) }
+    ),
+    disableComment: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).default(false),
+    disableDuet: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).default(false),
+    disableStitch: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).default(false),
+    commercialContent: z
+      .enum(['none', 'your_brand', 'branded_content', 'both'], {
+        errorMap: () => ({ message: MESSAGES_ID.INVALID_INPUT }),
+      })
+      .optional(),
+    musicConsent: z.literal(true, {
+      errorMap: () => ({ message: MESSAGES_ID.TIKTOK_MUSIC_CONSENT_REQUIRED }),
+    }),
+    captionOverride: CaptionOverrideSchema(PLATFORM_RULES.tiktok.captionMaxLength, MESSAGES_ID.TIKTOK_CAPTION_TOO_LONG),
+  })
+  .superRefine((data, ctx) => {
+    const branded = data.commercialContent === 'branded_content' || data.commercialContent === 'both';
+    if (branded && data.privacyLevel === 'SELF_ONLY') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['privacyLevel'],
+        message: MESSAGES_ID.TIKTOK_BRANDED_SELF_ONLY_CONFLICT,
+      });
+    }
+  });
 
-export const ThreadsOptionsSchema = z.object({}).strict(MESSAGES_ID.INVALID_INPUT);
+export const ThreadsOptionsSchema = z
+  .object({
+    replyControl: z
+      .enum(['everyone', 'accounts_you_follow', 'mentioned_only'], {
+        errorMap: () => ({ message: MESSAGES_ID.INVALID_INPUT }),
+      })
+      .optional(),
+    altText: AltTextLongSchema,
+    topicTag: z
+      .string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+      .trim()
+      .min(1, MESSAGES_ID.THREADS_TOPIC_TAG_INVALID)
+      .max(50, MESSAGES_ID.THREADS_TOPIC_TAG_INVALID)
+      .refine((v) => !v.includes('.') && !v.includes('&'), MESSAGES_ID.THREADS_TOPIC_TAG_INVALID)
+      .optional(),
+    captionOverride: CaptionOverrideSchema(PLATFORM_RULES.threads.captionMaxLength, MESSAGES_ID.THREADS_CAPTION_TOO_LONG),
+  })
+  .strict(MESSAGES_ID.INVALID_INPUT);
 
 export const PinterestOptionsSchema = z.object({
-  boardId: z.string({ required_error: MESSAGES_ID.PINTEREST_BOARD_REQUIRED, invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+  boardId: z
+    .string({
+      required_error: MESSAGES_ID.PINTEREST_BOARD_REQUIRED,
+      invalid_type_error: MESSAGES_ID.INVALID_INPUT,
+    })
     .trim()
     .min(1, MESSAGES_ID.PINTEREST_BOARD_REQUIRED),
-  link: z.string({ required_error: MESSAGES_ID.PINTEREST_LINK_REQUIRED, invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+  link: z
+    .string({
+      required_error: MESSAGES_ID.PINTEREST_LINK_REQUIRED,
+      invalid_type_error: MESSAGES_ID.INVALID_INPUT,
+    })
     .trim()
     .url(MESSAGES_ID.PINTEREST_LINK_INVALID)
     .refine((v) => v.toLowerCase().startsWith('https://'), MESSAGES_ID.PINTEREST_LINK_INVALID),
   title: z.string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).trim().max(100).optional(),
+  altText: AltTextShortSchema,
+  captionOverride: CaptionOverrideSchema(PLATFORM_RULES.pinterest.captionMaxLength, MESSAGES_ID.PINTEREST_DESCRIPTION_TOO_LONG),
 });
+
+export const InstagramOptionsSchema = z
+  .object({
+    altText: AltTextLongSchema,
+    captionOverride: CaptionOverrideSchema(PLATFORM_RULES.instagram.captionMaxLength, CAPTION_TOO_LONG_MESSAGE),
+  })
+  .strict(MESSAGES_ID.INVALID_INPUT);
+
+export const FacebookOptionsSchema = z
+  .object({
+    captionOverride: CaptionOverrideSchema(PLATFORM_RULES.facebook.captionMaxLength, `Caption Facebook maksimal ${PLATFORM_RULES.facebook.captionMaxLength} karakter.`),
+  })
+  .strict(MESSAGES_ID.INVALID_INPUT);
 
 export const PlatformOptionsSchema = z
   .object({
     youtube: YouTubeOptionsSchema.optional(),
     tiktok: TikTokOptionsSchema.optional(),
-    instagram: z.object({}).optional(),
-    facebook: z.object({}).optional(),
+    instagram: InstagramOptionsSchema.optional(),
+    facebook: FacebookOptionsSchema.optional(),
     threads: ThreadsOptionsSchema.optional(),
     pinterest: PinterestOptionsSchema.optional(),
   })
@@ -130,7 +230,19 @@ export type YouTubeOptions = z.infer<typeof YouTubeOptionsSchema>;
 export type TikTokOptions = z.infer<typeof TikTokOptionsSchema>;
 export type ThreadsOptions = z.infer<typeof ThreadsOptionsSchema>;
 export type PinterestOptions = z.infer<typeof PinterestOptionsSchema>;
+export type InstagramOptions = z.infer<typeof InstagramOptionsSchema>;
+export type FacebookOptions = z.infer<typeof FacebookOptionsSchema>;
 export type PlatformOptions = z.infer<typeof PlatformOptionsSchema>;
+
+export const MediaMetadataSchema = z
+  .object({
+    width: z.number().int().positive().optional(),
+    height: z.number().int().positive().optional(),
+    durationSeconds: z.number().positive().optional(),
+  })
+  .strict(MESSAGES_ID.INVALID_INPUT);
+
+export type MediaMetadataInput = z.infer<typeof MediaMetadataSchema>;
 
 /**
  * Platform/media compatibility rule. Uses stored MIME types (server) or the
@@ -198,6 +310,20 @@ export function validateMediaSelection(
   return mediaRequirementError(platforms, media.contentType);
 }
 
+export function validatePlatformOptionsForPost(
+  caption: string,
+  platforms: readonly Phase1Platform[],
+  platformOptions?: PlatformOptions
+): string | null {
+  for (const platform of platforms) {
+    const opts = (platformOptions as Record<string, any> | undefined)?.[platform];
+    const resolved = resolvePlatformCaption(caption, opts);
+    const err = validatePlatformCaption(platform, resolved);
+    if (err) return err;
+  }
+  return null;
+}
+
 export const CreatePostSchema = z
   .object({
     caption: z
@@ -211,6 +337,7 @@ export const CreatePostSchema = z
       .min(1, MESSAGES_ID.TARGET_ACCOUNTS_REQUIRED),
     mediaAssetIds: z.array(z.string().uuid(MESSAGES_ID.INVALID_INPUT)).max(1).optional().default([]),
     platformOptions: PlatformOptionsSchema.optional().default({}),
+    mediaMetadata: MediaMetadataSchema.optional(),
     /**
      * Explicit "publish now" intent from the composer. The post is still
      * persisted as a scheduled post; the API dispatches the existing

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { publicOnlyDecision, sanitizeNextUrl, websiteOrigins } from './auth-gate';
+import { getPostAuthTarget, performPasswordSignIn, publicOnlyDecision, sanitizeNextUrl, websiteOrigins } from './auth-gate';
 
 describe('publicOnlyDecision', () => {
   it('keeps a stable loading state while the session check is pending', () => {
@@ -59,5 +59,72 @@ describe('sanitizeNextUrl', () => {
 
   it('rejects the same host on a different port', () => {
     expect(sanitizeNextUrl('https://postinger.id:8443/', fallback, allowed)).toBe(fallback);
+  });
+});
+
+describe('performPasswordSignIn redirect preservation', () => {
+  it('preserves ?redirect=/oauth/authorize?req=abc even when onAuthStateChange navigates before signInWithPassword resolves', async () => {
+    let currentLocation = '/signin?redirect=%2Foauth%2Fauthorize%3Freq%3Dabc';
+    let currentSearch = '?redirect=%2Foauth%2Fauthorize%3Freq%3Dabc';
+    let mounted = true;
+    const locations: string[] = [];
+
+    const setLocation = (to: string) => {
+      locations.push(to);
+      currentLocation = to;
+      const qIdx = to.indexOf('?');
+      currentSearch = qIdx >= 0 ? to.slice(qIdx) : '';
+    };
+
+    await performPasswordSignIn({
+      email: 'owner@postinger.id',
+      password: 'secret',
+      getSearch: () => currentSearch,
+      signInWithPassword: async () => {
+        // Simulate PublicOnlyRoute's onAuthStateChange firing before signInWithPassword resolves
+        const target = getPostAuthTarget(currentSearch);
+        setLocation(target);
+        mounted = false;
+        return { error: null };
+      },
+      isMounted: () => mounted,
+      setLoading: () => {},
+      setError: () => {},
+      setLocation,
+    });
+
+    expect(currentLocation).toBe('/oauth/authorize?req=abc');
+    expect(locations).toEqual(['/oauth/authorize?req=abc']);
+  });
+
+  it('navigates to captured target rather than / even if still mounted when search already changed', async () => {
+    let currentLocation = '/signin?redirect=%2Foauth%2Fauthorize%3Freq%3Dabc';
+    let currentSearch = '?redirect=%2Foauth%2Fauthorize%3Freq%3Dabc';
+    const locations: string[] = [];
+
+    const setLocation = (to: string) => {
+      locations.push(to);
+      currentLocation = to;
+      const qIdx = to.indexOf('?');
+      currentSearch = qIdx >= 0 ? to.slice(qIdx) : '';
+    };
+
+    await performPasswordSignIn({
+      email: 'owner@postinger.id',
+      password: 'secret',
+      getSearch: () => currentSearch,
+      signInWithPassword: async () => {
+        const target = getPostAuthTarget(currentSearch);
+        setLocation(target);
+        return { error: null };
+      },
+      isMounted: () => true,
+      setLoading: () => {},
+      setError: () => {},
+      setLocation,
+    });
+
+    expect(currentLocation).toBe('/oauth/authorize?req=abc');
+    expect(locations).toEqual(['/oauth/authorize?req=abc', '/oauth/authorize?req=abc']);
   });
 });

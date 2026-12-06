@@ -1,5 +1,6 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
+import { resolvePlatformCaption } from '@postinger/shared';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
@@ -7,17 +8,18 @@ export const facebookPublisher: SocialPublisher = {
   async publish(input: PublishInput): Promise<PublishResult> {
     let endpoint = `${GRAPH}/${input.platformAccountId}/feed`;
     const params = new URLSearchParams({ access_token: input.accessToken });
+    const caption = resolvePlatformCaption(input.caption, input.options as any);
 
     if (!input.media) {
-      params.set('message', input.caption);
+      params.set('message', caption);
     } else if (input.media.contentType.startsWith('image/')) {
       endpoint = `${GRAPH}/${input.platformAccountId}/photos`;
       params.set('url', input.media.url);
-      params.set('message', input.caption);
+      params.set('message', caption);
     } else {
       endpoint = `${GRAPH}/${input.platformAccountId}/videos`;
       params.set('file_url', input.media.url);
-      params.set('description', input.caption);
+      params.set('description', caption);
     }
 
     const res = await fetch(endpoint, { method: 'POST', body: params });

@@ -505,7 +505,7 @@ describe('/v1/api/* Workspace REST API', () => {
       expect(res.status).toBe(201);
       const body = (await res.json()) as { post: { id: string }; dispatch: string };
       expect(body.dispatch).toBe('immediate');
-      expect(waitUntil).toHaveBeenCalledTimes(1);
+      expect(waitUntil).toHaveBeenCalledTimes(2);
       const scheduledMs = new Date((insertedPost as any).scheduled_at).getTime();
       expect(scheduledMs).toBeLessThan(Date.now() + 60_000);
     });

@@ -2,6 +2,9 @@ import {
   MESSAGES_ID,
   validateCaption,
   validateMediaSelection,
+  validatePlatformCaption,
+  validateMediaMetadata,
+  resolvePlatformCaption,
   type Phase1Platform,
 } from '@postinger/shared';
 import { SCHEDULE_LEAD_MINUTES, datetimeLocalToIso } from './timezone';
@@ -17,8 +20,15 @@ export type ComposerField =
   | 'accounts'
   | 'youtubeTitle'
   | 'tiktokPrivacy'
+  | 'tiktokMusicConsent'
   | 'pinterestBoard'
-  | 'pinterestLink';
+  | 'pinterestLink'
+  | 'threads'
+  | 'threadsTopicTag';
+
+export interface TikTokCreatorInfoLike {
+  maxVideoPostDurationSec?: number;
+}
 
 export interface ComposerValidationInput {
   caption: string;
@@ -36,6 +46,15 @@ export interface ComposerValidationInput {
   tiktokPrivacy: string;
   pinterestBoardId?: string;
   pinterestLink?: string;
+  mediaMetadata?: { width?: number; height?: number; durationSeconds?: number } | null;
+  platformCaptions?: Partial<Record<Phase1Platform, string>>;
+  tiktokCreatorInfo?: TikTokCreatorInfoLike | null;
+  tiktokCommercialContent?: 'none' | 'your_brand' | 'branded_content' | 'both' | '';
+  tiktokMusicConsent?: boolean;
+  youtubeMadeForKids?: boolean;
+  threadsReplyControl?: string;
+  threadsTopicTag?: string;
+  altTexts?: Partial<Record<Phase1Platform, string>>;
 }
 
 export interface ComposerValidation {
@@ -50,8 +69,11 @@ export const COMPOSER_FIELD_ORDER: readonly ComposerField[] = [
   'accounts',
   'youtubeTitle',
   'tiktokPrivacy',
+  'tiktokMusicConsent',
   'pinterestBoard',
   'pinterestLink',
+  'threads',
+  'threadsTopicTag',
 ];
 
 export const SCHEDULE_LEAD_ERROR = `Waktu jadwal minimal ${SCHEDULE_LEAD_MINUTES} menit dari sekarang.`;
@@ -61,6 +83,18 @@ export function validateComposerInput(input: ComposerValidationInput): ComposerV
 
   const captionError = validateCaption(input.caption);
   if (captionError) errors.caption = captionError;
+
+  // Per-platform caption rules (override or base caption)
+  for (const platform of input.platforms) {
+    const override = input.platformCaptions?.[platform];
+    const resolved = resolvePlatformCaption(input.caption, override ? { captionOverride: override } : undefined);
+    const perPlatformErr = validatePlatformCaption(platform, resolved);
+    if (perPlatformErr) {
+      // Prefer a platform-specific field when obvious, else attach to caption.
+      if (platform === 'threads') errors.threads = perPlatformErr;
+      if (!errors.caption) errors.caption = perPlatformErr;
+    }
+  }
 
   if (input.selectedAccountCount === 0) {
     errors.accounts = 'Pilih minimal satu akun tujuan.';
@@ -88,11 +122,40 @@ export function validateComposerInput(input: ComposerValidationInput): ComposerV
   const mediaError = validateMediaSelection(input.platforms, selectedMedia);
   if (mediaError) errors.media = mediaError;
 
+  // Metadata-aware validation (dimensions/duration)
+  if (!errors.media && selectedMedia) {
+    const metaErr = validateMediaMetadata(input.platforms, {
+      contentType: selectedMedia.contentType,
+      sizeBytes: selectedMedia.sizeBytes,
+      width: input.mediaMetadata?.width,
+      height: input.mediaMetadata?.height,
+      durationSeconds: input.mediaMetadata?.durationSeconds,
+    });
+    if (metaErr) errors.media = metaErr;
+  }
+
+  // TikTok creator max duration
+  if (!errors.media && input.platforms.includes('tiktok') && input.mediaMetadata?.durationSeconds !== undefined) {
+    const max = input.tiktokCreatorInfo?.maxVideoPostDurationSec;
+    if (typeof max === 'number' && input.mediaMetadata.durationSeconds > max) {
+      errors.media = MESSAGES_ID.TIKTOK_VIDEO_DURATION_INVALID;
+    }
+  }
+
   if (input.platforms.includes('youtube') && !input.youtubeTitle.trim()) {
     errors.youtubeTitle = MESSAGES_ID.YOUTUBE_TITLE_INVALID;
   }
-  if (input.platforms.includes('tiktok') && !input.tiktokPrivacy) {
-    errors.tiktokPrivacy = MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED;
+  if (input.platforms.includes('tiktok')) {
+    if (!input.tiktokPrivacy) {
+      errors.tiktokPrivacy = MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED;
+    }
+    if (input.tiktokMusicConsent === false) {
+      errors.tiktokMusicConsent = MESSAGES_ID.TIKTOK_MUSIC_CONSENT_REQUIRED;
+    }
+    const branded = input.tiktokCommercialContent === 'branded_content' || input.tiktokCommercialContent === 'both';
+    if (branded && input.tiktokPrivacy === 'SELF_ONLY') {
+      errors.tiktokPrivacy = MESSAGES_ID.TIKTOK_BRANDED_SELF_ONLY_CONFLICT;
+    }
   }
   if (input.platforms.includes('pinterest') && !(input.pinterestBoardId || '').trim()) {
     errors.pinterestBoard = MESSAGES_ID.PINTEREST_BOARD_REQUIRED;
@@ -107,6 +170,13 @@ export function validateComposerInput(input: ComposerValidationInput): ComposerV
       } catch {
         errors.pinterestLink = MESSAGES_ID.PINTEREST_LINK_INVALID;
       }
+    }
+  }
+
+  if (input.platforms.includes('threads') && input.threadsTopicTag) {
+    const tag = input.threadsTopicTag.trim();
+    if (tag && (tag.length > 50 || tag.includes('.') || tag.includes('&'))) {
+      errors.threadsTopicTag = MESSAGES_ID.THREADS_TOPIC_TAG_INVALID;
     }
   }
 

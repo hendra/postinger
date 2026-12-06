@@ -57,6 +57,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     mediaAssetIds,
     platformOptions,
     publishNow,
+    mediaMetadata,
   } = parsed.data;
 
   // Immediate publishing reuses the scheduled pipeline: the post is stored as
@@ -80,6 +81,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
       mediaAssetIds,
       platformOptions,
       publishNow,
+      mediaMetadata,
     },
   });
   if (!created.ok) return c.json({ error: created.error }, created.status as any);
@@ -105,9 +107,10 @@ postRoutes.patch('/:id', async (c) => {
   const rawBody = await c.req.json().catch(() => null);
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
-
   const result = await updateWorkspacePost({
     db: supabaseUser,
+    adminDb: createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY),
+    env: c.env,
     workspaceId: workspace.id,
     postId,
     input: rawBody,

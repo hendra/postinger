@@ -225,6 +225,7 @@ export function Settings() {
 
         <WorkspaceSection />
         <AgentTokensSection />
+        <OAuthGrantsSection />
       </div>
     </Layout>
   );
@@ -473,6 +474,72 @@ function AgentTokensSection() {
             Endpoint MCP: <code>{(import.meta.env.PUBLIC_API_URL || 'https://api.postinger.id').replace(/\/$/, '')}/v1/mcp</code>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function OAuthGrantsSection() {
+  const { data: wsData } = useSWR('/v1/workspaces', (p) => api<{ workspaces: import('../lib/types').Workspace[] }>(p));
+  const workspaces = wsData?.workspaces ?? [];
+  const [selectedId, setSelectedId] = useState('');
+  useEffect(() => { if (!selectedId && workspaces[0]) setSelectedId(workspaces[0].id); }, [workspaces.length]);
+  const active = workspaces.find((w) => w.id === selectedId) ?? workspaces[0];
+  const canManage = active?.role === 'owner' || active?.role === 'admin';
+  const key = active?.id && canManage ? `/v1/workspaces/${active.id}/oauth-grants` : null;
+  const { data, error, isLoading, mutate } = useSWR(key, (p) => api<{ grants: import('../lib/types').OAuthGrant[] }>(p));
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function revoke(id: string) {
+    if (!active || !confirm('Cabut akses aplikasi OAuth ini? Aplikasi yang memakai grant ini akan langsung kehilangan akses.')) return;
+    setErr(''); setMsg(''); setBusy(true);
+    try {
+      await api(`/v1/workspaces/${active.id}/oauth-grants/${id}/revoke`, { method: 'POST' });
+      setMsg('Akses aplikasi OAuth dicabut.');
+      await mutate();
+    } catch (e: any) {
+      setErr(e.message || 'Gagal mencabut akses aplikasi OAuth.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div class="card stack settings-templates" style="grid-column: 1 / -1;">
+      <div>
+        <h2>Aplikasi MCP Terhubung (OAuth)</h2>
+        <p class="muted small">Aplikasi eksternal yang diberi akses ke workspace melalui OAuth 2.1. Pencabutan akses langsung membatalkan token aktif aplikasi tersebut.</p>
+      </div>
+      {err && <div class="alert error">{err}</div>}
+      {msg && <div class="alert ok">{msg}</div>}
+      {error && <div class="alert error">{(error as any).message}</div>}
+      <div class="stack" style="gap:10px">
+        <label style="max-width:320px">Workspace
+          <select value={active?.id || ''} onChange={(e) => setSelectedId((e.target as HTMLSelectElement).value)}>
+            {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+          </select>
+        </label>
+        {isLoading ? <p class="muted small">Memuat daftar aplikasi...</p> : !canManage ? <p class="muted small">Hanya owner/admin yang bisa mengelola aplikasi OAuth.</p> : (data?.grants ?? []).length === 0 ? <p class="muted small">Belum ada aplikasi OAuth yang terhubung.</p> : (
+          <div class="stack" style="gap:8px;max-height:320px;overflow:auto;padding-right:4px">
+            {(data?.grants ?? []).map((g) => (
+              <div key={g.id} class="tz-item" style="justify-content:space-between;gap:12px">
+                <div style="min-width:0">
+                  <div style="font-weight:700">{g.client_name || g.client_id}</div>
+                  <div class="small muted">
+                    Scope: {g.scopes.join(', ')}
+                    {g.revoked_at ? ' · dicabut' : ''}
+                    {g.last_used_at ? ` · terakhir dipakai ${new Date(g.last_used_at).toLocaleString('id-ID')}` : ''}
+                  </div>
+                </div>
+                {!g.revoked_at && (
+                  <button class="btn danger" type="button" disabled={busy} onClick={() => void revoke(g.id)}>Cabut</button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

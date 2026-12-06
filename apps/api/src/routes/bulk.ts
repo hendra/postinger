@@ -8,6 +8,8 @@ import {
   MESSAGES_ID,
   PHASE1_PLATFORMS,
   mediaRequirementError,
+  validateMediaMetadata,
+  validatePlatformOptionsForPost,
   type Phase1Platform,
 } from '@postinger/shared';
 import { authMiddleware } from '../middleware/auth';
@@ -25,7 +27,7 @@ bulkRoutes.use('*', authMiddleware);
 bulkRoutes.use('*', workspaceMiddleware);
 
 const MAX_FILE_BYTES = 256 * 1024;
-const EXPECTED_HEADERS = ['caption','scheduled_at','timezone','target_accounts','media_filename','youtube_title','youtube_privacy','tiktok_privacy'];
+const EXPECTED_HEADERS = ['caption','scheduled_at','timezone','target_accounts','media_filename','youtube_title','youtube_privacy','tiktok_privacy','tiktok_music_consent'];
 
 const DryRunSchema = z.object({
   csv: z.string().min(1).max(MAX_FILE_BYTES),
@@ -71,7 +73,7 @@ function parseTargetTokens(raw: string): string[] {
 }
 
 function makeRowKey(row: Record<string, string>) {
-  return [row.caption, row.scheduled_at, row.timezone, row.target_accounts, row.media_filename, row.youtube_title, row.youtube_privacy, row.tiktok_privacy].map((v) => (v ?? '').trim()).join('|');
+  return [row.caption, row.scheduled_at, row.timezone, row.target_accounts, row.media_filename, row.youtube_title, row.youtube_privacy, row.tiktok_privacy, row.tiktok_music_consent].map((v) => (v ?? '').trim()).join('|');
 }
 
 async function loadOwnedResources(c: any) {
@@ -166,14 +168,27 @@ async function validateRow(row: Record<string, string>, rowNumber: number, ctx: 
   if (targets.platforms.includes('tiktok')) {
     const privacy = (row.tiktok_privacy || '').trim();
     if (!privacy) errors.push(MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED);
-    platformOptions.tiktok = { privacyLevel: privacy, disableComment: false, disableDuet: false, disableStitch: false };
+    const musicConsentRaw = (row.tiktok_music_consent || '').trim().toLowerCase();
+    const musicConsent = ['true', 'yes', '1', 'y'].includes(musicConsentRaw);
+    if (!musicConsent) errors.push(MESSAGES_ID.TIKTOK_MUSIC_CONSENT_REQUIRED);
+    platformOptions.tiktok = { privacyLevel: privacy, disableComment: false, disableDuet: false, disableStitch: false, musicConsent: musicConsent ? true : false };
   }
 
   // platform/media compatibility (same as single-post)
   if (targets.platforms.length > 0) {
     const contentType = mediaAsset ? String(mediaAsset.content_type) : null;
     const mediaErr = mediaRequirementError(targets.platforms, contentType);
-    if (mediaErr) errors.push(mediaErr);
+    if (mediaErr) {
+      errors.push(mediaErr);
+    } else if (mediaAsset) {
+      const metaErr = validateMediaMetadata(targets.platforms, {
+        contentType: String(mediaAsset.content_type),
+        sizeBytes: Number(mediaAsset.size_bytes ?? 0),
+      });
+      if (metaErr) errors.push(metaErr);
+    }
+    const captionErr = validatePlatformOptionsForPost(caption, targets.platforms, platformOptions as any);
+    if (captionErr) errors.push(captionErr);
   }
 
   // validate via CreatePostSchema shape for schedule/caption sanity where possible

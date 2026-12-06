@@ -254,4 +254,131 @@ describe('publishers', () => {
     stubFetch(mock(async () => jsonRes({ message: 'bad' }, 400)));
     await expect(pinterestPublisher.publish({ ...base, platform:'pinterest', options:{ boardId:'b1', link:'https://x.com' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any)).rejects.toMatchObject({ retryable: false });
   });
+
+  it('uses captionOverride across all publishers', async () => {
+    // instagram
+    const igCalls: any[] = [];
+    stubFetch(mock(async (url: string, init: any) => {
+      igCalls.push({ url: String(url), init });
+      if (String(url).includes('media_publish')) return jsonRes({ id: 'ig1' });
+      if (String(url).endsWith('/media') || String(url).includes('/media?')) return jsonRes({ id: 'c1' });
+      return jsonRes({ status_code: 'FINISHED' });
+    }));
+    await instagramPublisher.publish({ ...base, platform:'instagram', caption:'base', options:{ captionOverride:'ig override' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
+    expect(String(igCalls[0].init.body)).toContain('ig+override');
+
+    // facebook
+    const fbCalls: any[] = [];
+    stubFetch(mock(async (url: string, init: any) => { fbCalls.push({ url: String(url), init }); return jsonRes({ id: 'fb1' }); }));
+    await facebookPublisher.publish({ ...base, platform:'facebook', caption:'base', options:{ captionOverride:'fb override' }, media:null } as any);
+    expect(String(fbCalls[0].init.body)).toContain('fb+override');
+
+    // threads
+    const thCalls: any[] = [];
+    stubFetch(mock(async (url: string, init: any) => {
+      thCalls.push({ url: String(url), init });
+      if (String(url).includes('/threads_publish')) return jsonRes({ id: 'th-pub-1' });
+      if (String(url).endsWith('/threads')) return jsonRes({ id: 'th-container-1' });
+      return jsonRes({}, 404);
+    }));
+    await threadsPublisher.publish({ ...base, platform:'threads', caption:'base', options:{ captionOverride:'th override' }, media:null } as any);
+    expect(String(thCalls[0].init.body)).toContain('th+override');
+
+    // pinterest
+    const pinCalls: any[] = [];
+    stubFetch(mock(async (url: string, init: any) => { pinCalls.push({ url: String(url), init }); return jsonRes({ id: 'pin-1' }, 201); }));
+    await pinterestPublisher.publish({ ...base, platform:'pinterest', caption:'base', options:{ boardId:'b1', link:'https://postinger.id', captionOverride:'pin override' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
+    expect(JSON.parse(pinCalls[0].init.body).description).toBe('pin override');
+
+    // youtube
+    const ytCalls: any[] = [];
+    stubFetch(mock(async (url: string, init: any) => {
+      ytCalls.push({ url: String(url), init });
+      if (String(url).includes('uploadType=resumable')) return jsonRes({}, 200, { location: 'https://upload/y' });
+      if (String(url) === 'https://media/x.mp4') return new Response('data', { status: 200 });
+      if (String(url).startsWith('https://upload/y')) return jsonRes({ id: 'vid-1' }, 200);
+      return jsonRes({}, 404);
+    }));
+    await youtubePublisher.publish({ ...base, caption:'base', options:{ title:'T', privacyStatus:'private', description:'yt override' }, media:{ url:'https://media/x.mp4', contentType:'video/mp4', sizeBytes:100 } } as any);
+    const ytInit = JSON.parse(ytCalls[0].init.body);
+    expect(ytInit.snippet.description).toBe('yt override');
+
+    // tiktok
+    useImmediateTimers();
+    const tkCalls: any[] = [];
+    stubFetch(mock(async (url: string, init: any) => {
+      tkCalls.push({ url: String(url), init });
+      if (String(url).includes('/publish/video/init/')) return jsonRes({ error: { code: 'ok' }, data: { publish_id: 'pub1' } });
+      if (String(url).includes('/status/fetch/')) return jsonRes({ data: { status: 'PUBLISH_COMPLETE', publicaly_available_post_id: ['tt1'] } });
+      return jsonRes({}, 404);
+    }));
+    const p = tiktokPublisher.publish({ ...base, platform:'tiktok', caption:'base', options:{ privacyLevel:'SELF_ONLY', captionOverride:'tk override', musicConsent:true, commercialContent:'none' }, media:{ url:'https://m/v.mp4', contentType:'video/mp4', sizeBytes:1 } } as any);
+    await p;
+    const tkInit = JSON.parse(tkCalls[0].init.body);
+    expect(tkInit.post_info.title).toBe('tk override');
+  });
+
+  it('maps platform compliance fields', async () => {
+    // instagram alt_text
+    const igCalls: any[] = [];
+    stubFetch(mock(async (url: string, init: any) => {
+      igCalls.push({ url: String(url), init });
+      if (String(url).includes('media_publish')) return jsonRes({ id: 'ig1' });
+      if (String(url).endsWith('/media') || String(url).includes('/media?')) return jsonRes({ id: 'c1' });
+      return jsonRes({ status_code: 'FINISHED' });
+    }));
+    await instagramPublisher.publish({ ...base, platform:'instagram', options:{ altText:'desc' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
+    expect(String(igCalls[0].init.body)).toContain('alt_text');
+
+    // tiktok commercial toggles and no raw internal keys
+    useImmediateTimers();
+    const tkCalls: any[] = [];
+    stubFetch(mock(async (url: string, init: any) => {
+      tkCalls.push({ url: String(url), init });
+      if (String(url).includes('/publish/video/init/')) return jsonRes({ error: { code: 'ok' }, data: { publish_id: 'pub1' } });
+      if (String(url).includes('/status/fetch/')) return jsonRes({ data: { status: 'PUBLISH_COMPLETE', publicaly_available_post_id: ['tt1'] } });
+      return jsonRes({}, 404);
+    }));
+    await tiktokPublisher.publish({ ...base, platform:'tiktok', options:{ privacyLevel:'PUBLIC_TO_EVERYONE', commercialContent:'both', musicConsent:true, captionOverride:'cap' }, media:{ url:'https://m/v.mp4', contentType:'video/mp4', sizeBytes:1 } } as any);
+    const tkInit = JSON.parse(tkCalls[0].init.body);
+    expect(tkInit.post_info.brand_organic_toggle).toBe(true);
+    expect(tkInit.post_info.brand_content_toggle).toBe(true);
+    expect(tkInit.post_info.captionOverride).toBeUndefined();
+    expect(tkInit.post_info.musicConsent).toBeUndefined();
+    expect(tkInit.post_info.commercialContent).toBeUndefined();
+
+    // youtube kids/tags
+    const ytCalls: any[] = [];
+    stubFetch(mock(async (url: string, init: any) => {
+      ytCalls.push({ url: String(url), init });
+      if (String(url).includes('uploadType=resumable')) return jsonRes({}, 200, { location: 'https://upload/y' });
+      if (String(url) === 'https://media/x.mp4') return new Response('data', { status: 200 });
+      if (String(url).startsWith('https://upload/y')) return jsonRes({ id: 'vid-1' }, 200);
+      return jsonRes({}, 404);
+    }));
+    await youtubePublisher.publish({ ...base, options:{ title:'T', privacyStatus:'private', selfDeclaredMadeForKids:true, tags:['a','b'] }, media:{ url:'https://media/x.mp4', contentType:'video/mp4', sizeBytes:100 } } as any);
+    const ytInit = JSON.parse(ytCalls[0].init.body);
+    expect(ytInit.status.selfDeclaredMadeForKids).toBe(true);
+    expect(ytInit.snippet.tags).toEqual(['a','b']);
+
+    // threads reply/alt/topic
+    const thCalls: any[] = [];
+    stubFetch(mock(async (url: string, init: any) => {
+      thCalls.push({ url: String(url), init });
+      if (String(url).includes('/threads_publish')) return jsonRes({ id: 'th-pub-1' });
+      if (String(url).endsWith('/threads')) return jsonRes({ id: 'th-container-1' });
+      return jsonRes({}, 404);
+    }));
+    await threadsPublisher.publish({ ...base, platform:'threads', options:{ replyControl:'mentioned_only', altText:'alt', topicTag:'AI' }, media:null } as any);
+    const thParams = String(thCalls[0].init.body);
+    expect(thParams).toContain('reply_control');
+    expect(thParams).toContain('alt_text');
+    expect(thParams).toContain('topic_tag');
+
+    // pinterest alt_text
+    const pinCalls: any[] = [];
+    stubFetch(mock(async (url: string, init: any) => { pinCalls.push({ url: String(url), init }); return jsonRes({ id: 'pin-1' }, 201); }));
+    await pinterestPublisher.publish({ ...base, platform:'pinterest', options:{ boardId:'b1', link:'https://postinger.id', altText:'pin alt' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
+    expect(JSON.parse(pinCalls[0].init.body).alt_text).toBe('pin alt');
+  });
 });

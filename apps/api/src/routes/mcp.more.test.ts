@@ -1,16 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as dbModule from '@postinger/db';
+import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 import { classifyMcpPath } from '../lib/mcp-path';
 
-const mockGetUser = vi.fn();
-const mockFrom = vi.fn();
+const mockGetUser = mock();
+const mockFrom = mock();
 
-vi.mock('@postinger/db', () => ({
-  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
-  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
-}));
+function setupDbSpies() {
+  mockGetUser.mockReset();
+  mockFrom.mockReset();
+  spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
+  spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
+}
 
-const { app } = await import('../index');
 const WS_ID = 'ws-1';
 const TOKEN_ID = 'tok-1';
 const RAW_TOKEN = 'pst_abcdefghijklmnopqrstuvwxyzABCDEFGH123456';
@@ -19,12 +22,12 @@ function mockTokenAuth(scopes: string[], tokenOverrides: Record<string, unknown>
   mockFrom.mockImplementation((table: string) => {
     if (table === 'workspace_agent_tokens') {
       const b: any = createBuilder({ data: null, error: null });
-      b.maybeSingle = vi.fn().mockResolvedValue({
+      b.maybeSingle = mock().mockResolvedValue({
         data: { id: TOKEN_ID, workspace_id: WS_ID, created_by: USER_ID, scopes, expires_at: null, revoked_at: null, ...tokenOverrides },
         error: null,
       });
-      b.update = vi.fn(() => b);
-      b.eq = vi.fn(() => b);
+      b.update = mock(() => b);
+      b.eq = mock(() => b);
       b.then = (resolve: any) => Promise.resolve({ data: null, error: null }).then(resolve);
       return b;
     }
@@ -46,7 +49,8 @@ function makeReq(url: string, init: RequestInit) {
 const INIT = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } };
 
 describe('MCP origin validation and middleware ordering', () => {
-  beforeEach(() => { vi.clearAllMocks(); mockTokenAuth(['read', 'draft', 'schedule']); });
+  beforeEach(() => { setupDbSpies(); mockTokenAuth(['read', 'draft', 'schedule']); });
+  afterEach(() => { mock.restore(); });
 
   it('allows missing Origin for POST and does not require auth for OPTIONS preflight', async () => {
     const post = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify(INIT) });
@@ -94,7 +98,8 @@ describe('MCP origin validation and middleware ordering', () => {
 });
 
 describe('MCP path normalization/adversarial matrix', () => {
-  beforeEach(() => { vi.clearAllMocks(); mockTokenAuth(['read']); });
+  beforeEach(() => { setupDbSpies(); mockTokenAuth(['read']); });
+  afterEach(() => { mock.restore(); });
 
   const cases: Array<{ url: string; method?: string; trustedStatus: number; untrustedStatus: number; authExpected: boolean; note: string }> = [
     { url: 'http://localhost/v1/mcp', method: 'POST', trustedStatus: 200, untrustedStatus: 403, authExpected: true, note: 'exact' },
@@ -186,7 +191,8 @@ describe('MCP path normalization/adversarial matrix', () => {
 });
 
 describe('MCP protocol conformance', () => {
-  beforeEach(() => { vi.clearAllMocks(); mockTokenAuth(['read']); });
+  beforeEach(() => { setupDbSpies(); mockTokenAuth(['read']); });
+  afterEach(() => { mock.restore(); });
 
   it('negotiates initialize version and defaults omitted MCP-Protocol-Version to 2025-03-26', async () => {
     const res = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify({ jsonrpc:'2.0', id:1, method:'initialize', params:{ protocolVersion:'2024-11-05', capabilities:{} } }) });
@@ -239,7 +245,8 @@ describe('MCP protocol conformance', () => {
 });
 
 describe('MCP double-encoding and malformed-encoding fail-closed classification', () => {
-  beforeEach(() => { vi.clearAllMocks(); mockTokenAuth(['read']); });
+  beforeEach(() => { setupDbSpies(); mockTokenAuth(['read']); });
+  afterEach(() => { mock.restore(); });
 
   const ambiguousPaths = [
     '/v1/%256dcp',
@@ -308,7 +315,8 @@ describe('MCP double-encoding and malformed-encoding fail-closed classification'
 });
 
 describe('MCP arbitrary-depth nested encoding fail-closed classification', () => {
-  beforeEach(() => { vi.clearAllMocks(); mockTokenAuth(['read']); });
+  beforeEach(() => { setupDbSpies(); mockTokenAuth(['read']); });
+  afterEach(() => { mock.restore(); });
 
   const nestedMcpEncodings = [
     '/v1/%2525256dcp',                    // 4 layers deep
@@ -473,7 +481,8 @@ describe('MCP arbitrary-depth nested encoding fail-closed classification', () =>
 });
 
 describe('MCP classifier linear-time adversarial cases', () => {
-  beforeEach(() => { vi.clearAllMocks(); mockTokenAuth(['read']); });
+  beforeEach(() => { setupDbSpies(); mockTokenAuth(['read']); });
+  afterEach(() => { mock.restore(); });
 
   function nestedMcpPath(depth: number): string {
     // Produces /v1/%25...256dcp with `depth` %25-nesting layers around 'm' (%6d).

@@ -1,5 +1,6 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
+import { resolvePlatformCaption } from '@postinger/shared';
 
 export const youtubePublisher: SocialPublisher = {
   async publish(input: PublishInput): Promise<PublishResult> {
@@ -13,9 +14,18 @@ export const youtubePublisher: SocialPublisher = {
         code: 'youtube_image_not_supported',
       });
     }
-    const title = String(input.options.title ?? 'Video');
-    const description = String(input.options.description ?? input.caption ?? '');
-    const privacyStatus = String(input.options.privacyStatus ?? 'private');
+    const opts = (input.options ?? {}) as any;
+    const title = String(opts.title ?? 'Video');
+    const description = typeof opts.description === 'string' && opts.description.trim()
+      ? String(opts.description)
+      : resolvePlatformCaption(input.caption, opts);
+    const privacyStatus = String(opts.privacyStatus ?? 'private');
+    const snippet: Record<string, unknown> = { title, description, categoryId: '22' };
+    if (Array.isArray(opts.tags) && opts.tags.length > 0) snippet.tags = opts.tags;
+    const status: Record<string, unknown> = { privacyStatus };
+    if (typeof opts.selfDeclaredMadeForKids === 'boolean') {
+      status.selfDeclaredMadeForKids = opts.selfDeclaredMadeForKids;
+    }
 
     const initRes = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
       method: 'POST',
@@ -25,7 +35,7 @@ export const youtubePublisher: SocialPublisher = {
         'X-Upload-Content-Type': input.media.contentType,
         'X-Upload-Content-Length': String(input.media.sizeBytes),
       },
-      body: JSON.stringify({ snippet: { title, description, categoryId: '22' }, status: { privacyStatus } }),
+      body: JSON.stringify({ snippet, status }),
     });
     const initBody = await readJson(initRes);
     if (!initRes.ok) {

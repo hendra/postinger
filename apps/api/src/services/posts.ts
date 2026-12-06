@@ -1,8 +1,18 @@
 import { z } from 'zod';
-import { MESSAGES_ID } from '@postinger/shared';
+import {
+  MESSAGES_ID,
+  MediaMetadataSchema,
+  PlatformOptionsSchema,
+  validateMediaMetadata,
+  validatePlatformOptionsForPost,
+  type Platform,
+} from '@postinger/shared';
+import { createSupabaseAdmin } from '@postinger/db';
 import { dispatchInBackground } from '../lib/background';
+import { decryptToken } from '../lib/crypto';
 import { decodeCursor, encodeCursor } from '../lib/pagination';
 import type { ProblemCode } from '../lib/problem-details';
+import { fetchTikTokCreatorInfo, validateTikTokCreatorConstraints } from '../lib/tiktok-creator-info';
 import { runScheduledPublisher } from '../cron/publisher';
 import type { Env } from '../types';
 
@@ -41,6 +51,8 @@ const UpdatePostSchema = z.object({
     .string()
     .datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT })
     .optional(),
+  platformOptions: PlatformOptionsSchema.optional(),
+  mediaMetadata: MediaMetadataSchema.optional(),
 });
 
 const POST_SELECT = `id, user_id, caption, media_asset_ids, scheduled_at, status, locked_at, created_at, updated_at,
@@ -215,11 +227,13 @@ export type UpdateWorkspacePostResult =
 
 export async function updateWorkspacePost(params: {
   db: DbClient;
+  adminDb?: DbClient;
+  env?: Env;
   workspaceId: string;
   postId: string;
   input: unknown;
 }): Promise<UpdateWorkspacePostResult> {
-  const { db, workspaceId, postId, input } = params;
+  const { db, env, workspaceId, postId, input } = params;
   const parsed = UpdatePostSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -232,7 +246,7 @@ export async function updateWorkspacePost(params: {
 
   const { data: existing, error: findError } = await db
     .from('posts')
-    .select('id, status, scheduled_at')
+    .select('id, status, scheduled_at, caption, media_asset_ids')
     .eq('id', postId)
     .eq('workspace_id', workspaceId)
     .maybeSingle();
@@ -262,6 +276,163 @@ export async function updateWorkspacePost(params: {
     };
   }
 
+  const { data: targets, error: targetsError } = await db
+    .from('post_targets')
+    .select('id, social_account_id, platform, platform_options')
+    .eq('post_id', postId)
+    .eq('workspace_id', workspaceId);
+  if (targetsError) {
+    return {
+      ok: false,
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      message: MESSAGES_ID.INTERNAL_ERROR,
+    };
+  }
+
+  const targetList = (targets ?? []) as any[];
+  const platforms = targetList.map((t) => t.platform as Platform);
+
+  if (parsed.data.platformOptions) {
+    for (const key of Object.keys(parsed.data.platformOptions as Record<string, unknown>)) {
+      if (!platforms.includes(key as Platform)) {
+        return {
+          ok: false,
+          status: 400,
+          code: 'VALIDATION_ERROR',
+          message: MESSAGES_ID.INVALID_INPUT,
+        };
+      }
+    }
+  }
+
+  // Merge platform options: per-target existing options overridden by patch payload per platform.
+  const mergedPlatformOptions: Record<string, any> = {};
+  for (const t of targetList) {
+    mergedPlatformOptions[t.platform] = {
+      ...(t.platform_options ?? {}),
+      ...(((parsed.data.platformOptions as any) ?? {})[t.platform] ?? {}),
+    };
+  }
+
+  const nextCaption = parsed.data.caption ?? (existing as any).caption ?? '';
+  const captionErr = validatePlatformOptionsForPost(nextCaption, platforms, mergedPlatformOptions as any);
+  if (captionErr) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: captionErr,
+    };
+  }
+
+  if (parsed.data.mediaMetadata) {
+    const mediaIds = Array.isArray((existing as any).media_asset_ids) ? (existing as any).media_asset_ids : [];
+    if (mediaIds.length > 0) {
+      const { data: assetRaw } = await db
+        .from('media_assets')
+        .select('content_type, size_bytes')
+        .eq('id', mediaIds[0])
+        .eq('workspace_id', workspaceId)
+        .maybeSingle();
+      const asset = Array.isArray(assetRaw) ? assetRaw[0] : assetRaw;
+      if (asset) {
+        const metaErr = validateMediaMetadata(platforms, {
+          contentType: (asset as any).content_type,
+          sizeBytes: Number((asset as any).size_bytes ?? 0),
+          width: parsed.data.mediaMetadata.width,
+          height: parsed.data.mediaMetadata.height,
+          durationSeconds: parsed.data.mediaMetadata.durationSeconds,
+        });
+        if (metaErr) {
+          return {
+            ok: false,
+            status: 400,
+            code: 'VALIDATION_ERROR',
+            message: metaErr,
+          };
+        }
+      }
+    }
+  }
+
+  if (platforms.includes('tiktok') && (parsed.data.platformOptions?.tiktok || parsed.data.mediaMetadata)) {
+    const tokenKey = env?.TOKEN_ENCRYPTION_KEY;
+    if (!tokenKey) {
+      return {
+        ok: false,
+        status: 500,
+        code: 'INTERNAL_ERROR',
+        message: MESSAGES_ID.INTERNAL_ERROR,
+      };
+    }
+    const tiktokTargetIds = [
+      ...new Set(
+        targetList
+          .filter((t) => t.platform === 'tiktok' && t.social_account_id)
+          .map((t) => t.social_account_id)
+      ),
+    ];
+    if (tiktokTargetIds.length > 0) {
+      const adminDb =
+        params.adminDb ??
+        (env ? createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY) : db);
+      const { data: ttAccounts, error: ttAccErr } = await adminDb
+        .from('social_accounts')
+        .select('id, encrypted_access_token')
+        .eq('workspace_id', workspaceId)
+        .in('id', tiktokTargetIds);
+      if (ttAccErr) {
+        return {
+          ok: false,
+          status: 500,
+          code: 'INTERNAL_ERROR',
+          message: MESSAGES_ID.INTERNAL_ERROR,
+        };
+      }
+      for (const account of (ttAccounts ?? []) as any[]) {
+        if (!account.encrypted_access_token) {
+          return {
+            ok: false,
+            status: 400,
+            code: 'VALIDATION_ERROR',
+            message: MESSAGES_ID.OAUTH_FAILED,
+          };
+        }
+        let creator;
+        try {
+          const token = await decryptToken(account.encrypted_access_token, tokenKey);
+          creator = await fetchTikTokCreatorInfo(token);
+        } catch {
+          return {
+            ok: false,
+            status: 502,
+            code: 'INTERNAL_ERROR',
+            message: MESSAGES_ID.OAUTH_FAILED,
+          };
+        }
+        const constraintErr = validateTikTokCreatorConstraints(
+          mergedPlatformOptions.tiktok ?? {},
+          creator,
+          parsed.data.mediaMetadata?.durationSeconds
+        );
+        if (constraintErr) {
+          return {
+            ok: false,
+            status: 400,
+            code: 'VALIDATION_ERROR',
+            message: constraintErr,
+          };
+        }
+      }
+    }
+  }
+
+  const originalPost = {
+    caption: (existing as any).caption as string,
+    scheduled_at: (existing as any).scheduled_at as string,
+  };
+
   const update: { caption?: string; scheduled_at?: string; updated_at: string } = {
     updated_at: new Date().toISOString(),
   };
@@ -283,6 +454,75 @@ export async function updateWorkspacePost(params: {
       code: 'INTERNAL_ERROR',
       message: MESSAGES_ID.INTERNAL_ERROR,
     };
+  }
+
+  // If platform options were patched, update per-target options.
+  // No transaction/RPC available: use narrow compensating rollback on failure.
+  if (parsed.data.platformOptions) {
+    const updatedTargets: Array<{ id?: string; platform: Platform; originalOptions: Record<string, unknown> }> = [];
+    for (const t of targetList) {
+      const patchOpts = ((parsed.data.platformOptions as any) ?? {})[t.platform];
+      if (patchOpts && typeof patchOpts === 'object') {
+        const originalOptions = (t.platform_options ?? {}) as Record<string, unknown>;
+        const merged = { ...originalOptions, ...patchOpts };
+        let updateQuery = db
+          .from('post_targets')
+          .update({ platform_options: merged })
+          .eq('post_id', postId)
+          .eq('workspace_id', workspaceId);
+        updateQuery = t.id ? updateQuery.eq('id', t.id) : updateQuery.eq('platform', t.platform);
+        const { error: targetUpdateError } = await updateQuery;
+        if (targetUpdateError) {
+          console.error('posts.patch target options update failed:', {
+            postId,
+            platform: t.platform,
+            code: (targetUpdateError as any).code,
+            message: (targetUpdateError as any).message,
+          });
+          // Compensating rollback: restore already-updated targets and post row.
+          for (const prev of updatedTargets) {
+            let rbQuery = db
+              .from('post_targets')
+              .update({ platform_options: prev.originalOptions })
+              .eq('post_id', postId)
+              .eq('workspace_id', workspaceId);
+            rbQuery = prev.id ? rbQuery.eq('id', prev.id) : rbQuery.eq('platform', prev.platform);
+            const { error: rbTargetErr } = await rbQuery;
+            if (rbTargetErr) {
+              console.error('posts.patch rollback target failed:', {
+                postId,
+                platform: prev.platform,
+                code: (rbTargetErr as any).code,
+                message: (rbTargetErr as any).message,
+              });
+            }
+          }
+          const { error: rbPostErr } = await db
+            .from('posts')
+            .update({
+              caption: originalPost.caption,
+              scheduled_at: originalPost.scheduled_at,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', postId)
+            .eq('workspace_id', workspaceId);
+          if (rbPostErr) {
+            console.error('posts.patch rollback post failed:', {
+              postId,
+              code: (rbPostErr as any).code,
+              message: (rbPostErr as any).message,
+            });
+          }
+          return {
+            ok: false,
+            status: 500,
+            code: 'INTERNAL_ERROR',
+            message: MESSAGES_ID.INTERNAL_ERROR,
+          };
+        }
+        updatedTargets.push({ id: t.id, platform: t.platform, originalOptions });
+      }
+    }
   }
 
   return { ok: true, post: data };

@@ -18,6 +18,7 @@ import { aiRoutes } from './routes/ai';
 import { bulkRoutes } from './routes/bulk';
 import { internalNotificationRoutes } from './routes/internal-notifications';
 import { mcpRoutes } from './routes/mcp';
+import { oauthApiRoutes, oauthRoutes, wellKnownRoutes } from './routes/oauth';
 import { workspaceRoutes } from './routes/workspaces';
 import { analyticsRoutes } from './routes/analytics';
 import { apiV1Routes } from './routes/api-v1';
@@ -74,6 +75,7 @@ function createApp(env: Env): Hono<AppEnv> {
     allowHeaders: ['Content-Type', 'Authorization', 'Mcp-Session-Id', 'MCP-Protocol-Version', 'Last-Event-ID'],
     exposeHeaders: [
       'Mcp-Session-Id',
+      'WWW-Authenticate',
       'X-RateLimit-Limit',
       'X-RateLimit-Remaining',
       'X-RateLimit-Reset',
@@ -83,9 +85,19 @@ function createApp(env: Env): Hono<AppEnv> {
     maxAge: 86400,
   });
 
+  const oauthCorsMiddleware = cors({
+    origin: '*',
+    allowHeaders: ['Content-Type', 'Authorization', 'MCP-Protocol-Version'],
+    allowMethods: ['GET', 'POST', 'OPTIONS'],
+    maxAge: 86400,
+  });
+
   app.use('*', async (c, next) => {
     const pathClass = classifyMcpPath(c.req.path, c.req.url);
     if (pathClass === 'none') {
+      if (c.req.path.startsWith('/.well-known/') || c.req.path === '/oauth' || c.req.path.startsWith('/oauth/')) {
+        return oauthCorsMiddleware(c, next);
+      }
       return globalCorsMiddleware(c, next);
     }
 
@@ -102,6 +114,9 @@ function createApp(env: Env): Hono<AppEnv> {
     return mcpCorsMiddleware(c, next);
   });
 
+  app.route('/.well-known', wellKnownRoutes);
+  app.route('/oauth', oauthRoutes);
+  app.route('/v1/oauth', oauthApiRoutes);
   app.route('/v1/health', healthRoutes);
   app.route('/v1/subscribe', subscribeRoutes);
   app.route('/v1/uploads', uploadRoutes);

@@ -2,12 +2,13 @@ import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Route, useLocation } from 'wouter-preact';
 import { supabase } from '../lib/supabase';
-import { publicOnlyDecision, type PublicGateState } from '../lib/auth-gate';
+import { getPostAuthTarget, publicOnlyDecision, type PublicGateState } from '../lib/auth-gate';
 
 /**
  * Public-only route (`/signin`, `/signup`, `/forgot-password`): an existing
- * session is sent to the dashboard, and a stable loading state is shown while
- * the session check is pending so the form never flashes for logged-in users.
+ * session is sent to the dashboard (or sanitized `?redirect=` target), and a
+ * stable loading state is shown while the session check is pending so the form
+ * never flashes for logged-in users.
  */
 export function PublicOnlyRoute({ path, component: Component }: { path: string; component: () => preact.JSX.Element }) {
   return <Route path={path}>{() => <PublicOnlyGuard><Component /></PublicOnlyGuard>}</Route>;
@@ -24,12 +25,12 @@ function PublicOnlyGuard({ children }: { children: ComponentChildren }) {
       if (!mounted) return;
       const next = publicOnlyDecision(false, Boolean(data.session));
       setState(next);
-      if (next === 'redirect') setLocation('/', { replace: true });
+      if (next === 'redirect') setLocation(getPostAuthTarget(window.location.search), { replace: true });
     });
 
     // Sign-in in another tab (or an OAuth return) must also leave the page.
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) setLocation('/', { replace: true });
+      if (mounted && session) setLocation(getPostAuthTarget(window.location.search), { replace: true });
     });
 
     return () => {

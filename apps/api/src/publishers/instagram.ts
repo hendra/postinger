@@ -1,5 +1,6 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
+import { resolvePlatformCaption } from '@postinger/shared';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
@@ -19,9 +20,12 @@ export const instagramPublisher: SocialPublisher = {
   async publish(input: PublishInput): Promise<PublishResult> {
     if (!input.media) throw new PublisherError('Media required', { retryable: false });
     const isVideo = input.media.contentType.startsWith('video/');
-    const params = new URLSearchParams({ access_token: input.accessToken, caption: input.caption });
+    const caption = resolvePlatformCaption(input.caption, input.options as any);
+    const params = new URLSearchParams({ access_token: input.accessToken, caption });
     if (isVideo) { params.set('media_type', 'REELS'); params.set('video_url', input.media.url); }
     else { params.set('image_url', input.media.url); }
+    const altText = typeof (input.options as any)?.altText === 'string' ? (input.options as any).altText.trim() : '';
+    if (!isVideo && altText) params.set('alt_text', altText);
 
     const createRes = await fetch(`${GRAPH}/${input.platformAccountId}/media`, { method: 'POST', body: params });
     const createBody = await readJson(createRes);

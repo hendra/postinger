@@ -508,9 +508,165 @@ export interface Database {
         Relationships: [];
       };
       workspace_audit_logs: {
-        Row: { id: string; workspace_id: string; actor_user_id: string | null; token_id: string | null; action: string; target_type: string | null; target_id: string | null; status: 'success'|'failure'; error_category: string | null; metadata: Record<string, unknown>; created_at: string };
-        Insert: { id?: string; workspace_id: string; actor_user_id?: string | null; token_id?: string | null; action: string; target_type?: string | null; target_id?: string | null; status: 'success'|'failure'; error_category?: string | null; metadata?: Record<string, unknown>; created_at?: string };
-        Update: { id?: string; workspace_id?: string; actor_user_id?: string | null; token_id?: string | null; action?: string; target_type?: string | null; target_id?: string | null; status?: 'success'|'failure'; error_category?: string | null; metadata?: Record<string, unknown>; created_at?: string };
+        Row: { id: string; workspace_id: string; actor_user_id: string | null; token_id: string | null; oauth_grant_id: string | null; action: string; target_type: string | null; target_id: string | null; status: 'success'|'failure'; error_category: string | null; metadata: Record<string, unknown>; created_at: string };
+        Insert: { id?: string; workspace_id: string; actor_user_id?: string | null; token_id?: string | null; oauth_grant_id?: string | null; action: string; target_type?: string | null; target_id?: string | null; status: 'success'|'failure'; error_category?: string | null; metadata?: Record<string, unknown>; created_at?: string };
+        Update: { id?: string; workspace_id?: string; actor_user_id?: string | null; token_id?: string | null; oauth_grant_id?: string | null; action?: string; target_type?: string | null; target_id?: string | null; status?: 'success'|'failure'; error_category?: string | null; metadata?: Record<string, unknown>; created_at?: string };
+        Relationships: [];
+      };
+      mcp_oauth_clients: {
+        Row: {
+          id: string;
+          client_id: string;
+          client_secret_hash: string | null;
+          client_name: string;
+          redirect_uris: string[];
+          token_endpoint_auth_method: 'none' | 'client_secret_post';
+          grant_types: string[];
+          response_types: string[];
+          scope: string | null;
+          unused_expires_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          client_secret_hash?: string | null;
+          client_name: string;
+          redirect_uris: string[];
+          token_endpoint_auth_method: 'none' | 'client_secret_post';
+          grant_types: string[];
+          response_types: string[];
+          scope?: string | null;
+          unused_expires_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          client_secret_hash?: string | null;
+          client_name?: string;
+          redirect_uris?: string[];
+          token_endpoint_auth_method?: 'none' | 'client_secret_post';
+          grant_types?: string[];
+          response_types?: string[];
+          scope?: string | null;
+          unused_expires_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      mcp_oauth_codes: {
+        Row: {
+          id: string;
+          code_hash: string;
+          client_id: string;
+          user_id: string;
+          workspace_id: string;
+          scopes: string[];
+          redirect_uri: string;
+          code_challenge: string;
+          resource: string | null;
+          expires_at: string;
+          used_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          code_hash: string;
+          client_id: string;
+          user_id: string;
+          workspace_id: string;
+          scopes: string[];
+          redirect_uri: string;
+          code_challenge: string;
+          resource?: string | null;
+          expires_at: string;
+          used_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          code_hash?: string;
+          client_id?: string;
+          user_id?: string;
+          workspace_id?: string;
+          scopes?: string[];
+          redirect_uri?: string;
+          code_challenge?: string;
+          resource?: string | null;
+          expires_at?: string;
+          used_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      mcp_oauth_grants: {
+        Row: {
+          id: string;
+          client_id: string;
+          user_id: string;
+          workspace_id: string;
+          scopes: string[];
+          last_used_at: string | null;
+          revoked_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          user_id: string;
+          workspace_id: string;
+          scopes: string[];
+          last_used_at?: string | null;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          user_id?: string;
+          workspace_id?: string;
+          scopes?: string[];
+          last_used_at?: string | null;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      mcp_oauth_tokens: {
+        Row: {
+          id: string;
+          grant_id: string;
+          access_token_hash: string;
+          refresh_token_hash: string;
+          access_expires_at: string;
+          refresh_expires_at: string;
+          rotated_at: string | null;
+          revoked_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          grant_id: string;
+          access_token_hash: string;
+          refresh_token_hash: string;
+          access_expires_at: string;
+          refresh_expires_at: string;
+          rotated_at?: string | null;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          grant_id?: string;
+          access_token_hash?: string;
+          refresh_token_hash?: string;
+          access_expires_at?: string;
+          refresh_expires_at?: string;
+          rotated_at?: string | null;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
         Relationships: [];
       };
       email_logs: {
