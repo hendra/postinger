@@ -53,6 +53,10 @@ export function generateOAuthClientId(): string {
   return `mcpc_${randomBase64Url(16)}`;
 }
 
+export function generateOAuthClientSecret(): string {
+  return `mcps_${randomBase64Url(32)}`;
+}
+
 export function generateOAuthCode(): string {
   return `pst_oc_${randomBase64Url(32)}`;
 }
@@ -88,6 +92,9 @@ export function isValidRedirectUri(uri: string): boolean {
   const hostname = url.hostname.toLowerCase();
   const isIpv4Literal = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname);
   if (isIpv4Literal && hostname !== '127.0.0.1') {
+    return false;
+  }
+  if (hostname.startsWith('[') && hostname !== '[::1]') {
     return false;
   }
 
