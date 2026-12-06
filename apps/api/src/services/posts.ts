@@ -440,14 +440,22 @@ export async function publishWorkspacePostNow(params: {
     .eq('workspace_id', workspaceId)
     .eq('status', 'scheduled')
     .select('id, caption, scheduled_at, status, updated_at')
-    .single();
+    .maybeSingle();
 
-  if (updateError || !updated) {
+  if (updateError) {
     return {
       ok: false,
       status: 500,
       code: 'INTERNAL_ERROR',
       message: MESSAGES_ID.INTERNAL_ERROR,
+    };
+  }
+  if (!updated) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'INVALID_STATE',
+      message: 'Only scheduled posts can be published immediately.',
     };
   }
 

@@ -28,7 +28,7 @@ const MEDIA_SELECT =
 const VALID_MEDIA_STATUSES = new Set(['pending', 'attached']);
 
 const MediaCursorSchema = z.object({
-  created_at: z.string().min(1),
+  created_at: z.string().datetime({ offset: true }),
   id: z.string().uuid(),
 });
 

@@ -44,7 +44,7 @@ const METRIC_KEYS = [
 ] as const;
 
 const AnalyticsCursorSchema = z.object({
-  fetched_at: z.string().min(1),
+  fetched_at: z.string().datetime({ offset: true }),
   post_target_id: z.string().uuid(),
 });
 

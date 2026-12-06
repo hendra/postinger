@@ -24,7 +24,7 @@ const MAX_PAGE_LIMIT = 50;
 const VALID_ACTIVE_STATUSES = new Set(['connected', 'expired', 'error']);
 
 const AccountCursorSchema = z.object({
-  created_at: z.string().min(1),
+  created_at: z.string().datetime({ offset: true }),
   id: z.string().uuid(),
 });
 
