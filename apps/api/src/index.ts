@@ -64,14 +64,14 @@ function createApp(env: Env): Hono<AppEnv> {
       return decision.ok ? origin : '';
     },
     allowHeaders: ['Content-Type', 'Authorization', 'Mcp-Session-Id', 'MCP-Protocol-Version', 'Last-Event-ID'],
-    exposeHeaders: ['Mcp-Session-Id'],
+    exposeHeaders: ['Mcp-Session-Id', 'WWW-Authenticate'],
     allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
     maxAge: 86400,
   });
 
   const oauthCorsMiddleware = cors({
     origin: '*',
-    allowHeaders: ['Content-Type', 'Authorization'],
+    allowHeaders: ['Content-Type', 'Authorization', 'MCP-Protocol-Version'],
     allowMethods: ['GET', 'POST', 'OPTIONS'],
     maxAge: 86400,
   });

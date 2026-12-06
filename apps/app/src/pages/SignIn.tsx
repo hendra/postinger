@@ -1,7 +1,7 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Link, useLocation } from 'wouter-preact';
 import { supabase } from '../lib/supabase';
-import { sanitizeRelativeRedirect } from '../lib/redirect';
+import { getPostAuthTarget, performPasswordSignIn } from '../lib/auth-gate';
 import { AuthShell } from '../components/AuthShell';
 import { Field } from '../components/Field';
 import { GoogleMark } from '../components/GoogleMark';
@@ -12,25 +12,33 @@ export function SignIn() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const mountedRef = useRef(true);
 
-  function getPostAuthTarget(): string {
-    return sanitizeRelativeRedirect(new URLSearchParams(window.location.search).get('redirect'));
-  }
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   async function onSubmit(e: Event) {
     e.preventDefault();
     if (loading) return;
-    setLoading(true);
-    setError('');
-    const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    setLoading(false);
-    if (err) setError(err.message);
-    else setLocation(getPostAuthTarget(), { replace: true });
+    await performPasswordSignIn({
+      email,
+      password,
+      getSearch: () => window.location.search,
+      signInWithPassword: (creds) => supabase.auth.signInWithPassword(creds),
+      isMounted: () => mountedRef.current,
+      setLoading,
+      setError,
+      setLocation,
+    });
   }
 
   async function google() {
     setError('');
-    const target = getPostAuthTarget();
+    const target = getPostAuthTarget(window.location.search);
     const redirectTo = target !== '/'
       ? `${location.origin}/auth/callback?redirect=${encodeURIComponent(target)}`
       : `${location.origin}/auth/callback`;

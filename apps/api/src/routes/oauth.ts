@@ -494,7 +494,8 @@ oauthRoutes.post('/token', async (c) => {
       return c.json({ error: 'invalid_grant', error_description: 'Client or redirect_uri mismatch.' }, 400);
     }
 
-    if (resource !== undefined && consumedCode.resource !== null && resource !== consumedCode.resource) {
+    const expectedResource = `${resolveApiPublicUrl(c.env, c.req.url)}/v1/mcp`;
+    if (resource !== undefined && resource !== (consumedCode.resource ?? expectedResource)) {
       return c.json({ error: 'invalid_target', error_description: 'Resource mismatch.' }, 400);
     }
 

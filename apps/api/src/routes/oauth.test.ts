@@ -1216,6 +1216,130 @@ describe('OAuth 2.1 Authorization, Consent, Token Exchange, Rotation & Revocatio
       );
       expect(limitedRes.status).toBe(429);
     });
+
+    it('validates resource indicator against expectedResource when consumedCode.resource is null', async () => {
+      const challenge = await sha256Base64Url(CODE_VERIFIER);
+      const rawCode = generateOAuthCode();
+
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'mcp_oauth_clients') return createBuilder({ data: baseClient, error: null });
+        if (table === 'mcp_oauth_codes') {
+          return createBuilder({
+            data: {
+              id: 'code-uuid-res',
+              code_hash: 'h',
+              client_id: CLIENT_ID,
+              user_id: USER_ID,
+              workspace_id: WORKSPACE_OWNER_ID,
+              scopes: ['read'],
+              redirect_uri: REDIRECT_URI,
+              code_challenge: challenge,
+              resource: null,
+              expires_at: new Date(Date.now() + 600_000).toISOString(),
+              used_at: new Date().toISOString(),
+            },
+            error: null,
+          });
+        }
+        return createBuilder({ data: null, error: null });
+      });
+
+      const res = await app.request(
+        'http://localhost/oauth/token',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'CF-Connecting-IP': '198.51.100.220',
+          },
+          body: new URLSearchParams({
+            grant_type: 'authorization_code',
+            client_id: CLIENT_ID,
+            code: rawCode,
+            redirect_uri: REDIRECT_URI,
+            code_verifier: CODE_VERIFIER,
+            resource: 'https://evil.example/v1/mcp',
+          }).toString(),
+        },
+        TEST_ENV
+      );
+
+      expect(res.status).toBe(400);
+      const body = (await res.json()) as Record<string, unknown>;
+      expect(body.error).toBe('invalid_target');
+    });
+
+    it('rejects grant_type=refresh_token with 400 invalid_grant when user is demoted to member or inactive', async () => {
+      const refreshToken = generateOAuthRefreshToken();
+      const refreshHash = await hashAgentToken(refreshToken);
+
+      for (const memberData of [{ role: 'member' }, null]) {
+        mockFrom.mockImplementation((table: string) => {
+          if (table === 'mcp_oauth_clients') return createBuilder({ data: baseClient, error: null });
+          if (table === 'workspace_members') return createBuilder({ data: memberData, error: null });
+          if (table === 'mcp_oauth_tokens') {
+            return createBuilder({
+              data: {
+                id: 'tok-row-demoted',
+                grant_id: GRANT_ID,
+                refresh_token_hash: refreshHash,
+                refresh_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+                rotated_at: null,
+                revoked_at: null,
+                mcp_oauth_grants: {
+                  id: GRANT_ID,
+                  client_id: CLIENT_ID,
+                  user_id: USER_ID,
+                  workspace_id: WORKSPACE_OWNER_ID,
+                  scopes: ['read'],
+                  revoked_at: null,
+                },
+              },
+              error: null,
+            });
+          }
+          return createBuilder({ data: null, error: null });
+        });
+
+        const res = await app.request(
+          'http://localhost/oauth/token',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'CF-Connecting-IP': '198.51.100.221',
+            },
+            body: new URLSearchParams({
+              grant_type: 'refresh_token',
+              client_id: CLIENT_ID,
+              refresh_token: refreshToken,
+            }).toString(),
+          },
+          TEST_ENV
+        );
+
+        expect(res.status).toBe(400);
+        const body = (await res.json()) as Record<string, unknown>;
+        expect(body.error).toBe('invalid_grant');
+      }
+    });
+
+    it('includes MCP-Protocol-Version in OAuth CORS Allow-Headers', async () => {
+      const res = await app.request(
+        'http://localhost/oauth/token',
+        {
+          method: 'OPTIONS',
+          headers: {
+            Origin: 'https://app.postinger.id',
+            'Access-Control-Request-Method': 'POST',
+            'Access-Control-Request-Headers': 'Content-Type, MCP-Protocol-Version',
+          },
+        },
+        TEST_ENV
+      );
+      expect([200, 204]).toContain(res.status);
+      expect(res.headers.get('Access-Control-Allow-Headers')).toContain('MCP-Protocol-Version');
+    });
   });
 
   describe('POST /oauth/revoke', () => {

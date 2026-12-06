@@ -2,8 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Route, useLocation } from 'wouter-preact';
 import { supabase } from '../lib/supabase';
-import { publicOnlyDecision, type PublicGateState } from '../lib/auth-gate';
-import { sanitizeRelativeRedirect } from '../lib/redirect';
+import { getPostAuthTarget, publicOnlyDecision, type PublicGateState } from '../lib/auth-gate';
 
 /**
  * Public-only route (`/signin`, `/signup`, `/forgot-password`): an existing
@@ -13,10 +12,6 @@ import { sanitizeRelativeRedirect } from '../lib/redirect';
  */
 export function PublicOnlyRoute({ path, component: Component }: { path: string; component: () => preact.JSX.Element }) {
   return <Route path={path}>{() => <PublicOnlyGuard><Component /></PublicOnlyGuard>}</Route>;
-}
-
-function getPostAuthTarget(): string {
-  return sanitizeRelativeRedirect(new URLSearchParams(window.location.search).get('redirect'));
 }
 
 function PublicOnlyGuard({ children }: { children: ComponentChildren }) {
@@ -30,12 +25,12 @@ function PublicOnlyGuard({ children }: { children: ComponentChildren }) {
       if (!mounted) return;
       const next = publicOnlyDecision(false, Boolean(data.session));
       setState(next);
-      if (next === 'redirect') setLocation(getPostAuthTarget(), { replace: true });
+      if (next === 'redirect') setLocation(getPostAuthTarget(window.location.search), { replace: true });
     });
 
     // Sign-in in another tab (or an OAuth return) must also leave the page.
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) setLocation(getPostAuthTarget(), { replace: true });
+      if (mounted && session) setLocation(getPostAuthTarget(window.location.search), { replace: true });
     });
 
     return () => {

@@ -23,7 +23,8 @@ export const agentTokenAuthMiddleware: MiddlewareHandler<AppEnv> = async (c, nex
   }
   const raw = authHeader.slice('Bearer '.length).trim();
   const isOAuth = isOAuthAccessTokenFormat(raw);
-  const isStatic = !isOAuth && isAgentTokenFormat(raw);
+  const isOAuthNonAccess = raw.startsWith('pst_oa_') || raw.startsWith('pst_or_') || raw.startsWith('pst_oc_');
+  const isStatic = !isOAuth && !isOAuthNonAccess && isAgentTokenFormat(raw);
   if (!raw || (!isOAuth && !isStatic)) {
     return unauthorized(c);
   }
@@ -105,16 +106,25 @@ export const agentTokenAuthMiddleware: MiddlewareHandler<AppEnv> = async (c, nex
   }
 
   // Update last_used_at asynchronously (best-effort)
-  if (isOAuth) {
-    void supabaseAdmin
-      .from('mcp_oauth_grants')
-      .update({ last_used_at: new Date().toISOString() })
-      .eq('id', agentTokenId);
-  } else {
-    void supabaseAdmin
-      .from('workspace_agent_tokens')
-      .update({ last_used_at: new Date().toISOString() })
-      .eq('id', agentTokenId);
+  const nowIso = new Date().toISOString();
+  const lastUsedPromise = Promise.resolve(
+    (
+      isOAuth
+        ? supabaseAdmin
+            .from('mcp_oauth_grants')
+            .update({ last_used_at: nowIso })
+            .eq('id', agentTokenId)
+        : supabaseAdmin
+            .from('workspace_agent_tokens')
+            .update({ last_used_at: nowIso })
+            .eq('id', agentTokenId)
+    ).then(() => undefined, () => undefined)
+  );
+
+  try {
+    c.executionCtx.waitUntil(lastUsedPromise);
+  } catch {
+    // No ExecutionContext in unit tests / non-Worker environments
   }
 
   // Get workspace name
