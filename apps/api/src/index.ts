@@ -3,6 +3,7 @@ import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { MESSAGES_ID } from '@postinger/shared';
 import { classifyMcpPath, validateMcpOrigin } from './lib/mcp-path';
+import { problemResponse } from './lib/problem-details';
 import { sanitizeErrorForSlack, sendSlackMessage } from './lib/slack';
 import { adminRoutes } from './routes/admin';
 import { healthRoutes } from './routes/health';
@@ -20,6 +21,7 @@ import { mcpRoutes } from './routes/mcp';
 import { oauthApiRoutes, oauthRoutes, wellKnownRoutes } from './routes/oauth';
 import { workspaceRoutes } from './routes/workspaces';
 import { analyticsRoutes } from './routes/analytics';
+import { apiV1Routes } from './routes/api-v1';
 import { runScheduledPublisher } from './cron/publisher';
 import { syncWorkspaceAnalytics } from './cron/analytics-sync';
 import type { AppEnv, Env } from './types';
@@ -52,7 +54,14 @@ function createApp(env: Env): Hono<AppEnv> {
       }
       return '';
     },
-    allowHeaders: ['Content-Type', 'Authorization'],
+    allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+    exposeHeaders: [
+      'X-RateLimit-Limit',
+      'X-RateLimit-Remaining',
+      'X-RateLimit-Reset',
+      'Retry-After',
+      'Idempotent-Replayed',
+    ],
     allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     maxAge: 86400,
   });
@@ -64,7 +73,14 @@ function createApp(env: Env): Hono<AppEnv> {
       return decision.ok ? origin : '';
     },
     allowHeaders: ['Content-Type', 'Authorization', 'Mcp-Session-Id', 'MCP-Protocol-Version', 'Last-Event-ID'],
-    exposeHeaders: ['Mcp-Session-Id', 'WWW-Authenticate'],
+    exposeHeaders: [
+      'Mcp-Session-Id',
+      'WWW-Authenticate',
+      'X-RateLimit-Limit',
+      'X-RateLimit-Remaining',
+      'X-RateLimit-Reset',
+      'Retry-After',
+    ],
     allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
     maxAge: 86400,
   });
@@ -116,8 +132,19 @@ function createApp(env: Env): Hono<AppEnv> {
   app.route('/v1/mcp', mcpRoutes);
   app.route('/v1/workspaces', workspaceRoutes);
   app.route('/v1/analytics', analyticsRoutes);
+  app.route('/v1/api', apiV1Routes);
 
-  app.notFound((c) => c.json({ error: 'Endpoint tidak ditemukan.' }, 404));
+  app.notFound((c) => {
+    if (c.req.path.startsWith('/v1/api')) {
+      return problemResponse(c, {
+        status: 404,
+        code: 'NOT_FOUND',
+        title: 'Not Found',
+        detail: 'Endpoint tidak ditemukan.',
+      });
+    }
+    return c.json({ error: 'Endpoint tidak ditemukan.' }, 404);
+  });
 
   app.onError((err, c) => {
     console.error('Unhandled API error:', err);
@@ -160,6 +187,15 @@ function createApp(env: Env): Hono<AppEnv> {
       } catch {
         void notify();
       }
+    }
+
+    if (c.req.path.startsWith('/v1/api')) {
+      return problemResponse(c, {
+        status: 500,
+        code: 'INTERNAL_ERROR',
+        title: 'Internal Server Error',
+        detail: MESSAGES_ID.INTERNAL_ERROR,
+      });
     }
 
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);

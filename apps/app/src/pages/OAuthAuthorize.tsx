@@ -17,12 +17,13 @@ interface AuthorizeContextResponse {
   workspaces: AuthorizeContextWorkspace[];
 }
 
-const ALL_SCOPES = ['read', 'draft', 'schedule'] as const;
+const ALL_SCOPES = ['read', 'draft', 'schedule', 'publish'] as const;
 
 const SCOPE_LABELS: Record<(typeof ALL_SCOPES)[number], string> = {
   read: 'read — Membaca daftar postingan, akun terhubung, dan analitik',
   draft: 'draft — Membuat dan mengubah draf postingan',
   schedule: 'schedule — Menjadwalkan postingan untuk diterbitkan',
+  publish: 'publish — Menerbitkan postingan secara langsung dan menyinkronkan analitik',
 };
 
 export function OAuthAuthorize() {

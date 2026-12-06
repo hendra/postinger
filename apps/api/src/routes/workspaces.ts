@@ -191,7 +191,7 @@ workspaceRoutes.post('/:id/agent-tokens', async (c) => {
   const body = await c.req.json().catch(() => null);
   const parsed = z.object({
     name: z.string().trim().min(1).max(80),
-    scopes: z.array(z.enum(['read','draft','schedule'])).min(1),
+    scopes: z.array(z.enum(['read', 'draft', 'schedule', 'publish'])).min(1),
     expiresAt: z.string().datetime({ offset: true }).optional(),
   }).safeParse(body);
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);

@@ -4,8 +4,17 @@ import { MESSAGES_ID } from '@postinger/shared';
 import type { AgentTokenScope, AppEnv } from '../types';
 import { hashAgentToken, isAgentTokenFormat } from '../lib/agent-tokens';
 import { isOAuthAccessTokenFormat, resolveApiPublicUrl } from '../lib/mcp-oauth';
+import { problemResponse } from '../lib/problem-details';
 
-function unauthorized(c: Context<AppEnv>) {
+function unauthorized(c: Context<AppEnv>): Response {
+  if (c.req.path.startsWith('/v1/api')) {
+    return problemResponse(c, {
+      status: 401,
+      code: 'UNAUTHORIZED',
+      title: 'Unauthorized',
+      detail: MESSAGES_ID.UNAUTHORIZED,
+    });
+  }
   const baseUrl = resolveApiPublicUrl(c.env, c.req.url);
   return c.json(
     { error: MESSAGES_ID.UNAUTHORIZED },
@@ -14,6 +23,18 @@ function unauthorized(c: Context<AppEnv>) {
       'WWW-Authenticate': `Bearer resource_metadata="${baseUrl}/.well-known/oauth-protected-resource"`,
     }
   );
+}
+
+function forbiddenResponse(c: Context<AppEnv>): Response {
+  if (c.req.path.startsWith('/v1/api')) {
+    return problemResponse(c, {
+      status: 403,
+      code: 'FORBIDDEN',
+      title: 'Forbidden',
+      detail: MESSAGES_ID.FORBIDDEN,
+    });
+  }
+  return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
 }
 
 export const agentTokenAuthMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -156,7 +177,7 @@ export function requireAgentScope(scope: AgentTokenScope): MiddlewareHandler<App
   return async (c, next) => {
     const token = c.get('agentToken');
     if (!token || !token.scopes.includes(scope)) {
-      return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+      return forbiddenResponse(c);
     }
     await next();
   };

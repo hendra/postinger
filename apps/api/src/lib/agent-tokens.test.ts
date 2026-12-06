@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { RestCreatePostSchema, RestUpdatePostSchema } from '@postinger/shared';
 import { generateAgentToken, hashAgentToken, isAgentTokenFormat, normalizeScopes, hasScope } from './agent-tokens';
 
 describe('agent tokens', () => {
@@ -17,10 +18,23 @@ describe('agent tokens', () => {
     expect(isAgentTokenFormat('bad')).toBe(false);
     expect(isAgentTokenFormat('pst_short')).toBe(false);
     expect(normalizeScopes(['read', 'draft'])).toEqual(['read', 'draft']);
+    expect(normalizeScopes(['read', 'publish'])).toEqual(['read', 'publish']);
     expect(normalizeScopes(['read', 'read'])).toEqual(['read']);
     expect(normalizeScopes([])).toBeNull();
     expect(normalizeScopes(['admin'])).toBeNull();
     expect(hasScope(['read'], 'read')).toBe(true);
     expect(hasScope(['read'], 'draft')).toBe(false);
+    expect(hasScope(['read', 'publish'], 'publish')).toBe(true);
+  });
+
+  it('validates RestCreatePostSchema without scheduledAt and RestUpdatePostSchema', () => {
+    const res = RestCreatePostSchema.safeParse({
+      caption: 'hi',
+      targetAccountIds: [crypto.randomUUID()],
+    });
+    expect(res.success).toBe(true);
+
+    expect(RestUpdatePostSchema.safeParse({ caption: 'updated' }).success).toBe(true);
+    expect(RestUpdatePostSchema.safeParse({}).success).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { MESSAGES_ID, PHASE1_PLATFORMS, FREE_TIER_QUOTAS, DAILY_PUBLISH_LIMITS, type Phase1Platform } from '@postinger/shared';
+import { MESSAGES_ID, PHASE1_PLATFORMS, FREE_TIER_QUOTAS, type Phase1Platform } from '@postinger/shared';
 import { encryptToken, decryptToken } from '../lib/crypto';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
@@ -17,6 +17,7 @@ import {
 import { fetchTikTokCreatorInfo } from '../lib/tiktok-creator-info';
 import { encodeOAuthState, decodeOAuthState, type OAuthStatePayload } from '../lib/oauth-state';
 import { DB_ERROR_CODES, isDbError } from '../lib/db-errors';
+import { listWorkspaceAccounts } from '../services/accounts';
 import type { AppEnv } from '../types';
 
 export const socialAccountRoutes = new Hono<AppEnv>();
@@ -33,51 +34,19 @@ function oauthRedirectUri(env: AppEnv['Bindings'], requestUrl: string, platform:
 
 // GET / - list accounts (safe fields only)
 socialAccountRoutes.get('/', authMiddleware, workspaceMiddleware, async (c) => {
-  const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
-  const status = c.req.query('status');
-  const group = c.req.query('group');
+  const result = await listWorkspaceAccounts({
+    db: supabaseUser,
+    workspaceId: workspace.id,
+    status: c.req.query('status') ?? null,
+    group: c.req.query('group') ?? null,
+  });
 
-  let q = supabaseUser
-    .from('social_accounts')
-    .select('id, platform, platform_account_id, account_name, avatar_url, status, token_expires_at, created_at, updated_at, pending_group_id')
-    .eq('workspace_id', workspace.id);
-
-  if (status === 'pending' && group) {
-    q = q.eq('status', 'pending').eq('pending_group_id', group);
-  } else {
-    q = q.in('status', ['connected', 'expired', 'error']);
+  if (!result.ok) {
+    return c.json({ error: result.message }, result.status as any);
   }
-
-  const { data, error } = await q.order('created_at', { ascending: false });
-  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-
-  const accounts = data ?? [];
-  const dayStart = new Date();
-  dayStart.setUTCHours(0,0,0,0);
-  const dayEnd = new Date(dayStart); dayEnd.setUTCDate(dayEnd.getUTCDate()+1);
-  const ids = accounts.map((a: any) => a.id);
-  let usageByAccount: Record<string, number> = {};
-  if (ids.length > 0) {
-    const { data: targets } = await supabaseUser
-      .from('post_targets')
-      .select('social_account_id')
-      .in('social_account_id', ids)
-      .eq('status', 'published')
-      .gte('published_at', dayStart.toISOString())
-      .lt('published_at', dayEnd.toISOString());
-    for (const t of (targets ?? []) as any[]) {
-      usageByAccount[t.social_account_id] = (usageByAccount[t.social_account_id] ?? 0) + 1;
-    }
-  }
-  const dailyLimits = DAILY_PUBLISH_LIMITS as Record<string, number>;
-  const enriched = accounts.map((a: any) => ({
-    ...a,
-    daily_published_today: usageByAccount[a.id] ?? 0,
-    daily_publish_limit: dailyLimits[a.platform] ?? null,
-  }));
-  return c.json({ accounts: enriched });
+  return c.json({ accounts: result.accounts });
 });
 
 // GET /connect/:platform - returns OAuth URL

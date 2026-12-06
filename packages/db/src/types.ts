@@ -726,6 +726,60 @@ export interface Database {
         };
         Relationships: [];
       };
+      api_rate_limits: {
+        Row: {
+          rate_key: string;
+          window_start: string;
+          request_count: number;
+        };
+        Insert: {
+          rate_key: string;
+          window_start: string;
+          request_count?: number;
+        };
+        Update: {
+          rate_key?: string;
+          window_start?: string;
+          request_count?: number;
+        };
+        Relationships: [];
+      };
+      api_idempotency_keys: {
+        Row: {
+          id: string;
+          token_id: string;
+          idempotency_key: string;
+          request_hash: string;
+          status: 'in_progress' | 'completed';
+          response_status: number | null;
+          response_body: Record<string, unknown> | null;
+          created_at: string;
+          expires_at: string;
+        };
+        Insert: {
+          id?: string;
+          token_id: string;
+          idempotency_key: string;
+          request_hash: string;
+          status: 'in_progress' | 'completed';
+          response_status?: number | null;
+          response_body?: Record<string, unknown> | null;
+          created_at?: string;
+          expires_at: string;
+        };
+        Update: {
+          id?: string;
+          token_id?: string;
+          idempotency_key?: string;
+          request_hash?: string;
+          status?: 'in_progress' | 'completed';
+          response_status?: number | null;
+          response_body?: Record<string, unknown> | null;
+          created_at?: string;
+          expires_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -744,6 +798,23 @@ export interface Database {
       get_admin_stats: {
         Args: Record<string, never>;
         Returns: AdminStats;
+      };
+      increment_api_rate_limit: {
+        Args: { p_rate_key: string; p_limit: number; p_window_seconds: number };
+        Returns: {
+          allowed: boolean;
+          current_count: number;
+          remaining: number;
+          reset_at: string;
+        }[];
+      };
+      acquire_idempotency_key: {
+        Args: { p_token_id: string; p_key: string; p_request_hash: string; p_ttl_seconds: number };
+        Returns: {
+          state: 'acquired' | 'in_progress' | 'completed' | 'mismatch';
+          response_status: number | null;
+          response_body: Record<string, unknown> | null;
+        }[];
       };
     };
     Enums: Record<string, never>;

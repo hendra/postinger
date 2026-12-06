@@ -36,7 +36,7 @@ describe('MCP OAuth 2.1 discovery endpoints & CORS', () => {
     expect(body).toEqual({
       resource: 'https://api.postinger.id/v1/mcp',
       authorization_servers: ['https://api.postinger.id'],
-      scopes_supported: ['read', 'draft', 'schedule'],
+      scopes_supported: ['read', 'draft', 'schedule', 'publish'],
       bearer_methods_supported: ['header'],
     });
   });
@@ -52,7 +52,7 @@ describe('MCP OAuth 2.1 discovery endpoints & CORS', () => {
     expect(body).toEqual({
       resource: 'https://api.postinger.id/v1/mcp',
       authorization_servers: ['https://api.postinger.id'],
-      scopes_supported: ['read', 'draft', 'schedule'],
+      scopes_supported: ['read', 'draft', 'schedule', 'publish'],
       bearer_methods_supported: ['header'],
     });
   });
@@ -71,7 +71,7 @@ describe('MCP OAuth 2.1 discovery endpoints & CORS', () => {
     expect(body.registration_endpoint).toBe('http://localhost:8789/oauth/register');
     expect(body.revocation_endpoint).toBe('http://localhost:8789/oauth/revoke');
     expect(body.code_challenge_methods_supported).toEqual(['S256']);
-    expect(body.scopes_supported).toEqual(['read', 'draft', 'schedule']);
+    expect(body.scopes_supported).toEqual(['read', 'draft', 'schedule', 'publish']);
     expect(body.response_types_supported).toEqual(['code']);
     expect(body.grant_types_supported).toEqual(['authorization_code', 'refresh_token']);
     expect(body.token_endpoint_auth_methods_supported).toEqual(['none', 'client_secret_post']);
