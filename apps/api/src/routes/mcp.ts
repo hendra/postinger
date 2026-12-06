@@ -208,46 +208,85 @@ function getEffectiveProtocolVersion(headerValue: string | undefined): { ok: tru
   return { ok: false };
 }
 
+type AcceptRange = { type: string; subtype: string; q: number; specificity: number; order: number };
+
+function parseQ(raw: string | undefined): number {
+  if (raw === undefined) return 1;
+  const v = raw.trim();
+  // qvalue = ( "0" [ "." 0*3DIGIT ] ) / ( "1" [ "." 0*3("0") ] ); malformed => treat as 0 (unacceptable).
+  if (!/^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.test(v)) return 0;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > 1) return 0;
+  return n;
+}
+
+function parseAccept(accept: string | undefined): AcceptRange[] {
+  if (!accept) return [];
+  return accept.split(',').map((part, order) => {
+    const pieces = part.trim().split(';').map((s) => s.trim());
+    const media = (pieces[0] ?? '').toLowerCase();
+    if (!media) return null;
+    const [type = '*', subtype = '*'] = media.split('/');
+    const qParam = pieces.slice(1).find((p) => p.toLowerCase().startsWith('q='));
+    const q = parseQ(qParam?.slice(2));
+    let specificity = 0;
+    if (type === '*' && subtype === '*') specificity = 1;
+    else if (subtype === '*') specificity = 2;
+    else specificity = 3;
+    return { type, subtype, q, specificity, order } as AcceptRange;
+  }).filter((r): r is AcceptRange => !!r && !!r.type && !!r.subtype);
+}
+
+// Policy: match by media-range specificity (exact > type/* > */*). When multiple matching
+// ranges have equal specificity and represent the same media range, select the maximum valid
+// q value (duplicate-range compatibility). A more specific range always wins over a less
+// specific one, even if its q is lower.
+function qualityForParsed(ranges: AcceptRange[], targetType: string, targetSubtype: string): number {
+  let best: AcceptRange | null = null;
+  for (const r of ranges) {
+    const matches = (r.type === '*' && r.subtype === '*')
+      || (r.type === targetType && r.subtype === '*')
+      || (r.type === targetType && r.subtype === targetSubtype);
+    if (!matches) continue;
+    if (!best) { best = r; continue; }
+    if (r.specificity > best.specificity) { best = r; continue; }
+    if (r.specificity < best.specificity) continue;
+    // Equal specificity: same media range => max q (duplicate compatibility). q tie keeps later.
+    const sameRange = r.type === best.type && r.subtype === best.subtype;
+    if (sameRange) {
+      if (r.q > best.q || (r.q === best.q && r.order > best.order)) best = r;
+    } else if (r.order > best.order) {
+      best = r;
+    }
+  }
+  return best ? best.q : 0;
+}
+
 function acceptsJson(accept: string | undefined): boolean {
-  if (!accept) return true;
-  const parts = accept.split(',').map((p) => p.trim()).filter(Boolean);
-  if (parts.length === 0) return true;
-  return parts.some((part) => {
-    const [media] = part.split(';', 1);
-    const m = (media ?? '').trim().toLowerCase();
-    return m === 'application/json' || m === '*/*' || m === 'application/*';
-  });
+  if (accept === undefined) return true; // missing Accept => JSON acceptable (existing behavior)
+  const ranges = parseAccept(accept);
+  if (ranges.length === 0) return true; // empty/whitespace Accept => JSON acceptable (existing behavior)
+  return qualityForParsed(ranges, 'application', 'json') > 0;
 }
 
 function acceptsSse(accept: string | undefined): boolean {
-  if (!accept) return false;
-  return accept.split(',').some((part) => (part.split(';', 1)[0] ?? '').trim().toLowerCase() === 'text/event-stream');
+  if (accept === undefined) return false; // missing Accept => SSE not explicitly accepted (existing behavior)
+  const ranges = parseAccept(accept);
+  if (ranges.length === 0) return false;
+  return qualityForParsed(ranges, 'text', 'event-stream') > 0;
 }
 
 function negotiateResponseType(accept: string | undefined): 'json' | 'sse' | 'unsupported' {
+  // Preserve existing missing/empty semantics via the helpers.
   const hasJson = acceptsJson(accept);
   const hasSse = acceptsSse(accept);
-  if (hasSse && !hasJson) {
-    // SSE-only is acceptable
-    return 'sse';
-  }
-  if (hasSse && hasJson) {
-    // Prefer JSON unless SSE has strictly higher q. Simple parse.
-    const parts = accept!.split(',').map((p) => p.trim());
-    let jsonQ = 1;
-    let sseQ = 1;
-    for (const part of parts) {
-      const [media, ...params] = part.split(';').map((s) => s.trim());
-      const qParam = params.find((p) => p.toLowerCase().startsWith('q='));
-      const q = qParam ? Number(qParam.slice(2)) : 1;
-      const m = media.toLowerCase();
-      if (m === 'application/json' || m === '*/*' || m === 'application/*') jsonQ = Math.max(jsonQ, Number.isFinite(q) ? q : 1);
-      if (m === 'text/event-stream') sseQ = Math.max(sseQ, Number.isFinite(q) ? q : 1);
-    }
-    return sseQ > jsonQ ? 'sse' : 'json';
-  }
-  if (hasJson) return 'json';
-  return 'unsupported';
+  if (!hasJson && !hasSse) return 'unsupported';
+  if (hasSse && !hasJson) return 'sse';
+  if (hasJson && !hasSse) return 'json';
+  const ranges = parseAccept(accept);
+  const jsonQ = ranges.length === 0 ? 1 : qualityForParsed(ranges, 'application', 'json');
+  const sseQ = ranges.length === 0 ? 0 : qualityForParsed(ranges, 'text', 'event-stream');
+  return sseQ > jsonQ ? 'sse' : 'json';
 }
 
 function sendRpc(c: any, payload: unknown, responseType: 'json' | 'sse') {

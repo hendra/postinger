@@ -138,4 +138,186 @@ describe('MCP server', () => {
     const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id' });
     expect(res.status).toBe(401);
   });
+
+  describe('Accept negotiation', () => {
+    it('rejects explicit q=0 for JSON-only Accept', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0' } });
+      expect(res.status).toBe(406);
+    });
+
+    it('rejects explicit q=0 for SSE-only Accept', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'text/event-stream;q=0' } });
+      expect(res.status).toBe(406);
+    });
+
+    it('rejects when all supported media types are q=0 (including wildcard)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0, text/event-stream;q=0, */*;q=0' } });
+      expect(res.status).toBe(406);
+    });
+
+    it('respects specificity: exact q=0 overrides */* q=1 for JSON', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: '*/*;q=1, application/json;q=0' } });
+      // JSON explicitly unacceptable; SSE still acceptable via */*.
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('text/event-stream');
+    });
+
+    it('respects specificity: exact q=0 overrides */* q=1 for SSE', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: '*/*;q=1, text/event-stream;q=0' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects SSE when it has strictly higher q than JSON', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0.2, text/event-stream;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('text/event-stream');
+    });
+
+    it('selects JSON when JSON q is higher (combined weighted)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=1, text/event-stream;q=0.5' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('handles multiple media types and picks supported JSON', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'text/plain, text/html;q=0.9, application/json;q=0.8' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('treats malformed q as unacceptable for that range (defined behavior) and falls back safely', async () => {
+      mockTokenAuth(['read']);
+      // malformed q on json means json range is unusable (q treated as 0); no other supported range => 406
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=banana' } });
+      expect(res.status).toBe(406);
+    });
+
+    it('treats out-of-range q as malformed (unacceptable for that range)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=1.5, text/event-stream;q=2' } });
+      expect(res.status).toBe(406);
+    });
+
+    it('keeps default JSON behavior when Accept is omitted', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id' });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate exact ranges (application/json q=1,q=0)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=1, application/json;q=0' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate exact ranges (application/json q=0,q=1)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0, application/json;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate type-wildcard ranges (application/* q=1,q=0)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=1, application/*;q=0' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate type-wildcard ranges (application/* q=0,q=1)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=0, application/*;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate global-wildcard ranges (*/* q=1,q=0)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: '*/*;q=1, */*;q=0' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate global-wildcard ranges (*/* q=0,q=1)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: '*/*;q=0, */*;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('specificity wins: exact application/json q=0 overrides application/* q=1', async () => {
+      mockTokenAuth(['read']);
+      // Exact json is q=0 (more specific) so JSON unacceptable; application/* does not match text/event-stream.
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0, application/*;q=1' } });
+      expect(res.status).toBe(406);
+    });
+
+    it('specificity wins: application/* q=0 overrides */* q=1 for JSON but not SSE', async () => {
+      mockTokenAuth(['read']);
+      // application/* (more specific) makes JSON q=0; */* still allows text/event-stream.
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=0, */*;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('text/event-stream');
+    });
+
+    it('application/* negotiates JSON when only JSON is acceptable', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=1, text/event-stream;q=0' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('application/* alone selects JSON (SSE not matched by application/*)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('application/* weighted: SSE wins when text/event-stream has higher q', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=0.2, text/event-stream;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('text/event-stream');
+    });
+
+    it('application/* weighted: JSON wins when application/* has higher q than SSE', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=1, text/event-stream;q=0.5' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate exact ranges with valid nonzero qualities (0.2,0.8)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0.2, application/json;q=0.8' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate exact ranges with valid nonzero qualities (0.8,0.2)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0.8, application/json;q=0.2' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate wildcard ranges with valid nonzero qualities (0.3,0.7)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: '*/*;q=0.3, */*;q=0.7' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+  });
 });
