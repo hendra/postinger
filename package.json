@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "test": "bun scripts/validate-migrations.mjs && turbo run test && bun test scripts/seed-demo.test.ts",
+    "test": "bun scripts/validate-migrations.mjs && turbo run test && bun test scripts/seed-demo.test.ts scripts/seed-super-admin.test.ts",
     "typecheck": "turbo run typecheck",
     "validate:migrations": "bun scripts/validate-migrations.mjs",
     "seed:demo": "bun scripts/seed-demo.ts"
