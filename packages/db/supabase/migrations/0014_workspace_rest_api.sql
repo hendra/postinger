@@ -145,6 +145,14 @@ begin
   where k.token_id = p_token_id
     and k.idempotency_key = p_key;
 
+  if not found then
+    state := 'in_progress';
+    response_status := null;
+    response_body := null;
+    return next;
+    return;
+  end if;
+
   if v_request_hash <> p_request_hash then
     state := 'mismatch';
     response_status := null;
