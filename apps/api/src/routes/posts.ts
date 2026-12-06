@@ -1,20 +1,17 @@
 import { Hono } from 'hono';
-import { z } from 'zod';
-import { createPresignedPutUrl, headTigrisObject } from '../lib/tigris';
 import { createScheduledPost } from '../lib/post-creation';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
-import { MESSAGES_ID, CreatePostSchema, type Platform } from '@postinger/shared';
-
-const UpdatePostSchema = z.object({
-  caption: z.string().max(2200).optional(),
-  scheduledAt: z.string().datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT }).optional(),
-});
-import { mediaRequirementError } from '@postinger/shared';
+import { MESSAGES_ID, CreatePostSchema } from '@postinger/shared';
 import { createSupabaseAdmin } from '@postinger/db';
 import { dispatchInBackground } from '../lib/background';
 import { runScheduledPublisher } from '../cron/publisher';
+import {
+  cancelWorkspacePost,
+  listWorkspacePosts,
+  updateWorkspacePost,
+} from '../services/posts';
 import type { AppEnv } from '../types';
 
 export const postRoutes = new Hono<AppEnv>();
@@ -22,75 +19,24 @@ export const postRoutes = new Hono<AppEnv>();
 postRoutes.use('*', authMiddleware);
 postRoutes.use('*', workspaceMiddleware);
 
-const DEFAULT_PAGE_LIMIT = 20;
-const MAX_PAGE_LIMIT = 50;
-const CursorSchema = z.object({ scheduled_at: z.string().datetime({ offset: true }), id: z.string().uuid() });
-function encodeCursor(cur: { scheduled_at: string; id: string }) {
-  return btoa(JSON.stringify(cur)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-function decodeCursor(raw: string) {
-  try {
-    const padded = raw.replace(/-/g, '+').replace(/_/g, '/');
-    const p = CursorSchema.safeParse(JSON.parse(atob(padded)));
-    return p.success ? p.data : null;
-  } catch { return null; }
-}
-
 postRoutes.get('/', async (c) => {
-  const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
-  const rawLimit = Number(c.req.query('limit') ?? DEFAULT_PAGE_LIMIT);
-  const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.trunc(rawLimit)), MAX_PAGE_LIMIT) : DEFAULT_PAGE_LIMIT;
-  const cursorParam = c.req.query('cursor');
-  const cursor = cursorParam ? decodeCursor(cursorParam) : null;
-  if (cursorParam && !cursor) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-  const fromParam = c.req.query('from');
-  const toParam = c.req.query('to');
-  const rangeSchema = z.string().datetime({ offset: true });
-  const from = fromParam ? (rangeSchema.safeParse(fromParam).success ? fromParam : null) : null;
-  const to = toParam ? (rangeSchema.safeParse(toParam).success ? toParam : null) : null;
-  if ((fromParam && !from) || (toParam && !to)) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-  if (from && to && from > to) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-  const useRange = Boolean(from || to);
+  const rawLimit = c.req.query('limit');
+  const result = await listWorkspacePosts({
+    db: supabaseUser,
+    workspaceId: workspace.id,
+    limit: rawLimit !== undefined ? Number(rawLimit) : undefined,
+    cursor: c.req.query('cursor') ?? null,
+    from: c.req.query('from') ?? null,
+    to: c.req.query('to') ?? null,
+    status: c.req.query('status') ?? null,
+  });
 
-  let query = supabaseUser
-    .from('posts')
-    .select(`id, user_id, caption, media_asset_ids, scheduled_at, status, locked_at, created_at, updated_at,
-      post_targets (id, post_id, social_account_id, platform, status, attempts, next_retry_at, external_post_id, last_error, published_at,
-        post_target_analytics (views, impressions, reach, likes, comments, shares, saves, sync_status, fetched_at),
-        social_accounts (id, platform, platform_account_id, account_name, avatar_url, status))`)
-    .eq('workspace_id', workspace.id)
-    .order('scheduled_at', { ascending: useRange })
-    .order('id', { ascending: useRange })
-    .limit(useRange ? 200 : limit + 1);
-
-  if (from) query = query.gte('scheduled_at', from);
-  if (to) query = query.lt('scheduled_at', to);
-  if (!useRange && cursor) query = query.or(`scheduled_at.lt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.lt.${cursor.id})`);
-  const statusFilter = c.req.query('status');
-  if (statusFilter) {
-    const valid = new Set(['scheduled','processing','published','partial_failed','failed','cancelled']);
-    const statuses = statusFilter.split(',').map((s) => s.trim()).filter(Boolean);
-    if (statuses.length === 0 || statuses.length > 6 || statuses.some((s) => !valid.has(s))) {
-      return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-    }
-    query = statuses.length === 1 ? query.eq('status', statuses[0] as any) : query.in('status', statuses as any);
+  if (!result.ok) {
+    return c.json({ error: result.message }, result.status as any);
   }
-  const { data, error } = await query;
-  if (error) {
-    console.error('GET /v1/posts query failed:', error);
-    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  }
-  const rows = data ?? [];
-  if (useRange) {
-    return c.json({ items: rows, nextCursor: null }, 200);
-  }
-  const hasMore = rows.length > limit;
-  const items = hasMore ? rows.slice(0, limit) : rows;
-  const last = items[items.length - 1] as any;
-  const nextCursor = hasMore && last?.scheduled_at && last?.id ? encodeCursor({ scheduled_at: last.scheduled_at, id: last.id }) : null;
-  return c.json({ items, nextCursor }, 200);
+  return c.json({ items: result.items, nextCursor: result.nextCursor }, 200);
 });
 
 postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
@@ -157,67 +103,35 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
 postRoutes.patch('/:id', async (c) => {
   const postId = c.req.param('id');
   const rawBody = await c.req.json().catch(() => null);
-  const parsed = UpdatePostSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
-  }
-  const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
-  const { data: existing } = await supabaseUser.from('posts').select('id, status, scheduled_at').eq('id', postId).eq('workspace_id', workspace.id).maybeSingle();
-  if (!existing) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
-  if (existing.status !== 'scheduled') return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 409);
 
+  const result = await updateWorkspacePost({
+    db: supabaseUser,
+    workspaceId: workspace.id,
+    postId,
+    input: rawBody,
+  });
 
-  const update: { caption?: string; scheduled_at?: string; updated_at: string } = { updated_at: new Date().toISOString() };
-  if (parsed.data.caption !== undefined) update.caption = parsed.data.caption;
-  if (parsed.data.scheduledAt !== undefined) update.scheduled_at = parsed.data.scheduledAt;
-
-  const { data, error } = await supabaseUser.from('posts').update(update).eq('id', postId).eq('workspace_id', workspace.id).select('id, caption, scheduled_at, status, updated_at').single();
-  if (error || !data) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  return c.json({ post: data });
+  if (!result.ok) {
+    return c.json({ error: result.message }, result.status as any);
+  }
+  return c.json({ post: result.post });
 });
 
 postRoutes.delete('/:id', async (c) => {
   const postId = c.req.param('id');
-  const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
 
-  const { data: post } = await supabaseUser
-    .from('posts')
-    .select('id, status, finalized_at')
-    .eq('id', postId)
-    .eq('workspace_id', workspace.id)
-    .maybeSingle();
-  if (!post) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+  const result = await cancelWorkspacePost({
+    db: supabaseUser,
+    workspaceId: workspace.id,
+    postId,
+  });
 
-  const { data: targets } = await supabaseUser
-    .from('post_targets')
-    .select('id, status')
-    .eq('post_id', postId)
-    .eq('workspace_id', workspace.id);
-
-  const targetList = targets ?? [];
-  const hasInFlight = targetList.some((t) => t.status === 'processing');
-
-  if (post.status === 'published') return c.json({ error: MESSAGES_ID.POST_NOT_CANCELLABLE }, 409);
-  if (post.status === 'processing' && hasInFlight) return c.json({ error: MESSAGES_ID.POST_IN_PROGRESS }, 409);
-  if (post.status === 'cancelled') return c.json({ error: MESSAGES_ID.POST_NOT_CANCELLABLE }, 409);
-
-  const now = new Date().toISOString();
-  const { error: postErr } = await supabaseUser
-    .from('posts')
-    .update({ status: 'cancelled', finalized_at: post.finalized_at ?? now, updated_at: now })
-    .eq('id', postId)
-    .eq('workspace_id', workspace.id);
-  if (postErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-
-  // Cancel non-published targets only
-  const nonPublished = targetList.filter((t) => t.status !== 'published').map((t) => t.id);
-  if (nonPublished.length > 0) {
-    await supabaseUser.from('post_targets').update({ status: 'cancelled', updated_at: now }).in('id', nonPublished);
+  if (!result.ok) {
+    return c.json({ error: result.message }, result.status as any);
   }
-
   return c.json({ ok: true });
 });
