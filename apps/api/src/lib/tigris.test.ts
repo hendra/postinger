@@ -1,8 +1,8 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, mock, beforeEach } from 'bun:test';
 
-const mockFetch = vi.fn();
-vi.mock('aws4fetch', () => ({
-  AwsClient: class { fetch = mockFetch; sign = vi.fn(async (r: Request) => r); },
+const mockFetch = mock();
+mock.module('aws4fetch', () => ({
+  AwsClient: class { fetch = mockFetch; sign = mock(async (r: Request) => r); },
 }));
 
 const { headTigrisObject } = await import('./tigris');

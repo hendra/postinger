@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { encodeOAuthState, decodeOAuthState, OAUTH_STATE_TTL_MS, type OAuthStatePayload } from './oauth-state';
 import {
   OAuthProviderError,
@@ -55,19 +55,21 @@ const pageWithoutIg = {
   picture: { data: { url: 'https://img.example/page2.png' } },
 };
 
+const originalFetch = globalThis.fetch;
+
 function mockFetch(body: unknown, init?: { status?: number }) {
-  const fetchMock = vi.fn(async () =>
+  const fetchMock = mock(async () =>
     new Response(JSON.stringify(body), {
       status: init?.status ?? 200,
       headers: { 'content-type': 'application/json' },
     })
   );
-  vi.stubGlobal('fetch', fetchMock);
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
   return fetchMock;
 }
 
 afterEach(() => {
-  vi.unstubAllGlobals();
+  globalThis.fetch = originalFetch;
 });
 
 describe('OAuth state', () => {
@@ -246,14 +248,14 @@ describe('exchangeOAuthCode', () => {
   });
 
   it('exchanges Meta code then upgrades to a long-lived token', async () => {
-    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+    const fetchMock = mock(async (url: string | URL | Request) => {
       const u = String(url);
       const body = u.includes('grant_type=fb_exchange_token')
         ? { access_token: 'long-lived', token_type: 'bearer', expires_in: 5184000 }
         : { access_token: 'short-lived', token_type: 'bearer', expires_in: 3600 };
       return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
     });
-    vi.stubGlobal('fetch', fetchMock);
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
 
     await expect(exchangeOAuthCode('facebook', 'the-code', ENV, 'https://api.test/cb')).resolves.toMatchObject({
       accessToken: 'long-lived',
