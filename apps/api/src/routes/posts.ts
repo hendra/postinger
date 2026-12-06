@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { createPresignedPutUrl, headTigrisObject } from '../lib/tigris';
+import { createScheduledPost } from '../lib/post-creation';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
@@ -119,175 +120,24 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
   const scheduledAt = publishNow ? new Date().toISOString() : requestedScheduledAt;
 
 
-  // Fetch target accounts
-  const uniqueTargetIds = [...new Set(targetAccountIds)];
-  const { data: accounts, error: accError } = await supabaseUser
-    .from('social_accounts')
-    .select('id, platform, status')
-    .eq('workspace_id', workspace.id)
-    .in('id', uniqueTargetIds);
-
-  if (accError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  if (!accounts || accounts.length !== uniqueTargetIds.length) {
-    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-  }
-  for (const a of accounts) {
-    if (a.status !== 'connected') return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-  }
-
-  const platforms = accounts.map((a) => a.platform as Platform);
-
-  // Validate platform option relevance and presence
-  const optKeys = Object.keys(platformOptions ?? {});
-  for (const k of optKeys) {
-    if (!platforms.includes(k as Platform)) {
-      return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-    }
-  }
-  if (platforms.includes('youtube') && !platformOptions?.youtube?.title) {
-    return c.json({ error: MESSAGES_ID.PLATFORM_OPTIONS_REQUIRED }, 400);
-  }
-  if (platforms.includes('tiktok') && !platformOptions?.tiktok?.privacyLevel) {
-    return c.json({ error: MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED }, 400);
-  }
-  if (platforms.includes('pinterest')) {
-    const p = platformOptions?.pinterest;
-    if (!p?.boardId?.trim()) return c.json({ error: MESSAGES_ID.PINTEREST_BOARD_REQUIRED }, 400);
-    const link = p?.link?.trim() ?? '';
-    if (!link) return c.json({ error: MESSAGES_ID.PINTEREST_LINK_REQUIRED }, 400);
-    try {
-      const u = new URL(link);
-      if (u.protocol !== 'https:') return c.json({ error: MESSAGES_ID.PINTEREST_LINK_INVALID }, 400);
-    } catch {
-      return c.json({ error: MESSAGES_ID.PINTEREST_LINK_INVALID }, 400);
-    }
-  }
-
-  // Media validation
-  const uniqueMediaIds = [...new Set(mediaAssetIds ?? [])];
-  let mediaContentType: string | null = null;
-  let mediaObjectKey: string | null = null;
-
-  if (uniqueMediaIds.length > 0) {
-    const assetId = uniqueMediaIds[0];
-    const { data: assetRaw, error: assetError } = await supabaseUser
-      .from('media_assets')
-      .select('id, user_id, object_key, content_type, status')
-      .eq('id', assetId)
-      .eq('workspace_id', workspace.id)
-      .maybeSingle();
-    const asset = Array.isArray(assetRaw) ? assetRaw[0] : assetRaw;
-    if (assetError) {
-      console.error('POST /v1/posts media asset lookup failed:', {
-        code: assetError.code,
-        message: assetError.message,
-        assetId,
-      });
-      return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-    }
-    if (!asset) return c.json({ error: MESSAGES_ID.MEDIA_OWNERSHIP_INVALID }, 400);
-    if ((asset as any).status !== 'pending') return c.json({ error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED }, 409);
-    mediaContentType = asset.content_type;
-    mediaObjectKey = asset.object_key;
-
-    const mediaErr = mediaRequirementError(platforms, mediaContentType);
-    if (mediaErr) return c.json({ error: mediaErr }, 400);
-
-    let exists: boolean | null;
-    try {
-      exists = await headTigrisObject({
-        accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
-        secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
-        bucket: env.TIGRIS_BUCKET,
-        endpoint: env.TIGRIS_ENDPOINT,
-        region: env.TIGRIS_REGION,
-        objectKey: mediaObjectKey!,
-      });
-    } catch (error) {
-      console.error('POST /v1/posts Tigris media check failed:', {
-        endpoint: env.TIGRIS_ENDPOINT,
-        region: env.TIGRIS_REGION,
-        bucket: env.TIGRIS_BUCKET,
-        objectKey: mediaObjectKey,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      exists = null;
-    }
-    if (exists === null) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-    if (exists === false) return c.json({ error: MESSAGES_ID.MEDIA_UPLOAD_INCOMPLETE }, 400);
-  } else {
-    const mediaErr = mediaRequirementError(platforms, null);
-    if (mediaErr) return c.json({ error: mediaErr }, 400);
-  }
-
-  // Insert post
-  const { data: post, error: postError } = await supabaseUser
-    .from('posts')
-    .insert({
-      user_id: user.id,
-      workspace_id: workspace.id,
+  const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+  const created = await createScheduledPost({
+    db: supabaseUser,
+    adminDb: supabaseAdmin,
+    env,
+    workspaceId: workspace.id,
+    userId: user.id,
+    input: {
       caption,
-      media_asset_ids: uniqueMediaIds,
-      scheduled_at: scheduledAt,
-      status: 'scheduled',
-    })
-    .select('id, user_id, caption, media_asset_ids, scheduled_at, status, created_at, updated_at')
-    .single();
-
-  if (postError || !post) {
-    console.error('POST /v1/posts insert failed:', {
-      code: postError?.code,
-      message: postError?.message,
-      hasMedia: uniqueMediaIds.length > 0,
-    });
-    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  }
-
-  // Atomically attach media
-  if (uniqueMediaIds.length > 0) {
-    const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-    const { data: attached } = await supabaseAdmin
-      .from('media_assets')
-      .update({ status: 'attached', attached_post_id: post.id })
-      .eq('id', uniqueMediaIds[0])
-      .eq('workspace_id', workspace.id)
-      .eq('status', 'pending')
-      .select('id')
-      .maybeSingle();
-    if (!attached) {
-      await supabaseUser.from('posts').delete().eq('id', post.id).eq('workspace_id', workspace.id);
-      return c.json({ error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED }, 409);
-    }
-  }
-
-  const targetInserts = accounts.map((acc) => ({
-    post_id: post.id,
-    user_id: user.id,
-    workspace_id: workspace.id,
-    social_account_id: acc.id,
-    platform: acc.platform,
-    status: 'pending' as const,
-    platform_options: (platformOptions as any)?.[acc.platform] ?? {},
-  }));
-
-  const { data: targets, error: targetsError } = await supabaseUser
-    .from('post_targets')
-    .insert(targetInserts)
-    .select('id, post_id, social_account_id, platform, status, platform_options, created_at');
-
-  if (targetsError) {
-    console.error('POST /v1/posts target insert failed:', {
-      code: targetsError.code,
-      message: targetsError.message,
-      postId: post.id,
-    });
-    if (uniqueMediaIds.length > 0) {
-      const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-      await supabaseAdmin.from('media_assets').update({ status: 'pending', attached_post_id: null }).eq('id', uniqueMediaIds[0]).eq('workspace_id', workspace.id);
-    }
-    await supabaseUser.from('posts').delete().eq('id', post.id).eq('workspace_id', workspace.id);
-    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  }
+      scheduledAt,
+      targetAccountIds,
+      mediaAssetIds,
+      platformOptions,
+      publishNow,
+    },
+  });
+  if (!created.ok) return c.json({ error: created.error }, created.status as any);
+  const { post, targets } = created;
 
   // `dispatch` tells the client whether the immediate background run started.
   // It is never a claim that the post was published.
