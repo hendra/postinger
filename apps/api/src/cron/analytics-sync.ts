@@ -7,15 +7,55 @@ import type { Env } from '../types';
 
 export interface AnalyticsSyncStats { synced: number; permissionRequired: number; unavailable: number; failed: number; }
 
-export async function syncWorkspaceAnalytics(env: Env, opts: { workspaceId?: string; limit?: number } = {}): Promise<AnalyticsSyncStats> {
+export async function syncWorkspaceAnalytics(env: Env, opts: { workspaceId?: string; limit?: number; force?: boolean } = {}): Promise<AnalyticsSyncStats> {
   const db = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
   const stats: AnalyticsSyncStats = { synced: 0, permissionRequired: 0, unavailable: 0, failed: 0 };
-  let query = db.from('post_targets').select('id, post_id, workspace_id, social_account_id, platform, external_post_id, published_at, social_accounts(id, platform_account_id, encrypted_access_token, encrypted_refresh_token, token_expires_at)').eq('status', 'published').not('external_post_id', 'is', null).gte('published_at', new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()).limit(Math.min(opts.limit ?? 20, 20));
+  const limit = Math.min(opts.limit ?? 20, 20);
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  let query = db.from('post_targets')
+    .select('id, post_id, workspace_id, social_account_id, platform, external_post_id, published_at, social_accounts(id, platform_account_id, encrypted_access_token, encrypted_refresh_token, token_expires_at)')
+    .eq('status', 'published')
+    .not('external_post_id', 'is', null)
+    .gte('published_at', since)
+    .order('published_at', { ascending: false })
+    .limit(100);
   if (opts.workspaceId) query = query.eq('workspace_id', opts.workspaceId);
   const { data: targets, error } = await query;
   if (error) throw error;
 
-  for (const target of (targets ?? []) as any[]) {
+  const rows = (targets ?? []) as any[];
+  const ids = rows.map((target) => target.id);
+  const analyticsByTarget = new Map<string, { fetched_at: string | null; updated_at: string | null }>();
+  if (ids.length > 0) {
+    const { data: analyticsRows } = await db.from('post_target_analytics').select('post_target_id, fetched_at, updated_at').in('post_target_id', ids);
+    for (const row of (analyticsRows ?? []) as any[]) {
+      analyticsByTarget.set(row.post_target_id, { fetched_at: row.fetched_at ?? null, updated_at: row.updated_at ?? null });
+    }
+  }
+
+  const recentCutoff = Date.now() - 60 * 60 * 1000;
+  const isManual = Boolean(opts.force || opts.workspaceId);
+  const selected = rows
+    .filter((target) => {
+      if (isManual) return true;
+      const existing = analyticsByTarget.get(target.id);
+      const syncedAt = existing?.fetched_at ?? existing?.updated_at;
+      if (!syncedAt) return true;
+      return new Date(syncedAt).getTime() < recentCutoff;
+    })
+    .sort((a, b) => {
+      const aRow = analyticsByTarget.get(a.id);
+      const bRow = analyticsByTarget.get(b.id);
+      const aSynced = aRow?.fetched_at ?? aRow?.updated_at ?? null;
+      const bSynced = bRow?.fetched_at ?? bRow?.updated_at ?? null;
+      if (!aSynced && bSynced) return -1;
+      if (aSynced && !bSynced) return 1;
+      if (!aSynced || !bSynced) return 0;
+      return new Date(aSynced).getTime() - new Date(bSynced).getTime();
+    })
+    .slice(0, limit);
+
+  for (const target of selected) {
     const account = Array.isArray(target.social_accounts) ? target.social_accounts[0] : target.social_accounts;
     const base = { post_target_id: target.id, post_id: target.post_id, workspace_id: target.workspace_id, social_account_id: target.social_account_id, platform: target.platform as Platform, raw_metrics: {} };
     if (!target.external_post_id || String(target.external_post_id).startsWith('demo-')) {

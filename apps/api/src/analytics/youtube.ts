@@ -1,1 +1,0 @@
-export { getAnalyticsFetcher } from './index';

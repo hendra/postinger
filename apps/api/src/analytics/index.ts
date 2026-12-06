@@ -69,8 +69,14 @@ async function threads(input: AnalyticsFetchInput): Promise<AnalyticsFetchResult
 }
 
 async function pinterest(input: AnalyticsFetchInput): Promise<AnalyticsFetchResult> {
-  const end = new Date().toISOString().slice(0, 10);
-  const startDate = input.publishedAt ? new Date(input.publishedAt).toISOString().slice(0, 10) : end;
+  const endDate = new Date();
+  const end = endDate.toISOString().slice(0, 10);
+  const minStart = new Date(endDate);
+  minStart.setUTCDate(minStart.getUTCDate() - 89);
+  let start = input.publishedAt ? new Date(input.publishedAt) : new Date(endDate);
+  if (Number.isNaN(start.getTime()) || start > endDate) start = new Date(endDate);
+  if (start < minStart) start = minStart;
+  const startDate = start.toISOString().slice(0, 10);
   const body = await request(`https://api.pinterest.com/v5/pins/${encodeURIComponent(input.externalPostId)}/analytics?start_date=${startDate}&end_date=${end}&metric_types=IMPRESSION,SAVE,PIN_CLICK,OUTBOUND_CLICK`, {
     headers: { Authorization: `Bearer ${input.accessToken}` },
   });
@@ -85,17 +91,18 @@ async function meta(input: AnalyticsFetchInput): Promise<AnalyticsFetchResult> {
   });
   const metrics = { ...emptyMetrics(), likes: numberOrNull(body.like_count ?? body.reactions?.summary?.total_count), comments: numberOrNull(body.comments_count ?? body.comments?.summary?.total_count), shares: numberOrNull(body.shares?.count ?? body.shares?.data?.length) };
   try {
-    const insights = await request(`${GRAPH}/${encodeURIComponent(input.externalPostId)}/insights?metric=impressions,reach,saved,shares,views`, { headers: { Authorization: `Bearer ${input.accessToken}` } });
+    const metric = input.platform === 'instagram' ? 'impressions,reach,saved,shares,views' : 'post_impressions,post_impressions_unique';
+    const insights = await request(`${GRAPH}/${encodeURIComponent(input.externalPostId)}/insights?metric=${metric}`, { headers: { Authorization: `Bearer ${input.accessToken}` } });
     for (const row of insights.data ?? []) {
       const value = numberOrNull(row.values?.[0]?.value);
-      if (row.name === 'impressions') metrics.impressions = value;
-      if (row.name === 'reach') metrics.reach = value;
+      if (row.name === 'impressions' || row.name === 'post_impressions') metrics.impressions = value;
+      if (row.name === 'reach' || row.name === 'post_impressions_unique') metrics.reach = value;
       if (row.name === 'saved') metrics.saves = value;
       if (row.name === 'shares') metrics.shares = value;
       if (row.name === 'views') metrics.views = value;
     }
   } catch (error) {
-    if (error instanceof AnalyticsFetchError && (error.code === 'permission_required' || error.code === 'unavailable')) {
+    if (error instanceof AnalyticsFetchError && (error.code === 'permission_required' || error.code === 'unavailable' || error.status === 400)) {
       // Basic engagement remains useful when a media type does not expose insights.
     } else throw error;
   }

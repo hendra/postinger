@@ -57,7 +57,7 @@ export function canCancelPost(post: Pick<Post, 'status'>): boolean {
 }
 
 export function platformLabel(platform: string): string {
-  const labels: Record<string, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
+  const labels: Record<string, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', threads: 'Threads', pinterest: 'Pinterest' };
   return labels[platform] ?? platform;
 }
 
