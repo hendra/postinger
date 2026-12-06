@@ -46,7 +46,7 @@ export interface AuthUser {
 }
 
 export type WorkspaceRole = 'owner' | 'admin' | 'member';
-export type AgentTokenScope = 'read' | 'draft' | 'schedule';
+export type AgentTokenScope = 'read' | 'draft' | 'schedule' | 'publish';
 
 export interface WorkspaceContext {
   id: string;

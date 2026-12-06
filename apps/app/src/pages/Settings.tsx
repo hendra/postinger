@@ -439,7 +439,7 @@ function AgentTokensSection() {
               <div>
                 <div class="small muted" style="margin-bottom:6px">Scope</div>
                 <div class="row">
-                  {['read','draft','schedule'].map((s) => (
+                  {['read', 'draft', 'schedule', 'publish'].map((s) => (
                     <label key={s} style="display:flex;align-items:center;gap:6px"><input type="checkbox" checked={scopes.includes(s)} onChange={()=>toggleScope(s)} /> {s}</label>
                   ))}
                 </div>

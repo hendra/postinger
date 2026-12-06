@@ -225,6 +225,44 @@ export const CreatePostSchema = z
 
 export type CreatePostInput = z.infer<typeof CreatePostSchema>;
 
+export const RestCreatePostSchema = z
+  .object({
+    caption: z
+      .string()
+      .trim()
+      .min(1, MESSAGES_ID.CAPTION_REQUIRED)
+      .max(CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE),
+    scheduledAt: z.string().datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT }).optional(),
+    targetAccountIds: z
+      .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))
+      .min(1, MESSAGES_ID.TARGET_ACCOUNTS_REQUIRED),
+    mediaAssetIds: z.array(z.string().uuid(MESSAGES_ID.INVALID_INPUT)).max(1).optional().default([]),
+    platformOptions: PlatformOptionsSchema.optional().default({}),
+    publishNow: z.boolean().optional().default(false),
+  })
+  .refine((data) => new Set(data.targetAccountIds).size === data.targetAccountIds.length, {
+    path: ['targetAccountIds'],
+    message: MESSAGES_ID.INVALID_INPUT,
+  });
+
+export type RestCreatePostInput = z.infer<typeof RestCreatePostSchema>;
+
+export const RestUpdatePostSchema = z
+  .object({
+    caption: z
+      .string()
+      .trim()
+      .min(1, MESSAGES_ID.CAPTION_REQUIRED)
+      .max(CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE)
+      .optional(),
+    scheduledAt: z.string().datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT }).optional(),
+  })
+  .refine((data) => data.caption !== undefined || data.scheduledAt !== undefined, {
+    message: MESSAGES_ID.INVALID_INPUT,
+  });
+
+export type RestUpdatePostInput = z.infer<typeof RestUpdatePostSchema>;
+
 export const SubscribeSchema = z.object({
   email: z.string().trim().email(MESSAGES_ID.INVALID_EMAIL),
 });

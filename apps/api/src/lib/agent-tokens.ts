@@ -1,6 +1,6 @@
 import type { AgentTokenScope } from '../types';
 
-export const AGENT_TOKEN_SCOPES = ['read', 'draft', 'schedule'] as const;
+export const AGENT_TOKEN_SCOPES = ['read', 'draft', 'schedule', 'publish'] as const;
 
 export function isValidScope(value: string): value is AgentTokenScope {
   return (AGENT_TOKEN_SCOPES as readonly string[]).includes(value);
