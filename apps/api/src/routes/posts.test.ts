@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import * as dbModule from '@postinger/db';
 import * as tigrisModule from '../lib/tigris';
+import * as cryptoModule from '../lib/crypto';
+import * as rateLimitModule from '../lib/rate-limit';
+import * as tiktokCreatorModule from '../lib/tiktok-creator-info';
 import { FREE_TIER_QUOTAS, MESSAGES_ID } from '@postinger/shared';
 import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
@@ -18,6 +21,7 @@ describe('posts task5', () => {
     spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
     spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
     spyOn(tigrisModule, 'headTigrisObject').mockImplementation(async () => true);
+    spyOn(rateLimitModule, 'checkRateLimit').mockImplementation((_key, limit) => ({ ok: true, remaining: limit, resetAt: Date.now() + 60_000 }));
     mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: 'u@test.id' } }, error: null });
   });
 
@@ -389,5 +393,61 @@ describe('posts task5', () => {
     // Post was updated then rolled back.
     expect(postUpdates.some((u) => u.caption === 'new')).toBe(true);
     expect(postUpdates.some((u) => u.caption === 'old' && u.scheduled_at === '2026-12-15T10:00:00Z')).toBe(true);
+  });
+
+  it('POST rejects Instagram non-JPEG image even when mediaMetadata is omitted', async () => {
+    baseMocks({
+      social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'instagram', status: 'connected' }], error: null }),
+      media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key: 'k.png', content_type: 'image/png', size_bytes: 1024, status: 'pending' }, error: null }),
+    });
+
+    const res = await app.request('http://localhost/v1/posts', {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({
+        caption: 'test ig png',
+        scheduledAt: '2026-12-15T10:00:00Z',
+        targetAccountIds: [ACC],
+        mediaAssetIds: [ASSET],
+      }),
+    }, TEST_ENV);
+
+    expect(res.status).toBe(400);
+    expect((await res.json() as any).error).toBe(MESSAGES_ID.INSTAGRAM_IMAGE_JPEG_ONLY);
+  });
+
+  it('PATCH rejects TikTok platformOptions violating creator constraints', async () => {
+    spyOn(cryptoModule, 'decryptToken').mockResolvedValue('tt-token');
+    spyOn(tiktokCreatorModule, 'fetchTikTokCreatorInfo').mockResolvedValue({
+      creatorNickname: 'creator',
+      privacyLevelOptions: ['PUBLIC_TO_EVERYONE'],
+      commentDisabled: true,
+      duetDisabled: false,
+      stitchDisabled: false,
+      maxVideoPostDurationSec: 60,
+    });
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+      if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', social_account_id: ACC, platform: 'tiktok', platform_options: { privacyLevel: 'PUBLIC_TO_EVERYONE', disableComment: true, musicConsent: true } }], error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, encrypted_access_token: 'enc' }], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+
+    const res = await app.request('http://localhost/v1/posts/p1', {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({
+        platformOptions: {
+          tiktok: { privacyLevel: 'SELF_ONLY', disableComment: true, disableDuet: false, disableStitch: false, musicConsent: true },
+        },
+      }),
+    }, TEST_ENV);
+
+    expect(res.status).toBe(400);
+    expect((await res.json() as any).error).toBe(MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED);
   });
 });

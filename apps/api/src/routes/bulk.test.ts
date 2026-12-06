@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import * as dbModule from '@postinger/db';
 import * as tigrisModule from '../lib/tigris';
-import { MAX_BULK_CSV_ROWS } from '@postinger/shared';
+import { MAX_BULK_CSV_ROWS, MESSAGES_ID } from '@postinger/shared';
 import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 
@@ -236,5 +236,23 @@ describe('bulk import', () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+  it('rejects Instagram non-JPEG image in bulk dry-run', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, platform: 'instagram', platform_account_id: 'ig1', account_name: 'IG Ku', status: 'connected' }], error: null });
+      if (table === 'media_assets') return createBuilder({ data: [{ id: '33333333-3333-4333-8333-333333333333', object_key: 'uploads/u/pic.png', content_type: 'image/png', size_bytes: 1024, status: 'pending' }], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+
+    const csv = `caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy,tiktok_music_consent\n"Promo","2030-01-01T09:00:00","Asia/Jakarta","instagram:IG Ku","pic.png","","","",""`;
+    const dry = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: auth, body: JSON.stringify({ csv, fileName: 't.csv' }) }, TEST_ENV);
+    expect(dry.status).toBe(200);
+    const body = await dry.json() as any;
+    expect(body.summary.invalid).toBe(1);
+    expect(body.rows[0].errors).toContain(MESSAGES_ID.INSTAGRAM_IMAGE_JPEG_ONLY);
   });
 });

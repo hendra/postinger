@@ -8,6 +8,7 @@ import {
   MESSAGES_ID,
   PHASE1_PLATFORMS,
   mediaRequirementError,
+  validateMediaMetadata,
   validatePlatformOptionsForPost,
   type Phase1Platform,
 } from '@postinger/shared';
@@ -177,7 +178,15 @@ async function validateRow(row: Record<string, string>, rowNumber: number, ctx: 
   if (targets.platforms.length > 0) {
     const contentType = mediaAsset ? String(mediaAsset.content_type) : null;
     const mediaErr = mediaRequirementError(targets.platforms, contentType);
-    if (mediaErr) errors.push(mediaErr);
+    if (mediaErr) {
+      errors.push(mediaErr);
+    } else if (mediaAsset) {
+      const metaErr = validateMediaMetadata(targets.platforms, {
+        contentType: String(mediaAsset.content_type),
+        sizeBytes: Number(mediaAsset.size_bytes ?? 0),
+      });
+      if (metaErr) errors.push(metaErr);
+    }
     const captionErr = validatePlatformOptionsForPost(caption, targets.platforms, platformOptions as any);
     if (captionErr) errors.push(captionErr);
   }

@@ -16,6 +16,8 @@ const UpdatePostSchema = z.object({
 import { createSupabaseAdmin } from '@postinger/db';
 import { dispatchInBackground } from '../lib/background';
 import { runScheduledPublisher } from '../cron/publisher';
+import { decryptToken } from '../lib/crypto';
+import { fetchTikTokCreatorInfo, validateTikTokCreatorConstraints } from '../lib/tiktok-creator-info';
 import type { AppEnv } from '../types';
 
 export const postRoutes = new Hono<AppEnv>();
@@ -173,7 +175,7 @@ postRoutes.patch('/:id', async (c) => {
 
   const { data: targets, error: targetsError } = await supabaseUser
     .from('post_targets')
-    .select('platform, platform_options')
+    .select('id, social_account_id, platform, platform_options')
     .eq('post_id', postId)
     .eq('workspace_id', workspace.id);
   if (targetsError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
@@ -221,6 +223,37 @@ postRoutes.patch('/:id', async (c) => {
     }
   }
 
+  if (platforms.includes('tiktok') && (parsed.data.platformOptions?.tiktok || parsed.data.mediaMetadata)) {
+    const tokenKey = c.env.TOKEN_ENCRYPTION_KEY;
+    if (!tokenKey) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+    const tiktokTargetIds = [...new Set(targetList.filter((t) => t.platform === 'tiktok' && t.social_account_id).map((t) => t.social_account_id))];
+    if (tiktokTargetIds.length > 0) {
+      const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
+      const { data: ttAccounts, error: ttAccErr } = await supabaseAdmin
+        .from('social_accounts')
+        .select('id, encrypted_access_token')
+        .eq('workspace_id', workspace.id)
+        .in('id', tiktokTargetIds);
+      if (ttAccErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+      for (const account of (ttAccounts ?? []) as any[]) {
+        if (!account.encrypted_access_token) return c.json({ error: MESSAGES_ID.OAUTH_FAILED }, 400);
+        let creator;
+        try {
+          const token = await decryptToken(account.encrypted_access_token, tokenKey);
+          creator = await fetchTikTokCreatorInfo(token);
+        } catch {
+          return c.json({ error: MESSAGES_ID.OAUTH_FAILED }, 502);
+        }
+        const constraintErr = validateTikTokCreatorConstraints(
+          mergedPlatformOptions.tiktok ?? {},
+          creator,
+          parsed.data.mediaMetadata?.durationSeconds
+        );
+        if (constraintErr) return c.json({ error: constraintErr }, 400);
+      }
+    }
+  }
+
   const originalPost = {
     caption: (existing as any).caption as string,
     scheduled_at: (existing as any).scheduled_at as string,
@@ -236,18 +269,19 @@ postRoutes.patch('/:id', async (c) => {
   // If platform options were patched, update per-target options.
   // No transaction/RPC available: use narrow compensating rollback on failure.
   if (parsed.data.platformOptions) {
-    const updatedTargets: Array<{ platform: Platform; originalOptions: Record<string, unknown> }> = [];
+    const updatedTargets: Array<{ id?: string; platform: Platform; originalOptions: Record<string, unknown> }> = [];
     for (const t of targetList) {
       const patchOpts = ((parsed.data.platformOptions as any) ?? {})[t.platform];
       if (patchOpts && typeof patchOpts === 'object') {
         const originalOptions = (t.platform_options ?? {}) as Record<string, unknown>;
         const merged = { ...originalOptions, ...patchOpts };
-        const { error: targetUpdateError } = await supabaseUser
+        let updateQuery = supabaseUser
           .from('post_targets')
           .update({ platform_options: merged })
           .eq('post_id', postId)
-          .eq('workspace_id', workspace.id)
-          .eq('platform', t.platform);
+          .eq('workspace_id', workspace.id);
+        updateQuery = t.id ? updateQuery.eq('id', t.id) : updateQuery.eq('platform', t.platform);
+        const { error: targetUpdateError } = await updateQuery;
         if (targetUpdateError) {
           console.error('posts.patch target options update failed:', {
             postId,
@@ -257,12 +291,13 @@ postRoutes.patch('/:id', async (c) => {
           });
           // Compensating rollback: restore already-updated targets and post row.
           for (const prev of updatedTargets) {
-            const { error: rbTargetErr } = await supabaseUser
+            let rbQuery = supabaseUser
               .from('post_targets')
               .update({ platform_options: prev.originalOptions })
               .eq('post_id', postId)
-              .eq('workspace_id', workspace.id)
-              .eq('platform', prev.platform);
+              .eq('workspace_id', workspace.id);
+            rbQuery = prev.id ? rbQuery.eq('id', prev.id) : rbQuery.eq('platform', prev.platform);
+            const { error: rbTargetErr } = await rbQuery;
             if (rbTargetErr) {
               console.error('posts.patch rollback target failed:', { postId, platform: prev.platform, code: (rbTargetErr as any).code, message: (rbTargetErr as any).message });
             }
@@ -277,7 +312,7 @@ postRoutes.patch('/:id', async (c) => {
           }
           return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
         }
-        updatedTargets.push({ platform: t.platform, originalOptions });
+        updatedTargets.push({ id: t.id, platform: t.platform, originalOptions });
       }
     }
   }

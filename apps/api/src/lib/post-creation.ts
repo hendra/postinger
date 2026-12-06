@@ -138,13 +138,13 @@ export async function createScheduledPost(params: {
     const mediaErr = mediaRequirementError(platforms, mediaContentType);
     if (mediaErr) return { ok: false, status: 400, error: mediaErr, code: 'INVALID_INPUT' };
 
-    if (parsed.data.mediaMetadata && mediaContentType && mediaSizeBytes) {
+    if (mediaContentType) {
       const metaErr = validateMediaMetadata(platforms, {
         contentType: mediaContentType,
-        sizeBytes: mediaSizeBytes,
-        width: parsed.data.mediaMetadata.width,
-        height: parsed.data.mediaMetadata.height,
-        durationSeconds: parsed.data.mediaMetadata.durationSeconds,
+        sizeBytes: mediaSizeBytes ?? 0,
+        width: parsed.data.mediaMetadata?.width,
+        height: parsed.data.mediaMetadata?.height,
+        durationSeconds: parsed.data.mediaMetadata?.durationSeconds,
       });
       if (metaErr) return { ok: false, status: 400, error: metaErr, code: 'INVALID_INPUT' };
     }

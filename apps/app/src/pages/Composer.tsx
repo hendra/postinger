@@ -419,6 +419,11 @@ export function Composer() {
   const threadsHasError = !!fieldError('threads') || !!fieldError('threadsTopicTag');
 
   const platformTabs: Platform[] = (['instagram','facebook','tiktok','youtube','threads','pinterest'] as Platform[]).filter((p) => platforms.includes(p));
+  useEffect(() => {
+    if (activePlatformTab !== 'base' && !platformTabs.includes(activePlatformTab)) {
+      setActivePlatformTab('base');
+    }
+  }, [activePlatformTab, platformTabs.join(',')]);
   const captionFor = (p: Platform) => resolvePlatformCaption(caption, platformCaptions[p] ? { captionOverride: platformCaptions[p] } : undefined);
   const captionLimitFor = (p: Platform) => PLATFORM_RULES[p].captionMaxLength;
   const captionOverLimit = (p: Platform) => captionFor(p).length > captionLimitFor(p);
@@ -898,8 +903,8 @@ export function Composer() {
                         <span class="composer-disclosure-meta">Opsional</span>
                       </summary>
                       <div class="composer-disclosure-body">
-                        <Field label="Alt text (opsional)" hint="Deskripsi gambar untuk aksesibilitas.">
-                          <input value={instagramAltText} onInput={(e) => setInstagramAltText((e.target as HTMLInputElement).value)} maxLength={2200} placeholder="Deskripsi gambar" />
+                        <Field label="Alt text (opsional)" hint="Deskripsi gambar untuk aksesibilitas. Maks. 1.000 karakter.">
+                          <input value={instagramAltText} onInput={(e) => setInstagramAltText((e.target as HTMLInputElement).value)} maxLength={1000} placeholder="Deskripsi gambar" />
                         </Field>
                       </div>
                     </details>
