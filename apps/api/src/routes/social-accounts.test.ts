@@ -229,4 +229,81 @@ describe('social account routes', () => {
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toContain('error=no_accounts');
   });
+
+  describe('tiktok creator info', () => {
+
+    it('returns parsed creator info for connected TikTok account', async () => {
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+        if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+        if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
+        if (table === 'social_accounts') return createBuilder({ data: { id: 'acc-1', user_id: USER_ID, platform: 'tiktok', status: 'connected', encrypted_access_token: 'enc' }, error: null });
+        return createBuilder({ data: null, error: null });
+      });
+      const { decryptToken } = await import('../lib/crypto');
+      // decryptToken is not mocked in this file; mock via global fetch only and spy on module
+      const cryptoMod = await import('../lib/crypto');
+      const decSpy = spyOn(cryptoMod, 'decryptToken').mockResolvedValue('tok');
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = (async (url: string, init: any) => {
+        expect(String(url)).toContain('creator_info/query');
+        return new Response(JSON.stringify({
+          error: { code: 'ok' },
+          data: {
+            creator_nickname: 'Creator',
+            privacy_level_options: ['PUBLIC_TO_EVERYONE', 'SELF_ONLY'],
+            comment_disabled: false,
+            duet_disabled: true,
+            stitch_disabled: false,
+            max_video_post_duration_sec: 60,
+          }
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }) as any;
+      try {
+        const res = await app.request('http://localhost/v1/social-accounts/acc-1/tiktok-creator-info', { headers: authHeaders() }, TEST_ENV);
+        expect(res.status).toBe(200);
+        const body = await res.json() as any;
+        expect(body.creatorNickname).toBe('Creator');
+        expect(body.privacyLevelOptions).toEqual(['PUBLIC_TO_EVERYONE', 'SELF_ONLY']);
+        expect(body.duetDisabled).toBe(true);
+        expect(body.maxVideoPostDurationSec).toBe(60);
+      } finally {
+        globalThis.fetch = origFetch;
+        decSpy.mockRestore();
+      }
+    });
+
+    it('returns 400 when account is not TikTok and 502 when TikTok fails', async () => {
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+        if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+        if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
+        if (table === 'social_accounts') return createBuilder({ data: { id: 'acc-1', user_id: USER_ID, platform: 'youtube', status: 'connected', encrypted_access_token: 'enc' }, error: null });
+        return createBuilder({ data: null, error: null });
+      });
+      const res = await app.request('http://localhost/v1/social-accounts/acc-1/tiktok-creator-info', { headers: authHeaders() }, TEST_ENV);
+      expect(res.status).toBe(400);
+
+      // now TikTok account but API fails
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+        if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+        if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
+        if (table === 'social_accounts') return createBuilder({ data: { id: 'acc-1', user_id: USER_ID, platform: 'tiktok', status: 'connected', encrypted_access_token: 'enc' }, error: null });
+        return createBuilder({ data: null, error: null });
+      });
+      const cryptoMod = await import('../lib/crypto');
+      const decSpy = spyOn(cryptoMod, 'decryptToken').mockResolvedValue('tok');
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = (async () => new Response(JSON.stringify({ error: { code: 'fail' } }), { status: 500 })) as any;
+      try {
+        const res2 = await app.request('http://localhost/v1/social-accounts/acc-1/tiktok-creator-info', { headers: authHeaders() }, TEST_ENV);
+        expect(res2.status).toBe(502);
+      } finally {
+        globalThis.fetch = origFetch;
+        decSpy.mockRestore();
+      }
+    });
+  });
+
 });

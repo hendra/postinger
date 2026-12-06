@@ -197,3 +197,48 @@ describe('composer platform option validation', () => {
     expect(r.errors.tiktokPrivacy).toBeUndefined();
   });
 });
+
+describe('composer per-platform rules (TASK-PLATFORM-RULES)', () => {
+  it('validates per-platform caption overrides', () => {
+    const long = input({ caption: 'a'.repeat(600), platforms: ['threads'], file: null });
+    const bad = validateComposerInput({ ...long, platformCaptions: {} });
+    expect(bad.errors.caption ?? bad.errors.threads).toBeTruthy();
+    const ok = validateComposerInput({ ...long, platformCaptions: { threads: 'ok' } });
+    expect(ok.errors.caption).toBeUndefined();
+    expect(ok.errors.threads).toBeUndefined();
+  });
+
+  it('validates instagram aspect ratio from media metadata', () => {
+    const r = validateComposerInput(input({
+      platforms: ['instagram'],
+      file: { type: 'image/jpeg', size: 1000 },
+      mediaMetadata: { width: 1000, height: 2000 },
+    }));
+    expect(r.errors.media).toBe(MESSAGES_ID.INSTAGRAM_ASPECT_RATIO_INVALID);
+  });
+
+  it('requires tiktok music consent and blocks branded content on SELF_ONLY', () => {
+    const r = validateComposerInput(input({
+      platforms: ['tiktok'],
+      file: { type: 'video/mp4', size: 1000 },
+      tiktokPrivacy: 'SELF_ONLY',
+      tiktokCommercialContent: 'branded_content',
+      tiktokMusicConsent: false,
+    }));
+    expect(r.errors.tiktokMusicConsent).toBe(MESSAGES_ID.TIKTOK_MUSIC_CONSENT_REQUIRED);
+    expect(r.errors.tiktokPrivacy).toBe(MESSAGES_ID.TIKTOK_BRANDED_SELF_ONLY_CONFLICT);
+  });
+
+  it('enforces tiktok creator max video duration', () => {
+    const r = validateComposerInput(input({
+      platforms: ['tiktok'],
+      file: { type: 'video/mp4', size: 1000 },
+      tiktokPrivacy: 'PUBLIC_TO_EVERYONE',
+      tiktokMusicConsent: true,
+      tiktokCommercialContent: 'none',
+      mediaMetadata: { width: 720, height: 1280, durationSeconds: 120 },
+      tiktokCreatorInfo: { maxVideoPostDurationSec: 60 },
+    }));
+    expect(r.errors.media).toBe(MESSAGES_ID.TIKTOK_VIDEO_DURATION_INVALID);
+  });
+});

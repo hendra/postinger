@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { TikTokCreatorInfo } from './types';
 
 const rawApi = (import.meta.env.PUBLIC_API_URL as string || 'https://api.postinger.id').replace(/\/$/, '');
 const API_URL = /^https?:\/\//.test(rawApi) ? rawApi : `https://${rawApi}`;
@@ -33,4 +34,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError('Respons server tidak valid.', res.status);
   }
   return json as T;
+}
+
+export function getTikTokCreatorInfo(accountId: string) {
+  return api<TikTokCreatorInfo>(`/v1/social-accounts/${accountId}/tiktok-creator-info`);
 }

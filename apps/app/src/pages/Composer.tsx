@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { useLocation } from 'wouter-preact';
-import { CAPTION_MAX_LENGTH, validateMediaFile } from '@postinger/shared';
+import { CAPTION_MAX_LENGTH, PLATFORM_RULES, countHashtags, resolvePlatformCaption, validateMediaFile } from '@postinger/shared';
 import { Layout } from '../components/Layout';
 import { Field, RequiredMark } from '../components/Field';
-import { api } from '../lib/api';
+import { api, getTikTokCreatorInfo } from '../lib/api';
+import { createMediaPickGuard, readBrowserMediaMetadata, type BrowserMediaMetadata } from '../lib/media-metadata';
 import { datetimeLocalToIso, defaultScheduledLocal, tzConfig } from '../lib/timezone';
 import { validateComposerInput, type ComposerField } from '../lib/composer-validation';
 import { suggestBestTimes, type BestTimeRecommendation } from '../lib/best-time';
-import type { CaptionTemplate, MediaAsset, Platform, PresignResponse, Profile, SocialAccount } from '../lib/types';
+import type { CaptionTemplate, MediaAsset, Platform, PresignResponse, Profile, SocialAccount, TikTokCreatorInfo } from '../lib/types';
 
 const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', threads: 'Threads', pinterest: 'Pinterest' };
 const MEDIA_ACCEPT = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm';
@@ -44,6 +45,7 @@ export function Composer() {
   const [selected, setSelected] = useState<string[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [existingAsset, setExistingAsset] = useState<MediaAsset | null>(null);
+  const mediaPickGuard = useRef(createMediaPickGuard());
   const [progress, setProgress] = useState(0);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -100,16 +102,34 @@ export function Composer() {
   const [ytTitle, setYtTitle] = useState('');
   const [ytDesc, setYtDesc] = useState('');
   const [ytPrivacy, setYtPrivacy] = useState<'private' | 'public' | 'unlisted'>('private');
+  const [ytMadeForKids, setYtMadeForKids] = useState<boolean>(false);
+  const [ytTags, setYtTags] = useState('');
   const [ttPrivacy, setTtPrivacy] = useState('');
   const [ttComment, setTtComment] = useState(false);
   const [ttDuet, setTtDuet] = useState(false);
   const [ttStitch, setTtStitch] = useState(false);
+  const [ttCommercial, setTtCommercial] = useState<'none' | 'your_brand' | 'branded_content' | 'both'>('none');
+  const [ttMusicConsent, setTtMusicConsent] = useState(false);
+  const [tiktokCreatorInfo, setTiktokCreatorInfo] = useState<TikTokCreatorInfo | null>(null);
+  const [tiktokCreatorInfoError, setTiktokCreatorInfoError] = useState('');
+  const [tiktokCreatorInfoLoading, setTiktokCreatorInfoLoading] = useState(false);
 
   // Pinterest
   const [pinterestBoardId, setPinterestBoardId] = useState('');
   const [pinterestLink, setPinterestLink] = useState('');
   const [pinterestBoards, setPinterestBoards] = useState<{id:string;name:string}[]>([]);
   const [boardsLoading, setBoardsLoading] = useState(false);
+  const [pinterestTitle, setPinterestTitle] = useState('');
+  const [pinterestAltText, setPinterestAltText] = useState('');
+
+  // Platform-specific overrides / compliance
+  const [platformCaptions, setPlatformCaptions] = useState<Partial<Record<Platform, string>>>({});
+  const [threadsReplyControl, setThreadsReplyControl] = useState<'everyone' | 'accounts_you_follow' | 'mentioned_only'>('everyone');
+  const [threadsTopicTag, setThreadsTopicTag] = useState('');
+  const [threadsAltText, setThreadsAltText] = useState('');
+  const [instagramAltText, setInstagramAltText] = useState('');
+  const [mediaMetadata, setMediaMetadata] = useState<BrowserMediaMetadata | null>(null);
+  const [activePlatformTab, setActivePlatformTab] = useState<Platform | 'base'>('base');
 
   // Default and minimum schedule are now + 5 minutes in the user's timezone.
   // Recomputed on mount and whenever the timezone changes (never at module load).
@@ -126,6 +146,38 @@ export function Composer() {
   const hasPinterest = platforms.includes('pinterest');
   const hasThreads = platforms.includes('threads');
   const selectedPinterestAccount = useMemo(() => accounts.find((a) => selected.includes(a.id) && a.platform === 'pinterest') ?? null, [accounts, selected]);
+  const selectedTikTokAccount = useMemo(() => accounts.find((a) => selected.includes(a.id) && a.platform === 'tiktok') ?? null, [accounts, selected]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCreatorInfo() {
+      if (!selectedTikTokAccount) { setTiktokCreatorInfo(null); setTiktokCreatorInfoError(''); return; }
+      setTiktokCreatorInfoLoading(true);
+      setTiktokCreatorInfoError('');
+      try {
+        const info = await getTikTokCreatorInfo(selectedTikTokAccount.id);
+        if (!cancelled) { setTiktokCreatorInfo(info); }
+      } catch (e: any) {
+        if (!cancelled) { setTiktokCreatorInfo(null); setTiktokCreatorInfoError(e?.message || 'Gagal memuat info kreator TikTok.'); }
+      } finally {
+        if (!cancelled) setTiktokCreatorInfoLoading(false);
+      }
+    }
+    void loadCreatorInfo();
+    return () => { cancelled = true; };
+  }, [selectedTikTokAccount?.id]);
+
+  // Constrain TikTok options to creator capabilities (UI + payload safety).
+  useEffect(() => {
+    if (!tiktokCreatorInfo) return;
+    const allowedPrivacy = tiktokCreatorInfo.privacyLevelOptions ?? [];
+    if (ttPrivacy && allowedPrivacy.length > 0 && !allowedPrivacy.includes(ttPrivacy)) {
+      setTtPrivacy('');
+    }
+    if (tiktokCreatorInfo.commentDisabled) setTtComment(true);
+    if (tiktokCreatorInfo.duetDisabled) setTtDuet(true);
+    if (tiktokCreatorInfo.stitchDisabled) setTtStitch(true);
+  }, [tiktokCreatorInfo]);
 
   useEffect(() => {
     let cancelled = false;
@@ -155,10 +207,19 @@ export function Composer() {
     timezone: tz,
     file,
     existingMedia: existingAsset ? { contentType: existingAsset.content_type, sizeBytes: existingAsset.size_bytes } : null,
+    mediaMetadata,
     youtubeTitle: ytTitle,
     tiktokPrivacy: ttPrivacy,
     pinterestBoardId,
     pinterestLink,
+    platformCaptions,
+    tiktokCreatorInfo,
+    tiktokCommercialContent: ttCommercial,
+    tiktokMusicConsent: ttMusicConsent,
+    youtubeMadeForKids: ytMadeForKids,
+    threadsReplyControl,
+    threadsTopicTag,
+    altTexts: { instagram: instagramAltText, threads: threadsAltText, pinterest: pinterestAltText },
   });
 
   function fieldError(field: ComposerField) {
@@ -174,9 +235,10 @@ export function Composer() {
     setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
   }
 
-  function onFileChange(e: Event) {
+  async function onFileChange(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     const picked = input.files?.[0] ?? null;
+    const pickId = mediaPickGuard.current.next();
     setErr('');
     setMsg('');
     if (picked) {
@@ -184,13 +246,27 @@ export function Composer() {
       const fileError = validateMediaFile({ contentType: picked.type, sizeBytes: picked.size });
       if (fileError) {
         setFile(null);
+        setMediaMetadata(null);
         input.value = '';
         setErr(fileError);
         return;
       }
     }
     setFile(picked);
-    if (picked) setExistingAsset(null);
+    if (picked) {
+      setExistingAsset(null);
+      setMediaMetadata(null);
+      try {
+        const meta = await readBrowserMediaMetadata(picked);
+        if (!mediaPickGuard.current.isCurrent(pickId)) return;
+        setMediaMetadata(meta);
+      } catch {
+        if (!mediaPickGuard.current.isCurrent(pickId)) return;
+        setMediaMetadata(null);
+      }
+    } else {
+      setMediaMetadata(null);
+    }
   }
 
   async function cleanupUploads() {
@@ -208,6 +284,10 @@ export function Composer() {
     e.preventDefault();
     setErr(''); setMsg('');
     setSubmitted(true);
+    if (hasTikTok && (tiktokCreatorInfoLoading || tiktokCreatorInfoError || !tiktokCreatorInfo)) {
+      setErr(tiktokCreatorInfoError || 'Info kreator TikTok belum siap. Coba muat ulang sebelum melanjutkan.');
+      return;
+    }
     if (validation.firstError) {
       setErr(validation.firstError);
       return;
@@ -234,10 +314,43 @@ export function Composer() {
       }
 
       const platformOptions: Record<string, unknown> = {};
-      if (hasYouTube) platformOptions.youtube = { title: ytTitle.trim(), description: ytDesc, privacyStatus: ytPrivacy };
-      if (hasTikTok) platformOptions.tiktok = { privacyLevel: ttPrivacy, disableComment: ttComment, disableDuet: ttDuet, disableStitch: ttStitch };
-      if (platforms.includes('threads')) platformOptions.threads = {};
-      if (platforms.includes('pinterest')) platformOptions.pinterest = { boardId: pinterestBoardId.trim(), link: pinterestLink.trim() };
+      if (hasYouTube) platformOptions.youtube = {
+        title: ytTitle.trim(),
+        description: ytDesc,
+        privacyStatus: ytPrivacy,
+        selfDeclaredMadeForKids: ytMadeForKids,
+        ...(ytTags.trim() ? { tags: ytTags.split(',').map((t) => t.trim()).filter(Boolean) } : {}),
+        ...(platformCaptions.youtube?.trim() ? { captionOverride: platformCaptions.youtube.trim() } : {}),
+      };
+      if (hasTikTok) platformOptions.tiktok = {
+        privacyLevel: ttPrivacy,
+        disableComment: ttComment,
+        disableDuet: ttDuet,
+        disableStitch: ttStitch,
+        commercialContent: ttCommercial,
+        musicConsent: ttMusicConsent,
+        ...(platformCaptions.tiktok?.trim() ? { captionOverride: platformCaptions.tiktok.trim() } : {}),
+      };
+      if (platforms.includes('threads')) platformOptions.threads = {
+        replyControl: threadsReplyControl,
+        ...(threadsTopicTag.trim() ? { topicTag: threadsTopicTag.trim() } : {}),
+        ...(threadsAltText.trim() ? { altText: threadsAltText.trim() } : {}),
+        ...(platformCaptions.threads?.trim() ? { captionOverride: platformCaptions.threads.trim() } : {}),
+      };
+      if (platforms.includes('pinterest')) platformOptions.pinterest = {
+        boardId: pinterestBoardId.trim(),
+        link: pinterestLink.trim(),
+        ...(pinterestTitle.trim() ? { title: pinterestTitle.trim() } : {}),
+        ...(pinterestAltText.trim() ? { altText: pinterestAltText.trim() } : {}),
+        ...(platformCaptions.pinterest?.trim() ? { captionOverride: platformCaptions.pinterest.trim() } : {}),
+      };
+      if (platforms.includes('instagram')) platformOptions.instagram = {
+        ...(instagramAltText.trim() ? { altText: instagramAltText.trim() } : {}),
+        ...(platformCaptions.instagram?.trim() ? { captionOverride: platformCaptions.instagram.trim() } : {}),
+      };
+      if (platforms.includes('facebook')) platformOptions.facebook = {
+        ...(platformCaptions.facebook?.trim() ? { captionOverride: platformCaptions.facebook.trim() } : {}),
+      };
 
       const scheduledAt = publishNow
         ? new Date().toISOString()
@@ -252,6 +365,7 @@ export function Composer() {
           mediaAssetIds,
           platformOptions,
           publishNow,
+          ...(mediaMetadata ? { mediaMetadata } : {}),
         }),
       });
 
@@ -271,7 +385,8 @@ export function Composer() {
   }
 
   const atCaptionLimit = caption.length >= CAPTION_MAX_LENGTH;
-  const hasPlatformOptions = hasYouTube || hasTikTok || hasPinterest || hasThreads;
+  const hasInstagram = platforms.includes('instagram');
+  const hasPlatformOptions = hasYouTube || hasTikTok || hasPinterest || hasThreads || hasInstagram;
   const selectedMediaLabel = file
     ? `${file.name} (${Math.ceil(file.size / 1024 / 1024)} MB)`
     : existingAsset
@@ -289,15 +404,29 @@ export function Composer() {
     accounts: 'Akun tujuan',
     youtubeTitle: 'Judul YouTube',
     tiktokPrivacy: 'Privasi TikTok',
+    tiktokMusicConsent: 'Izin musik TikTok',
     pinterestBoard: 'Board Pinterest',
     pinterestLink: 'Link Pinterest',
+    threads: 'Caption Threads',
+    threadsTopicTag: 'Topic tag Threads',
   };
   const visibleValidationErrors = (Object.keys(validation.errors) as ComposerField[])
     .filter((k) => validation.errors[k])
     .map((k) => invalidFieldLabels[k]);
   const youtubeHasError = !!fieldError('youtubeTitle');
-  const tiktokHasError = !!fieldError('tiktokPrivacy');
+  const tiktokHasError = !!fieldError('tiktokPrivacy') || !!fieldError('tiktokMusicConsent');
   const pinterestHasError = !!fieldError('pinterestBoard') || !!fieldError('pinterestLink');
+  const threadsHasError = !!fieldError('threads') || !!fieldError('threadsTopicTag');
+
+  const platformTabs: Platform[] = (['instagram','facebook','tiktok','youtube','threads','pinterest'] as Platform[]).filter((p) => platforms.includes(p));
+  useEffect(() => {
+    if (activePlatformTab !== 'base' && !platformTabs.includes(activePlatformTab)) {
+      setActivePlatformTab('base');
+    }
+  }, [activePlatformTab, platformTabs.join(',')]);
+  const captionFor = (p: Platform) => resolvePlatformCaption(caption, platformCaptions[p] ? { captionOverride: platformCaptions[p] } : undefined);
+  const captionLimitFor = (p: Platform) => PLATFORM_RULES[p].captionMaxLength;
+  const captionOverLimit = (p: Platform) => captionFor(p).length > captionLimitFor(p);
 
   return (
     <Layout>
@@ -388,20 +517,54 @@ export function Composer() {
                 </div>
               </details>
 
-              <Field
-                label="Caption"
-                required
-                hint={`Maksimal ${CAPTION_MAX_LENGTH} karakter.`}
-                error={fieldError('caption')}
-              >
-                <textarea
-                  class="caption-input"
-                  value={caption}
-                  onInput={(e) => setCaption((e.target as HTMLTextAreaElement).value)}
-                  onBlur={() => markTouched('caption')}
-                  placeholder="Tulis caption postingan..."
-                />
-              </Field>
+              {platformTabs.length > 0 && (
+                <div class="composer-platform-tabs" role="tablist" aria-label="Caption per platform">
+                  <button type="button" role="tab" aria-selected={activePlatformTab === 'base'} class={activePlatformTab === 'base' ? 'seg active' : 'seg'} onClick={() => setActivePlatformTab('base')}>
+                    Semua platform
+                  </button>
+                  {platformTabs.map((p) => (
+                    <button key={p} type="button" role="tab" aria-selected={activePlatformTab === p} class={activePlatformTab === p ? 'seg active' : 'seg'} onClick={() => setActivePlatformTab(p)}>
+                      {PLATFORM_LABEL[p]}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {activePlatformTab === 'base' ? (
+                <Field
+                  label="Caption"
+                  required
+                  hint={`Maksimal ${CAPTION_MAX_LENGTH} karakter. Caption ini dipakai untuk semua platform (kecuali override per platform).`}
+                  error={fieldError('caption')}
+                >
+                  <textarea
+                    class="caption-input"
+                    value={caption}
+                    onInput={(e) => setCaption((e.target as HTMLTextAreaElement).value)}
+                    onBlur={() => markTouched('caption')}
+                    placeholder="Tulis caption postingan..."
+                  />
+                </Field>
+              ) : (
+                <Field
+                  label={`Caption ${PLATFORM_LABEL[activePlatformTab]}`}
+                  hint={`Opsional. Kosongkan untuk memakai caption utama. Maksimal ${captionLimitFor(activePlatformTab)} karakter.`}
+                  error={captionOverLimit(activePlatformTab) ? `Caption ${PLATFORM_LABEL[activePlatformTab]} melebihi batas ${captionLimitFor(activePlatformTab)} karakter.` : undefined}
+                >
+                  <textarea
+                    class="caption-input"
+                    value={platformCaptions[activePlatformTab] ?? ''}
+                    onInput={(e) => {
+                      const v = (e.target as HTMLTextAreaElement).value;
+                      setPlatformCaptions((prev) => ({ ...prev, [activePlatformTab]: v }));
+                    }}
+                    placeholder={`Override caption untuk ${PLATFORM_LABEL[activePlatformTab]} (opsional)...`}
+                  />
+                  <p class="small muted" style="margin-top:6px">
+                    Pratinjau dipakai: {captionFor(activePlatformTab).length}/{captionLimitFor(activePlatformTab)}
+                  </p>
+                </Field>
+              )}
             </section>
 
             <section class="form-section composer-section" aria-labelledby="composer-media-heading">
@@ -425,7 +588,7 @@ export function Composer() {
                     <select value={existingAsset?.id ?? ''} onChange={(e) => {
                       const id = (e.target as HTMLSelectElement).value;
                       setExistingAsset(pendingMedia.find((m) => m.id === id) ?? null);
-                      if (id) { setFile(null); }
+                      if (id) { mediaPickGuard.current.invalidate(); setFile(null); setMediaMetadata(null); }
                     }}>
                       <option value="">(Tidak ada)</option>
                       {pendingMedia.map((m) => (
@@ -438,7 +601,17 @@ export function Composer() {
               </Field>
 
               <div class="row composer-media-meta">
-                {file ? <span class="small">Dipilih: <strong>{file.name}</strong> ({Math.ceil(file.size / 1024 / 1024)} MB)</span> : <span class="small muted">Belum ada media dipilih.</span>}
+                {file ? (
+                  <span class="small">
+                    Dipilih: <strong>{file.name}</strong> ({Math.ceil(file.size / 1024 / 1024)} MB)
+                    {mediaMetadata && (mediaMetadata.width || mediaMetadata.height || mediaMetadata.durationSeconds) && (
+                      <span class="composer-pill" style="margin-left:8px">
+                        {mediaMetadata.width ?? '?'}×{mediaMetadata.height ?? '?'}
+                        {typeof mediaMetadata.durationSeconds === 'number' ? ` · ${Math.floor(mediaMetadata.durationSeconds / 60)}:${String(Math.round(mediaMetadata.durationSeconds % 60)).padStart(2,'0')}` : ''}
+                      </span>
+                    )}
+                  </span>
+                ) : <span class="small muted">Belum ada media dipilih.</span>}
                 {hasPendingUploads && <button type="button" class="link-btn" onClick={cleanupUploads} disabled={loading}>Bersihkan upload tertunda</button>}
               </div>
               {loading && file && <div class="progress" aria-label="Progres upload"><div style={`width:${progress}%`} /></div>}
@@ -569,6 +742,16 @@ export function Composer() {
                         <Field label="Deskripsi">
                           <textarea rows={2} value={ytDesc} onInput={(e) => setYtDesc((e.target as HTMLTextAreaElement).value)} maxLength={5000} />
                         </Field>
+                        <Field label="Tag (pisahkan dengan koma)" hint="Opsional. Maks. total 500 karakter.">
+                          <input value={ytTags} onInput={(e) => setYtTags((e.target as HTMLInputElement).value)} placeholder="contoh: kopi, promo, jakarta" />
+                        </Field>
+                        <label class="choice">
+                          <input type="checkbox" checked={ytMadeForKids} onChange={(e) => setYtMadeForKids((e.target as HTMLInputElement).checked)} />
+                          <span class="choice-main">
+                            <span class="choice-title">Konten ini dibuat untuk anak-anak</span>
+                            <span class="small muted">Wajib disetel sesuai kebijakan YouTube (COPPA).</span>
+                          </span>
+                        </label>
                       </div>
                     </details>
                   )}
@@ -580,20 +763,77 @@ export function Composer() {
                         <span class={`composer-disclosure-meta${tiktokHasError ? ' error' : ''}`}>{tiktokHasError ? 'Perlu diperbaiki' : 'Wajib saat dipilih'}</span>
                       </summary>
                       <div class="composer-disclosure-body">
-                        <p class="muted small">Wajib untuk TikTok.</p>
+                        <p class="muted small">Wajib untuk TikTok. Info kreator dipakai untuk membatasi opsi yang diizinkan.</p>
+                        {tiktokCreatorInfoLoading && <p class="small muted" role="status">Memuat info kreator TikTok...</p>}
+                        {tiktokCreatorInfoError && <div class="field-error" role="alert">{tiktokCreatorInfoError}</div>}
+                        {tiktokCreatorInfo && (
+                          <p class="small muted">Akun kreator: <strong>{tiktokCreatorInfo.creatorNickname || 'TikTok'}</strong> · durasi video maks. {tiktokCreatorInfo.maxVideoPostDurationSec} detik.</p>
+                        )}
+
                         <Field label="Privasi" required error={fieldError('tiktokPrivacy')}>
-                          <select value={ttPrivacy} onChange={(e) => setTtPrivacy((e.target as HTMLSelectElement).value)} onBlur={() => markTouched('tiktokPrivacy')}>
+                          <select value={ttPrivacy} onChange={(e) => { setTtPrivacy((e.target as HTMLSelectElement).value); markTouched('tiktokPrivacy'); }} onBlur={() => markTouched('tiktokPrivacy')}>
                             <option value="">Pilih privasi...</option>
-                            <option value="PUBLIC_TO_EVERYONE">Publik</option>
-                            <option value="MUTUAL_FOLLOW_FRIENDS">Teman</option>
-                            <option value="FOLLOWER_OF_CREATOR">Pengikut</option>
-                            <option value="SELF_ONLY">Hanya saya</option>
+                            {(() => {
+                              const opts: Array<{ value: string; label: string }> = [
+                                { value: 'PUBLIC_TO_EVERYONE', label: 'Publik' },
+                                { value: 'MUTUAL_FOLLOW_FRIENDS', label: 'Teman' },
+                                { value: 'FOLLOWER_OF_CREATOR', label: 'Pengikut' },
+                                { value: 'SELF_ONLY', label: 'Hanya saya' },
+                              ];
+                              const allowed = tiktokCreatorInfo?.privacyLevelOptions;
+                              return opts
+                                .filter((o) => !allowed || allowed.length === 0 || allowed.includes(o.value))
+                                .map((o) => <option key={o.value} value={o.value}>{o.label}</option>);
+                            })()}
                           </select>
                         </Field>
+
+                        <Field label="Konten komersial">
+                          <select value={ttCommercial} onChange={(e) => setTtCommercial((e.target as HTMLSelectElement).value as any)}>
+                            <option value="none">Bukan konten komersial</option>
+                            <option value="your_brand">Mempromosikan brand sendiri</option>
+                            <option value="branded_content">Branded content</option>
+                            <option value="both">Brand sendiri + branded content</option>
+                          </select>
+                        </Field>
+
+                        <Field label="Izin musik" required error={fieldError('tiktokMusicConsent')}>
+                          <label class="choice">
+                            <input
+                              type="checkbox"
+                              checked={ttMusicConsent}
+                              onChange={(e) => { setTtMusicConsent((e.target as HTMLInputElement).checked); markTouched('tiktokMusicConsent'); }}
+                              onBlur={() => markTouched('tiktokMusicConsent')}
+                            />
+                            <span class="choice-main">
+                              <span class="choice-title">Saya mengonfirmasi izin musik/suara yang diperlukan untuk postingan ini</span>
+                              <span class="small muted">Wajib sebelum mengirim ke TikTok.</span>
+                            </span>
+                          </label>
+                        </Field>
+
                         <div class="choice-grid compact">
-                          <label class="choice"><input type="checkbox" checked={ttComment} onChange={(e) => setTtComment((e.target as HTMLInputElement).checked)} /><span class="choice-main"><span class="choice-title">Nonaktifkan komentar</span></span></label>
-                          <label class="choice"><input type="checkbox" checked={ttDuet} onChange={(e) => setTtDuet((e.target as HTMLInputElement).checked)} /><span class="choice-main"><span class="choice-title">Nonaktifkan duet</span></span></label>
-                          <label class="choice"><input type="checkbox" checked={ttStitch} onChange={(e) => setTtStitch((e.target as HTMLInputElement).checked)} /><span class="choice-main"><span class="choice-title">Nonaktifkan stitch</span></span></label>
+                          <label class="choice">
+                            <input type="checkbox" checked={ttComment} disabled={!!tiktokCreatorInfo?.commentDisabled} onChange={(e) => setTtComment((e.target as HTMLInputElement).checked)} />
+                            <span class="choice-main">
+                              <span class="choice-title">Nonaktifkan komentar</span>
+                              {tiktokCreatorInfo?.commentDisabled && <span class="small muted">Dinonaktifkan oleh pengaturan kreator.</span>}
+                            </span>
+                          </label>
+                          <label class="choice">
+                            <input type="checkbox" checked={ttDuet} disabled={!!tiktokCreatorInfo?.duetDisabled} onChange={(e) => setTtDuet((e.target as HTMLInputElement).checked)} />
+                            <span class="choice-main">
+                              <span class="choice-title">Nonaktifkan duet</span>
+                              {tiktokCreatorInfo?.duetDisabled && <span class="small muted">Dinonaktifkan oleh pengaturan kreator.</span>}
+                            </span>
+                          </label>
+                          <label class="choice">
+                            <input type="checkbox" checked={ttStitch} disabled={!!tiktokCreatorInfo?.stitchDisabled} onChange={(e) => setTtStitch((e.target as HTMLInputElement).checked)} />
+                            <span class="choice-main">
+                              <span class="choice-title">Nonaktifkan stitch</span>
+                              {tiktokCreatorInfo?.stitchDisabled && <span class="small muted">Dinonaktifkan oleh pengaturan kreator.</span>}
+                            </span>
+                          </label>
                         </div>
                       </div>
                     </details>
@@ -620,18 +860,52 @@ export function Composer() {
                         <Field label="Link tujuan" required error={fieldError('pinterestLink')}>
                           <input value={pinterestLink} onInput={(e) => setPinterestLink((e.target as HTMLInputElement).value)} onBlur={() => markTouched('pinterestLink')} placeholder="https://..." />
                         </Field>
+                        <Field label="Judul Pin (opsional)">
+                          <input value={pinterestTitle} onInput={(e) => setPinterestTitle((e.target as HTMLInputElement).value)} maxLength={100} placeholder="Judul singkat pin" />
+                        </Field>
+                        <Field label="Alt text (opsional)">
+                          <input value={pinterestAltText} onInput={(e) => setPinterestAltText((e.target as HTMLInputElement).value)} maxLength={500} placeholder="Deskripsi gambar untuk aksesibilitas" />
+                        </Field>
                       </div>
                     </details>
                   )}
 
                   {hasThreads && (
-                    <details class="composer-disclosure">
+                    <details class="composer-disclosure" open={threadsHasError || undefined}>
                       <summary class="composer-disclosure-summary">
                         <span class="composer-disclosure-title">Threads</span>
-                        <span class="composer-disclosure-meta">Tidak ada opsi tambahan</span>
+                        <span class={`composer-disclosure-meta${threadsHasError ? ' error' : ''}`}>{threadsHasError ? 'Perlu diperbaiki' : 'Opsional'}</span>
                       </summary>
                       <div class="composer-disclosure-body">
-                        <p class="small muted">Threads memakai caption dan media yang sama. Pastikan caption/media sesuai aturan Threads.</p>
+                        <p class="small muted">Atur siapa yang bisa membalas dan metadata Threads.</p>
+                        {fieldError('threads') && <div class="field-error" role="alert">{fieldError('threads')}</div>}
+                        <Field label="Siapa yang bisa membalas">
+                          <select value={threadsReplyControl} onChange={(e) => setThreadsReplyControl((e.target as HTMLSelectElement).value as any)}>
+                            <option value="everyone">Semua orang</option>
+                            <option value="accounts_you_follow">Akun yang Anda ikuti</option>
+                            <option value="mentioned_only">Hanya yang disebut</option>
+                          </select>
+                        </Field>
+                        <Field label="Topic tag (opsional)" error={fieldError('threadsTopicTag')} hint="Maks. 50 karakter, tanpa titik atau &.">
+                          <input value={threadsTopicTag} onInput={(e) => { setThreadsTopicTag((e.target as HTMLInputElement).value); markTouched('threadsTopicTag'); }} onBlur={() => markTouched('threadsTopicTag')} maxLength={50} placeholder="contoh: kopi" />
+                        </Field>
+                        <Field label="Alt text (opsional)">
+                          <input value={threadsAltText} onInput={(e) => setThreadsAltText((e.target as HTMLInputElement).value)} maxLength={500} placeholder="Deskripsi gambar/video" />
+                        </Field>
+                      </div>
+                    </details>
+                  )}
+
+                  {hasInstagram && (
+                    <details class="composer-disclosure">
+                      <summary class="composer-disclosure-summary">
+                        <span class="composer-disclosure-title">Instagram</span>
+                        <span class="composer-disclosure-meta">Opsional</span>
+                      </summary>
+                      <div class="composer-disclosure-body">
+                        <Field label="Alt text (opsional)" hint="Deskripsi gambar untuk aksesibilitas. Maks. 1.000 karakter.">
+                          <input value={instagramAltText} onInput={(e) => setInstagramAltText((e.target as HTMLInputElement).value)} maxLength={1000} placeholder="Deskripsi gambar" />
+                        </Field>
                       </div>
                     </details>
                   )}

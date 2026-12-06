@@ -1,5 +1,6 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
+import { resolvePlatformCaption } from '@postinger/shared';
 
 const GRAPH = 'https://graph.threads.net/v1.0';
 const POLL_INTERVAL_MS = 2000;
@@ -42,20 +43,27 @@ async function sleep(ms: number): Promise<void> {
 async function createContainer(input: PublishInput): Promise<string> {
   const params = new URLSearchParams();
   params.set('access_token', input.accessToken);
+  const opts = (input.options ?? {}) as any;
+  const caption = resolvePlatformCaption(input.caption, opts);
   if (!input.media) {
     params.set('media_type', 'TEXT');
-    params.set('text', input.caption);
+    params.set('text', caption);
   } else if (isImage(input.media.contentType)) {
     params.set('media_type', 'IMAGE');
     params.set('image_url', input.media.url);
-    params.set('text', input.caption);
+    params.set('text', caption);
+    if (typeof opts.altText === 'string' && opts.altText.trim()) params.set('alt_text', opts.altText.trim());
   } else if (isVideo(input.media.contentType)) {
     params.set('media_type', 'VIDEO');
     params.set('video_url', input.media.url);
-    params.set('text', input.caption);
+    params.set('text', caption);
+    if (typeof opts.altText === 'string' && opts.altText.trim()) params.set('alt_text', opts.altText.trim());
   } else {
     throw new PublisherError('Unsupported Threads media type', { retryable: false, code: 'unsupported_media' });
   }
+  if (typeof opts.replyControl === 'string' && opts.replyControl) params.set('reply_control', opts.replyControl);
+  if (typeof opts.altText === 'string' && opts.altText.trim()) params.set('alt_text', opts.altText.trim());
+  if (typeof opts.topicTag === 'string' && opts.topicTag.trim()) params.set('topic_tag', opts.topicTag.trim());
 
   const res = await fetch(`${GRAPH}/${encodeURIComponent(input.platformAccountId)}/threads`, {
     method: 'POST',
