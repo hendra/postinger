@@ -68,10 +68,16 @@ npm run deploy:production -w @postinger/app
 ### Threads (Meta Threads API)
 - Create/use a Meta app with Threads use case enabled.
 - Configure OAuth redirect URI: `{API_PUBLIC_URL}/v1/social-accounts/callback/threads` (register for dev/staging/production).
-- Required scopes: `threads_basic`, `threads_content_publish`.
+- Required scopes: `threads_basic`, `threads_content_publish`, `threads_manage_insights`.
 - Secrets (per env, never commit): `THREADS_APP_ID`, `THREADS_APP_SECRET`.
 - Token behavior: short-lived code -> long-lived token exchange; long-lived token refreshed via Threads refresh endpoint. Expired/revoked tokens surface as reconnect-required.
 - Production: complete Meta app review/permissions required for non-tester users before public launch.
+
+Analytics permissions:
+- TikTok connections request `video.list` so published video metrics can be queried.
+- Threads connections request `threads_manage_insights`.
+- Instagram Unified Login must include `instagram_manage_insights` in the Meta Business Login configuration.
+- Existing connections must be reconnected to grant newly added analytics permissions.
 
 ### Pinterest (Pinterest API v5)
 - Create a Pinterest app in the Pinterest developer portal.

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { CreatePostSchema, MESSAGES_ID, DAILY_PUBLISH_LIMITS, mediaRequirementError, type Platform } from '@postinger/shared';
+import { CreatePostSchema, MESSAGES_ID, DAILY_PUBLISH_LIMITS, AnalyticsRangeSchema, mediaRequirementError, type Platform } from '@postinger/shared';
 import type { AppEnv, AgentTokenScope } from '../types';
 import { agentTokenAuthMiddleware } from '../middleware/agent-token-auth';
 import { recordWorkspaceAudit } from '../lib/audit';
@@ -52,6 +52,21 @@ const TOOLS = [
         limit: { type: 'number', minimum: 1, maximum: 100 },
       },
       required: ['from', 'to'],
+      additionalProperties: false,
+    },
+    requiredScope: 'read' as AgentTokenScope,
+  },
+  {
+    name: 'get_post_analytics',
+    description: 'Read persisted published-post analytics for the authenticated workspace. Does not trigger a provider sync.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        range: { type: 'string', enum: ['7d', '30d', '90d'], description: 'Snapshot window; defaults to 30d.' },
+        platform: { type: 'string', enum: ['youtube', 'instagram', 'facebook', 'tiktok', 'threads', 'pinterest'] },
+        accountId: { type: 'string', description: 'Social account UUID.' },
+        postId: { type: 'string', description: 'Post UUID for a single-post report.' },
+      },
       additionalProperties: false,
     },
     requiredScope: 'read' as AgentTokenScope,
@@ -198,6 +213,44 @@ async function handleToolCall(c: any, name: string, args: any) {
       .limit(limit);
     if (error) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
     return { items: data ?? [] };
+  }
+
+  if (name === 'get_post_analytics') {
+    const range = AnalyticsRangeSchema.safeParse(args?.range ?? '30d');
+    const supportedPlatforms = new Set(['youtube', 'instagram', 'facebook', 'tiktok', 'threads', 'pinterest']);
+    const platform = typeof args?.platform === 'string' ? args.platform : null;
+    const accountId = typeof args?.accountId === 'string' ? args.accountId : null;
+    const postId = typeof args?.postId === 'string' ? args.postId : null;
+    if (!range.success || (platform && !supportedPlatforms.has(platform))) {
+      throw Object.assign(new Error('Invalid analytics filter'), { code: 'INVALID_INPUT' });
+    }
+    if ((accountId && !z.string().uuid().safeParse(accountId).success) || (postId && !z.string().uuid().safeParse(postId).success)) {
+      throw Object.assign(new Error('accountId and postId must be UUIDs'), { code: 'INVALID_INPUT' });
+    }
+    const days = Number(range.data.slice(0, -1));
+    const from = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    let q = supabaseAdmin
+      .from('post_target_analytics')
+      .select('post_id, platform, social_account_id, views, impressions, reach, likes, comments, shares, saves, sync_status, fetched_at')
+      .eq('workspace_id', workspace.id)
+      .gte('fetched_at', from);
+    if (platform) q = q.eq('platform', platform);
+    if (accountId) q = q.eq('social_account_id', accountId);
+    if (postId) q = q.eq('post_id', postId);
+    const { data, error } = await q;
+    if (error) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
+    const rows = (data ?? []) as Array<Record<string, unknown>>;
+    const metricKeys = ['views', 'impressions', 'reach', 'likes', 'comments', 'shares', 'saves'] as const;
+    const totals = { publishedTargets: rows.length, views: 0, impressions: 0, reach: 0, likes: 0, comments: 0, shares: 0, saves: 0, lastSyncedAt: null as string | null };
+    for (const row of rows) {
+      for (const key of metricKeys) if (row[key] !== null && row[key] !== undefined) totals[key] += Number(row[key]);
+      if (typeof row.fetched_at === 'string' && (!totals.lastSyncedAt || row.fetched_at > totals.lastSyncedAt)) totals.lastSyncedAt = row.fetched_at;
+    }
+    const topPosts = rows
+      .map((row) => ({ postId: row.post_id, platform: row.platform, metrics: Object.fromEntries(metricKeys.map((key) => [key, row[key] ?? null])), syncStatus: row.sync_status, fetchedAt: row.fetched_at }))
+      .sort((a, b) => metricKeys.reduce((score, key) => score + Number(b.metrics[key] ?? 0) - Number(a.metrics[key] ?? 0), 0))
+      .slice(0, 20);
+    return { range: range.data, from, to: new Date().toISOString(), totals, topPosts };
   }
 
   if (name === 'generate_caption') {

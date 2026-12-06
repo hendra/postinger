@@ -11,6 +11,7 @@ export function Layout({ children }: { children: ComponentChildren }) {
   const nav = [
     { href: '/', label: 'Antrian' },
     { href: '/calendar', label: 'Kalender' },
+    { href: '/analytics', label: 'Analitik' },
     { href: '/composer', label: 'Buat Post' },
     { href: '/media', label: 'Media' },
     { href: '/accounts', label: 'Akun Sosial' },

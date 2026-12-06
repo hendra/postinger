@@ -255,3 +255,20 @@ export const CaptionTemplateSchema = z.object({
 });
 
 export type CaptionTemplateInput = z.infer<typeof CaptionTemplateSchema>;
+
+export const AnalyticsRangeSchema = z.enum(['7d', '30d', '90d']).default('30d');
+
+export interface NormalizedPostMetrics {
+  views: number | null;
+  impressions: number | null;
+  reach: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  saves: number | null;
+}
+
+export function computeEngagementTotal(metrics: NormalizedPostMetrics): number {
+  return [metrics.likes, metrics.comments, metrics.shares, metrics.saves]
+    .reduce<number>((total, value) => total + (value ?? 0), 0);
+}

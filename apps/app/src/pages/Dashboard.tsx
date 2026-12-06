@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { formatDateTime } from '../lib/timezone';
 import {
   POST_STATUS,
+  analyticsMetricPills,
   QUEUE_FILTERS,
   TARGET_STATUS,
   canCancelPost,
@@ -199,6 +200,7 @@ export function Dashboard() {
                           <span class={`target-chip ${ts.tone}`} key={t.id} title={t.last_error || undefined}>
                             <span class="target-chip-name">{targetDisplayName(t)}</span>
                             <span class="target-chip-status">{ts.label}{t.last_error ? ' · ada kendala' : ''}</span>
+                            {analyticsMetricPills(t) ? <span class="metric-pills">{analyticsMetricPills(t)}</span> : null}
                           </span>
                         );
                       })}
@@ -234,6 +236,7 @@ export function Dashboard() {
                                       <li class="queue-target-detail" key={t.id}>
                                         <span class="queue-target-detail-name">{targetDisplayName(t)}</span>
                                         <span class={`badge ${ts.tone}`}>{ts.label}</span>
+                                        {analyticsMetricPills(t) ? <span class="metric-pills">{analyticsMetricPills(t)}</span> : null}
                                         {t.last_error ? <p class="queue-target-error" role="status">{t.last_error}</p> : null}
                                       </li>
                                     );

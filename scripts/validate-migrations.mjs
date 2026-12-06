@@ -88,6 +88,7 @@ const requiredTables = [
   'caption_templates',
   'bulk_imports',
   'bulk_import_rows',
+  'post_target_analytics',
 ];
 for (const table of requiredTables) {
   check(

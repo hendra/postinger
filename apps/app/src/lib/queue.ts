@@ -57,7 +57,7 @@ export function canCancelPost(post: Pick<Post, 'status'>): boolean {
 }
 
 export function platformLabel(platform: string): string {
-  const labels: Record<string, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
+  const labels: Record<string, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', threads: 'Threads', pinterest: 'Pinterest' };
   return labels[platform] ?? platform;
 }
 
@@ -78,4 +78,15 @@ export function captionPreview(caption: string | null | undefined, max = 160): {
   if (!normalized) return { text: '(Tanpa caption)', truncated: false };
   if (normalized.length <= max) return { text: normalized, truncated: false };
   return { text: `${normalized.slice(0, max).trimEnd()}…`, truncated: true };
+}
+
+export function analyticsMetricPills(target: PostTarget): string | null {
+  const metrics = target.post_target_analytics;
+  if (target.status !== 'published' || metrics?.sync_status !== 'ok') return null;
+  const values = [
+    metrics.views === null ? null : `👁 ${metrics.views.toLocaleString('id-ID')}`,
+    metrics.likes === null ? null : `❤️ ${metrics.likes.toLocaleString('id-ID')}`,
+    metrics.comments === null ? null : `💬 ${metrics.comments.toLocaleString('id-ID')}`,
+  ].filter(Boolean);
+  return values.length ? values.join(' · ') : null;
 }

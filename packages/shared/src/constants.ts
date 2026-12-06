@@ -3,6 +3,7 @@ export const PHASE1_PLATFORMS = ['youtube', 'instagram', 'facebook', 'tiktok', '
 export type Phase1Platform = (typeof PHASE1_PLATFORMS)[number];
 
 export const MAX_BULK_CSV_ROWS = 20;
+export const ANALYTICS_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
 
 export const FREE_TIER_QUOTAS = {
   maxAccountsPerPlatform: 3,
@@ -51,6 +52,8 @@ export const MESSAGES_ID = {
   UNAUTHORIZED: 'Sesi tidak valid atau sudah berakhir. Silakan masuk kembali.',
   FORBIDDEN: 'Anda tidak memiliki izin untuk mengakses sumber daya ini.',
   INVALID_INPUT: 'Data yang dikirim tidak valid.',
+  ANALYTICS_SYNC_COOLDOWN: 'Data analitik baru saja diperbarui. Coba lagi dalam beberapa menit.',
+  ANALYTICS_PERMISSION_REQUIRED: 'Hubungkan ulang akun sosial media di menu Akun Sosial untuk mengaktifkan izin analitik.',
   INVALID_EMAIL: 'Format alamat email tidak valid.',
   INVALID_SCHEDULED_AT: 'Format waktu jadwal harus berupa tanggal ISO 8601 yang valid.',
   TARGET_ACCOUNTS_REQUIRED: 'Pilih minimal satu akun sosial media tujuan.',
