@@ -6,13 +6,14 @@ import {
 } from '@postinger/shared';
 import { CliError, PostingerClient, type CreatePostRequest, type FetchFn } from '../client';
 import { getConfigPath, resolveAuth } from '../config';
-import { printError, printResult, printTable } from '../output';
+import { confirmPrompt, printError, printResult, printTable } from '../output';
 import { EXIT_CODES, type FieldError, type GlobalOptions } from '../types';
 
 export interface PostsCommandDeps {
   configPath?: string;
   env?: Record<string, string | undefined>;
   fetchFn?: FetchFn;
+  confirm?: (message: string) => Promise<boolean>;
 }
 
 const POSTS_HELP = `Usage: postinger posts <command> [options]
@@ -670,6 +671,15 @@ async function handleDelete(
     providedClient,
     deps
   );
+
+  if (!parsed.values.yes && !jsonMode) {
+    const confirmFn = deps.confirm ?? confirmPrompt;
+    const confirmed = await confirmFn(`Delete post ${id}?`);
+    if (!confirmed) {
+      console.error('Cancelled.');
+      return EXIT_CODES.OK;
+    }
+  }
 
   const response = await client.deletePost(id);
 

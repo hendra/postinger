@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import {
   DEFAULT_API_URL,
+  EXIT_CODES,
   type CliProfile,
   type CredentialsFile,
   type GlobalOptions,
@@ -13,8 +14,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function normalizeApiUrl(url: string): string {
-  return url.trim().replace(/\/+$/, '');
+function normalizeAndValidateApiUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim().replace(/\/+$/, '');
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw Object.assign(new Error(`Invalid API URL: ${rawUrl}`), {
+      code: 'INVALID_API_URL',
+      exitCode: EXIT_CODES.USAGE,
+    });
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw Object.assign(new Error(`API URL must use http or https: ${rawUrl}`), {
+      code: 'INVALID_API_URL',
+      exitCode: EXIT_CODES.USAGE,
+    });
+  }
+
+  return trimmed;
 }
 
 function isErrnoException(err: unknown): err is NodeJS.ErrnoException {
@@ -111,7 +130,7 @@ export async function resolveAuth(
 ): Promise<ResolvedAuth | null> {
   const envApiKey = env.POSTINGER_API_KEY?.trim();
   if (envApiKey) {
-    const apiUrl = normalizeApiUrl(
+    const apiUrl = normalizeAndValidateApiUrl(
       opts.apiUrl?.trim() || env.POSTINGER_API_URL?.trim() || DEFAULT_API_URL
     );
 
@@ -137,7 +156,7 @@ export async function resolveAuth(
     return null;
   }
 
-  const apiUrl = normalizeApiUrl(
+  const apiUrl = normalizeAndValidateApiUrl(
     opts.apiUrl?.trim() ||
       env.POSTINGER_API_URL?.trim() ||
       profile.apiUrl ||

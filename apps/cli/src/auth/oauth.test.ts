@@ -321,10 +321,15 @@ describe('revokeOAuthToken', () => {
 
 describe('browser opener', () => {
   it('selects platform-specific browser command', () => {
-    const url = 'https://api.postinger.test/oauth/authorize?state=1';
+    const url = "https://api.postinger.test/oauth/authorize?state=1&client_id=abc'def";
     expect(getBrowserSpawnArgs(url, 'darwin')).toEqual(['open', url]);
     expect(getBrowserSpawnArgs(url, 'linux')).toEqual(['xdg-open', url]);
-    expect(getBrowserSpawnArgs(url, 'win32')).toEqual(['cmd', '/c', 'start', '', url]);
+    expect(getBrowserSpawnArgs(url, 'win32')).toEqual([
+      'powershell',
+      '-NoProfile',
+      '-Command',
+      "Start-Process 'https://api.postinger.test/oauth/authorize?state=1&client_id=abc''def'",
+    ]);
   });
 
   it('prints authorize URL to stderr when spawning browser fails', async () => {

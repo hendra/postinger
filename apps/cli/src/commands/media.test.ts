@@ -492,19 +492,109 @@ describe('media command', () => {
     }
   });
 
-  it('media delete <id> deletes asset via DELETE /v1/api/media/:id', async () => {
+  it('media delete <id> deletes asset via DELETE /v1/api/media/:id when confirmed', async () => {
     const payload = { id: 'med_del_1', deleted: true };
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
     const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
-      const exitCode = await runMediaCommand(['delete', 'med_del_1'], {}, client);
+      const exitCode = await runMediaCommand(['delete', 'med_del_1'], {}, client, {
+        confirm: async () => true,
+      });
       expect(exitCode).toBe(EXIT_CODES.OK);
       expect(requests).toHaveLength(1);
       expect(requests[0]!.method).toBe('DELETE');
       expect(new URL(requests[0]!.url).pathname).toBe('/v1/api/media/med_del_1');
       expect(io.logs.join('\n')).toContain('med_del_1');
+    } finally {
+      io.restore();
+    }
+  });
+
+  it('media delete <id> defaults to proceeding without prompt when stdin is not a TTY', async () => {
+    const payload = { id: 'med_del_nontty', deleted: true };
+    const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
+    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const originalIsTTY = process.stdin.isTTY;
+    Object.defineProperty(process.stdin, 'isTTY', { value: false, configurable: true });
+
+    const io = captureConsole();
+    try {
+      const exitCode = await runMediaCommand(['delete', 'med_del_nontty'], {}, client);
+      expect(exitCode).toBe(EXIT_CODES.OK);
+      expect(requests).toHaveLength(1);
+      expect(requests[0]!.method).toBe('DELETE');
+    } finally {
+      Object.defineProperty(process.stdin, 'isTTY', { value: originalIsTTY, configurable: true });
+      io.restore();
+    }
+  });
+
+  it('media delete <id> aborts without calling API when confirm returns false', async () => {
+    const { fetchFn, requests } = createFetchRecorder(() => jsonResponse({}));
+    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    let promptMessage = '';
+
+    const io = captureConsole();
+    try {
+      const exitCode = await runMediaCommand(['delete', 'med_del_cancel'], {}, client, {
+        confirm: async (message) => {
+          promptMessage = message;
+          return false;
+        },
+      });
+      expect(exitCode).toBe(EXIT_CODES.OK);
+      expect(promptMessage).toContain('med_del_cancel');
+      expect(requests).toHaveLength(0);
+      expect(io.errors.join('\n')).toContain('Cancelled.');
+    } finally {
+      io.restore();
+    }
+  });
+
+  it('media delete <id> --yes skips confirmation prompt and deletes asset', async () => {
+    const payload = { id: 'med_del_yes', deleted: true };
+    const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
+    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    let confirmCalled = false;
+
+    const io = captureConsole();
+    try {
+      const exitCode = await runMediaCommand(['delete', 'med_del_yes', '--yes'], {}, client, {
+        confirm: async () => {
+          confirmCalled = true;
+          return false;
+        },
+      });
+      expect(exitCode).toBe(EXIT_CODES.OK);
+      expect(confirmCalled).toBe(false);
+      expect(requests).toHaveLength(1);
+      expect(requests[0]!.method).toBe('DELETE');
+      expect(new URL(requests[0]!.url).pathname).toBe('/v1/api/media/med_del_yes');
+    } finally {
+      io.restore();
+    }
+  });
+
+  it('media delete <id> --json skips confirmation prompt and deletes asset', async () => {
+    const payload = { id: 'med_del_json', deleted: true };
+    const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
+    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    let confirmCalled = false;
+
+    const io = captureConsole();
+    try {
+      const exitCode = await runMediaCommand(['delete', 'med_del_json', '--json'], {}, client, {
+        confirm: async () => {
+          confirmCalled = true;
+          return false;
+        },
+      });
+      expect(exitCode).toBe(EXIT_CODES.OK);
+      expect(confirmCalled).toBe(false);
+      expect(requests).toHaveLength(1);
+      expect(JSON.parse(io.logs.join('\n'))).toEqual(payload);
     } finally {
       io.restore();
     }

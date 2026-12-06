@@ -252,6 +252,51 @@ describe('resolveAuth', () => {
     const resolved = await resolveAuth({ json: false }, { XDG_CONFIG_HOME: dir });
     expect(resolved).toBeNull();
   });
+
+  it('rejects invalid or non-http(s) apiUrl with usage exitCode', async () => {
+    const dir = await makeTempDir();
+    const credsPath = getConfigPath({ XDG_CONFIG_HOME: dir });
+
+    for (const badUrl of ['not-a-url', 'ftp://api.postinger.id', 'file:///etc/passwd']) {
+      let caught: unknown;
+      try {
+        await resolveAuth(
+          { json: false, apiUrl: badUrl },
+          { XDG_CONFIG_HOME: dir, POSTINGER_API_KEY: 'pst_live_testkey1234' },
+          credsPath
+        );
+      } catch (err) {
+        caught = err;
+      }
+
+      expect(caught).toBeInstanceOf(Error);
+      expect((caught as { exitCode?: number }).exitCode).toBe(EXIT_CODES.USAGE);
+    }
+
+    await saveCredentials(
+      {
+        default_profile: 'bad',
+        profiles: {
+          bad: {
+            apiUrl: 'javascript:alert(1)',
+            authType: 'static',
+            accessToken: 'pst_live_profile1234',
+          },
+        },
+      },
+      credsPath
+    );
+
+    let profileErr: unknown;
+    try {
+      await resolveAuth({ json: false }, { XDG_CONFIG_HOME: dir }, credsPath);
+    } catch (err) {
+      profileErr = err;
+    }
+
+    expect(profileErr).toBeInstanceOf(Error);
+    expect((profileErr as { exitCode?: number }).exitCode).toBe(EXIT_CODES.USAGE);
+  });
 });
 
 describe('maskToken', () => {

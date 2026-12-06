@@ -3,13 +3,14 @@ import { parseArgs } from 'node:util';
 import { PresignUploadSchema } from '@postinger/shared';
 import { CliError, PostingerClient, type FetchFn } from '../client';
 import { getConfigPath, resolveAuth } from '../config';
-import { printError, printResult, printTable } from '../output';
+import { printError, printResult, printTable, confirmPrompt } from '../output';
 import { EXIT_CODES, type FieldError, type GlobalOptions } from '../types';
 
 export interface MediaCommandDeps {
   configPath?: string;
   env?: Record<string, string | undefined>;
   fetchFn?: FetchFn;
+  confirm?: (message: string) => Promise<boolean>;
 }
 
 const MEDIA_HELP = `Usage: postinger media <command> [options]
@@ -385,6 +386,15 @@ async function handleDelete(
     providedClient,
     deps
   );
+
+  if (!parsed.values.yes && !jsonMode) {
+    const confirmFn = deps.confirm ?? confirmPrompt;
+    const confirmed = await confirmFn(`Delete media asset ${id}?`);
+    if (!confirmed) {
+      console.error('Cancelled.');
+      return EXIT_CODES.OK;
+    }
+  }
 
   const response = await client.deleteMedia(id);
 

@@ -111,7 +111,7 @@ export function getBrowserSpawnArgs(
     return ['open', url];
   }
   if (platform === 'win32') {
-    return ['cmd', '/c', 'start', '', url];
+    return ['powershell', '-NoProfile', '-Command', `Start-Process '${url.replace(/'/g, "''")}'`];
   }
   return ['xdg-open', url];
 }
@@ -137,17 +137,24 @@ export async function openBrowserUrl(
         stderr: 'ignore',
       }));
 
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const proc = spawnFn(cmd);
     const exitCode = await Promise.race([
       proc.exited,
-      new Promise<number>((resolve) => setTimeout(() => resolve(0), 1500)),
+      new Promise<number>((resolve) => {
+        timer = setTimeout(() => resolve(0), 1500);
+      }),
     ]);
     if (exitCode !== 0) {
       printAuthorizeUrlFallback(url);
     }
   } catch {
     printAuthorizeUrlFallback(url);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
   }
 }
 

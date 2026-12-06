@@ -1,3 +1,4 @@
+import { createInterface } from 'node:readline/promises';
 import { EXIT_CODES, type FieldError } from './types';
 
 interface ErrorDetails {
@@ -121,4 +122,24 @@ export function printError(err: unknown, jsonMode: boolean): number {
   }
 
   return details.exitCode;
+}
+
+export async function confirmPrompt(message: string): Promise<boolean> {
+  if (!process.stdin.isTTY) {
+    return true;
+  }
+
+  const rl = createInterface({
+    input: process.stdin,
+    output: process.stderr,
+  });
+  try {
+    const answer = await rl.question(`${message} [y/N] `);
+    const normalized = answer.trim().toLowerCase();
+    return normalized === 'y' || normalized === 'yes';
+  } catch {
+    return false;
+  } finally {
+    rl.close();
+  }
 }

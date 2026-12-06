@@ -642,6 +642,76 @@ describe('posts command', () => {
     }
   });
 
+  it('posts delete <id> aborts without calling API when confirm returns false', async () => {
+    const { fetchFn, requests } = createFetchRecorder(() => jsonResponse({}));
+    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    let promptMessage = '';
+
+    const io = captureConsole();
+    try {
+      const exitCode = await runPostsCommand(['delete', POST_UUID_1], {}, client, {
+        confirm: async (message) => {
+          promptMessage = message;
+          return false;
+        },
+      });
+      expect(exitCode).toBe(EXIT_CODES.OK);
+      expect(promptMessage).toContain(POST_UUID_1);
+      expect(requests).toHaveLength(0);
+      expect(io.errors.join('\n')).toContain('Cancelled.');
+    } finally {
+      io.restore();
+    }
+  });
+
+  it('posts delete <id> --yes skips confirmation prompt and deletes post', async () => {
+    const { fetchFn, requests } = createFetchRecorder(() =>
+      jsonResponse({ id: POST_UUID_1, status: 'cancelled' }, 200)
+    );
+    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    let confirmCalled = false;
+
+    const io = captureConsole();
+    try {
+      const exitCode = await runPostsCommand(['delete', POST_UUID_1, '--yes'], {}, client, {
+        confirm: async () => {
+          confirmCalled = true;
+          return false;
+        },
+      });
+      expect(exitCode).toBe(EXIT_CODES.OK);
+      expect(confirmCalled).toBe(false);
+      expect(requests).toHaveLength(1);
+      expect(requests[0]!.method).toBe('DELETE');
+      expect(new URL(requests[0]!.url).pathname).toBe(`/v1/api/posts/${POST_UUID_1}`);
+    } finally {
+      io.restore();
+    }
+  });
+
+  it('posts delete <id> --json skips confirmation prompt and deletes post', async () => {
+    const payload = { id: POST_UUID_1, status: 'cancelled' };
+    const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload, 200));
+    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    let confirmCalled = false;
+
+    const io = captureConsole();
+    try {
+      const exitCode = await runPostsCommand(['delete', POST_UUID_1, '--json'], {}, client, {
+        confirm: async () => {
+          confirmCalled = true;
+          return false;
+        },
+      });
+      expect(exitCode).toBe(EXIT_CODES.OK);
+      expect(confirmCalled).toBe(false);
+      expect(requests).toHaveLength(1);
+      expect(JSON.parse(io.logs.join('\n'))).toEqual(payload);
+    } finally {
+      io.restore();
+    }
+  });
+
   it('returns exit code 3 when unauthenticated and no client is provided', async () => {
     const dir = await makeTempDir();
     const io = captureConsole();
