@@ -17,7 +17,9 @@ import { bulkRoutes } from './routes/bulk';
 import { internalNotificationRoutes } from './routes/internal-notifications';
 import { mcpRoutes } from './routes/mcp';
 import { workspaceRoutes } from './routes/workspaces';
+import { analyticsRoutes } from './routes/analytics';
 import { runScheduledPublisher } from './cron/publisher';
+import { syncWorkspaceAnalytics } from './cron/analytics-sync';
 import type { AppEnv, Env } from './types';
 
 const ALLOWED_ORIGINS = new Set([
@@ -70,6 +72,7 @@ function createApp(env: Env): Hono<AppEnv> {
   app.route('/v1/internal/notifications', internalNotificationRoutes);
   app.route('/v1/mcp', mcpRoutes);
   app.route('/v1/workspaces', workspaceRoutes);
+  app.route('/v1/analytics', analyticsRoutes);
 
   app.notFound((c) => c.json({ error: 'Endpoint tidak ditemukan.' }, 404));
 
@@ -162,5 +165,8 @@ export default {
 
   async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(runScheduledPublisher(env));
+    ctx.waitUntil(syncWorkspaceAnalytics(env, { limit: 20 }).catch((error) => {
+      console.error('Scheduled analytics sync failed:', error instanceof Error ? error.message : 'unknown error');
+    }));
   },
 };

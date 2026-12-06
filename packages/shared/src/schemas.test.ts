@@ -238,6 +238,28 @@ describe('CreatePostSchema platform options and uniqueness', () => {
   });
 });
 
+describe('analytics shared contract', () => {
+  it('accepts supported analytics ranges and rejects unknown ranges', async () => {
+    const { AnalyticsRangeSchema } = await import('./index');
+    expect(AnalyticsRangeSchema.parse(undefined)).toBe('30d');
+    expect(AnalyticsRangeSchema.parse('7d')).toBe('7d');
+    expect(AnalyticsRangeSchema.safeParse('365d').success).toBe(false);
+  });
+
+  it('sums only supported engagement metrics', async () => {
+    const { computeEngagementTotal } = await import('./index');
+    expect(computeEngagementTotal({
+      views: null,
+      impressions: null,
+      reach: null,
+      likes: 10,
+      comments: 2,
+      shares: null,
+      saves: 3,
+    })).toBe(15);
+  });
+});
+
 describe('mediaRequirementError', () => {
   it('rejects YouTube with an image (no supported image-post path)', () => {
     expect(mediaRequirementError(['youtube'], 'image/jpeg')).toBe(

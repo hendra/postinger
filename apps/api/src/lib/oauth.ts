@@ -41,11 +41,12 @@ export const META_FACEBOOK_SCOPES = [
   'pages_read_engagement',
 ] as const;
 
-export const TIKTOK_SCOPES = ['user.info.basic', 'video.publish', 'video.upload'] as const;
+export const TIKTOK_SCOPES = ['user.info.basic', 'video.publish', 'video.upload', 'video.list'] as const;
 
 export const THREADS_SCOPES = [
   'threads_basic',
   'threads_content_publish',
+  'threads_manage_insights',
 ] as const;
 
 export const PINTEREST_SCOPES = [

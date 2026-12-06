@@ -292,6 +292,68 @@ export interface Database {
         };
         Relationships: [];
       };
+      post_target_analytics: {
+        Row: {
+          post_target_id: string;
+          post_id: string;
+          workspace_id: string;
+          social_account_id: string;
+          platform: Platform;
+          views: number | null;
+          impressions: number | null;
+          reach: number | null;
+          likes: number | null;
+          comments: number | null;
+          shares: number | null;
+          saves: number | null;
+          raw_metrics: Record<string, unknown>;
+          sync_status: 'ok' | 'pending' | 'permission_required' | 'unavailable' | 'error';
+          last_error: string | null;
+          fetched_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          post_target_id: string;
+          post_id: string;
+          workspace_id: string;
+          social_account_id: string;
+          platform: Platform;
+          views?: number | null;
+          impressions?: number | null;
+          reach?: number | null;
+          likes?: number | null;
+          comments?: number | null;
+          shares?: number | null;
+          saves?: number | null;
+          raw_metrics?: Record<string, unknown>;
+          sync_status?: 'ok' | 'pending' | 'permission_required' | 'unavailable' | 'error';
+          last_error?: string | null;
+          fetched_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          post_target_id?: string;
+          post_id?: string;
+          workspace_id?: string;
+          social_account_id?: string;
+          platform?: Platform;
+          views?: number | null;
+          impressions?: number | null;
+          reach?: number | null;
+          likes?: number | null;
+          comments?: number | null;
+          shares?: number | null;
+          saves?: number | null;
+          raw_metrics?: Record<string, unknown>;
+          sync_status?: 'ok' | 'pending' | 'permission_required' | 'unavailable' | 'error';
+          last_error?: string | null;
+          fetched_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       publish_logs: {
         Row: {
           id: string;

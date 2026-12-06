@@ -4,7 +4,7 @@ import { Link } from 'wouter-preact';
 import { Layout } from '../components/Layout';
 import { api } from '../lib/api';
 import { formatDateTime, tzConfig } from '../lib/timezone';
-import { POST_STATUS, canCancelPost, captionPreview, platformLabel, targetDisplayName } from '../lib/queue';
+import { POST_STATUS, analyticsMetricPills, canCancelPost, captionPreview, platformLabel, targetDisplayName } from '../lib/queue';
 import type { Post, Profile } from '../lib/types';
 
 type View = 'month' | 'week';
@@ -216,6 +216,7 @@ export function Calendar() {
                   {(selected.post_targets || []).map((t) => (
                     <div key={t.id} class="small">
                       <strong>{targetDisplayName(t)}</strong> — {(POST_STATUS as any)[t.status]?.label || t.status}
+                      {analyticsMetricPills(t) ? <div class="metric-pills">{analyticsMetricPills(t)}</div> : null}
                       {t.last_error ? <div style="color:#b91c1c;margin-top:2px">{t.last_error}</div> : null}
                     </div>
                   ))}

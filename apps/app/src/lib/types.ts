@@ -1,5 +1,27 @@
 export type Platform = 'youtube' | 'instagram' | 'facebook' | 'tiktok' | 'threads' | 'pinterest';
 
+export interface PostTargetAnalytics {
+  views: number | null;
+  impressions: number | null;
+  reach: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  saves: number | null;
+  sync_status: 'ok' | 'pending' | 'permission_required' | 'unavailable' | 'error';
+  fetched_at: string | null;
+}
+
+export interface AnalyticsOverviewResponse {
+  range: '7d' | '30d' | '90d';
+  from: string;
+  to: string;
+  totals: { publishedPosts: number; publishedTargets: number; views: number; impressions: number; reach: number; likes: number; comments: number; shares: number; saves: number; lastSyncedAt: string | null };
+  byPlatform: Array<Record<string, number | string | null>>;
+  topPosts: Array<{ post_id: string; platform: Platform; posts?: { caption?: string; scheduled_at?: string }; [key: string]: unknown }>;
+  syncHealth: { permissionRequired: number };
+}
+
 export interface Profile {
   id: string;
   email: string;
@@ -36,6 +58,7 @@ export interface PostTarget {
   published_at: string | null;
   platform_options?: Record<string, unknown>;
   social_accounts?: SocialAccount;
+  post_target_analytics?: PostTargetAnalytics | null;
 }
 
 export interface Post {

@@ -57,6 +57,7 @@ postRoutes.get('/', async (c) => {
     .from('posts')
     .select(`id, user_id, caption, media_asset_ids, scheduled_at, status, locked_at, created_at, updated_at,
       post_targets (id, post_id, social_account_id, platform, status, attempts, next_retry_at, external_post_id, last_error, published_at,
+        post_target_analytics (views, impressions, reach, likes, comments, shares, saves, sync_status, fetched_at),
         social_accounts (id, platform, platform_account_id, account_name, avatar_url, status))`)
     .eq('workspace_id', workspace.id)
     .order('scheduled_at', { ascending: useRange })

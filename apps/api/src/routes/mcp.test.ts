@@ -90,7 +90,7 @@ describe('MCP server', () => {
     const listed = await mcpCall({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
     const listBody = await listed.json() as any;
     const names = listBody.result.tools.map((t: any) => t.name);
-    expect(names).toEqual(expect.arrayContaining(['list_social_accounts','list_posts','get_content_calendar','generate_caption','create_draft','schedule_post']));
+    expect(names).toEqual(expect.arrayContaining(['list_social_accounts','list_posts','get_content_calendar','get_post_analytics','generate_caption','create_draft','schedule_post']));
   });
 
   it('enforces scope for read tool', async () => {
@@ -100,6 +100,23 @@ describe('MCP server', () => {
     const body = await res.json() as any;
     expect(body.result.isError).toBeFalsy();
     expect(body.result.structuredContent.accounts[0].platform).toBe('youtube');
+  });
+
+  it('lists persisted analytics through the read-scoped tool', async () => {
+    mockTokenAuth(['read']);
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_agent_tokens') return createBuilder({ data: { id: TOKEN_ID, workspace_id: WS_ID, created_by: USER_ID, scopes: ['read'], expires_at: null, revoked_at: null }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner' }, error: null });
+      if (table === 'profiles') return createBuilder({ data: { email: 'u@test.id', role: 'user' }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: WS_ID, name: 'Personal' }, error: null });
+      if (table === 'post_target_analytics') return createBuilder({ data: [{ post_id: 'p1', platform: 'youtube', views: 120, impressions: null, reach: null, likes: 7, comments: 2, shares: null, saves: null, sync_status: 'ok', fetched_at: '2026-12-01T00:00:00Z' }], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await mcpCall({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'get_post_analytics', arguments: { range: '30d' } } });
+    const body = await res.json() as any;
+    expect(body.result.isError).toBeFalsy();
+    expect(body.result.structuredContent.totals.views).toBe(120);
+    expect(body.result.structuredContent.topPosts[0].postId).toBe('p1');
   });
 
   it('rejects insufficient scope', async () => {

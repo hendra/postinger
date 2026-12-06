@@ -43,6 +43,7 @@ Authorization: Bearer pst_<your-token-here>
 | `list_social_accounts` | `read` | List connected social accounts in the authenticated workspace. Never returns tokens/secrets. |
 | `list_posts` | `read` | List workspace posts (filters: status/platform/from/to/limit). |
 | `get_content_calendar` | `read` | List scheduled posts for a bounded date range (max 90 days). |
+| `get_post_analytics` | `read` | Read persisted published-post metrics, optionally filtered by range, platform, account, or post. Does not trigger a provider sync. |
 | `generate_caption` | `draft` | Generate caption using existing Postinger caption generation. |
 | `create_draft` | `draft` | Create a draft/scheduled-placeholder post. Does not publish. |
 | `schedule_post` | `schedule` | Schedule a valid post (or reschedule existing scheduled post). Reuses existing scheduling validation. |

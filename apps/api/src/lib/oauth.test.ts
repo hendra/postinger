@@ -190,7 +190,7 @@ describe('buildOAuthUrl', () => {
     const url = new URL(buildOAuthUrl('tiktok', 'state-1', ENV, 'https://api.test/cb', verifier));
     expect(url.origin + url.pathname).toBe('https://www.tiktok.com/v2/auth/authorize/');
     expect(url.searchParams.get('client_key')).toBe('tiktok-client-key');
-    expect(url.searchParams.get('scope')).toBe('user.info.basic,video.publish,video.upload');
+    expect(url.searchParams.get('scope')).toBe('user.info.basic,video.publish,video.upload,video.list');
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     expect(url.searchParams.get('code_challenge')).toBe(await codeChallengeS256(verifier));
   });
