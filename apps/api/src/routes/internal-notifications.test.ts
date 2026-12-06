@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { app } from '../index';
 import { TEST_ENV } from '../test/helpers';
 
-const { app } = await import('../index');
+const originalFetch = globalThis.fetch;
 
 const ENV = {
   ...TEST_ENV,
@@ -23,15 +24,17 @@ const payload = {
 
 describe('internal signup notification webhook', () => {
   beforeEach(() => {
-    vi.restoreAllMocks();
+    globalThis.fetch = originalFetch;
+    mock.restore();
   });
   afterEach(() => {
-    vi.restoreAllMocks();
+    globalThis.fetch = originalFetch;
+    mock.restore();
   });
 
   it('valid signup webhook sends Slack notification with email and timestamp', async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
+    const fetchMock = mock(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    globalThis.fetch = (fetchMock) as unknown as typeof fetch;
 
     const res = await app.request('http://localhost/v1/internal/notifications/signup', {
       method: 'POST',
@@ -52,8 +55,8 @@ describe('internal signup notification webhook', () => {
   });
 
   it('rejects invalid webhook secret', async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
+    const fetchMock = mock();
+    globalThis.fetch = (fetchMock) as unknown as typeof fetch;
 
     const res = await app.request('http://localhost/v1/internal/notifications/signup', {
       method: 'POST',
@@ -66,8 +69,8 @@ describe('internal signup notification webhook', () => {
   });
 
   it('rejects malformed signup payload safely', async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
+    const fetchMock = mock();
+    globalThis.fetch = (fetchMock) as unknown as typeof fetch;
 
     const res = await app.request('http://localhost/v1/internal/notifications/signup', {
       method: 'POST',
@@ -80,9 +83,9 @@ describe('internal signup notification webhook', () => {
   });
 
   it('Slack failure does not fail the signup webhook', async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: false, error: 'internal' }), { status: 500 }));
-    vi.stubGlobal('fetch', fetchMock);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchMock = mock(async () => new Response(JSON.stringify({ ok: false, error: 'internal' }), { status: 500 }));
+    globalThis.fetch = (fetchMock) as unknown as typeof fetch;
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
 
     const res = await app.request('http://localhost/v1/internal/notifications/signup', {
       method: 'POST',
@@ -99,8 +102,8 @@ describe('internal signup notification webhook', () => {
   });
 
   it('missing Slack config is a safe no-op', async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
+    const fetchMock = mock();
+    globalThis.fetch = (fetchMock) as unknown as typeof fetch;
 
     const res = await app.request('http://localhost/v1/internal/notifications/signup', {
       method: 'POST',

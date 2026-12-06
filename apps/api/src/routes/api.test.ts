@@ -1,23 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as dbModule from '@postinger/db';
 import { FREE_TIER_QUOTAS, MESSAGES_ID } from '@postinger/shared';
+import { app } from '../index';
 import type { Env } from '../types';
 
-const mockGetUser = vi.fn();
-const mockFrom = vi.fn();
-const mockCreateSupabaseAdmin = vi.fn(() => ({
+const mockGetUser = mock();
+const mockFrom = mock();
+const mockCreateSupabaseAdmin = mock(() => ({
   auth: { getUser: mockGetUser },
   from: mockFrom,
 }));
-const mockCreateSupabaseUser = vi.fn(() => ({
+const mockCreateSupabaseUser = mock(() => ({
   from: mockFrom,
 }));
-
-vi.mock('@postinger/db', () => ({
-  createSupabaseAdmin: mockCreateSupabaseAdmin,
-  createSupabaseUser: mockCreateSupabaseUser,
-}));
-
-const { app } = await import('../index');
 
 const TEST_ENV: Env = {
   SUPABASE_URL: 'https://example.supabase.co',
@@ -74,7 +69,7 @@ function createBuilder(result: { data?: unknown; error?: unknown; count?: number
     'maybeSingle',
   ];
   for (const m of methods) {
-    chain[m] = vi.fn(() => chain);
+    chain[m] = mock(() => chain);
   }
   chain.then = (resolve: (val: unknown) => unknown) => Promise.resolve(result).then(resolve);
   return chain;
@@ -82,11 +77,20 @@ function createBuilder(result: { data?: unknown; error?: unknown; count?: number
 
 describe('apps/api core routes', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockGetUser.mockReset();
+    mockFrom.mockReset();
+    mockCreateSupabaseAdmin.mockClear();
+    mockCreateSupabaseUser.mockClear();
+    spyOn(dbModule, 'createSupabaseAdmin').mockImplementation(mockCreateSupabaseAdmin as any);
+    spyOn(dbModule, 'createSupabaseUser').mockImplementation(mockCreateSupabaseUser as any);
     mockGetUser.mockResolvedValue({
       data: { user: { id: USER_ID, email: 'user@postinger.id' } },
       error: null,
     });
+  });
+
+  afterEach(() => {
+    mock.restore();
   });
 
   it('GET /v1/health returns 200 { ok: true } with Cache-Control header', async () => {
@@ -123,9 +127,9 @@ describe('apps/api core routes', () => {
     });
 
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = vi.fn(async () =>
+    globalThis.fetch = mock(async () =>
       new Response(JSON.stringify({ messageId: '<msg-1@brevo>' }), { status: 201 })
-    ) as typeof fetch;
+    ) as unknown as typeof fetch;
 
     try {
       const res = await app.request(
@@ -447,7 +451,7 @@ describe('apps/api core routes', () => {
   });
 
   it('POST /v1/posts rolls back created post if post_targets insert fails', async () => {
-    const deleteSpy = vi.fn(() => createBuilder({ data: null, error: null }));
+    const deleteSpy = mock(() => createBuilder({ data: null, error: null }));
     let postsCallIndex = 0;
 
     mockFrom.mockImplementation((table: string) => {

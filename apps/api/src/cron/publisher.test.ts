@@ -1,14 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as dbModule from '@postinger/db';
+import { runScheduledPublisher } from './publisher';
 import { TEST_ENV } from '../test/helpers';
 
-const mockFrom = vi.fn();
-const mockRpc = vi.fn();
-
-vi.mock('@postinger/db', () => ({
-  createSupabaseAdmin: vi.fn(() => ({ from: mockFrom, rpc: mockRpc })),
-}));
-
-const { runScheduledPublisher } = await import('./publisher');
+const mockFrom = mock();
+const mockRpc = mock();
 
 type Row = Record<string, any>;
 
@@ -31,13 +27,13 @@ function makeDb(row: Row, captured: { updates: Row[]; logs: Row[]; rpc: Array<[s
     const builder: any = {};
 
     for (const method of ['eq', 'neq', 'gte', 'lt', 'lte', 'in', 'is', 'or', 'order', 'limit', 'not']) {
-      builder[method] = vi.fn(() => builder);
+      builder[method] = mock(() => builder);
     }
-    builder.select = vi.fn((cols?: string) => { op = 'select'; columns = String(cols ?? ''); return builder; });
-    builder.update = vi.fn((value: any) => { op = 'update'; payload = value; return builder; });
-    builder.insert = vi.fn((value: any) => { op = 'insert'; payload = value; return builder; });
-    builder.delete = vi.fn(() => { op = 'delete'; return builder; });
-    builder.maybeSingle = vi.fn(async () => result());
+    builder.select = mock((cols?: string) => { op = 'select'; columns = String(cols ?? ''); return builder; });
+    builder.update = mock((value: any) => { op = 'update'; payload = value; return builder; });
+    builder.insert = mock((value: any) => { op = 'insert'; payload = value; return builder; });
+    builder.delete = mock(() => { op = 'delete'; return builder; });
+    builder.maybeSingle = mock(async () => result());
 
     function result() {
       if (table === 'post_targets') {
@@ -64,7 +60,13 @@ function makeDb(row: Row, captured: { updates: Row[]; logs: Row[]; rpc: Array<[s
 
 describe('scheduled publisher relation failures', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockFrom.mockReset();
+    mockRpc.mockReset();
+    spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ from: mockFrom, rpc: mockRpc })) as any);
+  });
+
+  afterEach(() => {
+    mock.restore();
   });
 
   it('fails a claimed target instead of abandoning it in processing when the account is missing', async () => {

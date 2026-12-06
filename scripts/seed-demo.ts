@@ -1,4 +1,4 @@
-import { createRequire } from 'node:module';
+import { createClient } from '../packages/db/node_modules/@supabase/supabase-js';
 import {
   assertAllowedSeedEnv,
   buildDemoSeedData,
@@ -16,12 +16,6 @@ type DemoAdminClient = {
     };
   };
 };
-
-function loadCreateClient(): (url: string, key: string, options?: any) => DemoAdminClient {
-  const require = createRequire(new URL('../packages/db/package.json', import.meta.url));
-  const mod = require('@supabase/supabase-js') as { createClient: (url: string, key: string, options?: any) => DemoAdminClient };
-  return mod.createClient;
-}
 
 async function getOrCreateDemoUser(supabase: DemoAdminClient, email: string, password: string): Promise<string> {
   const { data: created, error: createError } = await supabase.auth.admin.createUser({
@@ -57,10 +51,9 @@ async function getOrCreateDemoUser(supabase: DemoAdminClient, email: string, pas
 
 export async function seedDemoWorkspace(config: DemoSeedConfig): Promise<DemoSeedSummary> {
   assertAllowedSeedEnv(config.seedEnv);
-  const createClient = loadCreateClient();
   const supabase = createClient(config.supabaseUrl, config.serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
-  });
+  }) as unknown as DemoAdminClient;
   return seedDemoWorkspaceWithClient(config, supabase);
 }
 

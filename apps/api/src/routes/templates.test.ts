@@ -1,23 +1,25 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as dbModule from '@postinger/db';
 import { CAPTION_MAX_LENGTH, MESSAGES_ID } from '@postinger/shared';
+import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 
-const mockGetUser = vi.fn();
-const mockFrom = vi.fn();
-
-vi.mock('@postinger/db', () => ({
-  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
-  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
-}));
-
-const { app } = await import('../index');
+const mockGetUser = mock();
+const mockFrom = mock();
 const auth = { Authorization: 'Bearer jwt', 'Content-Type': 'application/json' };
 const TPL_ID = '44444444-4444-4444-8444-444444444444';
 
 describe('caption templates', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockGetUser.mockReset();
+    mockFrom.mockReset();
+    spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
+    spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
     mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: 'u@test.id' } }, error: null });
+  });
+
+  afterEach(() => {
+    mock.restore();
   });
 
   it('lists templates for the authenticated user', async () => {

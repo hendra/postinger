@@ -1,15 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as dbModule from '@postinger/db';
+import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 
-const mockGetUser = vi.fn();
-const mockFrom = vi.fn();
-
-vi.mock('@postinger/db', () => ({
-  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
-  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
-}));
-
-const { app } = await import('../index');
+const mockGetUser = mock();
+const mockFrom = mock();
 
 const WS_ID = 'ws-1';
 const TOKEN_ID = 'tok-1';
@@ -19,12 +14,10 @@ function mockTokenAuth(scopes: string[], tokenOverrides: Record<string, unknown>
   mockFrom.mockImplementation((table: string) => {
     if (table === 'workspace_agent_tokens') {
       const b: any = createBuilder({ data: null, error: null });
-      b.maybeSingle = vi.fn().mockResolvedValue({
-        data: { id: TOKEN_ID, workspace_id: WS_ID, created_by: USER_ID, scopes, expires_at: null, revoked_at: null, ...tokenOverrides },
-        error: null,
-      });
-      b.update = vi.fn(() => b);
-      b.eq = vi.fn(() => b);
+      // select().eq().maybeSingle() for auth; update().eq() for last_used_at
+      b.maybeSingle = mock().mockResolvedValue({ data: { id: TOKEN_ID, workspace_id: WS_ID, created_by: USER_ID, scopes, expires_at: null, revoked_at: null, ...tokenOverrides }, error: null });
+      b.update = mock(() => b);
+      b.eq = mock(() => b);
       b.then = (resolve: any) => Promise.resolve({ data: null, error: null }).then(resolve);
       return b;
     }
@@ -54,7 +47,14 @@ const INIT = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVe
 
 describe('MCP server', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockGetUser.mockReset();
+    mockFrom.mockReset();
+    spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
+    spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
+  });
+
+  afterEach(() => {
+    mock.restore();
   });
 
   it('rejects missing/invalid token', async () => {

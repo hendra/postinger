@@ -1,28 +1,29 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as dbModule from '@postinger/db';
+import * as tigrisModule from '../lib/tigris';
+import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 
-const mockGetUser = vi.fn();
-const mockFrom = vi.fn();
-const mockCreatePresignedGetUrl = vi.fn();
-
-vi.mock('@postinger/db', () => ({
-  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
-  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
-}));
-
-vi.mock('../lib/tigris', () => ({
-  createPresignedGetUrl: (...args: unknown[]) => mockCreatePresignedGetUrl(...args),
-  deleteTigrisObject: vi.fn(),
-}));
-
-const { app } = await import('../index');
+const mockGetUser = mock();
+const mockFrom = mock();
+const mockCreatePresignedGetUrl = mock();
 const auth = { Authorization: 'Bearer jwt', 'Content-Type': 'application/json' };
 
 describe('media routes', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockGetUser.mockReset();
+    mockFrom.mockReset();
+    mockCreatePresignedGetUrl.mockReset();
+    spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
+    spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
+    spyOn(tigrisModule, 'createPresignedGetUrl').mockImplementation((...args: unknown[]) => (mockCreatePresignedGetUrl as any)(...args));
+    spyOn(tigrisModule, 'deleteTigrisObject').mockImplementation((async () => {}) as any);
     mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: 'u@test.id' } }, error: null });
     mockCreatePresignedGetUrl.mockResolvedValue('https://signed.example/media');
+  });
+
+  afterEach(() => {
+    mock.restore();
   });
 
   it('lists media without requesting updated_at and returns previewUrl', async () => {
@@ -43,7 +44,7 @@ describe('media routes', () => {
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'media_assets') {
         const b = createBuilder({ data: [row], error: null });
-        b.select = vi.fn((arg: string) => { selectArg = arg; return b; });
+        b.select = mock((arg: string) => { selectArg = arg; return b; });
         return b;
       }
       return createBuilder({ data: null, error: null });

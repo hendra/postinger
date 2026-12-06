@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Static validation for the canonical Supabase migration set.
  *
@@ -10,34 +10,29 @@
  * - a required API table/function/column disappears from the canonical set,
  * - database-level safety invariants are removed.
  *
- * Run: node scripts/validate-migrations.mjs (or bun scripts/validate-migrations.mjs)
+ * Run: bun scripts/validate-migrations.mjs
  */
-import { readFileSync, readdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
-
-const repoRoot = fileURLToPath(new URL('..', import.meta.url));
-const migrationsDir = join(repoRoot, 'packages/db/supabase/migrations');
-const workflowPath = join(repoRoot, '.github/workflows/deploy.yml');
-const constantsPath = join(repoRoot, 'packages/shared/src/constants.ts');
+const repoRoot = new URL('..', import.meta.url).pathname;
+const migrationsDir = `${repoRoot}packages/db/supabase/migrations`;
+const workflowPath = `${repoRoot}.github/workflows/deploy.yml`;
+const constantsPath = `${repoRoot}packages/shared/src/constants.ts`;
 
 const failures = [];
 function check(condition, message) {
   if (!condition) failures.push(message);
 }
 
-const workflow = readFileSync(workflowPath, 'utf8');
-const migrationFiles = readdirSync(migrationsDir)
-  .filter((file) => file.endsWith('.sql'))
-  .sort();
+const workflow = await Bun.file(workflowPath).text();
+const migrationFiles = Array.from(new Bun.Glob('*.sql').scanSync({ cwd: migrationsDir })).sort();
 
 check(migrationFiles.length > 0, 'no canonical migration files found');
 for (const file of migrationFiles) {
   check(/^\d+_.+\.sql$/.test(file), `unexpected migration filename: ${file}`);
 }
 
-const sql = migrationFiles
-  .map((file) => readFileSync(join(migrationsDir, file), 'utf8'))
+const sql = (
+  await Promise.all(migrationFiles.map((file) => Bun.file(`${migrationsDir}/${file}`).text()))
+)
   .join('\n');
 const lowerSql = sql.toLowerCase();
 
@@ -59,7 +54,7 @@ check(
   'deploy workflow does not run supabase db push'
 );
 check(
-  workflow.includes('node scripts/validate-migrations.mjs'),
+  workflow.includes('bun scripts/validate-migrations.mjs'),
   'deploy workflow does not validate migrations before deploy'
 );
 check(
@@ -170,7 +165,7 @@ check(
   lowerSql.includes('drop trigger if exists enforce_monthly_post_quota'),
   'missing migration to drop enforce_monthly_post_quota (scheduling is unlimited)'
 );
-const constants = readFileSync(constantsPath, 'utf8');
+const constants = await Bun.file(constantsPath).text();
 const sharedQuota = constants.match(/maxScheduledPostsPerMonth:\s*(null|\d+)/)?.[1];
 check(sharedQuota === 'null', `expected unlimited scheduled content (maxScheduledPostsPerMonth null), got ${sharedQuota ?? '?'}`);
 

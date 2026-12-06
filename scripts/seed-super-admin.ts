@@ -4,12 +4,12 @@
  * Usage:
  *   1. Sign up with the admin email via the website first
  *   2. Run this script to set the user as admin:
- *      npx tsx scripts/seed-super-admin.ts
+ *      bun scripts/seed-super-admin.ts
  * 
  * Or run the SQL directly in Supabase SQL editor after creating the user.
  */
 
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '../packages/db/src/index';
 
 // Configuration - replace with your actual values
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://your-project.supabase.co';
@@ -74,6 +74,6 @@ async function createSuperAdmin() {
 }
 
 // Run if executed directly
-if (import.meta.url === `file://${process.argv[1]}` || typeof require !== 'undefined') {
+if (import.meta.main) {
   createSuperAdmin();
 }

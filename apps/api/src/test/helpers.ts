@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { mock } from 'bun:test';
 import type { Env } from '../types';
 
 export const TEST_ENV: Env = {
@@ -44,7 +44,7 @@ export function createBuilder(result: { data?: unknown; error?: unknown; count?:
     'in', 'is', 'or', 'order', 'limit', 'single', 'maybeSingle', 'not',
   ];
   for (const m of methods) {
-    chain[m] = vi.fn(() => chain);
+    chain[m] = mock(() => chain);
   }
   chain.then = (resolve: (val: unknown) => unknown) => Promise.resolve(result).then(resolve);
   return chain;
