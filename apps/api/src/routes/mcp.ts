@@ -3,12 +3,14 @@ import { z } from 'zod';
 import { MESSAGES_ID, AnalyticsRangeSchema } from '@postinger/shared';
 import type { AppEnv, AgentTokenScope } from '../types';
 import { agentTokenAuthMiddleware } from '../middleware/agent-token-auth';
+import { keyRateLimitMiddleware } from '../middleware/key-rate-limit';
 import { recordWorkspaceAudit } from '../lib/audit';
 import { generateCaptionWithGroq } from '../lib/ai-caption';
 import { createScheduledPost } from '../lib/post-creation';
 
 export const mcpRoutes = new Hono<AppEnv>();
 mcpRoutes.use('*', agentTokenAuthMiddleware);
+mcpRoutes.use('*', keyRateLimitMiddleware());
 
 type JsonRpcReq = { jsonrpc?: unknown; id?: string | number | null; method?: unknown; params?: any };
 

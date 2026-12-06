@@ -1,17 +1,42 @@
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { createSupabaseAdmin, createSupabaseUser } from '@postinger/db';
 import { MESSAGES_ID } from '@postinger/shared';
 import type { AgentTokenScope, AppEnv } from '../types';
 import { hashAgentToken, isAgentTokenFormat } from '../lib/agent-tokens';
+import { problemResponse } from '../lib/problem-details';
+
+function unauthorizedResponse(c: Context<AppEnv>): Response {
+  if (c.req.path.startsWith('/v1/api')) {
+    return problemResponse(c, {
+      status: 401,
+      code: 'UNAUTHORIZED',
+      title: 'Unauthorized',
+      detail: MESSAGES_ID.UNAUTHORIZED,
+    });
+  }
+  return c.json({ error: MESSAGES_ID.UNAUTHORIZED }, 401);
+}
+
+function forbiddenResponse(c: Context<AppEnv>): Response {
+  if (c.req.path.startsWith('/v1/api')) {
+    return problemResponse(c, {
+      status: 403,
+      code: 'FORBIDDEN',
+      title: 'Forbidden',
+      detail: MESSAGES_ID.FORBIDDEN,
+    });
+  }
+  return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+}
 
 export const agentTokenAuthMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
   const authHeader = c.req.header('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return c.json({ error: MESSAGES_ID.UNAUTHORIZED }, 401);
+    return unauthorizedResponse(c);
   }
   const raw = authHeader.slice('Bearer '.length).trim();
   if (!raw || !isAgentTokenFormat(raw)) {
-    return c.json({ error: MESSAGES_ID.UNAUTHORIZED }, 401);
+    return unauthorizedResponse(c);
   }
 
   const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -22,10 +47,10 @@ export const agentTokenAuthMiddleware: MiddlewareHandler<AppEnv> = async (c, nex
     .eq('token_hash', tokenHash)
     .maybeSingle();
 
-  if (error || !token) return c.json({ error: MESSAGES_ID.UNAUTHORIZED }, 401);
-  if ((token as any).revoked_at) return c.json({ error: MESSAGES_ID.UNAUTHORIZED }, 401);
+  if (error || !token) return unauthorizedResponse(c);
+  if ((token as any).revoked_at) return unauthorizedResponse(c);
   const expiresAt = (token as any).expires_at ? new Date((token as any).expires_at).getTime() : null;
-  if (expiresAt && expiresAt <= Date.now()) return c.json({ error: MESSAGES_ID.UNAUTHORIZED }, 401);
+  if (expiresAt && expiresAt <= Date.now()) return unauthorizedResponse(c);
 
   const workspaceId = (token as any).workspace_id as string;
   const createdBy = (token as any).created_by as string;
@@ -45,7 +70,7 @@ export const agentTokenAuthMiddleware: MiddlewareHandler<AppEnv> = async (c, nex
       .maybeSingle(),
   ]);
 
-  if (!membership) return c.json({ error: MESSAGES_ID.UNAUTHORIZED }, 401);
+  if (!membership) return unauthorizedResponse(c);
 
   // Update last_used_at asynchronously (best-effort)
   void supabaseAdmin
@@ -55,7 +80,7 @@ export const agentTokenAuthMiddleware: MiddlewareHandler<AppEnv> = async (c, nex
 
   // Get workspace name
   const { data: ws } = await supabaseAdmin.from('workspaces').select('id, name').eq('id', workspaceId).maybeSingle();
-  if (!ws) return c.json({ error: MESSAGES_ID.UNAUTHORIZED }, 401);
+  if (!ws) return unauthorizedResponse(c);
 
   c.set('user', {
     id: createdBy,
@@ -81,7 +106,7 @@ export function requireAgentScope(scope: AgentTokenScope): MiddlewareHandler<App
   return async (c, next) => {
     const token = c.get('agentToken');
     if (!token || !token.scopes.includes(scope)) {
-      return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+      return forbiddenResponse(c);
     }
     await next();
   };
