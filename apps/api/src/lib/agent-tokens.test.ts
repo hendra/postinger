@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { generateAgentToken, hashAgentToken, isAgentTokenFormat, normalizeScopes, hasScope } from './agent-tokens';
 
 describe('agent tokens', () => {

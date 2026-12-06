@@ -1,29 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as dbModule from '@postinger/db';
+import * as publisherModule from '../cron/publisher';
+import { app } from '../index';
 import { ACCOUNT_ID, TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 
-const mockGetUser = vi.fn();
-const mockFrom = vi.fn();
+const mockGetUser = mock();
+const mockFrom = mock();
 
-vi.mock('@postinger/db', () => ({
-  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
-  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
-}));
-
-const mockRunPublisher = vi.fn(async () => ({
+const mockRunPublisher = mock(async () => ({
   claimed: 1,
   published: 1,
   failed: 0,
   deferred: 0,
   cleaned: 0,
 }));
-
-// The immediate path must reuse the scheduled publisher, not a second
-// implementation, so the module is mocked and asserted instead of executed.
-vi.mock('../cron/publisher', () => ({
-  runScheduledPublisher: mockRunPublisher,
-}));
-
-const { app } = await import('../index');
 
 const POST_ID = '44444444-4444-4444-8444-444444444444';
 const TARGET_ID = '55555555-5555-4555-8555-555555555555';
@@ -57,7 +47,7 @@ function mockPostCreation(platform: 'facebook' | 'instagram' = 'facebook'): Capt
         },
         error: null,
       });
-      builder.insert = vi.fn((value: Record<string, unknown>) => {
+      builder.insert = mock((value: Record<string, unknown>) => {
         captured.postInsert = value;
         return builder;
       });
@@ -82,7 +72,7 @@ function mockPostCreation(platform: 'facebook' | 'instagram' = 'facebook'): Capt
         ],
         error: null,
       });
-      builder.insert = vi.fn((value: unknown[]) => {
+      builder.insert = mock((value: unknown[]) => {
         captured.targetInsert = value;
         return builder;
       });
@@ -111,16 +101,21 @@ function postRequest(body: Record<string, unknown>) {
 }
 
 function fakeExecutionCtx() {
-  const waitUntil = vi.fn<(promise: Promise<unknown>) => void>();
+  const waitUntil = mock<(promise: Promise<unknown>) => void>();
   return {
-    ctx: { waitUntil, passThroughOnException: vi.fn() } as unknown as ExecutionContext,
+    ctx: { waitUntil, passThroughOnException: mock() } as unknown as ExecutionContext,
     waitUntil,
   };
 }
 
 describe('POST /v1/posts immediate publish dispatch', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockGetUser.mockReset();
+    mockFrom.mockReset();
+    mockRunPublisher.mockClear();
+    spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
+    spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
+    spyOn(publisherModule, 'runScheduledPublisher').mockImplementation((...args: any[]) => (mockRunPublisher as any)(...args));
     mockGetUser.mockResolvedValue({
       data: { user: { id: USER_ID, email: 'user@postinger.id' } },
       error: null,
@@ -132,6 +127,10 @@ describe('POST /v1/posts immediate publish dispatch', () => {
       deferred: 0,
       cleaned: 0,
     });
+  });
+
+  afterEach(() => {
+    mock.restore();
   });
 
   it('dispatches the existing publisher in the background and reports success', async () => {
@@ -200,10 +199,10 @@ describe('POST /v1/posts immediate publish dispatch', () => {
     mockPostCreation('facebook');
 
     const ctx = {
-      waitUntil: vi.fn(() => {
+      waitUntil: mock(() => {
         throw new Error('no background capacity');
       }),
-      passThroughOnException: vi.fn(),
+      passThroughOnException: mock(),
     } as unknown as ExecutionContext;
 
     const res = await app.request(

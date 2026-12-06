@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE, MESSAGES_ID } from '@postinger/shared';
 import {
   SCHEDULE_LEAD_ERROR,

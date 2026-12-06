@@ -1,31 +1,28 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as dbModule from '@postinger/db';
+import * as tigrisModule from '../lib/tigris';
 import { MESSAGES_ID } from '@postinger/shared';
+import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 
-const mockGetUser = vi.fn();
-const mockFrom = vi.fn();
-
-vi.mock('@postinger/db', () => ({
-  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
-  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
-}));
-vi.mock('../lib/tigris', async (orig) => {
-  const actual = await orig<typeof import('../lib/tigris')>();
-  return {
-    ...actual,
-    createPresignedPutUrl: vi.fn(async () => {
-      throw new Error('presign unavailable');
-    }),
-  };
-});
-
-const { app } = await import('../index');
+const mockGetUser = mock();
+const mockFrom = mock();
 const ASSET = '33333333-3333-4333-8333-333333333333';
 
 describe('upload presign failure', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockGetUser.mockReset();
+    mockFrom.mockReset();
+    spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
+    spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
+    spyOn(tigrisModule, 'createPresignedPutUrl').mockImplementation(async () => {
+      throw new Error('presign unavailable');
+    });
     mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: 'u@test.id' } }, error: null });
+  });
+
+  afterEach(() => {
+    mock.restore();
   });
 
   it('deletes the just-created pending asset and returns 500 when presigning fails', async () => {
@@ -58,7 +55,7 @@ describe('upload presign failure', () => {
       return createBuilder({ data: null, error: null });
     });
 
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const errorSpy = spyOn(console, 'error').mockImplementation(() => {});
     try {
       const res = await app.request(
         'http://localhost/v1/uploads/presign',

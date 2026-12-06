@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { MAX_BULK_CSV_ROWS } from '@postinger/shared';
 import {
   BULK_CSV_MAX_FILE_BYTES,
