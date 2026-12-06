@@ -1,15 +1,19 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { CreatePostSchema, MESSAGES_ID, DAILY_PUBLISH_LIMITS, AnalyticsRangeSchema, mediaRequirementError, type Platform } from '@postinger/shared';
+import { MESSAGES_ID, AnalyticsRangeSchema } from '@postinger/shared';
 import type { AppEnv, AgentTokenScope } from '../types';
 import { agentTokenAuthMiddleware } from '../middleware/agent-token-auth';
 import { recordWorkspaceAudit } from '../lib/audit';
-import { headTigrisObject } from '../lib/tigris';
+import { generateCaptionWithGroq } from '../lib/ai-caption';
+import { createScheduledPost } from '../lib/post-creation';
 
 export const mcpRoutes = new Hono<AppEnv>();
 mcpRoutes.use('*', agentTokenAuthMiddleware);
 
-type JsonRpcReq = { jsonrpc?: string; id?: string | number | null; method?: string; params?: any };
+type JsonRpcReq = { jsonrpc?: unknown; id?: string | number | null; method?: unknown; params?: any };
+
+const SUPPORTED_PROTOCOLS = new Set(['2025-03-26', '2025-06-18']);
+const PREFERRED_PROTOCOL = '2025-06-18';
 
 function jsonRpcResult(id: JsonRpcReq['id'], result: unknown) {
   return { jsonrpc: '2.0', id: id ?? null, result };
@@ -18,11 +22,72 @@ function jsonRpcError(id: JsonRpcReq['id'], code: number, message: string, data?
   return { jsonrpc: '2.0', id: id ?? null, error: { code, message, ...(data !== undefined ? { data } : {}) } };
 }
 
+const PLATFORM_OPTIONS_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    youtube: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { title: { type: 'string' } },
+    },
+    tiktok: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        privacyLevel: { type: 'string' },
+        disableComment: { type: 'boolean' },
+        disableDuet: { type: 'boolean' },
+        disableStitch: { type: 'boolean' },
+        brandContentToggle: { type: 'boolean' },
+        brandOrganicToggle: { type: 'boolean' },
+        isAigc: { type: 'boolean' },
+      },
+    },
+    instagram: { type: 'object', additionalProperties: false, properties: {} },
+    facebook: { type: 'object', additionalProperties: false, properties: {} },
+    threads: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { replyControl: { type: 'string' } },
+    },
+    pinterest: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        boardId: { type: 'string' },
+        link: { type: 'string' },
+        coverImageKeyFrameTime: { type: 'integer' },
+      },
+    },
+  },
+} as const;
+
+const DRAFT_TOOL_INPUT_SCHEMA = {
+  type: 'object',
+  properties: {
+    caption: { type: 'string' },
+    targetAccountIds: { type: 'array', items: { type: 'string' }, minItems: 1 },
+    mediaAssetIds: { type: 'array', items: { type: 'string' }, maxItems: 1 },
+    platformOptions: PLATFORM_OPTIONS_SCHEMA,
+  },
+  required: ['caption', 'targetAccountIds'],
+  additionalProperties: false,
+} as const;
+
+const DRAFT_TOOL_ANNOTATIONS = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+} as const;
+
 const TOOLS = [
   {
     name: 'list_social_accounts',
     description: 'List connected social accounts in the authenticated workspace. Never returns tokens/secrets.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     requiredScope: 'read' as AgentTokenScope,
   },
   {
@@ -35,10 +100,11 @@ const TOOLS = [
         platform: { type: 'string' },
         from: { type: 'string', description: 'ISO datetime (inclusive lower bound)' },
         to: { type: 'string', description: 'ISO datetime (exclusive upper bound)' },
-        limit: { type: 'number', minimum: 1, maximum: 50 },
+        limit: { type: 'integer', minimum: 1, maximum: 50 },
       },
       additionalProperties: false,
     },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     requiredScope: 'read' as AgentTokenScope,
   },
   {
@@ -49,11 +115,12 @@ const TOOLS = [
       properties: {
         from: { type: 'string', description: 'ISO datetime start (required)' },
         to: { type: 'string', description: 'ISO datetime end (required, exclusive)' },
-        limit: { type: 'number', minimum: 1, maximum: 100 },
+        limit: { type: 'integer', minimum: 1, maximum: 100 },
       },
       required: ['from', 'to'],
       additionalProperties: false,
     },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     requiredScope: 'read' as AgentTokenScope,
   },
   {
@@ -69,11 +136,12 @@ const TOOLS = [
       },
       additionalProperties: false,
     },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     requiredScope: 'read' as AgentTokenScope,
   },
   {
     name: 'generate_caption',
-    description: 'Generate caption suggestions using existing Postinger caption generation.',
+    description: 'Generate caption suggestions using existing Postinger caption generation. Invokes an external Groq-compatible LLM API (external side effect/cost); does not write Postinger records.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -84,43 +152,43 @@ const TOOLS = [
       required: ['prompt'],
       additionalProperties: false,
     },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    requiredScope: 'draft' as AgentTokenScope,
+  },
+  {
+    name: 'create_scheduled_post_placeholder',
+    description: 'Create a scheduled placeholder post in the authenticated workspace. The post is stored as status=scheduled with scheduled_at ~365 days in the future (not a non-publishable draft). It can be rescheduled via schedule_post or PATCH /v1/posts/:id. Does not publish immediately.',
+    inputSchema: DRAFT_TOOL_INPUT_SCHEMA,
+    annotations: DRAFT_TOOL_ANNOTATIONS,
     requiredScope: 'draft' as AgentTokenScope,
   },
   {
     name: 'create_draft',
-    description: 'Create a draft post in the authenticated workspace. Does not publish.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        caption: { type: 'string' },
-        targetAccountIds: { type: 'array', items: { type: 'string' } },
-        mediaAssetIds: { type: 'array', items: { type: 'string' } },
-        platformOptions: { type: 'object' },
-      },
-      required: ['caption'],
-      additionalProperties: false,
-    },
+    description: '[DEPRECATED: use create_scheduled_post_placeholder] Backward-compatible alias. Creates a scheduled placeholder post (status=scheduled, scheduled_at ~+365 days) in the authenticated workspace; not a non-publishable draft. Identical authorization, validation, and tenant isolation as create_scheduled_post_placeholder. Does not publish immediately.',
+    inputSchema: DRAFT_TOOL_INPUT_SCHEMA,
+    annotations: DRAFT_TOOL_ANNOTATIONS,
     requiredScope: 'draft' as AgentTokenScope,
   },
   {
     name: 'schedule_post',
-    description: 'Create and schedule a post (or schedule an existing draft) in the authenticated workspace. Does not publish immediately.',
+    description: 'Create and schedule a post (or reschedule an existing scheduled placeholder post) in the authenticated workspace. Does not publish immediately.',
     inputSchema: {
       type: 'object',
       properties: {
-        postId: { type: 'string', description: 'Existing draft post ID to schedule (optional)' },
+        postId: { type: 'string', description: 'Existing scheduled post ID to reschedule (optional)' },
         caption: { type: 'string' },
         scheduledAt: { type: 'string', description: 'ISO datetime with offset' },
         targetAccountIds: { type: 'array', items: { type: 'string' } },
-        mediaAssetIds: { type: 'array', items: { type: 'string' } },
-        platformOptions: { type: 'object' },
+        mediaAssetIds: { type: 'array', items: { type: 'string' }, maxItems: 1 },
+        platformOptions: PLATFORM_OPTIONS_SCHEMA,
       },
       required: ['scheduledAt'],
       additionalProperties: false,
     },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     requiredScope: 'schedule' as AgentTokenScope,
   },
-];
+] as const;
 
 function toolDef(name: string) {
   return TOOLS.find((t) => t.name === name);
@@ -132,6 +200,105 @@ function requireScope(scopes: AgentTokenScope[], needed: AgentTokenScope) {
     err.code = 'FORBIDDEN_SCOPE';
     throw err;
   }
+}
+
+function getEffectiveProtocolVersion(headerValue: string | undefined): { ok: true; version: '2025-03-26' | '2025-06-18' } | { ok: false } {
+  if (!headerValue) return { ok: true, version: '2025-03-26' };
+  if (SUPPORTED_PROTOCOLS.has(headerValue)) return { ok: true, version: headerValue as '2025-03-26' | '2025-06-18' };
+  return { ok: false };
+}
+
+type AcceptRange = { type: string; subtype: string; q: number; specificity: number; order: number };
+
+function parseQ(raw: string | undefined): number {
+  if (raw === undefined) return 1;
+  const v = raw.trim();
+  // qvalue = ( "0" [ "." 0*3DIGIT ] ) / ( "1" [ "." 0*3("0") ] ); malformed => treat as 0 (unacceptable).
+  if (!/^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.test(v)) return 0;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > 1) return 0;
+  return n;
+}
+
+function parseAccept(accept: string | undefined): AcceptRange[] {
+  if (!accept) return [];
+  return accept.split(',').map((part, order) => {
+    const pieces = part.trim().split(';').map((s) => s.trim());
+    const media = (pieces[0] ?? '').toLowerCase();
+    if (!media) return null;
+    const [type = '*', subtype = '*'] = media.split('/');
+    const qParam = pieces.slice(1).find((p) => p.toLowerCase().startsWith('q='));
+    const q = parseQ(qParam?.slice(2));
+    let specificity = 0;
+    if (type === '*' && subtype === '*') specificity = 1;
+    else if (subtype === '*') specificity = 2;
+    else specificity = 3;
+    return { type, subtype, q, specificity, order } as AcceptRange;
+  }).filter((r): r is AcceptRange => !!r && !!r.type && !!r.subtype);
+}
+
+// Policy: match by media-range specificity (exact > type/* > */*). When multiple matching
+// ranges have equal specificity and represent the same media range, select the maximum valid
+// q value (duplicate-range compatibility). A more specific range always wins over a less
+// specific one, even if its q is lower.
+function qualityForParsed(ranges: AcceptRange[], targetType: string, targetSubtype: string): number {
+  let best: AcceptRange | null = null;
+  for (const r of ranges) {
+    const matches = (r.type === '*' && r.subtype === '*')
+      || (r.type === targetType && r.subtype === '*')
+      || (r.type === targetType && r.subtype === targetSubtype);
+    if (!matches) continue;
+    if (!best) { best = r; continue; }
+    if (r.specificity > best.specificity) { best = r; continue; }
+    if (r.specificity < best.specificity) continue;
+    // Equal specificity: same media range => max q (duplicate compatibility). q tie keeps later.
+    const sameRange = r.type === best.type && r.subtype === best.subtype;
+    if (sameRange) {
+      if (r.q > best.q || (r.q === best.q && r.order > best.order)) best = r;
+    } else if (r.order > best.order) {
+      best = r;
+    }
+  }
+  return best ? best.q : 0;
+}
+
+function acceptsJson(accept: string | undefined): boolean {
+  if (accept === undefined) return true; // missing Accept => JSON acceptable (existing behavior)
+  const ranges = parseAccept(accept);
+  if (ranges.length === 0) return true; // empty/whitespace Accept => JSON acceptable (existing behavior)
+  return qualityForParsed(ranges, 'application', 'json') > 0;
+}
+
+function acceptsSse(accept: string | undefined): boolean {
+  if (accept === undefined) return false; // missing Accept => SSE not explicitly accepted (existing behavior)
+  const ranges = parseAccept(accept);
+  if (ranges.length === 0) return false;
+  return qualityForParsed(ranges, 'text', 'event-stream') > 0;
+}
+
+function negotiateResponseType(accept: string | undefined): 'json' | 'sse' | 'unsupported' {
+  // Preserve existing missing/empty semantics via the helpers.
+  const hasJson = acceptsJson(accept);
+  const hasSse = acceptsSse(accept);
+  if (!hasJson && !hasSse) return 'unsupported';
+  if (hasSse && !hasJson) return 'sse';
+  if (hasJson && !hasSse) return 'json';
+  const ranges = parseAccept(accept);
+  const jsonQ = ranges.length === 0 ? 1 : qualityForParsed(ranges, 'application', 'json');
+  const sseQ = ranges.length === 0 ? 0 : qualityForParsed(ranges, 'text', 'event-stream');
+  return sseQ > jsonQ ? 'sse' : 'json';
+}
+
+function sendRpc(c: any, payload: unknown, responseType: 'json' | 'sse') {
+  if (responseType === 'sse') {
+    const body = `event: message\ndata: ${JSON.stringify(payload)}\n\n`;
+    return c.body(body, 200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'private, no-store' });
+  }
+  return c.json(payload, 200);
+}
+
+function asInvalidInput(message: string) {
+  return Object.assign(new Error(message), { code: 'INVALID_INPUT' });
 }
 
 async function handleToolCall(c: any, name: string, args: any) {
@@ -153,12 +320,12 @@ async function handleToolCall(c: any, name: string, args: any) {
       .in('status', ['connected', 'expired', 'error'])
       .order('created_at', { ascending: false });
     if (error) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
-    // Never return tokens/secrets (not selected).
     return { accounts: data ?? [] };
   }
 
   if (name === 'list_posts') {
-    const limit = Math.min(Math.max(1, Math.trunc(Number(args?.limit ?? 20))), 50);
+    const rawLimit = args?.limit;
+    const limit = Math.min(Math.max(1, Math.trunc(Number(rawLimit ?? 20))), 50);
     let q = supabaseAdmin
       .from('posts')
       .select('id, caption, scheduled_at, status, created_at, updated_at, post_targets(id, platform, status, social_account_id, last_error, published_at)')
@@ -168,16 +335,12 @@ async function handleToolCall(c: any, name: string, args: any) {
       .limit(limit);
     if (typeof args?.status === 'string' && args.status.trim()) {
       const statuses = args.status.split(',').map((s: string) => s.trim()).filter(Boolean);
-      const valid = new Set(['scheduled','processing','published','partial_failed','failed','cancelled']);
-      if (statuses.some((s: string) => !valid.has(s))) throw Object.assign(new Error('Invalid status filter'), { code: 'INVALID_INPUT' });
+      const valid = new Set(['scheduled', 'processing', 'published', 'partial_failed', 'failed', 'cancelled']);
+      if (statuses.some((s: string) => !valid.has(s))) throw asInvalidInput('Invalid status filter');
       q = statuses.length === 1 ? q.eq('status', statuses[0]) : q.in('status', statuses);
     }
     if (typeof args?.from === 'string') q = q.gte('scheduled_at', args.from);
     if (typeof args?.to === 'string') q = q.lt('scheduled_at', args.to);
-    if (typeof args?.platform === 'string' && args.platform) {
-      // simple filter: post_targets contain platform (post-filter)
-      // we'll filter after fetch to keep query simple
-    }
     const { data, error } = await q;
     if (error) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
     let items = data ?? [];
@@ -192,13 +355,13 @@ async function handleToolCall(c: any, name: string, args: any) {
     const to = typeof args?.to === 'string' ? args.to : null;
     const dt = z.string().datetime({ offset: true });
     if (!from || !to || !dt.safeParse(from).success || !dt.safeParse(to).success) {
-      throw Object.assign(new Error('from and to must be ISO datetimes'), { code: 'INVALID_INPUT' });
+      throw asInvalidInput('from and to must be ISO datetimes');
     }
-    if (from > to) throw Object.assign(new Error('Invalid date range'), { code: 'INVALID_INPUT' });
-    // bound range to 90 days
-    const fromMs = Date.parse(from); const toMs = Date.parse(to);
+    if (from > to) throw asInvalidInput('Invalid date range');
+    const fromMs = Date.parse(from);
+    const toMs = Date.parse(to);
     if (toMs - fromMs > 90 * 24 * 60 * 60 * 1000) {
-      throw Object.assign(new Error('Date range too large (max 90 days)'), { code: 'INVALID_INPUT' });
+      throw asInvalidInput('Date range too large (max 90 days)');
     }
     const limit = Math.min(Math.max(1, Math.trunc(Number(args?.limit ?? 100))), 100);
     const { data, error } = await supabaseAdmin
@@ -222,10 +385,10 @@ async function handleToolCall(c: any, name: string, args: any) {
     const accountId = typeof args?.accountId === 'string' ? args.accountId : null;
     const postId = typeof args?.postId === 'string' ? args.postId : null;
     if (!range.success || (platform && !supportedPlatforms.has(platform))) {
-      throw Object.assign(new Error('Invalid analytics filter'), { code: 'INVALID_INPUT' });
+      throw asInvalidInput('Invalid analytics filter');
     }
     if ((accountId && !z.string().uuid().safeParse(accountId).success) || (postId && !z.string().uuid().safeParse(postId).success)) {
-      throw Object.assign(new Error('accountId and postId must be UUIDs'), { code: 'INVALID_INPUT' });
+      throw asInvalidInput('accountId and postId must be UUIDs');
     }
     const days = Number(range.data.slice(0, -1));
     const from = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
@@ -254,147 +417,83 @@ async function handleToolCall(c: any, name: string, args: any) {
   }
 
   if (name === 'generate_caption') {
-    // Reuse existing AI endpoint logic by calling internal helper? Minimal: replicate safe behavior.
     const prompt = typeof args?.prompt === 'string' ? args.prompt.trim() : '';
-    if (!prompt) throw Object.assign(new Error('Prompt is required'), { code: 'INVALID_INPUT' });
+    if (!prompt) throw asInvalidInput('Prompt is required');
     const platform = typeof args?.platform === 'string' ? args.platform : undefined;
-    const tone = typeof args?.tone === 'string' ? args.tone : 'netral';
-    // Call the existing AI generate route logic via fetch to self is not ideal; reuse minimal local call.
-    // Use the same env config and Groq-compatible request as /v1/ai/generate.
-    const env = c.env;
-    const apiKey = env.GROQ_API_KEY?.trim();
-    if (!apiKey) return { configured: false, error: 'AI belum dikonfigurasi.' };
-    const url = (env.GROQ_API_URL || 'https://api.groq.com/openai/v1/chat/completions').trim();
-    const model = (env.GROQ_MODEL || 'llama-3.1-8b-instant').trim();
-    const system = 'Kamu adalah asisten copywriting media sosial Bahasa Indonesia. Jawab hanya JSON valid: {"caption":"..."} tanpa markdown.';
-    const userMsg = `Buat caption ${tone} untuk ${platform ?? 'media sosial'}. Brief: ${prompt}. Maks 2200 karakter.`;
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, { role: 'user', content: userMsg }], temperature: 0.7, max_tokens: 500 }),
+    const toneRaw = typeof args?.tone === 'string' ? args.tone : 'netral';
+    const allowedTones = new Set(['netral', 'promosi', 'edukatif', 'santai']);
+    if (!allowedTones.has(toneRaw)) throw asInvalidInput('Invalid tone');
+    const toneMap: Record<string, 'santai' | 'promosi' | 'informatif'> = {
+      netral: 'santai',
+      promosi: 'promosi',
+      edukatif: 'informatif',
+      santai: 'santai',
+    };
+
+    const result = await generateCaptionWithGroq(c.env, {
+      topic: prompt,
+      language: 'id',
+      tone: toneMap[toneRaw] ?? 'santai',
+      platforms: platform ? [platform] : [],
+      keywords: '',
+      outputSize: 'medium',
     });
-    if (!resp.ok) throw new Error('AI generation failed');
-    const json = await resp.json() as any;
-    const text = json?.choices?.[0]?.message?.content ?? '';
-    let caption = text;
-    try { const parsed = JSON.parse(text); if (typeof parsed?.caption === 'string') caption = parsed.caption; } catch { /* use text */ }
-    caption = String(caption).trim().slice(0, 2200);
-    return { caption };
+
+    if (!result.ok) {
+      if (!result.configured) return { configured: false, error: result.error };
+      throw new Error(result.error);
+    }
+    return { caption: result.caption };
   }
 
-  if (name === 'create_draft') {
-    // Always create a draft. No publish. No schedule.
+  if (name === 'create_scheduled_post_placeholder' || name === 'create_draft') {
     const caption = typeof args?.caption === 'string' ? args.caption : '';
     const targetAccountIds = Array.isArray(args?.targetAccountIds) ? args.targetAccountIds : [];
     const mediaAssetIds = Array.isArray(args?.mediaAssetIds) ? args.mediaAssetIds : [];
     const platformOptions = (args?.platformOptions && typeof args.platformOptions === 'object') ? args.platformOptions : undefined;
-    // Draft: allow no targets? Existing schema requires targetAccountIds min 1 for CreatePostSchema.
-    // We'll require targets for a valid draft; keep behavior simple and safe.
-    const parsed = CreatePostSchema.safeParse({
-      caption,
-      scheduledAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(), // placeholder far future, not published
-      targetAccountIds,
-      mediaAssetIds,
-      platformOptions,
-      publishNow: false,
+
+    const created = await createScheduledPost({
+      db: supabaseAdmin,
+      adminDb: supabaseAdmin,
+      env: c.env,
+      workspaceId: workspace.id,
+      userId: user.id,
+      input: {
+        caption,
+        scheduledAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+        targetAccountIds,
+        mediaAssetIds,
+        platformOptions,
+        publishNow: false,
+      },
     });
-    if (!parsed.success) throw Object.assign(new Error(parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT), { code: 'INVALID_INPUT' });
-
-    // Reuse createPost logic inline by inserting as draft (status 'draft') if supported; else create scheduled far future is bad.
-    // Our schema/status supports? Check posts status constraint: scheduled, processing, published, partial_failed, failed, cancelled. No 'draft'.
-    // So MVP draft means: store as scheduled far-future? That is unsafe. Better: store with status 'cancelled'? No.
-    // Alternative: add 'draft' to status constraint in migration? Too late to change migration 0012.
-    // Pragmatic safe approach: create as scheduled but require schedule_post for actual scheduling; BUT that would be misleading.
-    // We'll implement create_draft as "create scheduled post" is wrong.
-    // Instead: return error explaining draft status not supported? That fails acceptance.
-    // Let's support draft by using status 'scheduled' but also require a scheduledAt in the future; and mark as draft in caption? No.
-    // Best: insert with status 'scheduled' and a client-provided future scheduledAt is the only safe path; so for create_draft we'll require scheduledAt? No.
-    // Simpler: create post in DB as 'scheduled' with scheduled_at in far future and rely on schedule_post to update it. We'll label clearly.
-    const now = new Date().toISOString();
-    // Validate accounts belong to workspace
-    const uniqueTargetIds = [...new Set(parsed.data.targetAccountIds)];
-    const { data: accounts, error: accError } = await supabaseAdmin
-      .from('social_accounts')
-      .select('id, platform, status')
-      .eq('workspace_id', workspace.id)
-      .in('id', uniqueTargetIds);
-    if (accError) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
-    if (!accounts || accounts.length !== uniqueTargetIds.length) throw Object.assign(new Error('Invalid target accounts'), { code: 'INVALID_INPUT' });
-    for (const a of accounts as any[]) if (a.status !== 'connected') throw Object.assign(new Error('Target account not connected'), { code: 'INVALID_INPUT' });
-
-    const platforms = (accounts as any[]).map((a) => a.platform as Platform);
-    const uniqueMediaIds = [...new Set(parsed.data.mediaAssetIds ?? [])];
-    if (uniqueMediaIds.length > 0) {
-      const assetId = uniqueMediaIds[0]!;
-      const { data: asset } = await supabaseAdmin.from('media_assets').select('id, content_type, object_key, status').eq('id', assetId).eq('workspace_id', workspace.id).maybeSingle();
-      if (!asset) throw Object.assign(new Error(MESSAGES_ID.MEDIA_OWNERSHIP_INVALID), { code: 'INVALID_INPUT' });
-      if ((asset as any).status !== 'pending') throw Object.assign(new Error(MESSAGES_ID.MEDIA_ALREADY_ATTACHED), { code: 'INVALID_INPUT' });
-      const mediaErr = mediaRequirementError(platforms, (asset as any).content_type);
-      if (mediaErr) throw Object.assign(new Error(mediaErr), { code: 'INVALID_INPUT' });
-    } else {
-      const mediaErr = mediaRequirementError(platforms, null);
-      if (mediaErr) throw Object.assign(new Error(mediaErr), { code: 'INVALID_INPUT' });
+    if (!created.ok) {
+      const code = created.status === 500 ? 'INTERNAL_ERROR' : 'INVALID_INPUT';
+      throw Object.assign(new Error(created.error), { code });
     }
 
-    // Create post as scheduled far future (draft-like). schedule_post can move it.
-    const scheduledAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-    const { data: post, error: postError } = await supabaseAdmin
-      .from('posts')
-      .insert({
-        user_id: user.id,
-        workspace_id: workspace.id,
-        caption: parsed.data.caption,
-        media_asset_ids: uniqueMediaIds,
-        scheduled_at: scheduledAt,
-        status: 'scheduled',
-      })
-      .select('id, caption, scheduled_at, status, created_at')
-      .single();
-    if (postError || !post) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
-
-    if (uniqueMediaIds.length > 0) {
-      const { data: attached } = await supabaseAdmin
-        .from('media_assets')
-        .update({ status: 'attached', attached_post_id: (post as any).id })
-        .eq('id', uniqueMediaIds[0])
-        .eq('workspace_id', workspace.id)
-        .eq('status', 'pending')
-        .select('id')
-        .maybeSingle();
-      if (!attached) {
-        await supabaseAdmin.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspace.id);
-        throw Object.assign(new Error(MESSAGES_ID.MEDIA_ALREADY_ATTACHED), { code: 'INVALID_INPUT' });
-      }
-    }
-
-    const targetInserts = (accounts as any[]).map((acc) => ({
-      post_id: (post as any).id,
-      user_id: user.id,
-      workspace_id: workspace.id,
-      social_account_id: acc.id,
-      platform: acc.platform,
-      status: 'pending',
-      platform_options: (parsed.data.platformOptions as any)?.[acc.platform] ?? {},
-    }));
-    const { data: targets, error: tErr } = await supabaseAdmin.from('post_targets').insert(targetInserts).select('id, platform, status, social_account_id');
-    if (tErr) {
-      if (uniqueMediaIds.length > 0) await supabaseAdmin.from('media_assets').update({ status: 'pending', attached_post_id: null }).eq('id', uniqueMediaIds[0]).eq('workspace_id', workspace.id);
-      await supabaseAdmin.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspace.id);
-      throw new Error(MESSAGES_ID.INTERNAL_ERROR);
-    }
-    await recordWorkspaceAudit(c, { action: 'mcp.create_draft', targetType: 'post', targetId: (post as any).id, status: 'success' });
-    return { post, targets: targets ?? [], note: 'Draft created as scheduled placeholder; use schedule_post to set real schedule time.' };
+    await recordWorkspaceAudit(c, { action: `mcp.${name}`, targetType: 'post', targetId: (created.post as any).id, status: 'success' });
+    return {
+      post: created.post,
+      targets: created.targets,
+      note: 'Scheduled placeholder created (status=scheduled, scheduled_at ~+365 days). Not a non-publishable draft. Use schedule_post or PATCH /v1/posts/:id to set a real schedule time.',
+      tool: name,
+      deprecated: name === 'create_draft',
+    };
   }
 
   if (name === 'schedule_post') {
-    // Two modes: schedule existing post by postId, or create+schedule.
     const scheduledAt = typeof args?.scheduledAt === 'string' ? args.scheduledAt : '';
     const dt = z.string().datetime({ offset: true });
-    if (!dt.safeParse(scheduledAt).success) throw Object.assign(new Error(MESSAGES_ID.INVALID_SCHEDULED_AT), { code: 'INVALID_INPUT' });
+    if (!dt.safeParse(scheduledAt).success) throw asInvalidInput(MESSAGES_ID.INVALID_SCHEDULED_AT);
 
     if (typeof args?.postId === 'string' && args.postId) {
-      // Schedule existing draft/scheduled post
-      const { data: existing } = await supabaseAdmin.from('posts').select('id, status').eq('id', args.postId).eq('workspace_id', workspace.id).maybeSingle();
+      const { data: existing } = await supabaseAdmin
+        .from('posts')
+        .select('id, status')
+        .eq('id', args.postId)
+        .eq('workspace_id', workspace.id)
+        .maybeSingle();
       if (!existing) throw Object.assign(new Error('Post not found'), { code: 'NOT_FOUND' });
       if ((existing as any).status !== 'scheduled') throw Object.assign(new Error('Only scheduled/draft posts can be rescheduled'), { code: 'INVALID_STATE' });
       const { data: updated, error } = await supabaseAdmin
@@ -409,182 +508,133 @@ async function handleToolCall(c: any, name: string, args: any) {
       return { post: updated };
     }
 
-    // Create + schedule (no publish now)
-    const parsed = CreatePostSchema.safeParse({
-      caption: args?.caption ?? '',
-      scheduledAt,
-      targetAccountIds: args?.targetAccountIds ?? [],
-      mediaAssetIds: args?.mediaAssetIds ?? [],
-      platformOptions: args?.platformOptions,
-      publishNow: false,
+    const created = await createScheduledPost({
+      db: supabaseAdmin,
+      adminDb: supabaseAdmin,
+      env: c.env,
+      workspaceId: workspace.id,
+      userId: user.id,
+      input: {
+        caption: typeof args?.caption === 'string' ? args.caption : '',
+        scheduledAt,
+        targetAccountIds: Array.isArray(args?.targetAccountIds) ? args.targetAccountIds : [],
+        mediaAssetIds: Array.isArray(args?.mediaAssetIds) ? args.mediaAssetIds : [],
+        platformOptions: (args?.platformOptions && typeof args.platformOptions === 'object') ? args.platformOptions : undefined,
+        publishNow: false,
+      },
     });
-    if (!parsed.success) throw Object.assign(new Error(parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT), { code: 'INVALID_INPUT' });
-
-    const uniqueTargetIds = [...new Set(parsed.data.targetAccountIds)];
-    const { data: accounts, error: accError } = await supabaseAdmin
-      .from('social_accounts')
-      .select('id, platform, status')
-      .eq('workspace_id', workspace.id)
-      .in('id', uniqueTargetIds);
-    if (accError) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
-    if (!accounts || accounts.length !== uniqueTargetIds.length) throw Object.assign(new Error('Invalid target accounts'), { code: 'INVALID_INPUT' });
-    for (const a of accounts as any[]) if (a.status !== 'connected') throw Object.assign(new Error('Target account not connected'), { code: 'INVALID_INPUT' });
-
-    // Minimal platform option validation (same as posts route)
-    const platforms = (accounts as any[]).map((a) => a.platform as Platform);
-    if (platforms.includes('youtube') && !(parsed.data.platformOptions as any)?.youtube?.title) {
-      throw Object.assign(new Error(MESSAGES_ID.PLATFORM_OPTIONS_REQUIRED), { code: 'INVALID_INPUT' });
-    }
-    if (platforms.includes('tiktok') && !(parsed.data.platformOptions as any)?.tiktok?.privacyLevel) {
-      throw Object.assign(new Error(MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED), { code: 'INVALID_INPUT' });
-    }
-    if (platforms.includes('pinterest')) {
-      const p = (parsed.data.platformOptions as any)?.pinterest;
-      const link = p?.link?.trim?.() ?? '';
-      if (!p?.boardId?.trim()) throw Object.assign(new Error(MESSAGES_ID.PINTEREST_BOARD_REQUIRED), { code: 'INVALID_INPUT' });
-      if (!link) throw Object.assign(new Error(MESSAGES_ID.PINTEREST_LINK_REQUIRED), { code: 'INVALID_INPUT' });
-      try { const u = new URL(link); if (u.protocol !== 'https:') throw new Error('bad'); } catch { throw Object.assign(new Error(MESSAGES_ID.PINTEREST_LINK_INVALID), { code: 'INVALID_INPUT' }); }
-    }
-    // media validation
-    const uniqueMediaIds = [...new Set(parsed.data.mediaAssetIds ?? [])];
-    let mediaContentType: string | null = null;
-    let mediaObjectKey: string | null = null;
-    if (uniqueMediaIds.length > 0) {
-      const assetId = uniqueMediaIds[0]!;
-      const { data: asset } = await supabaseAdmin.from('media_assets').select('id, content_type, object_key, status').eq('id', assetId).eq('workspace_id', workspace.id).maybeSingle();
-      if (!asset) throw Object.assign(new Error(MESSAGES_ID.MEDIA_OWNERSHIP_INVALID), { code: 'INVALID_INPUT' });
-      if ((asset as any).status !== 'pending') throw Object.assign(new Error(MESSAGES_ID.MEDIA_ALREADY_ATTACHED), { code: 'INVALID_INPUT' });
-      mediaContentType = (asset as any).content_type;
-      mediaObjectKey = (asset as any).object_key;
-      const mediaErr = mediaRequirementError(platforms, mediaContentType);
-      if (mediaErr) throw Object.assign(new Error(mediaErr), { code: 'INVALID_INPUT' });
-      const exists = await headTigrisObject({
-        accessKeyId: c.env.TIGRIS_ACCESS_KEY_ID,
-        secretAccessKey: c.env.TIGRIS_SECRET_ACCESS_KEY,
-        bucket: c.env.TIGRIS_BUCKET,
-        endpoint: c.env.TIGRIS_ENDPOINT,
-        region: c.env.TIGRIS_REGION,
-        objectKey: mediaObjectKey!,
-      });
-      if (exists === null) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
-      if (exists === false) throw Object.assign(new Error(MESSAGES_ID.MEDIA_UPLOAD_INCOMPLETE), { code: 'INVALID_INPUT' });
-    } else {
-      const mediaErr = mediaRequirementError(platforms, null);
-      if (mediaErr) throw Object.assign(new Error(mediaErr), { code: 'INVALID_INPUT' });
+    if (!created.ok) {
+      const code = created.status === 500 ? 'INTERNAL_ERROR' : 'INVALID_INPUT';
+      throw Object.assign(new Error(created.error), { code });
     }
 
-    const { data: post, error: postError } = await supabaseAdmin
-      .from('posts')
-      .insert({
-        user_id: user.id,
-        workspace_id: workspace.id,
-        caption: parsed.data.caption,
-        media_asset_ids: uniqueMediaIds,
-        scheduled_at: scheduledAt,
-        status: 'scheduled',
-      })
-      .select('id, caption, scheduled_at, status, created_at')
-      .single();
-    if (postError || !post) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
-
-    if (uniqueMediaIds.length > 0) {
-      const { data: attached } = await supabaseAdmin
-        .from('media_assets')
-        .update({ status: 'attached', attached_post_id: (post as any).id })
-        .eq('id', uniqueMediaIds[0])
-        .eq('workspace_id', workspace.id)
-        .eq('status', 'pending')
-        .select('id')
-        .maybeSingle();
-      if (!attached) {
-        await supabaseAdmin.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspace.id);
-        throw Object.assign(new Error(MESSAGES_ID.MEDIA_ALREADY_ATTACHED), { code: 'INVALID_INPUT' });
-      }
-    }
-
-    const targetInserts = (accounts as any[]).map((acc) => ({
-      post_id: (post as any).id,
-      user_id: user.id,
-      workspace_id: workspace.id,
-      social_account_id: acc.id,
-      platform: acc.platform,
-      status: 'pending',
-      platform_options: (parsed.data.platformOptions as any)?.[acc.platform] ?? {},
-    }));
-    const { data: targets, error: tErr } = await supabaseAdmin.from('post_targets').insert(targetInserts).select('id, platform, status, social_account_id');
-    if (tErr) {
-      if (uniqueMediaIds.length > 0) await supabaseAdmin.from('media_assets').update({ status: 'pending', attached_post_id: null }).eq('id', uniqueMediaIds[0]).eq('workspace_id', workspace.id);
-      await supabaseAdmin.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspace.id);
-      throw new Error(MESSAGES_ID.INTERNAL_ERROR);
-    }
-
-    await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: (post as any).id, status: 'success' });
-    return { post, targets: targets ?? [] };
+    await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: (created.post as any).id, status: 'success' });
+    return { post: created.post, targets: created.targets };
   }
 
   throw Object.assign(new Error('Unknown tool'), { code: 'UNKNOWN_TOOL' });
 }
 
+mcpRoutes.get('/', (c) => {
+  return c.body('Method Not Allowed', 405, { Allow: 'POST, OPTIONS' });
+});
+
+mcpRoutes.delete('/', (c) => {
+  return c.body('Method Not Allowed', 405, { Allow: 'POST, OPTIONS' });
+});
+
 mcpRoutes.post('/', async (c) => {
-  const body = await c.req.json().catch(() => null) as JsonRpcReq | null;
-  if (!body || body.jsonrpc !== '2.0' || typeof body.method !== 'string') {
-    return c.json(jsonRpcError(body?.id ?? null, -32600, 'Invalid Request'), 400);
+  const protocol = getEffectiveProtocolVersion(c.req.header('MCP-Protocol-Version'));
+  if (!protocol.ok) {
+    return c.json(jsonRpcError(null, -32600, 'Invalid Request: unsupported MCP-Protocol-Version'), 400);
   }
 
-  const id = body.id;
-  const method = body.method;
-  const isNotification = id === undefined;
+  const responseType = negotiateResponseType(c.req.header('Accept'));
+  if (responseType === 'unsupported') {
+    return c.json({ error: 'Not Acceptable' }, 406);
+  }
 
+  const rawText = await c.req.text();
+  let parsedBody: unknown;
   try {
-    if (method === 'initialize') {
-      return c.json(jsonRpcResult(id ?? null, {
-        protocolVersion: '2024-11-05',
-        capabilities: { tools: {} },
-        serverInfo: { name: 'postinger-mcp', version: '0.1.0' },
-      }));
-    }
-
-    if (method === 'notifications/initialized') {
-      return c.body(null, 204);
-    }
-
-    if (method === 'ping') {
-      return c.json(jsonRpcResult(id ?? null, {}));
-    }
-
-    if (method === 'tools/list') {
-      return c.json(jsonRpcResult(id ?? null, {
-        tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
-      }));
-    }
-
-    if (method === 'tools/call') {
-      const name = body.params?.name;
-      const args = body.params?.arguments ?? {};
-      if (typeof name !== 'string') return c.json(jsonRpcError(id ?? null, -32602, 'Invalid params: name required'), 400);
-      try {
-        const result = await handleToolCall(c, name, args);
-        return c.json(jsonRpcResult(id ?? null, { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result }));
-      } catch (e: any) {
-        const code = e?.code;
-        if (code === 'FORBIDDEN_SCOPE') {
-          await recordWorkspaceAudit(c, { action: `mcp.${name}`, status: 'failure', errorCategory: 'forbidden_scope' });
-          return c.json(jsonRpcResult(id ?? null, { content: [{ type: 'text', text: 'Forbidden: insufficient scope' }], isError: true }));
-        }
-        if (code === 'INVALID_INPUT' || code === 'INVALID_STATE' || code === 'NOT_FOUND' || code === 'UNKNOWN_TOOL') {
-          await recordWorkspaceAudit(c, { action: `mcp.${name}`, status: 'failure', errorCategory: code.toLowerCase() });
-          return c.json(jsonRpcResult(id ?? null, { content: [{ type: 'text', text: e.message || 'Invalid request' }], isError: true }));
-        }
-        console.error('MCP tool error:', name, e?.message);
-        await recordWorkspaceAudit(c, { action: `mcp.${name}`, status: 'failure', errorCategory: 'internal_error' });
-        return c.json(jsonRpcResult(id ?? null, { content: [{ type: 'text', text: MESSAGES_ID.INTERNAL_ERROR }], isError: true }));
-      }
-    }
-
-    if (isNotification) return c.body(null, 204);
-    return c.json(jsonRpcError(id ?? null, -32601, `Method not found: ${method}`), 400);
-  } catch (e: any) {
-    console.error('MCP error:', e?.message);
-    return c.json(jsonRpcError(id ?? null, -32603, 'Internal error'), 500);
+    parsedBody = rawText.length === 0 ? undefined : JSON.parse(rawText);
+  } catch {
+    return c.json(jsonRpcError(null, -32700, 'Parse error'), 400);
   }
+
+  if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+    return c.json(jsonRpcError(null, -32600, 'Invalid Request'), 400);
+  }
+
+  const body = parsedBody as JsonRpcReq;
+  if (body.jsonrpc !== '2.0' || typeof body.method !== 'string') {
+    return c.json(jsonRpcError((body as any)?.id ?? null, -32600, 'Invalid Request'), 400);
+  }
+
+  const id = (body.id ?? null) as JsonRpcReq['id'];
+  const method = body.method as string;
+  const isNotification = !('id' in body);
+
+  if (method === 'initialize') {
+    const requested = (body.params as any)?.protocolVersion;
+    const negotiated = typeof requested === 'string' && SUPPORTED_PROTOCOLS.has(requested)
+      ? requested
+      : PREFERRED_PROTOCOL;
+    return sendRpc(c, jsonRpcResult(id ?? null, {
+      protocolVersion: negotiated,
+      capabilities: { tools: {} },
+      serverInfo: { name: 'postinger-mcp', version: '0.1.0' },
+    }), responseType);
+  }
+
+  if (method === 'notifications/initialized') {
+    return c.body(null, 202);
+  }
+
+  if (method === 'ping') {
+    if (isNotification) return c.body(null, 202);
+    return sendRpc(c, jsonRpcResult(id ?? null, {}), responseType);
+  }
+
+  if (method === 'tools/list') {
+    if (isNotification) return c.body(null, 202);
+    return sendRpc(c, jsonRpcResult(id ?? null, {
+      tools: TOOLS.map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations })),
+    }), responseType);
+  }
+
+  if (method === 'tools/call') {
+    if (isNotification) return c.body(null, 202);
+    const name = (body.params as any)?.name;
+    const args = (body.params as any)?.arguments ?? {};
+    if (typeof name !== 'string') {
+      return sendRpc(c, jsonRpcError(id ?? null, -32602, 'Invalid params: name required'), responseType);
+    }
+    try {
+      const result = await handleToolCall(c, name, args);
+      const toolResult: any = {
+        content: [{ type: 'text', text: JSON.stringify(result) }],
+      };
+      if (protocol.version === '2025-06-18') {
+        toolResult.structuredContent = result;
+      }
+      return sendRpc(c, jsonRpcResult(id ?? null, toolResult), responseType);
+    } catch (e: any) {
+      const code = e?.code;
+      if (code === 'FORBIDDEN_SCOPE') {
+        await recordWorkspaceAudit(c, { action: `mcp.${name}`, status: 'failure', errorCategory: 'forbidden_scope' });
+        return sendRpc(c, jsonRpcResult(id ?? null, { content: [{ type: 'text', text: 'Forbidden: insufficient scope' }], isError: true }), responseType);
+      }
+      if (code === 'INVALID_INPUT' || code === 'INVALID_STATE' || code === 'NOT_FOUND' || code === 'UNKNOWN_TOOL') {
+        await recordWorkspaceAudit(c, { action: `mcp.${typeof name === 'string' ? name : 'unknown'}`, status: 'failure', errorCategory: String(code).toLowerCase() });
+        return sendRpc(c, jsonRpcResult(id ?? null, { content: [{ type: 'text', text: e.message || 'Invalid request' }], isError: true }), responseType);
+      }
+      console.error('MCP tool error:', name, e?.message);
+      await recordWorkspaceAudit(c, { action: `mcp.${typeof name === 'string' ? name : 'unknown'}`, status: 'failure', errorCategory: 'internal_error' });
+      return sendRpc(c, jsonRpcResult(id ?? null, { content: [{ type: 'text', text: MESSAGES_ID.INTERNAL_ERROR }], isError: true }), responseType);
+    }
+  }
+
+  if (isNotification) return c.body(null, 202);
+  return sendRpc(c, jsonRpcError(id ?? null, -32601, `Method not found: ${method}`), responseType);
 });

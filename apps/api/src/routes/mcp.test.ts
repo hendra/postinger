@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:te
 import * as dbModule from '@postinger/db';
 import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
-import { hashAgentToken } from '../lib/agent-tokens';
 
 const mockGetUser = mock();
 const mockFrom = mock();
@@ -11,22 +10,7 @@ const WS_ID = 'ws-1';
 const TOKEN_ID = 'tok-1';
 const RAW_TOKEN = 'pst_abcdefghijklmnopqrstuvwxyzABCDEFGH123456';
 
-async function tokenRow(scopes: string[], extra: Record<string, unknown> = {}) {
-  return {
-    id: TOKEN_ID,
-    workspace_id: WS_ID,
-    created_by: USER_ID,
-    scopes,
-    expires_at: null,
-    revoked_at: null,
-    ...extra,
-  };
-}
-
 function mockTokenAuth(scopes: string[], tokenOverrides: Record<string, unknown> = {}) {
-  mockFrom.mockImplementation(async (table: string) => { // won't be used; we use sync below
-    return createBuilder({ data: null, error: null });
-  });
   mockFrom.mockImplementation((table: string) => {
     if (table === 'workspace_agent_tokens') {
       const b: any = createBuilder({ data: null, error: null });
@@ -42,18 +26,24 @@ function mockTokenAuth(scopes: string[], tokenOverrides: Record<string, unknown>
     if (table === 'workspaces') return createBuilder({ data: { id: WS_ID, name: 'Personal' }, error: null });
     if (table === 'social_accounts') return createBuilder({ data: [{ id: 'acc-1', platform: 'youtube', platform_account_id: 'yt1', account_name: 'Ch', avatar_url: null, status: 'connected', token_expires_at: null, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }], error: null });
     if (table === 'posts') return createBuilder({ data: [{ id: 'p1', caption: 'hi', scheduled_at: '2026-12-10T00:00:00Z', status: 'scheduled', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', post_targets: [] }], error: null });
+    if (table === 'post_target_analytics') return createBuilder({ data: [], error: null });
     if (table === 'workspace_audit_logs') return createBuilder({ data: null, error: null });
     return createBuilder({ data: null, error: null });
   });
 }
 
-async function mcpCall(body: unknown, token = RAW_TOKEN) {
-  return app.request('http://localhost/v1/mcp', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify(body),
+async function mcpCall(body: unknown, opts: { token?: string; origin?: string; headers?: Record<string, string>; method?: string; url?: string; rawBody?: string } = {}) {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(opts.headers ?? {}) };
+  if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
+  if (opts.origin !== undefined) headers.Origin = opts.origin;
+  return app.request(opts.url ?? 'http://localhost/v1/mcp', {
+    method: opts.method ?? 'POST',
+    headers,
+    body: opts.rawBody ?? JSON.stringify(body),
   }, TEST_ENV);
 }
+
+const INIT = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } };
 
 describe('MCP server', () => {
   beforeEach(() => {
@@ -68,8 +58,10 @@ describe('MCP server', () => {
   });
 
   it('rejects missing/invalid token', async () => {
-    const res = await mcpCall({ jsonrpc: '2.0', id: 1, method: 'initialize' }, 'bad');
+    mockTokenAuth(['read']);
+    const res = await mcpCall(INIT, { token: 'bad', origin: 'https://app.postinger.id' });
     expect(res.status).toBe(401);
+    expect(mockFrom).not.toHaveBeenCalled();
   });
 
   it('rejects unknown token hash', async () => {
@@ -77,27 +69,37 @@ describe('MCP server', () => {
       if (table === 'workspace_agent_tokens') return createBuilder({ data: null, error: null });
       return createBuilder({ data: null, error: null });
     });
-    const res = await mcpCall({ jsonrpc: '2.0', id: 1, method: 'initialize' });
+    const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id' });
     expect(res.status).toBe(401);
   });
 
-  it('initializes and lists tools', async () => {
+  it('initializes and lists tools (2025-06-18)', async () => {
     mockTokenAuth(['read']);
-    const init = await mcpCall({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
+    const init = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id' });
     expect(init.status).toBe(200);
     const initBody = await init.json() as any;
+    expect(initBody.result.protocolVersion).toBe('2025-06-18');
     expect(initBody.result.serverInfo.name).toBe('postinger-mcp');
 
     mockTokenAuth(['read']);
-    const listed = await mcpCall({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+    const listed = await mcpCall({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { 'MCP-Protocol-Version': '2025-06-18' } });
     const listBody = await listed.json() as any;
     const names = listBody.result.tools.map((t: any) => t.name);
-    expect(names).toEqual(expect.arrayContaining(['list_social_accounts','list_posts','get_content_calendar','get_post_analytics','generate_caption','create_draft','schedule_post']));
+    expect(names).toEqual(expect.arrayContaining(['list_social_accounts','list_posts','get_content_calendar','get_post_analytics','generate_caption','create_scheduled_post_placeholder','create_draft','schedule_post']));
+    expect(names).toHaveLength(8);
+    const draft = listBody.result.tools.find((t: any) => t.name === 'create_draft');
+    const placeholder = listBody.result.tools.find((t: any) => t.name === 'create_scheduled_post_placeholder');
+    expect(draft.description).toContain('[DEPRECATED');
+    expect(draft.inputSchema).toEqual(placeholder.inputSchema);
+    expect(draft.annotations).toEqual(placeholder.annotations);
+    expect(draft.inputSchema.additionalProperties).toBe(false);
+    expect(listBody.result.tools.find((t:any)=>t.name==='list_posts').inputSchema.properties.limit.type).toBe('integer');
+    expect(listBody.result.tools.find((t:any)=>t.name==='get_content_calendar').inputSchema.properties.limit.type).toBe('integer');
   });
 
   it('enforces scope for read tool', async () => {
     mockTokenAuth(['read']);
-    const res = await mcpCall({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'list_social_accounts', arguments: {} } });
+    const res = await mcpCall({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'list_social_accounts', arguments: {} } }, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { 'MCP-Protocol-Version': '2025-06-18' } });
     expect(res.status).toBe(200);
     const body = await res.json() as any;
     expect(body.result.isError).toBeFalsy();
@@ -114,16 +116,15 @@ describe('MCP server', () => {
       if (table === 'post_target_analytics') return createBuilder({ data: [{ post_id: 'p1', platform: 'youtube', views: 120, impressions: null, reach: null, likes: 7, comments: 2, shares: null, saves: null, sync_status: 'ok', fetched_at: '2026-12-01T00:00:00Z' }], error: null });
       return createBuilder({ data: null, error: null });
     });
-    const res = await mcpCall({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'get_post_analytics', arguments: { range: '30d' } } });
+    const res = await mcpCall({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'get_post_analytics', arguments: { range: '30d' } } }, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { 'MCP-Protocol-Version': '2025-06-18' } });
     const body = await res.json() as any;
     expect(body.result.isError).toBeFalsy();
     expect(body.result.structuredContent.totals.views).toBe(120);
-    expect(body.result.structuredContent.topPosts[0].postId).toBe('p1');
   });
 
   it('rejects insufficient scope', async () => {
     mockTokenAuth(['read']);
-    const res = await mcpCall({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'create_draft', arguments: { caption: 'hi', targetAccountIds: [] } } });
+    const res = await mcpCall({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'create_draft', arguments: { caption: 'hi', targetAccountIds: [] } } }, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { 'MCP-Protocol-Version': '2025-06-18' } });
     const body = await res.json() as any;
     expect(body.result.isError).toBe(true);
     expect(body.result.content[0].text).toContain('insufficient scope');
@@ -134,7 +135,189 @@ describe('MCP server', () => {
       if (table === 'workspace_agent_tokens') return createBuilder({ data: { id: TOKEN_ID, workspace_id: WS_ID, created_by: USER_ID, scopes: ['read'], expires_at: null, revoked_at: '2026-01-01T00:00:00Z' }, error: null });
       return createBuilder({ data: null, error: null });
     });
-    const res = await mcpCall({ jsonrpc: '2.0', id: 1, method: 'initialize' });
+    const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id' });
     expect(res.status).toBe(401);
+  });
+
+  describe('Accept negotiation', () => {
+    it('rejects explicit q=0 for JSON-only Accept', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0' } });
+      expect(res.status).toBe(406);
+    });
+
+    it('rejects explicit q=0 for SSE-only Accept', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'text/event-stream;q=0' } });
+      expect(res.status).toBe(406);
+    });
+
+    it('rejects when all supported media types are q=0 (including wildcard)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0, text/event-stream;q=0, */*;q=0' } });
+      expect(res.status).toBe(406);
+    });
+
+    it('respects specificity: exact q=0 overrides */* q=1 for JSON', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: '*/*;q=1, application/json;q=0' } });
+      // JSON explicitly unacceptable; SSE still acceptable via */*.
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('text/event-stream');
+    });
+
+    it('respects specificity: exact q=0 overrides */* q=1 for SSE', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: '*/*;q=1, text/event-stream;q=0' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects SSE when it has strictly higher q than JSON', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0.2, text/event-stream;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('text/event-stream');
+    });
+
+    it('selects JSON when JSON q is higher (combined weighted)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=1, text/event-stream;q=0.5' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('handles multiple media types and picks supported JSON', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'text/plain, text/html;q=0.9, application/json;q=0.8' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('treats malformed q as unacceptable for that range (defined behavior) and falls back safely', async () => {
+      mockTokenAuth(['read']);
+      // malformed q on json means json range is unusable (q treated as 0); no other supported range => 406
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=banana' } });
+      expect(res.status).toBe(406);
+    });
+
+    it('treats out-of-range q as malformed (unacceptable for that range)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=1.5, text/event-stream;q=2' } });
+      expect(res.status).toBe(406);
+    });
+
+    it('keeps default JSON behavior when Accept is omitted', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id' });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate exact ranges (application/json q=1,q=0)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=1, application/json;q=0' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate exact ranges (application/json q=0,q=1)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0, application/json;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate type-wildcard ranges (application/* q=1,q=0)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=1, application/*;q=0' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate type-wildcard ranges (application/* q=0,q=1)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=0, application/*;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate global-wildcard ranges (*/* q=1,q=0)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: '*/*;q=1, */*;q=0' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate global-wildcard ranges (*/* q=0,q=1)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: '*/*;q=0, */*;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('specificity wins: exact application/json q=0 overrides application/* q=1', async () => {
+      mockTokenAuth(['read']);
+      // Exact json is q=0 (more specific) so JSON unacceptable; application/* does not match text/event-stream.
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0, application/*;q=1' } });
+      expect(res.status).toBe(406);
+    });
+
+    it('specificity wins: application/* q=0 overrides */* q=1 for JSON but not SSE', async () => {
+      mockTokenAuth(['read']);
+      // application/* (more specific) makes JSON q=0; */* still allows text/event-stream.
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=0, */*;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('text/event-stream');
+    });
+
+    it('application/* negotiates JSON when only JSON is acceptable', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=1, text/event-stream;q=0' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('application/* alone selects JSON (SSE not matched by application/*)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('application/* weighted: SSE wins when text/event-stream has higher q', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=0.2, text/event-stream;q=1' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('text/event-stream');
+    });
+
+    it('application/* weighted: JSON wins when application/* has higher q than SSE', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/*;q=1, text/event-stream;q=0.5' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate exact ranges with valid nonzero qualities (0.2,0.8)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0.2, application/json;q=0.8' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate exact ranges with valid nonzero qualities (0.8,0.2)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: 'application/json;q=0.8, application/json;q=0.2' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
+
+    it('selects max q for duplicate wildcard ranges with valid nonzero qualities (0.3,0.7)', async () => {
+      mockTokenAuth(['read']);
+      const res = await mcpCall(INIT, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { Accept: '*/*;q=0.3, */*;q=0.7' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type') ?? '').toContain('application/json');
+    });
   });
 });

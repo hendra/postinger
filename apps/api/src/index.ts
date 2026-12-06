@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { MESSAGES_ID } from '@postinger/shared';
+import { classifyMcpPath, validateMcpOrigin } from './lib/mcp-path';
 import { sanitizeErrorForSlack, sendSlackMessage } from './lib/slack';
 import { adminRoutes } from './routes/admin';
 import { healthRoutes } from './routes/health';
@@ -34,29 +35,57 @@ function createApp(env: Env): Hono<AppEnv> {
 
   app.use('*', logger());
 
-  app.use(
-    '*',
-    cors({
-      origin: (origin, c) => {
-        if (!origin) return '*';
-        if (ALLOWED_ORIGINS.has(origin)) return origin;
-        if (
-          origin === env.FRONTEND_SITE_URL ||
-          origin === env.FRONTEND_APP_URL ||
-          origin === env.FRONTEND_ADMIN_URL
-        ) {
-          return origin;
-        }
-        if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-          return origin;
-        }
-        return '';
-      },
-      allowHeaders: ['Content-Type', 'Authorization'],
-      allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-      maxAge: 86400,
-    })
-  );
+  const globalCorsMiddleware = cors({
+    origin: (origin, c) => {
+      if (!origin) return '*';
+      if (ALLOWED_ORIGINS.has(origin)) return origin;
+      if (
+        origin === env.FRONTEND_SITE_URL ||
+        origin === env.FRONTEND_APP_URL ||
+        origin === env.FRONTEND_ADMIN_URL
+      ) {
+        return origin;
+      }
+      if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        return origin;
+      }
+      return '';
+    },
+    allowHeaders: ['Content-Type', 'Authorization'],
+    allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    maxAge: 86400,
+  });
+
+  const mcpCorsMiddleware = cors({
+    origin: (origin) => {
+      if (!origin) return '*';
+      const decision = validateMcpOrigin(origin, env);
+      return decision.ok ? origin : '';
+    },
+    allowHeaders: ['Content-Type', 'Authorization', 'Mcp-Session-Id', 'MCP-Protocol-Version', 'Last-Event-ID'],
+    exposeHeaders: ['Mcp-Session-Id'],
+    allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+    maxAge: 86400,
+  });
+
+  app.use('*', async (c, next) => {
+    const pathClass = classifyMcpPath(c.req.path, c.req.url);
+    if (pathClass === 'none') {
+      return globalCorsMiddleware(c, next);
+    }
+
+    const originDecision = validateMcpOrigin(c.req.header('Origin'), env);
+    if (!originDecision.ok) {
+      return c.json({ error: originDecision.error }, 403);
+    }
+
+    // Ambiguous or alternate MCP-targeting paths are rejected fail-closed after Origin validation.
+    if (pathClass !== 'exact') {
+      return c.json({ error: 'Endpoint tidak ditemukan.' }, 404);
+    }
+
+    return mcpCorsMiddleware(c, next);
+  });
 
   app.route('/v1/health', healthRoutes);
   app.route('/v1/subscribe', subscribeRoutes);
