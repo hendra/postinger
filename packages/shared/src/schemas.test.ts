@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import {
   CAPTION_MAX_LENGTH,
   CAPTION_TOO_LONG_MESSAGE,

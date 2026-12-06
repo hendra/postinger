@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "test": "bun scripts/validate-migrations.mjs && turbo run test && bunx vitest run scripts/seed-demo.test.ts",
+    "test": "bun scripts/validate-migrations.mjs && turbo run test && bun test scripts/seed-demo.test.ts",
     "typecheck": "turbo run typecheck",
     "validate:migrations": "bun scripts/validate-migrations.mjs",
     "seed:demo": "bun scripts/seed-demo.ts"
@@ -22,6 +22,7 @@
     "sharp"
   ],
   "devDependencies": {
+    "@types/bun": "^1.4.5",
     "turbo": "^2.11.13",
     "typescript": "^5.6.0"
   }
