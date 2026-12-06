@@ -24,24 +24,24 @@ Worker names: top-level config is `postinger-*-development`, `--env staging` tar
 
 ```bash
 # development
-npm run dev -w @postinger/api
-npm run dev -w @postinger/app
-npm run dev -w @postinger/admin
-npm run dev -w @postinger/website
+bun run dev -w @postinger/api
+bun run dev -w @postinger/app
+bun run dev -w @postinger/admin
+bun run dev -w @postinger/website
 
 # build for an environment
-npm run build:staging    -w @postinger/app
-npm run build:production -w @postinger/app
+bun run build:staging    -w @postinger/app
+bun run build:production -w @postinger/app
 
 # build + deploy
-npm run deploy:staging    -w @postinger/api
-npm run deploy:production -w @postinger/api
-npm run deploy:staging    -w @postinger/app
-npm run deploy:production -w @postinger/app
+bun run deploy:staging    -w @postinger/api
+bun run deploy:production -w @postinger/api
+bun run deploy:staging    -w @postinger/app
+bun run deploy:production -w @postinger/app
 # same for @postinger/admin and @postinger/website
 ```
 
-`npm run build` / `npm run deploy` default to **production**.
+`bun run build` / `bun run deploy` default to **production**.
 
 ## One-time setup per environment
 

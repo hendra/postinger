@@ -4,7 +4,7 @@
  * Usage:
  *   1. Sign up with the admin email via the website first
  *   2. Run this script to set the user as admin:
- *      npx tsx scripts/seed-super-admin.ts
+ *      bun scripts/seed-super-admin.ts
  * 
  * Or run the SQL directly in Supabase SQL editor after creating the user.
  */

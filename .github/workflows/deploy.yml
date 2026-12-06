@@ -42,11 +42,14 @@ jobs:
     environment: production
     steps:
       - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
       - uses: supabase/setup-cli@v1
         with:
           version: latest
       - name: Validate deployment migration set
-        run: node scripts/validate-migrations.mjs
+        run: bun scripts/validate-migrations.mjs
       - name: Push Supabase migrations
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
