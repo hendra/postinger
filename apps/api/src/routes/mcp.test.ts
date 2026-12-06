@@ -320,4 +320,276 @@ describe('MCP server', () => {
       expect(res.headers.get('content-type') ?? '').toContain('application/json');
     });
   });
+
+  describe('OAuth 2.1 access token auth & WWW-Authenticate', () => {
+    const OAUTH_TOKEN = 'pst_oa_abcdefghijklmnopqrstuvwxyzABCDEFGH123456';
+    const GRANT_ID = 'grant-oauth-1';
+
+    function mockOAuthTokenAuth(opts: {
+      scopes?: string[];
+      tokenOverrides?: Record<string, unknown>;
+      grantOverrides?: Record<string, unknown>;
+      memberRole?: string | null;
+      auditRows?: Array<Record<string, unknown>>;
+    } = {}) {
+      const scopes = opts.scopes ?? ['read'];
+      const grantData = {
+        id: GRANT_ID,
+        workspace_id: WS_ID,
+        user_id: USER_ID,
+        scopes,
+        revoked_at: null,
+        ...opts.grantOverrides,
+      };
+      const tokenData = {
+        id: 'oatok-1',
+        grant_id: GRANT_ID,
+        access_expires_at: new Date(Date.now() + 3600_000).toISOString(),
+        rotated_at: null,
+        revoked_at: null,
+        mcp_oauth_grants: grantData,
+        ...opts.tokenOverrides,
+      };
+
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'mcp_oauth_tokens') {
+          return createBuilder({ data: tokenData, error: null });
+        }
+        if (table === 'mcp_oauth_grants') {
+          const b: any = createBuilder({ data: null, error: null });
+          b.update = mock(() => b);
+          b.eq = mock(() => b);
+          b.then = (resolve: any) => Promise.resolve({ data: null, error: null }).then(resolve);
+          return b;
+        }
+        if (table === 'workspace_members') {
+          return createBuilder({
+            data: opts.memberRole === null ? null : { role: opts.memberRole ?? 'owner' },
+            error: null,
+          });
+        }
+        if (table === 'profiles') return createBuilder({ data: { email: 'u@test.id', role: 'user' }, error: null });
+        if (table === 'workspaces') return createBuilder({ data: { id: WS_ID, name: 'Personal' }, error: null });
+        if (table === 'social_accounts') {
+          return createBuilder({
+            data: [{
+              id: 'acc-1',
+              platform: 'youtube',
+              platform_account_id: 'yt1',
+              account_name: 'Ch',
+              avatar_url: null,
+              status: 'connected',
+              token_expires_at: null,
+              created_at: '2026-01-01T00:00:00Z',
+              updated_at: '2026-01-01T00:00:00Z',
+            }],
+            error: null,
+          });
+        }
+        if (table === 'workspace_audit_logs') {
+          const b: any = createBuilder({ data: null, error: null });
+          b.insert = mock((row: Record<string, unknown>) => {
+            opts.auditRows?.push(row);
+            return b;
+          });
+          return b;
+        }
+        return createBuilder({ data: null, error: null });
+      });
+    }
+
+    it('returns 401 with WWW-Authenticate resource_metadata header when unauthenticated', async () => {
+      const res = await mcpCall(INIT, { origin: 'https://app.postinger.id' });
+      expect(res.status).toBe(401);
+      expect(res.headers.get('WWW-Authenticate')).toBe(
+        'Bearer resource_metadata="http://localhost/.well-known/oauth-protected-resource"'
+      );
+    });
+
+    it('authenticates valid pst_oa_... token and records oauth_grant_id with null token_id in audit log', async () => {
+      const auditRows: Array<Record<string, unknown>> = [];
+      mockOAuthTokenAuth({ scopes: ['read'], auditRows });
+
+      const readRes = await mcpCall(
+        { jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'list_social_accounts', arguments: {} } },
+        { token: OAUTH_TOKEN, origin: 'https://app.postinger.id', headers: { 'MCP-Protocol-Version': '2025-06-18' } }
+      );
+      expect(readRes.status).toBe(200);
+      const readBody = await readRes.json() as any;
+      expect(readBody.result.isError).toBeFalsy();
+
+      // Trigger an audited MCP tool call (forbidden_scope logs via recordWorkspaceAudit)
+      const auditRes = await mcpCall(
+        { jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'create_draft', arguments: { caption: 'hi', targetAccountIds: [] } } },
+        { token: OAUTH_TOKEN, origin: 'https://app.postinger.id', headers: { 'MCP-Protocol-Version': '2025-06-18' } }
+      );
+      expect(auditRes.status).toBe(200);
+      expect(auditRows.length).toBe(1);
+      expect(auditRows[0]?.token_id).toBeNull();
+      expect(auditRows[0]?.oauth_grant_id).toBe(GRANT_ID);
+    });
+
+    it('rejects OAuth token when grant is revoked', async () => {
+      mockOAuthTokenAuth({ grantOverrides: { revoked_at: '2026-01-01T00:00:00Z' } });
+      const res = await mcpCall(INIT, { token: OAUTH_TOKEN, origin: 'https://app.postinger.id' });
+      expect(res.status).toBe(401);
+      expect(res.headers.get('WWW-Authenticate')).toBe(
+        'Bearer resource_metadata="http://localhost/.well-known/oauth-protected-resource"'
+      );
+    });
+
+    it('rejects OAuth token when access token is expired', async () => {
+      mockOAuthTokenAuth({ tokenOverrides: { access_expires_at: new Date(Date.now() - 60_000).toISOString() } });
+      const res = await mcpCall(INIT, { token: OAUTH_TOKEN, origin: 'https://app.postinger.id' });
+      expect(res.status).toBe(401);
+      expect(res.headers.get('WWW-Authenticate')).toBe(
+        'Bearer resource_metadata="http://localhost/.well-known/oauth-protected-resource"'
+      );
+    });
+
+    it('rejects OAuth token when workspace member role was demoted to member or is inactive', async () => {
+      mockOAuthTokenAuth({ memberRole: 'member' });
+      const demoted = await mcpCall(INIT, { token: OAUTH_TOKEN, origin: 'https://app.postinger.id' });
+      expect(demoted.status).toBe(401);
+      expect(demoted.headers.get('WWW-Authenticate')).toBe(
+        'Bearer resource_metadata="http://localhost/.well-known/oauth-protected-resource"'
+      );
+
+      mockOAuthTokenAuth({ memberRole: null });
+      const inactive = await mcpCall(INIT, { token: OAUTH_TOKEN, origin: 'https://app.postinger.id' });
+      expect(inactive.status).toBe(401);
+    });
+
+    it('exposes WWW-Authenticate and Mcp-Session-Id in /v1/mcp CORS headers', async () => {
+      const res = await mcpCall(INIT, { origin: 'https://app.postinger.id' });
+      expect(res.status).toBe(401);
+      const expose = res.headers.get('Access-Control-Expose-Headers') ?? '';
+      expect(expose).toContain('Mcp-Session-Id');
+      expect(expose).toContain('WWW-Authenticate');
+    });
+
+    it('rejects pst_or_ and pst_oc_ tokens immediately without querying workspace_agent_tokens', async () => {
+      mockTokenAuth(['read']);
+      for (const badToken of [
+        'pst_or_abcdefghijklmnopqrstuvwxyzABCDEFGH123456',
+        'pst_oc_abcdefghijklmnopqrstuvwxyzABCDEFGH123456',
+        'pst_oa_short',
+      ]) {
+        const res = await mcpCall(INIT, { token: badToken, origin: 'https://app.postinger.id' });
+        expect(res.status).toBe(401);
+      }
+      expect(mockFrom).not.toHaveBeenCalled();
+    });
+
+    it('invokes .then on last_used_at update builder for both OAuth and static token requests', async () => {
+      let oauthThenCalled = false;
+      let oauthLastUsedPayload: Record<string, unknown> | null = null;
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'mcp_oauth_tokens') {
+          return createBuilder({
+            data: {
+              id: 'oatok-1',
+              grant_id: GRANT_ID,
+              access_expires_at: new Date(Date.now() + 3600_000).toISOString(),
+              rotated_at: null,
+              revoked_at: null,
+              mcp_oauth_grants: {
+                id: GRANT_ID,
+                workspace_id: WS_ID,
+                user_id: USER_ID,
+                scopes: ['read'],
+                revoked_at: null,
+              },
+            },
+            error: null,
+          });
+        }
+        if (table === 'mcp_oauth_grants') {
+          const b: any = createBuilder({ data: null, error: null });
+          b.update = mock((payload: Record<string, unknown>) => {
+            oauthLastUsedPayload = payload;
+            return b;
+          });
+          b.eq = mock(() => b);
+          b.then = mock((resolve: any, reject?: any) => {
+            oauthThenCalled = true;
+            return Promise.resolve({ data: null, error: null }).then(resolve, reject);
+          });
+          return b;
+        }
+        if (table === 'workspace_members') return createBuilder({ data: { role: 'owner' }, error: null });
+        if (table === 'profiles') return createBuilder({ data: { email: 'u@test.id', role: 'user' }, error: null });
+        if (table === 'workspaces') return createBuilder({ data: { id: WS_ID, name: 'Personal' }, error: null });
+        return createBuilder({ data: null, error: null });
+      });
+
+      const oauthWaitUntilPromises: Promise<unknown>[] = [];
+      const oauthRes = await app.fetch(
+        new Request('http://localhost/v1/mcp', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://app.postinger.id',
+            Authorization: `Bearer ${OAUTH_TOKEN}`,
+          },
+          body: JSON.stringify(INIT),
+        }),
+        TEST_ENV,
+        { waitUntil: (p: Promise<unknown>) => oauthWaitUntilPromises.push(p), passThroughOnException: () => {} } as any
+      );
+      expect(oauthRes.status).toBe(200);
+      expect(oauthLastUsedPayload).toBeTruthy();
+      expect(typeof (oauthLastUsedPayload as any).last_used_at).toBe('string');
+      expect(oauthThenCalled).toBe(true);
+      expect(oauthWaitUntilPromises.length).toBe(1);
+      await Promise.all(oauthWaitUntilPromises);
+
+      let staticThenCalled = false;
+      let staticLastUsedPayload: Record<string, unknown> | null = null;
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'workspace_agent_tokens') {
+          const b: any = createBuilder({ data: null, error: null });
+          b.maybeSingle = mock().mockResolvedValue({
+            data: { id: TOKEN_ID, workspace_id: WS_ID, created_by: USER_ID, scopes: ['read'], expires_at: null, revoked_at: null },
+            error: null,
+          });
+          b.update = mock((payload: Record<string, unknown>) => {
+            staticLastUsedPayload = payload;
+            return b;
+          });
+          b.eq = mock(() => b);
+          b.then = mock((resolve: any, reject?: any) => {
+            staticThenCalled = true;
+            return Promise.resolve({ data: null, error: null }).then(resolve, reject);
+          });
+          return b;
+        }
+        if (table === 'workspace_members') return createBuilder({ data: { role: 'owner' }, error: null });
+        if (table === 'profiles') return createBuilder({ data: { email: 'u@test.id', role: 'user' }, error: null });
+        if (table === 'workspaces') return createBuilder({ data: { id: WS_ID, name: 'Personal' }, error: null });
+        return createBuilder({ data: null, error: null });
+      });
+
+      const staticWaitUntilPromises: Promise<unknown>[] = [];
+      const staticRes = await app.fetch(
+        new Request('http://localhost/v1/mcp', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://app.postinger.id',
+            Authorization: `Bearer ${RAW_TOKEN}`,
+          },
+          body: JSON.stringify(INIT),
+        }),
+        TEST_ENV,
+        { waitUntil: (p: Promise<unknown>) => staticWaitUntilPromises.push(p), passThroughOnException: () => {} } as any
+      );
+      expect(staticRes.status).toBe(200);
+      expect(staticLastUsedPayload).toBeTruthy();
+      expect(typeof (staticLastUsedPayload as any).last_used_at).toBe('string');
+      expect(staticThenCalled).toBe(true);
+      expect(staticWaitUntilPromises.length).toBe(1);
+      await Promise.all(staticWaitUntilPromises);
+    });
+  });
 });

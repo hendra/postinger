@@ -24,10 +24,12 @@ export async function recordWorkspaceAudit(
     const token = c.get('agentToken');
     if (!workspace) return;
     const supabaseAdmin = c.get('supabaseAdmin');
+    const authType = token?.authType ?? 'static';
     await supabaseAdmin.from('workspace_audit_logs').insert({
       workspace_id: workspace.id,
       actor_user_id: user?.id ?? null,
-      token_id: token?.id ?? null,
+      token_id: token && authType === 'static' ? token.id : null,
+      oauth_grant_id: token && authType === 'oauth' ? token.id : null,
       action: input.action,
       target_type: input.targetType ?? null,
       target_id: input.targetId ?? null,

@@ -15,6 +15,7 @@ import { Settings } from './pages/Settings';
 import { Media } from './pages/Media';
 import { BulkImport } from './pages/BulkImport';
 import { Analytics } from './pages/Analytics';
+import { OAuthAuthorize } from './pages/OAuthAuthorize';
 
 export function App() {
   return (
@@ -36,6 +37,7 @@ export function App() {
       <ProtectedRoute path="/bulk" component={BulkImport} />
       <ProtectedRoute path="/analytics" component={Analytics} />
       <ProtectedRoute path="/settings" component={Settings} />
+      <ProtectedRoute path="/oauth/authorize" component={OAuthAuthorize} />
       <Route><Redirect to="/" /></Route>
     </Switch>
   );

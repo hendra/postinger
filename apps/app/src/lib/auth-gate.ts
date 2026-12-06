@@ -1,3 +1,5 @@
+import { sanitizeRelativeRedirect } from './redirect';
+
 /**
  * Pure routing/auth decisions for the app shell.
  *
@@ -55,4 +57,34 @@ export function sanitizeNextUrl(
   } catch {
     return fallback;
   }
+}
+
+export function getPostAuthTarget(search: string): string {
+  return sanitizeRelativeRedirect(new URLSearchParams(search).get('redirect'));
+}
+
+export async function performPasswordSignIn(opts: {
+  email: string;
+  password: string;
+  getSearch: () => string;
+  signInWithPassword: (creds: { email: string; password: string }) => Promise<{ error: { message: string } | null }>;
+  isMounted: () => boolean;
+  setLoading: (loading: boolean) => void;
+  setError: (error: string) => void;
+  setLocation: (to: string, options?: { replace?: boolean }) => void;
+}): Promise<void> {
+  // Capture redirect target BEFORE awaiting sign-in so an intermediate
+  // onAuthStateChange navigation (e.g. from PublicOnlyRoute) cannot clear
+  // window.location.search and cause a fallback redirect to '/'.
+  const target = getPostAuthTarget(opts.getSearch());
+  opts.setLoading(true);
+  opts.setError('');
+  const { error: err } = await opts.signInWithPassword({
+    email: opts.email.trim(),
+    password: opts.password,
+  });
+  if (!opts.isMounted()) return;
+  opts.setLoading(false);
+  if (err) opts.setError(err.message);
+  else opts.setLocation(target, { replace: true });
 }

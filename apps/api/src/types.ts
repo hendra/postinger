@@ -58,6 +58,7 @@ export interface AgentTokenContext {
   id: string;
   workspaceId: string;
   scopes: AgentTokenScope[];
+  authType?: 'static' | 'oauth';
 }
 
 export interface AppVariables {

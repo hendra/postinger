@@ -5,6 +5,7 @@ import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware, requireWorkspaceRole } from '../lib/workspace';
 import type { AppEnv } from '../types';
 import { generateAgentToken, hashAgentToken, normalizeScopes } from '../lib/agent-tokens';
+import { recordWorkspaceAudit } from '../lib/audit';
 
 export const workspaceRoutes = new Hono<AppEnv>();
 
@@ -220,5 +221,87 @@ workspaceRoutes.post('/:id/agent-tokens/:tokenId/revoke', async (c) => {
   if (!me || !['owner','admin'].includes((me as any).role)) return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
   const { data } = await supabaseAdmin.from('workspace_agent_tokens').update({ revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', tokenId).eq('workspace_id', workspaceId).is('revoked_at', null).select('id').maybeSingle();
   if (!data) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+  return c.json({ ok: true });
+});
+
+// OAuth grants
+workspaceRoutes.get('/:id/oauth-grants', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const workspaceId = c.req.param('id');
+  const { data: me } = await supabaseAdmin
+    .from('workspace_members')
+    .select('role')
+    .eq('workspace_id', workspaceId)
+    .eq('user_id', user.id)
+    .eq('status', 'active')
+    .maybeSingle();
+  if (!me || !['owner', 'admin'].includes((me as any).role)) {
+    return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+  }
+  const { data, error } = await supabaseAdmin
+    .from('mcp_oauth_grants')
+    .select('id, client_id, user_id, scopes, last_used_at, revoked_at, created_at, mcp_oauth_clients!inner(client_name)')
+    .eq('workspace_id', workspaceId)
+    .order('created_at', { ascending: false });
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  const grants = (data ?? []).map((row: any) => ({
+    id: row.id,
+    client_id: row.client_id,
+    client_name: row.mcp_oauth_clients?.client_name ?? '',
+    scopes: row.scopes ?? [],
+    created_by: row.user_id,
+    last_used_at: row.last_used_at ?? null,
+    revoked_at: row.revoked_at ?? null,
+    created_at: row.created_at,
+  }));
+  return c.json({ grants });
+});
+
+workspaceRoutes.post('/:id/oauth-grants/:grantId/revoke', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const workspaceId = c.req.param('id');
+  const grantId = c.req.param('grantId');
+  const { data: me } = await supabaseAdmin
+    .from('workspace_members')
+    .select('role')
+    .eq('workspace_id', workspaceId)
+    .eq('user_id', user.id)
+    .eq('status', 'active')
+    .maybeSingle();
+  if (!me || !['owner', 'admin'].includes((me as any).role)) {
+    return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+  }
+
+  const now = new Date().toISOString();
+  const { data: revokedGrant, error } = await supabaseAdmin
+    .from('mcp_oauth_grants')
+    .update({ revoked_at: now })
+    .eq('id', grantId)
+    .eq('workspace_id', workspaceId)
+    .is('revoked_at', null)
+    .select('id, client_id')
+    .maybeSingle();
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!revokedGrant) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+
+  await supabaseAdmin
+    .from('mcp_oauth_tokens')
+    .update({ revoked_at: now })
+    .eq('grant_id', grantId)
+    .is('revoked_at', null);
+
+  c.set('workspace', { id: workspaceId, name: '', role: (me as any).role });
+  await recordWorkspaceAudit(c, {
+    action: 'oauth.revoke',
+    targetType: 'mcp_oauth_grant',
+    targetId: grantId,
+    status: 'success',
+    metadata: {
+      clientId: (revokedGrant as any).client_id,
+    },
+  });
+
   return c.json({ ok: true });
 });
