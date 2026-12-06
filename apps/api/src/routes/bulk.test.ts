@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import * as dbModule from '@postinger/db';
 import * as tigrisModule from '../lib/tigris';
-import { MAX_BULK_CSV_ROWS } from '@postinger/shared';
+import { MAX_BULK_CSV_ROWS, MESSAGES_ID } from '@postinger/shared';
 import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 
@@ -10,16 +10,16 @@ const mockFrom = mock();
 const auth = { Authorization: 'Bearer jwt', 'Content-Type': 'application/json' };
 const ACC = '22222222-2222-4222-8222-222222222222';
 
-const CSV_OK = `caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy
-"Promo pagi","2030-01-01T09:00:00","Asia/Jakarta","facebook:Halaman Ku","","","",""`;
+const CSV_OK = `caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy,tiktok_music_consent
+"Promo pagi","2030-01-01T09:00:00","Asia/Jakarta","facebook:Halaman Ku","","","","",""`;
 
 const CSV_BAD_HEADER = `caption,scheduled_at,timezone,target_accounts
 "Promo","","Asia/Jakarta","facebook:Halaman Ku"`;
 
 function makeCsv(rowCount: number): string {
-  const header = 'caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy';
+  const header = 'caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy,tiktok_music_consent';
   const rows = Array.from({ length: rowCount }, (_, i) =>
-    `"Promo ke-${i + 1}","2030-01-01T09:00:00","Asia/Jakarta","facebook:Halaman Ku","","","",""`
+    `"Promo ke-${i + 1}","2030-01-01T09:00:00","Asia/Jakarta","facebook:Halaman Ku","","","","",""`
   );
   return [header, ...rows].join('\n');
 }
@@ -173,5 +173,86 @@ describe('bulk import', () => {
     expect(body.import.total_rows).toBe(MAX_BULK_CSV_ROWS);
     expect(body.import.created_count).toBe(MAX_BULK_CSV_ROWS);
     expect(body.rows).toHaveLength(MAX_BULK_CSV_ROWS);
+  });
+
+  it('dry-run rejects TikTok row without affirmative music consent', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, platform: 'tiktok', platform_account_id: 'tt1', account_name: 'TikTok Ku', status: 'connected' }], error: null });
+      if (table === 'media_assets') return createBuilder({ data: [{ id: '33333333-3333-4333-8333-333333333333', object_key: 'u/vid.mp4', content_type: 'video/mp4', size_bytes: 100, status: 'pending' }], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const csv = `caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy,tiktok_music_consent\n"Promo","2030-01-01T09:00:00","Asia/Jakarta","tiktok:TikTok Ku","vid.mp4","","","SELF_ONLY",""`;
+    const res = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: auth, body: JSON.stringify({ csv, fileName: 't.csv' }) }, TEST_ENV);
+    const body = await res.json() as any;
+    expect(body.summary.invalid).toBe(1);
+    expect(body.rows[0].errors.join(' ')).toContain('musik TikTok');
+  });
+
+  it('dry-run and import accept TikTok row with explicit affirmative music consent', async () => {
+    const cryptoMod = await import('../lib/crypto');
+    spyOn(cryptoMod, 'decryptToken').mockImplementation((async () => 'access-token') as any);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => {
+      if (String(url).includes('creator_info/query')) {
+        return new Response(JSON.stringify({ error: { code: 'ok' }, data: { privacy_level_options: ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'], comment_disabled: false, duet_disabled: false, stitch_disabled: false, max_video_post_duration_sec: 600 } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return originalFetch(url as any);
+    }) as any;
+    let bulkImportsCall = 0;
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, platform: 'tiktok', platform_account_id: 'tt1', account_name: 'TikTok Ku', status: 'connected', encrypted_access_token: 'enc' }], error: null });
+      if (table === 'media_assets') return createBuilder({ data: [{ id: '33333333-3333-4333-8333-333333333333', object_key: 'uploads/u/vid.mp4', content_type: 'video/mp4', size_bytes: 100, status: 'pending' }], error: null });
+      if (table === 'posts') return createBuilder({ data: { id: 'post-1' }, error: null });
+      if (table === 'post_targets') return createBuilder({ data: null, error: null });
+      if (table === 'bulk_imports') {
+        bulkImportsCall++;
+        if (bulkImportsCall === 1) return createBuilder({ data: null, error: null });
+        if (bulkImportsCall === 2) return createBuilder({ data: { id: 'imp-tt' }, error: null });
+        return createBuilder({ data: { id: 'imp-tt', status: 'completed', total_rows: 1, created_count: 1, failed_count: 0, duplicate_count: 0, error_summary: null }, error: null });
+      }
+      if (table === 'bulk_import_rows') return createBuilder({ data: [], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+
+    const csv = `caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy,tiktok_music_consent\n"Promo","2030-01-01T09:00:00","Asia/Jakarta","tiktok:TikTok Ku","vid.mp4","","","SELF_ONLY","yes"`;
+
+    try {
+      const dry = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: auth, body: JSON.stringify({ csv, fileName: 't.csv' }) }, TEST_ENV);
+      const dryBody = await dry.json() as any;
+      expect(dryBody.ok).toBe(true);
+      expect(dryBody.summary.valid).toBe(1);
+
+      const imp = await app.request('http://localhost/v1/bulk/import', { method: 'POST', headers: auth, body: JSON.stringify({ csv, fileName: 't.csv', idempotencyKey: 'idem-tiktok-consent-1' }) }, TEST_ENV);
+      expect(imp.status).toBe(200);
+      const impBody = await imp.json() as any;
+      expect(impBody.import.created_count).toBe(1);
+      expect(impBody.rows[0].status).toBe('created');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('rejects Instagram non-JPEG image in bulk dry-run', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, platform: 'instagram', platform_account_id: 'ig1', account_name: 'IG Ku', status: 'connected' }], error: null });
+      if (table === 'media_assets') return createBuilder({ data: [{ id: '33333333-3333-4333-8333-333333333333', object_key: 'uploads/u/pic.png', content_type: 'image/png', size_bytes: 1024, status: 'pending' }], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+
+    const csv = `caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy,tiktok_music_consent\n"Promo","2030-01-01T09:00:00","Asia/Jakarta","instagram:IG Ku","pic.png","","","",""`;
+    const dry = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: auth, body: JSON.stringify({ csv, fileName: 't.csv' }) }, TEST_ENV);
+    expect(dry.status).toBe(200);
+    const body = await dry.json() as any;
+    expect(body.summary.invalid).toBe(1);
+    expect(body.rows[0].errors).toContain(MESSAGES_ID.INSTAGRAM_IMAGE_JPEG_ONLY);
   });
 });

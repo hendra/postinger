@@ -1,5 +1,6 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
+import { resolvePlatformCaption } from '@postinger/shared';
 
 export const tiktokPublisher: SocialPublisher = {
   async publish(input: PublishInput): Promise<PublishResult> {
@@ -7,11 +8,24 @@ export const tiktokPublisher: SocialPublisher = {
     if (!input.media.contentType.startsWith('video/')) {
       throw new PublisherError('TikTok requires a video file', { retryable: false, code: 'tiktok_video_required' });
     }
+    const opts = (input.options ?? {}) as any;
+    const caption = resolvePlatformCaption(input.caption, opts);
+    const postInfo: Record<string, unknown> = {
+      title: caption.slice(0, 2200),
+      privacy_level: opts.privacyLevel ?? opts.privacy_level,
+      disable_comment: Boolean(opts.disableComment ?? opts.disable_comment),
+      disable_duet: Boolean(opts.disableDuet ?? opts.disable_duet),
+      disable_stitch: Boolean(opts.disableStitch ?? opts.disable_stitch),
+    };
+    const commercial = opts.commercialContent;
+    if (commercial === 'your_brand' || commercial === 'both') postInfo.brand_organic_toggle = true;
+    if (commercial === 'branded_content' || commercial === 'both') postInfo.brand_content_toggle = true;
+
     const initRes = await fetch('https://open.tiktokapis.com/v2/post/publish/video/init/', {
       method: 'POST',
       headers: { Authorization: `Bearer ${input.accessToken}`, 'Content-Type': 'application/json; charset=UTF-8' },
       body: JSON.stringify({
-        post_info: { title: input.caption.slice(0, 2200), ...((input.options as any) ?? {}) },
+        post_info: postInfo,
         source_info: { source: 'PULL_FROM_URL', video_url: input.media.url },
       }),
     });

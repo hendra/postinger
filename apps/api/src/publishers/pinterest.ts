@@ -1,5 +1,6 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
+import { resolvePlatformCaption } from '@postinger/shared';
 
 const API = 'https://api.pinterest.com/v5';
 const POLL_INTERVAL_MS = 2000;
@@ -51,13 +52,16 @@ function getLink(options: Record<string, unknown>): string {
 async function createImagePin(input: PublishInput): Promise<string> {
   const boardId = getBoardId(input.options);
   const link = getLink(input.options);
-  const body = {
+  const opts = (input.options ?? {}) as any;
+  const description = resolvePlatformCaption(input.caption, opts);
+  const body: Record<string, unknown> = {
     board_id: boardId,
     media_source: { source_type: 'image_url', url: input.media!.url },
-    description: input.caption,
+    description,
     link,
-    ...(typeof input.options.title === 'string' && input.options.title.trim() ? { title: input.options.title.trim() } : {}),
+    ...(typeof opts.title === 'string' && opts.title.trim() ? { title: opts.title.trim() } : {}),
   };
+  if (typeof opts.altText === 'string' && opts.altText.trim()) body.alt_text = opts.altText.trim();
   const res = await fetch(`${API}/pins`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${input.accessToken}`, 'Content-Type': 'application/json' },
@@ -133,13 +137,16 @@ async function waitForPinterestMedia(mediaId: string, accessToken: string): Prom
 async function createVideoPin(input: PublishInput, mediaId: string): Promise<string> {
   const boardId = getBoardId(input.options);
   const link = getLink(input.options);
-  const body = {
+  const opts = (input.options ?? {}) as any;
+  const description = resolvePlatformCaption(input.caption, opts);
+  const body: Record<string, unknown> = {
     board_id: boardId,
     media_source: { source_type: 'video_id', media_id: mediaId },
-    description: input.caption,
+    description,
     link,
-    ...(typeof input.options.title === 'string' && input.options.title.trim() ? { title: input.options.title.trim() } : {}),
+    ...(typeof opts.title === 'string' && opts.title.trim() ? { title: opts.title.trim() } : {}),
   };
+  if (typeof opts.altText === 'string' && opts.altText.trim()) body.alt_text = opts.altText.trim();
   const res = await fetch(`${API}/pins`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${input.accessToken}`, 'Content-Type': 'application/json' },

@@ -14,6 +14,7 @@ import {
   listPinterestBoards,
   type OAuthTokens,
 } from '../lib/oauth';
+import { fetchTikTokCreatorInfo } from '../lib/tiktok-creator-info';
 import { encodeOAuthState, decodeOAuthState, type OAuthStatePayload } from '../lib/oauth-state';
 import { DB_ERROR_CODES, isDbError } from '../lib/db-errors';
 import type { AppEnv } from '../types';
@@ -308,6 +309,31 @@ socialAccountRoutes.get('/:id/pinterest-boards', authMiddleware, workspaceMiddle
     const token = await decryptToken(account.encrypted_access_token, c.env.TOKEN_ENCRYPTION_KEY);
     const boards = await listPinterestBoards(token);
     return c.json({ boards });
+  } catch {
+    return c.json({ error: MESSAGES_ID.OAUTH_FAILED }, 502);
+  }
+});
+
+// GET /:id/tiktok-creator-info - fetch TikTok creator posting constraints
+socialAccountRoutes.get('/:id/tiktok-creator-info', authMiddleware, workspaceMiddleware, async (c) => {
+  const workspace = c.get('workspace');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
+  const id = c.req.param('id');
+  const { data: account } = await supabaseAdmin
+    .from('social_accounts')
+    .select('id, user_id, platform, status, encrypted_access_token')
+    .eq('id', id)
+    .eq('workspace_id', workspace.id)
+    .maybeSingle();
+  if (!account) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+  if (account.platform !== 'tiktok' || account.status !== 'connected') {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+  if (!account.encrypted_access_token) return c.json({ error: MESSAGES_ID.OAUTH_FAILED }, 400);
+  try {
+    const token = await decryptToken(account.encrypted_access_token, c.env.TOKEN_ENCRYPTION_KEY);
+    const info = await fetchTikTokCreatorInfo(token);
+    return c.json(info);
   } catch {
     return c.json({ error: MESSAGES_ID.OAUTH_FAILED }, 502);
   }

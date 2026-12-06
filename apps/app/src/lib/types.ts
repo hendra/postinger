@@ -140,3 +140,21 @@ export interface AgentToken {
   created_at: string;
   created_by: string;
 }
+
+export interface TikTokCreatorInfo {
+  creatorNickname: string | null;
+  privacyLevelOptions: string[];
+  commentDisabled: boolean;
+  duetDisabled: boolean;
+  stitchDisabled: boolean;
+  maxVideoPostDurationSec: number;
+}
+
+export type PlatformOptions = {
+  youtube?: { title: string; description?: string; privacyStatus?: 'public' | 'unlisted' | 'private'; selfDeclaredMadeForKids?: boolean; tags?: string[]; captionOverride?: string };
+  tiktok?: { privacyLevel: 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'FOLLOWER_OF_CREATOR' | 'SELF_ONLY'; disableComment?: boolean; disableDuet?: boolean; disableStitch?: boolean; commercialContent?: 'none' | 'your_brand' | 'branded_content' | 'both'; musicConsent?: boolean; captionOverride?: string };
+  instagram?: { altText?: string; captionOverride?: string };
+  facebook?: { captionOverride?: string };
+  threads?: { replyControl?: 'everyone' | 'accounts_you_follow' | 'mentioned_only'; altText?: string; topicTag?: string; captionOverride?: string };
+  pinterest?: { boardId: string; link: string; title?: string; altText?: string; captionOverride?: string };
+};
