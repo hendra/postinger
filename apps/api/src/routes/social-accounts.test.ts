@@ -1,41 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as dbModule from '@postinger/db';
+import * as oauthModule from '../lib/oauth';
+import * as oauthStateModule from '../lib/oauth-state';
 import { MESSAGES_ID } from '@postinger/shared';
+import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 
-const mockGetUser = vi.fn();
-const mockFrom = vi.fn();
-
-vi.mock('@postinger/db', () => ({
-  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
-  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
-}));
-
-const mockDiscover = vi.fn(async () => [{ platformAccountId: 'yt-1', accountName: 'Channel', avatarUrl: null, accessToken: 'at', refreshToken: 'rt', expiresAt: '2027-01-01T00:00:00Z' }]);
+const mockGetUser = mock();
+const mockFrom = mock();
+const mockDiscover = mock(async () => [{ platformAccountId: 'yt-1', accountName: 'Channel', avatarUrl: null, accessToken: 'at', refreshToken: 'rt', expiresAt: '2027-01-01T00:00:00Z' }]);
 let buildOAuthArgs: any[] = [];
-vi.mock('../lib/oauth', async (orig) => {
-  const actual = await orig<typeof import('../lib/oauth')>();
-  return {
-    ...actual,
-    buildOAuthUrl: vi.fn(async (...args: any[]) => {
-      buildOAuthArgs = args;
-      return 'https://accounts.google.com/o/oauth2/v2/auth?state=abc';
-    }),
-    exchangeOAuthCode: vi.fn(async () => ({ accessToken: 'at', refreshToken: 'rt', expiresAt: '2027-01-01T00:00:00Z' })),
-    discoverAccounts: (...args: any[]) => (mockDiscover as any)(...args),
-    generateCodeVerifier: vi.fn(() => 'verifier'),
-  };
-});
-const mockDecode = vi.fn(async (..._args: any[]) => ({ purpose: 'oauth_state' as const, userId: USER_ID, workspaceId: 'ws-test', platform: 'youtube' as 'youtube'|'instagram'|'facebook'|'tiktok', exp: Date.now() + 60000, nonce: 'n' } as any));
-vi.mock('../lib/oauth-state', async (orig) => {
-  const actual = await orig<typeof import('../lib/oauth-state')>();
-  return {
-    ...actual,
-    decodeOAuthState: (...args: any[]) => mockDecode(...args),
-    encodeOAuthState: vi.fn(async () => 'enc-state'),
-  };
-});
-
-const { app } = await import('../index');
+const mockDecode = mock(async (..._args: any[]) => ({ purpose: 'oauth_state' as const, userId: USER_ID, workspaceId: 'ws-test', platform: 'youtube' as 'youtube'|'instagram'|'facebook'|'tiktok', exp: Date.now() + 60000, nonce: 'n' } as any));
 
 function authHeaders() {
   return { Authorization: 'Bearer jwt-test' };
@@ -43,9 +18,27 @@ function authHeaders() {
 
 describe('social account routes', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockGetUser.mockReset();
+    mockFrom.mockReset();
+    mockDiscover.mockClear();
+    mockDecode.mockClear();
     buildOAuthArgs = [];
+    spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
+    spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
+    spyOn(oauthModule, 'buildOAuthUrl').mockImplementation((async (...args: any[]) => {
+      buildOAuthArgs = args;
+      return 'https://accounts.google.com/o/oauth2/v2/auth?state=abc';
+    }) as any);
+    spyOn(oauthModule, 'exchangeOAuthCode').mockImplementation((async () => ({ accessToken: 'at', refreshToken: 'rt', expiresAt: '2027-01-01T00:00:00Z' })) as any);
+    spyOn(oauthModule, 'discoverAccounts').mockImplementation(((...args: any[]) => (mockDiscover as any)(...args)) as any);
+    spyOn(oauthModule, 'generateCodeVerifier').mockImplementation((() => 'verifier') as any);
+    spyOn(oauthStateModule, 'decodeOAuthState').mockImplementation(((...args: any[]) => mockDecode(...args)) as any);
+    spyOn(oauthStateModule, 'encodeOAuthState').mockImplementation((async () => 'enc-state') as any);
     mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: 'u@test.id' } }, error: null });
+  });
+
+  afterEach(() => {
+    mock.restore();
   });
 
   it('GET /connect/youtube returns url', async () => {
@@ -129,11 +122,11 @@ describe('social account routes', () => {
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'social_accounts') {
         const b: any = createBuilder({ data: { id: 'acc-1', user_id: USER_ID, platform: 'youtube', pending_group_id: 'g1', status: 'pending' }, error: null });
-        b.maybeSingle = vi.fn()
+        b.maybeSingle = mock()
           .mockResolvedValueOnce({ data: { id: 'acc-1', user_id: USER_ID, platform: 'youtube', pending_group_id: 'g1', status: 'pending' }, error: null });
         // active count query returns 3 accounts (no .limit() in new code)
         b.then = undefined;
-        b.in = vi.fn().mockReturnValue({ ...b, then: (resolve: any) => resolve({ data: [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }], error: null }) });
+        b.in = mock().mockReturnValue({ ...b, then: (resolve: any) => resolve({ data: [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }], error: null }) });
         return b;
       }
       return createBuilder({ data: null, error: null });
@@ -149,12 +142,12 @@ describe('social account routes', () => {
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'social_accounts') {
         const b: any = createBuilder({ data: null, error: null });
-        b.maybeSingle = vi.fn().mockResolvedValueOnce({
+        b.maybeSingle = mock().mockResolvedValueOnce({
           data: { id: 'acc-1', user_id: USER_ID, platform: 'youtube', pending_group_id: 'g1', status: 'pending' },
           error: null,
         });
-        b.limit = vi.fn().mockResolvedValueOnce({ data: [], error: null });
-        b.single = vi.fn().mockResolvedValueOnce({
+        b.limit = mock().mockResolvedValueOnce({ data: [], error: null });
+        b.single = mock().mockResolvedValueOnce({
           data: null,
           error: { code: 'PT409', message: 'active social account already exists for platform' },
         });
@@ -189,9 +182,9 @@ describe('social account routes', () => {
       if (table === 'post_targets') return createBuilder({ data: [], error: null });
       if (table === 'social_accounts') {
         const b: any = createBuilder({ data: null, error: null });
-        b.maybeSingle = vi.fn().mockResolvedValue({ data: { id: 'acc-1', user_id: USER_ID }, error: null });
-        b.update = vi.fn((payload: any) => { updates.push(payload); return b; });
-        b.eq = vi.fn(() => b);
+        b.maybeSingle = mock().mockResolvedValue({ data: { id: 'acc-1', user_id: USER_ID }, error: null });
+        b.update = mock((payload: any) => { updates.push(payload); return b; });
+        b.eq = mock(() => b);
         b.then = (resolve: any) => Promise.resolve({ data: null, error: null }).then(resolve);
         return b;
       }

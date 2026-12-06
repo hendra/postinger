@@ -1,15 +1,18 @@
-import { describe, expect, it, mock, beforeEach } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { AwsClient } from 'aws4fetch';
+import { headTigrisObject } from './tigris';
 
 const mockFetch = mock();
-mock.module('aws4fetch', () => ({
-  AwsClient: class { fetch = mockFetch; sign = mock(async (r: Request) => r); },
-}));
-
-const { headTigrisObject } = await import('./tigris');
 const cfg = { accessKeyId: 'a', secretAccessKey: 's', bucket: 'b', endpoint: 'https://e.test', objectKey: 'k' };
 
 describe('headTigrisObject', () => {
-  beforeEach(() => mockFetch.mockReset());
+  beforeEach(() => {
+    mockFetch.mockReset();
+    spyOn(AwsClient.prototype, 'fetch').mockImplementation((...args: any[]) => (mockFetch as any)(...args));
+  });
+  afterEach(() => {
+    mock.restore();
+  });
   it('returns true for 200', async () => {
     mockFetch.mockResolvedValue({ ok: true, status: 200 });
     await expect(headTigrisObject(cfg)).resolves.toBe(true);

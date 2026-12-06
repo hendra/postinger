@@ -1,21 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as dbModule from '@postinger/db';
+import * as brevoModule from '../lib/brevo';
 import { MESSAGES_ID } from '@postinger/shared';
+import { app } from '../index';
 import { TEST_ENV, createBuilder } from '../test/helpers';
 
-const mockGetUser = vi.fn();
-const mockFrom = vi.fn();
-
-vi.mock('@postinger/db', () => ({
-  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
-  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
-}));
-
-const mockSendBrevoEmail = vi.fn(async (..._args: any[]) => ({ ok: true }));
-vi.mock('../lib/brevo', () => ({
-  sendBrevoEmail: (...args: any[]) => mockSendBrevoEmail(...args),
-}));
-
-const { app } = await import('../index');
+const originalFetch = globalThis.fetch;
+const mockGetUser = mock();
+const mockFrom = mock();
+const mockSendBrevoEmail = mock(async (..._args: any[]) => ({ ok: true }));
 
 const ENV = {
   ...TEST_ENV,
@@ -25,11 +18,17 @@ const ENV = {
 
 describe('unexpected API error Slack notification', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockGetUser.mockReset();
+    mockFrom.mockReset();
+    mockSendBrevoEmail.mockReset().mockResolvedValue({ ok: true });
+    spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
+    spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
+    spyOn(brevoModule, 'sendBrevoEmail').mockImplementation((...args: any[]) => mockSendBrevoEmail(...args));
     mockGetUser.mockResolvedValue({ data: { user: { id: '11111111-1111-4111-8111-111111111111', email: 'user@postinger.id' } }, error: null });
   });
   afterEach(() => {
-    vi.restoreAllMocks();
+    globalThis.fetch = originalFetch;
+    mock.restore();
   });
 
   it('sends one sanitized Slack notification for unhandled 500 error', async () => {
@@ -41,9 +40,9 @@ describe('unexpected API error Slack notification', () => {
       return createBuilder({ data: null, error: null });
     });
     mockSendBrevoEmail.mockRejectedValueOnce(new Error('Brevo down: Authorization=Bearer secret'));
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchMock = mock(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    globalThis.fetch = (fetchMock) as unknown as typeof fetch;
+    const errorSpy = spyOn(console, 'error').mockImplementation(() => {});
 
     const waitUntilPromises: Promise<unknown>[] = [];
     const res = await app.request('http://localhost/v1/subscribe?token=supersecret', {
@@ -70,7 +69,7 @@ describe('unexpected API error Slack notification', () => {
 
     // Sensitive values must never appear in Slack payload text or logs.
     const slackPayload = String(init.body);
-    const logs = JSON.stringify(errorSpy.mock.calls) + JSON.stringify(vi.mocked(console.warn).mock?.calls ?? []);
+    const logs = JSON.stringify(errorSpy.mock.calls) + JSON.stringify((console.warn as any).mock?.calls ?? []);
     expect(slackPayload).not.toContain('xoxb-secret-token');
     expect(slackPayload).not.toContain('supersecret');
     expect(slackPayload).not.toContain('user-jwt');
@@ -90,8 +89,8 @@ describe('unexpected API error Slack notification', () => {
   });
 
   it('does not notify Slack for expected 4xx responses', async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
+    const fetchMock = mock();
+    globalThis.fetch = (fetchMock) as unknown as typeof fetch;
 
     const res = await app.request('http://localhost/v1/subscribe', {
       method: 'POST',
@@ -111,9 +110,9 @@ describe('unexpected API error Slack notification', () => {
       return createBuilder({ data: null, error: null });
     });
     mockSendBrevoEmail.mockRejectedValueOnce(new Error('boom'));
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchMock = mock();
+    globalThis.fetch = (fetchMock) as unknown as typeof fetch;
+    spyOn(console, 'error').mockImplementation(() => {});
 
     const res = await app.request('http://localhost/v1/subscribe', {
       method: 'POST',

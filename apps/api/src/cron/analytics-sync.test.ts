@@ -1,40 +1,22 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as dbModule from '@postinger/db';
+import * as cryptoModule from '../lib/crypto';
+import * as oauthModule from '../lib/oauth';
+import * as analyticsModule from '../analytics';
+import { AnalyticsFetchError } from '../analytics';
+import { syncWorkspaceAnalytics } from './analytics-sync';
 import { TEST_ENV } from '../test/helpers';
 
-const mockFrom = vi.fn();
-const mockDecryptToken = vi.fn();
-const mockEncryptToken = vi.fn();
-const mockRefreshOAuthToken = vi.fn();
-const mockGetAnalyticsFetcher = vi.fn();
-
-vi.mock('@postinger/db', () => ({
-  createSupabaseAdmin: vi.fn(() => ({ from: mockFrom })),
-}));
-
-vi.mock('../lib/crypto', () => ({
-  decryptToken: (...args: unknown[]) => mockDecryptToken(...args),
-  encryptToken: (...args: unknown[]) => mockEncryptToken(...args),
-}));
-
-vi.mock('../lib/oauth', () => ({
-  refreshOAuthToken: (...args: unknown[]) => mockRefreshOAuthToken(...args),
-}));
-
-vi.mock('../analytics', async () => {
-  const actual = await vi.importActual<typeof import('../analytics')>('../analytics');
-  return {
-    ...actual,
-    getAnalyticsFetcher: (...args: unknown[]) => mockGetAnalyticsFetcher(...args),
-  };
-});
-
-const { syncWorkspaceAnalytics } = await import('./analytics-sync');
-const { AnalyticsFetchError } = await import('../analytics');
+const mockFrom = mock();
+const mockDecryptToken = mock();
+const mockEncryptToken = mock();
+const mockRefreshOAuthToken = mock();
+const mockGetAnalyticsFetcher = mock();
 
 function makeBuilder(result: { data?: unknown; error?: unknown }) {
   const builder: any = {};
   for (const m of ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'neq', 'gte', 'lt', 'lte', 'in', 'is', 'or', 'order', 'limit', 'not', 'single', 'maybeSingle']) {
-    builder[m] = vi.fn(() => builder);
+    builder[m] = mock(() => builder);
   }
   builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve);
   return builder;
@@ -42,10 +24,21 @@ function makeBuilder(result: { data?: unknown; error?: unknown }) {
 
 describe('syncWorkspaceAnalytics', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    mockDecryptToken.mockResolvedValue('access-token');
-    mockEncryptToken.mockResolvedValue('encrypted');
-    mockRefreshOAuthToken.mockResolvedValue({ accessToken: 'new-access', refreshToken: 'new-refresh', expiresAt: null, raw: {} });
+    mockFrom.mockReset();
+    mockDecryptToken.mockReset().mockResolvedValue('access-token');
+    mockEncryptToken.mockReset().mockResolvedValue('encrypted');
+    mockRefreshOAuthToken.mockReset().mockResolvedValue({ accessToken: 'new-access', refreshToken: 'new-refresh', expiresAt: null, raw: {} });
+    mockGetAnalyticsFetcher.mockReset();
+
+    spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ from: mockFrom })) as any);
+    spyOn(cryptoModule, 'decryptToken').mockImplementation((...args: unknown[]) => (mockDecryptToken as any)(...args));
+    spyOn(cryptoModule, 'encryptToken').mockImplementation((...args: unknown[]) => (mockEncryptToken as any)(...args));
+    spyOn(oauthModule, 'refreshOAuthToken').mockImplementation((...args: unknown[]) => (mockRefreshOAuthToken as any)(...args));
+    spyOn(analyticsModule, 'getAnalyticsFetcher').mockImplementation((...args: unknown[]) => (mockGetAnalyticsFetcher as any)(...args));
+  });
+
+  afterEach(() => {
+    mock.restore();
   });
 
   it('marks demo-* targets as unavailable without fetching providers', async () => {
@@ -54,7 +47,7 @@ describe('syncWorkspaceAnalytics', () => {
       if (table === 'post_targets') return makeBuilder({ data: [{ id: 't1', post_id: 'p1', workspace_id: 'w1', social_account_id: 'a1', platform: 'youtube', external_post_id: 'demo-123', published_at: '2026-12-01T00:00:00Z', social_accounts: { id: 'a1', platform_account_id: 'ch', encrypted_access_token: 'enc', encrypted_refresh_token: null, token_expires_at: null } }], error: null });
       if (table === 'post_target_analytics') {
         const builder = makeBuilder({ data: [], error: null });
-        builder.upsert = vi.fn((payload: any) => { upserts.push(payload); return builder; });
+        builder.upsert = mock((payload: any) => { upserts.push(payload); return builder; });
         return builder;
       }
       return makeBuilder({ data: null, error: null });
@@ -84,13 +77,13 @@ describe('syncWorkspaceAnalytics', () => {
       if (table === 'post_targets') return makeBuilder({ data: targets, error: null });
       if (table === 'post_target_analytics') {
         const builder = makeBuilder({ data: analyticsRows, error: null });
-        builder.upsert = vi.fn((payload: any) => { upserts.push(payload); return builder; });
+        builder.upsert = mock((payload: any) => { upserts.push(payload); return builder; });
         return builder;
       }
       return makeBuilder({ data: null, error: null });
     });
 
-    const fetcher = vi.fn().mockResolvedValue({ metrics: { views: 1, impressions: null, reach: null, likes: 1, comments: 0, shares: null, saves: null }, raw: {} });
+    const fetcher = mock().mockResolvedValue({ metrics: { views: 1, impressions: null, reach: null, likes: 1, comments: 0, shares: null, saves: null }, raw: {} });
     mockGetAnalyticsFetcher.mockReturnValue(fetcher);
 
     const stats = await syncWorkspaceAnalytics(TEST_ENV as any, { limit: 20 });
@@ -110,13 +103,13 @@ describe('syncWorkspaceAnalytics', () => {
       if (table === 'post_targets') return makeBuilder({ data: targets, error: null });
       if (table === 'post_target_analytics') {
         const builder = makeBuilder({ data: [], error: null });
-        builder.upsert = vi.fn((payload: any) => { upserts.push(payload); return builder; });
+        builder.upsert = mock((payload: any) => { upserts.push(payload); return builder; });
         return builder;
       }
       return makeBuilder({ data: null, error: null });
     });
 
-    const fetcher = vi.fn()
+    const fetcher = mock()
       .mockRejectedValueOnce(new AnalyticsFetchError('forbidden', { code: 'permission_required', retryable: false, status: 403 }))
       .mockResolvedValueOnce({ metrics: { views: 7, impressions: null, reach: null, likes: 1, comments: 0, shares: null, saves: null }, raw: { ok: true } });
     mockGetAnalyticsFetcher.mockReturnValue(fetcher);

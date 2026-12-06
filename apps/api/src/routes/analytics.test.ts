@@ -1,21 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as dbModule from '@postinger/db';
+import * as analyticsSyncModule from '../cron/analytics-sync';
+import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 
-const mockGetUser = vi.fn();
-const mockFrom = vi.fn();
-const mockSyncWorkspaceAnalytics = vi.fn();
-
-vi.mock('@postinger/db', () => ({
-  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
-  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
-}));
-
-vi.mock('../cron/analytics-sync', () => ({
-  syncWorkspaceAnalytics: (...args: unknown[]) => mockSyncWorkspaceAnalytics(...args),
-  ANALYTICS_SYNC_COOLDOWN_MS: 5 * 60 * 1000,
-}));
-
-const { app } = await import('../index');
+const mockGetUser = mock();
+const mockFrom = mock();
+const mockSyncWorkspaceAnalytics = mock();
 const auth = { Authorization: 'Bearer jwt', 'Content-Type': 'application/json' };
 const workspaceId = '33333333-3333-4333-8333-333333333333';
 
@@ -32,8 +23,17 @@ function mockWorkspace() {
 
 describe('analytics routes', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockGetUser.mockReset();
+    mockFrom.mockReset();
+    mockSyncWorkspaceAnalytics.mockReset();
+    spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
+    spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
+    spyOn(analyticsSyncModule, 'syncWorkspaceAnalytics').mockImplementation((...args: unknown[]) => (mockSyncWorkspaceAnalytics as any)(...args));
     mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: 'u@test.id' } }, error: null });
+  });
+
+  afterEach(() => {
+    mock.restore();
   });
 
   it('rejects unauthenticated overview requests', async () => {
@@ -112,7 +112,7 @@ describe('analytics routes', () => {
 
     const analyticsBuilder = createBuilder({ data: analyticsRows, error: null });
     const eqCalls: Array<[string, unknown]> = [];
-    (analyticsBuilder as any).eq = vi.fn((key: string, value: unknown) => { eqCalls.push([key, value]); return analyticsBuilder; });
+    (analyticsBuilder as any).eq = mock((key: string, value: unknown) => { eqCalls.push([key, value]); return analyticsBuilder; });
 
     mockFrom.mockImplementation((table: string) => {
       if ((tables as any)[table]) return (tables as any)[table];

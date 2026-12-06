@@ -1,20 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as dbModule from '@postinger/db';
+import * as tigrisModule from '../lib/tigris';
 import { MAX_BULK_CSV_ROWS } from '@postinger/shared';
+import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 
-const mockGetUser = vi.fn();
-const mockFrom = vi.fn();
-
-vi.mock('@postinger/db', () => ({
-  createSupabaseAdmin: vi.fn(() => ({ auth: { getUser: mockGetUser }, from: mockFrom })),
-  createSupabaseUser: vi.fn(() => ({ from: mockFrom })),
-}));
-vi.mock('../lib/tigris', async (orig) => {
-  const a = await orig<typeof import('../lib/tigris')>();
-  return { ...a, headTigrisObject: vi.fn(async () => true) };
-});
-
-const { app } = await import('../index');
+const mockGetUser = mock();
+const mockFrom = mock();
 const auth = { Authorization: 'Bearer jwt', 'Content-Type': 'application/json' };
 const ACC = '22222222-2222-4222-8222-222222222222';
 
@@ -34,8 +26,16 @@ function makeCsv(rowCount: number): string {
 
 describe('bulk import', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockGetUser.mockReset();
+    mockFrom.mockReset();
+    spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
+    spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
+    spyOn(tigrisModule, 'headTigrisObject').mockImplementation(async () => true);
     mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: 'u@test.id' } }, error: null });
+  });
+
+  afterEach(() => {
+    mock.restore();
   });
 
   function mockBase() {
