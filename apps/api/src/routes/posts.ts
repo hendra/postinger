@@ -5,13 +5,14 @@ import { createScheduledPost } from '../lib/post-creation';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
-import { MESSAGES_ID, CreatePostSchema, type Platform } from '@postinger/shared';
+import { MESSAGES_ID, CreatePostSchema, MediaMetadataSchema, PlatformOptionsSchema, validatePlatformOptionsForPost, validateMediaMetadata, type Platform } from '@postinger/shared';
 
 const UpdatePostSchema = z.object({
   caption: z.string().max(2200).optional(),
   scheduledAt: z.string().datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT }).optional(),
+  platformOptions: PlatformOptionsSchema.optional(),
+  mediaMetadata: MediaMetadataSchema.optional(),
 });
-import { mediaRequirementError } from '@postinger/shared';
 import { createSupabaseAdmin } from '@postinger/db';
 import { dispatchInBackground } from '../lib/background';
 import { runScheduledPublisher } from '../cron/publisher';
@@ -111,6 +112,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     mediaAssetIds,
     platformOptions,
     publishNow,
+    mediaMetadata,
   } = parsed.data;
 
   // Immediate publishing reuses the scheduled pipeline: the post is stored as
@@ -134,6 +136,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
       mediaAssetIds,
       platformOptions,
       publishNow,
+      mediaMetadata,
     },
   });
   if (!created.ok) return c.json({ error: created.error }, created.status as any);
@@ -164,10 +167,64 @@ postRoutes.patch('/:id', async (c) => {
   const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
-  const { data: existing } = await supabaseUser.from('posts').select('id, status, scheduled_at').eq('id', postId).eq('workspace_id', workspace.id).maybeSingle();
+  const { data: existing } = await supabaseUser.from('posts').select('id, status, scheduled_at, caption, media_asset_ids').eq('id', postId).eq('workspace_id', workspace.id).maybeSingle();
   if (!existing) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
   if (existing.status !== 'scheduled') return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 409);
 
+  const { data: targets, error: targetsError } = await supabaseUser
+    .from('post_targets')
+    .select('platform, platform_options')
+    .eq('post_id', postId)
+    .eq('workspace_id', workspace.id);
+  if (targetsError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  const targetList = (targets ?? []) as any[];
+  const platforms = targetList.map((t) => t.platform as Platform);
+
+  if (parsed.data.platformOptions) {
+    for (const key of Object.keys(parsed.data.platformOptions as Record<string, unknown>)) {
+      if (!platforms.includes(key as Platform)) {
+        return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+      }
+    }
+  }
+
+  // Merge platform options: per-target existing options overridden by patch payload per platform.
+  const mergedPlatformOptions: Record<string, any> = {};
+  for (const t of targetList) {
+    mergedPlatformOptions[t.platform] = { ...(t.platform_options ?? {}), ...(((parsed.data.platformOptions as any) ?? {})[t.platform] ?? {}) };
+  }
+
+  const nextCaption = parsed.data.caption ?? (existing as any).caption ?? '';
+  const captionErr = validatePlatformOptionsForPost(nextCaption, platforms, mergedPlatformOptions as any);
+  if (captionErr) return c.json({ error: captionErr }, 400);
+
+  if (parsed.data.mediaMetadata) {
+    const mediaIds = Array.isArray((existing as any).media_asset_ids) ? (existing as any).media_asset_ids : [];
+    if (mediaIds.length > 0) {
+      const { data: assetRaw } = await supabaseUser
+        .from('media_assets')
+        .select('content_type, size_bytes')
+        .eq('id', mediaIds[0])
+        .eq('workspace_id', workspace.id)
+        .maybeSingle();
+      const asset = Array.isArray(assetRaw) ? assetRaw[0] : assetRaw;
+      if (asset) {
+        const metaErr = validateMediaMetadata(platforms, {
+          contentType: (asset as any).content_type,
+          sizeBytes: Number((asset as any).size_bytes ?? 0),
+          width: parsed.data.mediaMetadata.width,
+          height: parsed.data.mediaMetadata.height,
+          durationSeconds: parsed.data.mediaMetadata.durationSeconds,
+        });
+        if (metaErr) return c.json({ error: metaErr }, 400);
+      }
+    }
+  }
+
+  const originalPost = {
+    caption: (existing as any).caption as string,
+    scheduled_at: (existing as any).scheduled_at as string,
+  };
 
   const update: { caption?: string; scheduled_at?: string; updated_at: string } = { updated_at: new Date().toISOString() };
   if (parsed.data.caption !== undefined) update.caption = parsed.data.caption;
@@ -175,6 +232,56 @@ postRoutes.patch('/:id', async (c) => {
 
   const { data, error } = await supabaseUser.from('posts').update(update).eq('id', postId).eq('workspace_id', workspace.id).select('id, caption, scheduled_at, status, updated_at').single();
   if (error || !data) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+
+  // If platform options were patched, update per-target options.
+  // No transaction/RPC available: use narrow compensating rollback on failure.
+  if (parsed.data.platformOptions) {
+    const updatedTargets: Array<{ platform: Platform; originalOptions: Record<string, unknown> }> = [];
+    for (const t of targetList) {
+      const patchOpts = ((parsed.data.platformOptions as any) ?? {})[t.platform];
+      if (patchOpts && typeof patchOpts === 'object') {
+        const originalOptions = (t.platform_options ?? {}) as Record<string, unknown>;
+        const merged = { ...originalOptions, ...patchOpts };
+        const { error: targetUpdateError } = await supabaseUser
+          .from('post_targets')
+          .update({ platform_options: merged })
+          .eq('post_id', postId)
+          .eq('workspace_id', workspace.id)
+          .eq('platform', t.platform);
+        if (targetUpdateError) {
+          console.error('posts.patch target options update failed:', {
+            postId,
+            platform: t.platform,
+            code: (targetUpdateError as any).code,
+            message: (targetUpdateError as any).message,
+          });
+          // Compensating rollback: restore already-updated targets and post row.
+          for (const prev of updatedTargets) {
+            const { error: rbTargetErr } = await supabaseUser
+              .from('post_targets')
+              .update({ platform_options: prev.originalOptions })
+              .eq('post_id', postId)
+              .eq('workspace_id', workspace.id)
+              .eq('platform', prev.platform);
+            if (rbTargetErr) {
+              console.error('posts.patch rollback target failed:', { postId, platform: prev.platform, code: (rbTargetErr as any).code, message: (rbTargetErr as any).message });
+            }
+          }
+          const { error: rbPostErr } = await supabaseUser
+            .from('posts')
+            .update({ caption: originalPost.caption, scheduled_at: originalPost.scheduled_at, updated_at: new Date().toISOString() })
+            .eq('id', postId)
+            .eq('workspace_id', workspace.id);
+          if (rbPostErr) {
+            console.error('posts.patch rollback post failed:', { postId, code: (rbPostErr as any).code, message: (rbPostErr as any).message });
+          }
+          return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+        }
+        updatedTargets.push({ platform: t.platform, originalOptions });
+      }
+    }
+  }
+
   return c.json({ post: data });
 });
 

@@ -1,5 +1,7 @@
-import { MESSAGES_ID, CreatePostSchema, mediaRequirementError, type Platform } from '@postinger/shared';
+import { MESSAGES_ID, CreatePostSchema, mediaRequirementError, validateMediaMetadata, validatePlatformOptionsForPost, type Platform } from '@postinger/shared';
+import { decryptToken } from './crypto';
 import { headTigrisObject } from './tigris';
+import { fetchTikTokCreatorInfo, validateTikTokCreatorConstraints } from './tiktok-creator-info';
 
 type DbClient = {
   from: (table: string) => any;
@@ -11,6 +13,7 @@ type TigrisEnv = {
   TIGRIS_BUCKET: string;
   TIGRIS_ENDPOINT?: string;
   TIGRIS_REGION?: string;
+  TOKEN_ENCRYPTION_KEY?: string;
 };
 
 export type CreateScheduledPostInput = {
@@ -20,6 +23,7 @@ export type CreateScheduledPostInput = {
   mediaAssetIds?: string[];
   platformOptions?: unknown;
   publishNow?: boolean;
+  mediaMetadata?: { width?: number; height?: number; durationSeconds?: number };
 };
 
 export type CreateScheduledPostResult =
@@ -42,6 +46,7 @@ export async function createScheduledPost(params: {
     mediaAssetIds: input.mediaAssetIds ?? [],
     platformOptions: input.platformOptions,
     publishNow: input.publishNow ?? false,
+    mediaMetadata: input.mediaMetadata,
   });
   if (!parsed.success) {
     return { ok: false, status: 400, error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT, code: 'INVALID_INPUT' };
@@ -58,7 +63,7 @@ export async function createScheduledPost(params: {
   const uniqueTargetIds = [...new Set(targetAccountIds)];
   const { data: accounts, error: accError } = await db
     .from('social_accounts')
-    .select('id, platform, status')
+    .select('id, platform, status, encrypted_access_token')
     .eq('workspace_id', workspaceId)
     .in('id', uniqueTargetIds);
 
@@ -97,15 +102,21 @@ export async function createScheduledPost(params: {
     }
   }
 
+  const captionErr = validatePlatformOptionsForPost(caption, platforms, (platformOptions ?? {}) as any);
+  if (captionErr) {
+    return { ok: false, status: 400, error: captionErr, code: 'INVALID_INPUT' };
+  }
+
   const uniqueMediaIds = [...new Set(mediaAssetIds ?? [])];
   let mediaContentType: string | null = null;
   let mediaObjectKey: string | null = null;
+  let mediaSizeBytes: number | null = null;
 
   if (uniqueMediaIds.length > 0) {
     const assetId = uniqueMediaIds[0]!;
     const { data: assetRaw, error: assetError } = await db
       .from('media_assets')
-      .select('id, user_id, object_key, content_type, status')
+      .select('id, user_id, object_key, content_type, size_bytes, status')
       .eq('id', assetId)
       .eq('workspace_id', workspaceId)
       .maybeSingle();
@@ -122,9 +133,21 @@ export async function createScheduledPost(params: {
     if ((asset as any).status !== 'pending') return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
     mediaContentType = (asset as any).content_type;
     mediaObjectKey = (asset as any).object_key;
+    mediaSizeBytes = Number((asset as any).size_bytes ?? 0) || null;
 
     const mediaErr = mediaRequirementError(platforms, mediaContentType);
     if (mediaErr) return { ok: false, status: 400, error: mediaErr, code: 'INVALID_INPUT' };
+
+    if (parsed.data.mediaMetadata && mediaContentType && mediaSizeBytes) {
+      const metaErr = validateMediaMetadata(platforms, {
+        contentType: mediaContentType,
+        sizeBytes: mediaSizeBytes,
+        width: parsed.data.mediaMetadata.width,
+        height: parsed.data.mediaMetadata.height,
+        durationSeconds: parsed.data.mediaMetadata.durationSeconds,
+      });
+      if (metaErr) return { ok: false, status: 400, error: metaErr, code: 'INVALID_INPUT' };
+    }
 
     let exists: boolean | null;
     try {
@@ -151,6 +174,26 @@ export async function createScheduledPost(params: {
   } else {
     const mediaErr = mediaRequirementError(platforms, null);
     if (mediaErr) return { ok: false, status: 400, error: mediaErr, code: 'INVALID_INPUT' };
+  }
+
+  if (platforms.includes('tiktok')) {
+    const ttOpts = ((platformOptions as any)?.tiktok ?? {}) as { privacyLevel?: string; disableComment?: boolean; disableDuet?: boolean; disableStitch?: boolean };
+    const tokenKey = env.TOKEN_ENCRYPTION_KEY;
+    if (!tokenKey) return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+    const tiktokAccounts = (accounts as any[]).filter((a) => a.platform === 'tiktok');
+    for (const account of tiktokAccounts) {
+      if (!account.encrypted_access_token) return { ok: false, status: 400, error: MESSAGES_ID.OAUTH_FAILED, code: 'INVALID_INPUT' };
+      let creator;
+      try {
+        const token = await decryptToken(account.encrypted_access_token, tokenKey);
+        creator = await fetchTikTokCreatorInfo(token);
+      } catch {
+        // Fail closed: creator capability query is required at this trust boundary.
+        return { ok: false, status: 502, error: MESSAGES_ID.OAUTH_FAILED, code: 'TIKTOK_CREATOR_INFO_UNAVAILABLE' };
+      }
+      const constraintErr = validateTikTokCreatorConstraints(ttOpts, creator, parsed.data.mediaMetadata?.durationSeconds);
+      if (constraintErr) return { ok: false, status: 400, error: constraintErr, code: 'INVALID_INPUT' };
+    }
   }
 
   const { data: post, error: postError } = await db
