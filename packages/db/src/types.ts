@@ -2,6 +2,10 @@ export type Platform = 'youtube' | 'instagram' | 'facebook' | 'tiktok' | 'thread
 
 export type ProfileRole = 'user' | 'admin';
 
+export type WorkspacePlan = 'free' | 'standard' | 'pro';
+
+export type WorkspacePlanStatus = 'active' | 'trialing' | 'expired';
+
 export type SocialAccountStatus = 'connected' | 'expired' | 'revoked' | 'error' | 'pending';
 
 export type MediaAssetStatus = 'pending' | 'attached' | 'deleted';
@@ -63,6 +67,7 @@ export interface Database {
           role: ProfileRole;
           timezone: string;
           active_workspace_id: string | null;
+          trial_used_plans: string[];
           created_at: string;
           updated_at: string;
         };
@@ -73,6 +78,7 @@ export interface Database {
           role?: ProfileRole;
           timezone?: string;
           active_workspace_id?: string | null;
+          trial_used_plans?: string[];
           created_at?: string;
           updated_at?: string;
         };
@@ -83,6 +89,7 @@ export interface Database {
           role?: ProfileRole;
           timezone?: string;
           active_workspace_id?: string | null;
+          trial_used_plans?: string[];
           created_at?: string;
           updated_at?: string;
         };
@@ -520,9 +527,72 @@ export interface Database {
         Relationships: [];
       };
       workspaces: {
-        Row: { id: string; name: string; slug: string; owner_user_id: string; is_personal: boolean; created_at: string; updated_at: string };
-        Insert: { id?: string; name: string; slug: string; owner_user_id: string; is_personal?: boolean; created_at?: string; updated_at?: string };
-        Update: { id?: string; name?: string; slug?: string; owner_user_id?: string; is_personal?: boolean; created_at?: string; updated_at?: string };
+        Row: {
+          id: string;
+          name: string;
+          slug: string;
+          owner_user_id: string;
+          is_personal: boolean;
+          plan: WorkspacePlan;
+          plan_status: WorkspacePlanStatus;
+          trial_started_at: string | null;
+          trial_ends_at: string | null;
+          plan_expires_at: string | null;
+          trial_used_plans: string[];
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          slug: string;
+          owner_user_id: string;
+          is_personal?: boolean;
+          plan?: WorkspacePlan;
+          plan_status?: WorkspacePlanStatus;
+          trial_started_at?: string | null;
+          trial_ends_at?: string | null;
+          plan_expires_at?: string | null;
+          trial_used_plans?: string[];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          slug?: string;
+          owner_user_id?: string;
+          is_personal?: boolean;
+          plan?: WorkspacePlan;
+          plan_status?: WorkspacePlanStatus;
+          trial_started_at?: string | null;
+          trial_ends_at?: string | null;
+          plan_expires_at?: string | null;
+          trial_used_plans?: string[];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      workspace_daily_post_usage: {
+        Row: {
+          workspace_id: string;
+          usage_date: string;
+          post_count: number;
+          updated_at: string;
+        };
+        Insert: {
+          workspace_id: string;
+          usage_date: string;
+          post_count?: number;
+          updated_at?: string;
+        };
+        Update: {
+          workspace_id?: string;
+          usage_date?: string;
+          post_count?: number;
+          updated_at?: string;
+        };
         Relationships: [];
       };
       workspace_members: {
@@ -864,6 +934,31 @@ export interface Database {
           state: 'acquired' | 'in_progress' | 'completed' | 'mismatch';
           response_status: number | null;
           response_body: Record<string, unknown> | null;
+        }[];
+      };
+      reserve_workspace_daily_post: {
+        Args: { p_workspace_id: string; p_usage_date: string; p_limit: number | null };
+        Returns: {
+          allowed: boolean;
+          current_count: number;
+        }[];
+      };
+      release_workspace_daily_post: {
+        Args: { p_workspace_id: string; p_usage_date: string };
+        Returns: number;
+      };
+      increment_monthly_api_quota: {
+        Args: {
+          p_rate_key: string;
+          p_limit: number;
+          p_month_start: string;
+          p_month_end: string;
+        };
+        Returns: {
+          allowed: boolean;
+          current_count: number;
+          remaining: number;
+          reset_at: string;
         }[];
       };
     };
