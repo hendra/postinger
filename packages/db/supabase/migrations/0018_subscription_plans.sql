@@ -30,6 +30,15 @@ create index if not exists workspaces_plan_status_idx
 alter table public.profiles
   add column if not exists trial_used_plans text[] not null default '{}';
 
+-- 2b. Prevent direct PostgREST workspace mutations (all workspace writes go through API/service_role)
+revoke insert, update, delete on public.workspaces from public, anon, authenticated;
+grant select on public.workspaces to authenticated;
+grant all on public.workspaces to service_role;
+
+-- 2c. Drop legacy per-platform social account cap trigger (replaced by workspace total plan limits)
+drop trigger if exists enforce_one_active_social_account on public.social_accounts;
+drop function if exists public.enforce_one_active_social_account();
+
 -- 3. Daily workspace post usage counter (scheduled + instant posts in workspace timezone)
 create table if not exists public.workspace_daily_post_usage (
   workspace_id uuid not null references public.workspaces(id) on delete cascade,
