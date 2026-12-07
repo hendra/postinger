@@ -16,6 +16,7 @@ import { Media } from './pages/Media';
 import { BulkImport } from './pages/BulkImport';
 import { Analytics } from './pages/Analytics';
 import { OAuthAuthorize } from './pages/OAuthAuthorize';
+import { ExtensionAuth } from './pages/ExtensionAuth';
 
 export function App() {
   return (
@@ -29,6 +30,7 @@ export function App() {
       {/* App-owned sign-out hand-off for the marketing website. */}
       <Route path="/signout" component={SignOut} />
       <Route path="/session-bridge" component={SessionBridge} />
+      <Route path="/extension-auth" component={ExtensionAuth} />
       <ProtectedRoute path="/" component={Dashboard} />
       <ProtectedRoute path="/calendar" component={Calendar} />
       <ProtectedRoute path="/composer" component={Composer} />
