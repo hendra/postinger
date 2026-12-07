@@ -811,7 +811,7 @@ export function Composer() {
         pinterestAltText,
         instagramAltText,
       },
-      { strict }
+      { strict, includeEmptyOptional: Boolean(editingPost) }
     );
   }
 

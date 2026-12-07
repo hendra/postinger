@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import {
+  ApprovePostSchema,
   MESSAGES_ID,
   PresignUploadSchema,
   RestCreatePostSchema,
@@ -444,7 +445,9 @@ apiV1Routes.post('/posts/:id/withdraw', requireAgentScope('draft'), async (c) =>
 
 apiV1Routes.post('/posts/:id/approve', async (c) => {
   const token = c.get('agentToken');
-  if (!token || (!token.scopes.includes('schedule') && !token.scopes.includes('publish'))) {
+  const hasSchedule = Boolean(token?.scopes.includes('schedule'));
+  const hasPublish = Boolean(token?.scopes.includes('publish'));
+  if (!token || (!hasSchedule && !hasPublish)) {
     return forbiddenProblem(c);
   }
 
@@ -453,6 +456,15 @@ apiV1Routes.post('/posts/:id/approve', async (c) => {
 
   const parsedBody = await parseOptionalJsonBody(c);
   if (!parsedBody.ok) return parsedBody.response;
+
+  const parsedApprove = ApprovePostSchema.safeParse(parsedBody.data);
+  if (!parsedApprove.success) {
+    return zodValidationProblem(c, parsedApprove.error);
+  }
+
+  if (parsedApprove.data.publishNow && !hasPublish) {
+    return forbiddenProblem(c);
+  }
 
   const supabaseAdmin = c.get('supabaseAdmin');
   const result = await approveWorkspacePost({
@@ -463,7 +475,7 @@ apiV1Routes.post('/posts/:id/approve', async (c) => {
     postId: id.value,
     userId: c.get('user').id,
     role: c.get('workspace').role,
-    input: parsedBody.data,
+    input: parsedApprove.data,
     getExecutionCtx: () => c.executionCtx,
   });
 

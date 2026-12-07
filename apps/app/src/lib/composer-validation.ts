@@ -354,10 +354,10 @@ function isValidHttpsUrl(raw: string): boolean {
  */
 export function buildPlatformOptionsPayload(
   state: PlatformOptionsFormState,
-  options: { strict: boolean }
+  options: { strict: boolean; includeEmptyOptional?: boolean }
 ): Record<string, unknown> {
   const { platforms, platformCaptions } = state;
-  const { strict } = options;
+  const { strict, includeEmptyOptional = false } = options;
   const out: Record<string, unknown> = {};
 
   if (platforms.includes('youtube')) {
@@ -424,7 +424,7 @@ export function buildPlatformOptionsPayload(
       Boolean(validTopicTag) ||
       Boolean(altText) ||
       Boolean(validOverride);
-    if (strict || hasCustom) {
+    if (strict || includeEmptyOptional || hasCustom) {
       out.threads = {
         replyControl: state.threadsReplyControl,
         ...(validTopicTag ? { topicTag: validTopicTag } : {}),
@@ -463,7 +463,7 @@ export function buildPlatformOptionsPayload(
       override && (strict || override.length <= PLATFORM_RULES.instagram.captionMaxLength)
         ? override
         : undefined;
-    if (strict || altText || validOverride) {
+    if (strict || includeEmptyOptional || altText || validOverride) {
       out.instagram = {
         ...(altText ? { altText: altText.slice(0, 1000) } : {}),
         ...(validOverride ? { captionOverride: validOverride } : {}),
@@ -477,7 +477,7 @@ export function buildPlatformOptionsPayload(
       override && (strict || override.length <= PLATFORM_RULES.facebook.captionMaxLength)
         ? override
         : undefined;
-    if (strict || validOverride) {
+    if (strict || includeEmptyOptional || validOverride) {
       out.facebook = {
         ...(validOverride ? { captionOverride: validOverride } : {}),
       };

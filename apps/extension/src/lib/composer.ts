@@ -40,6 +40,31 @@ export function isPlatformSupportedInExtension(platform: Phase1Platform): boolea
 }
 
 /**
+ * Allows toggling any supported platform account, and deselecting an already-selected
+ * unsupported platform account (for example from a web-created draft).
+ */
+export function canToggleExtensionAccount(
+  platform: Phase1Platform,
+  isCurrentlySelected: boolean
+): boolean {
+  return isCurrentlySelected || isPlatformSupportedInExtension(platform);
+}
+
+export function toggleExtensionAccountSelection(
+  selectedAccountIds: readonly string[],
+  accountId: string,
+  platform: Phase1Platform
+): string[] {
+  if (selectedAccountIds.includes(accountId)) {
+    return selectedAccountIds.filter((id) => id !== accountId);
+  }
+  if (!isPlatformSupportedInExtension(platform)) {
+    return [...selectedAccountIds];
+  }
+  return [...selectedAccountIds, accountId];
+}
+
+/**
  * Computes the tightest caption character limit across all selected platforms.
  */
 export function getTightestCaptionLimit(platforms: readonly Phase1Platform[]): number {
@@ -140,7 +165,15 @@ export function validateInstagramImagePrecheck(
     return null;
   }
 
-  if (image.contentType && image.contentType !== 'image/jpeg') {
+  if (image.contentType?.startsWith('video/')) {
+    return null;
+  }
+
+  if (
+    image.contentType &&
+    image.contentType.startsWith('image/') &&
+    image.contentType !== 'image/jpeg'
+  ) {
     return MESSAGES_ID.INSTAGRAM_IMAGE_JPEG_ONLY;
   }
 

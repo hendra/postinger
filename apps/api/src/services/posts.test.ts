@@ -1635,5 +1635,168 @@ describe('posts draft and approval service', () => {
       if (!cancelRace.ok) expect(cancelRace.status).toBe(409);
       expect(db.tables.post_targets[0]?.status).toBe('pending');
     });
+
+    it('validates mediaMetadataList on metadata-only edits of scheduled posts when mediaAssetIds and targetAccountIds are omitted', async () => {
+      const db = createInMemoryDb({
+        media_assets: [
+          {
+            id: MEDIA_1_ID,
+            workspace_id: WS_ID,
+            user_id: OWNER_ID,
+            object_key: 'uploads/1/photo.jpg',
+            content_type: 'image/jpeg',
+            size_bytes: 1024,
+            status: 'attached',
+            attached_post_id: POST_1_ID,
+          },
+        ],
+        posts: [
+          {
+            id: POST_1_ID,
+            workspace_id: WS_ID,
+            user_id: OWNER_ID,
+            caption: 'IG post',
+            media_asset_ids: [MEDIA_1_ID],
+            scheduled_at: '2026-12-20T10:00:00.000Z',
+            status: 'scheduled',
+            platform_options: {},
+          },
+        ],
+        post_targets: [
+          {
+            id: '55555555-5555-4555-8555-555555555551',
+            post_id: POST_1_ID,
+            workspace_id: WS_ID,
+            social_account_id: FB_ACC_ID,
+            platform: 'instagram',
+            platform_options: {},
+          },
+        ],
+      });
+
+      const res = await updateWorkspacePost({
+        db,
+        adminDb: db,
+        env: TEST_ENV,
+        workspaceId: WS_ID,
+        postId: POST_1_ID,
+        userId: OWNER_ID,
+        role: 'owner',
+        input: {
+          mediaMetadataList: [{ width: 1000, height: 2000 }],
+        },
+      });
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.status).toBe(400);
+        expect(res.message).toBe(MESSAGES_ID.INSTAGRAM_ASPECT_RATIO_INVALID);
+      }
+    });
+
+    it('replaces platform options per platform on PATCH so cleared optional fields are removed', async () => {
+      const db = createInMemoryDb({
+        posts: [
+          {
+            id: POST_1_ID,
+            workspace_id: WS_ID,
+            user_id: MEMBER_A_ID,
+            caption: 'Draft with options',
+            media_asset_ids: [],
+            scheduled_at: null,
+            status: 'draft',
+            platform_options: {
+              threads: {
+                replyControl: 'everyone',
+                topicTag: 'tech',
+                altText: 'old alt',
+                captionOverride: 'old override',
+              },
+              instagram: {
+                altText: 'ig alt',
+                captionOverride: 'ig override',
+              },
+              youtube: {
+                title: 'YT Title',
+                description: 'Desc',
+                privacyStatus: 'private',
+                selfDeclaredMadeForKids: false,
+                tags: ['a', 'b'],
+              },
+            },
+          },
+        ],
+        post_targets: [
+          {
+            id: '55555555-5555-4555-8555-555555555551',
+            post_id: POST_1_ID,
+            workspace_id: WS_ID,
+            social_account_id: FB_ACC_ID,
+            platform: 'threads',
+            platform_options: {
+              replyControl: 'everyone',
+              topicTag: 'tech',
+              altText: 'old alt',
+              captionOverride: 'old override',
+            },
+          },
+          {
+            id: '55555555-5555-4555-8555-555555555552',
+            post_id: POST_1_ID,
+            workspace_id: WS_ID,
+            social_account_id: YT_ACC_ID,
+            platform: 'youtube',
+            platform_options: {
+              title: 'YT Title',
+              description: 'Desc',
+              privacyStatus: 'private',
+              selfDeclaredMadeForKids: false,
+              tags: ['a', 'b'],
+            },
+          },
+        ],
+      });
+
+      const res = await updateWorkspacePost({
+        db,
+        adminDb: db,
+        env: TEST_ENV,
+        workspaceId: WS_ID,
+        postId: POST_1_ID,
+        userId: MEMBER_A_ID,
+        role: 'member',
+        input: {
+          platformOptions: {
+            threads: { replyControl: 'everyone' },
+            instagram: {},
+            youtube: {
+              title: 'YT Title',
+              description: 'Desc',
+              privacyStatus: 'private',
+              selfDeclaredMadeForKids: false,
+            },
+          },
+        },
+      });
+      expect(res.ok).toBe(true);
+      const post = db.tables.posts[0]!;
+      expect(post.platform_options.threads).toEqual({ replyControl: 'everyone' });
+      expect(post.platform_options.instagram).toEqual({});
+      expect(post.platform_options.youtube).toEqual({
+        title: 'YT Title',
+        description: 'Desc',
+        privacyStatus: 'private',
+        selfDeclaredMadeForKids: false,
+      });
+
+      const threadsTarget = db.tables.post_targets.find((t) => t.platform === 'threads')!;
+      expect(threadsTarget.platform_options).toEqual({ replyControl: 'everyone' });
+      const ytTarget = db.tables.post_targets.find((t) => t.platform === 'youtube')!;
+      expect(ytTarget.platform_options).toEqual({
+        title: 'YT Title',
+        description: 'Desc',
+        privacyStatus: 'private',
+        selfDeclaredMadeForKids: false,
+      });
+    });
   });
 });

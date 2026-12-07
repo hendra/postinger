@@ -1,17 +1,18 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { MESSAGES_ID, AnalyticsRangeSchema, POST_STATUSES, type Platform } from '@postinger/shared';
+import { ApprovePostSchema, MESSAGES_ID, AnalyticsRangeSchema, POST_STATUSES } from '@postinger/shared';
 import type { AppEnv, AgentTokenScope, WorkspaceRole } from '../types';
 import { agentTokenAuthMiddleware } from '../middleware/agent-token-auth';
 import { keyRateLimitMiddleware } from '../middleware/key-rate-limit';
 import { recordWorkspaceAudit } from '../lib/audit';
 import { generateCaptionWithGroq } from '../lib/ai-caption';
-import { createDraftPost, createScheduledPost, validatePublishablePost } from '../lib/post-creation';
+import { createDraftPost, createScheduledPost } from '../lib/post-creation';
 import { hasWorkspaceRole } from '../lib/workspace';
 import { importWorkspaceMediaFromUrl } from '../services/media';
 import {
   approveWorkspacePost,
   rejectWorkspacePost,
+  scheduleWorkspaceDraft,
   submitWorkspacePost,
   updateWorkspacePost,
   withdrawWorkspacePost,
@@ -396,8 +397,19 @@ function sendRpc(c: any, payload: unknown, responseType: 'json' | 'sse') {
   return c.json(payload, 200);
 }
 
+const UuidSchema = z.string().uuid();
+
 function asInvalidInput(message: string) {
   return Object.assign(new Error(message), { code: 'INVALID_INPUT' });
+}
+
+function requireUuidArg(value: unknown, fieldName = 'postId'): string {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (!raw) throw asInvalidInput(`${fieldName} is required`);
+  if (!UuidSchema.safeParse(raw).success) {
+    throw asInvalidInput(`${fieldName} must be a valid UUID`);
+  }
+  return raw;
 }
 
 function requireApproverRole(role: WorkspaceRole, message: string = MESSAGES_ID.APPROVAL_REQUIRED) {
@@ -418,39 +430,6 @@ function mapServiceError(err: PostServiceError): Error {
             ? 'INVALID_STATE'
             : 'INTERNAL_ERROR';
   return Object.assign(new Error(err.message), { code });
-}
-
-function buildEffectivePlatformOptions(
-  postPlatformOptions: unknown,
-  targetList: Array<{ platform: Platform; platform_options?: unknown }>,
-  platforms: Platform[]
-): Record<string, unknown> {
-  const postOpts =
-    postPlatformOptions && typeof postPlatformOptions === 'object'
-      ? (postPlatformOptions as Record<string, unknown>)
-      : {};
-  const merged: Record<string, unknown> = {};
-
-  for (const platform of platforms) {
-    const fromPost = postOpts[platform];
-    const targetOpts = Object.assign(
-      {},
-      ...targetList
-        .filter((t) => t.platform === platform)
-        .map((t) => (t.platform_options && typeof t.platform_options === 'object' ? t.platform_options : {}))
-    );
-    const hasPostOpts =
-      fromPost && typeof fromPost === 'object' && Object.keys(fromPost as Record<string, unknown>).length > 0;
-    const hasTargetOpts = Object.keys(targetOpts).length > 0;
-    if (hasPostOpts || hasTargetOpts) {
-      merged[platform] = {
-        ...(hasPostOpts ? (fromPost as Record<string, unknown>) : {}),
-        ...targetOpts,
-      };
-    }
-  }
-
-  return merged;
 }
 
 function extractPatchFields(args: any): Record<string, unknown> {
@@ -676,11 +655,12 @@ async function handleToolCall(c: any, name: string, args: any) {
     const dt = z.string().datetime({ offset: true });
     if (!dt.safeParse(scheduledAt).success) throw asInvalidInput(MESSAGES_ID.INVALID_SCHEDULED_AT);
 
-    if (typeof args?.postId === 'string' && args.postId) {
+    if (args?.postId !== undefined && args?.postId !== null) {
+      const postId = requireUuidArg(args.postId, 'postId');
       const { data: existing, error: findErr } = await supabaseAdmin
         .from('posts')
-        .select('id, status, caption, media_asset_ids, platform_options')
-        .eq('id', args.postId)
+        .select('id, user_id, status, caption, scheduled_at, media_asset_ids, platform_options')
+        .eq('id', postId)
         .eq('workspace_id', workspace.id)
         .maybeSingle();
       if (findErr) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
@@ -697,110 +677,45 @@ async function handleToolCall(c: any, name: string, args: any) {
             adminDb: supabaseAdmin,
             env: c.env,
             workspaceId: workspace.id,
-            postId: args.postId,
+            postId,
             userId: user.id,
             role: workspace.role,
             input: { ...patchFields, scheduledAt },
           });
           if (!upd.ok) throw mapServiceError(upd);
-          await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: args.postId, status: 'success' });
+          await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: postId, status: 'success' });
           return { post: upd.post };
         }
         const { data: updated, error } = await supabaseAdmin
           .from('posts')
           .update({ scheduled_at: scheduledAt, updated_at: new Date().toISOString() })
-          .eq('id', args.postId)
+          .eq('id', postId)
           .eq('workspace_id', workspace.id)
           .eq('status', 'scheduled')
           .select('id, caption, scheduled_at, status, updated_at')
           .maybeSingle();
         if (error) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
         if (!updated) throw Object.assign(new Error('Only scheduled/draft posts can be rescheduled'), { code: 'INVALID_STATE' });
-        await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: args.postId, status: 'success' });
+        await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: postId, status: 'success' });
         return { post: updated };
       }
 
       if (status === 'draft') {
-        let draftPost: any = existing;
-        if (hasPatchFields) {
-          const upd = await updateWorkspacePost({
-            db: supabaseAdmin,
-            adminDb: supabaseAdmin,
-            env: c.env,
-            workspaceId: workspace.id,
-            postId: args.postId,
-            userId: user.id,
-            role: workspace.role,
-            input: patchFields,
-          });
-          if (!upd.ok) throw mapServiceError(upd);
-          draftPost = upd.post;
-        }
-
-        const { data: targets, error: targetsError } = await supabaseAdmin
-          .from('post_targets')
-          .select('id, social_account_id, platform, platform_options')
-          .eq('post_id', args.postId)
-          .eq('workspace_id', workspace.id);
-        if (targetsError) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
-
-        const targetList = (targets ?? []) as any[];
-        const targetAccountIds = targetList.map((t) => t.social_account_id as string).filter(Boolean);
-        const platforms = targetList.map((t) => t.platform as Platform);
-        const mediaAssetIds: string[] = Array.isArray(draftPost.media_asset_ids) ? draftPost.media_asset_ids : [];
-        const effectivePlatformOptions = buildEffectivePlatformOptions(
-          draftPost.platform_options,
-          targetList,
-          platforms
-        );
-
-        const validation = await validatePublishablePost({
+        const scheduledRes = await scheduleWorkspaceDraft({
           db: supabaseAdmin,
           adminDb: supabaseAdmin,
           env: c.env,
           workspaceId: workspace.id,
-          caption: String(draftPost.caption ?? ''),
-          targetAccountIds,
-          mediaAssetIds,
-          platformOptions: effectivePlatformOptions,
-          existingPostId: args.postId,
-          existingMediaIds: mediaAssetIds,
-          allowExtraPlatformOptions: false,
-          validatePlatformOptionsSchema: true,
+          postId,
+          userId: user.id,
+          role: workspace.role,
+          scheduledAt,
+          patch: hasPatchFields ? patchFields : undefined,
+          existingPost: existing,
         });
-        if (!validation.ok) {
-          const code = validation.status === 500 ? 'INTERNAL_ERROR' : 'INVALID_INPUT';
-          throw Object.assign(new Error(validation.error), { code });
-        }
-
-        for (const t of targetList) {
-          const nextOpts = (effectivePlatformOptions[t.platform] ?? {}) as Record<string, unknown>;
-          const currentOpts =
-            t.platform_options && typeof t.platform_options === 'object'
-              ? (t.platform_options as Record<string, unknown>)
-              : {};
-          if (JSON.stringify(currentOpts) !== JSON.stringify(nextOpts) && t.id) {
-            await supabaseAdmin
-              .from('post_targets')
-              .update({ platform_options: nextOpts, updated_at: new Date().toISOString() })
-              .eq('id', t.id)
-              .eq('post_id', args.postId)
-              .eq('workspace_id', workspace.id);
-          }
-        }
-
-        const { data: updated, error } = await supabaseAdmin
-          .from('posts')
-          .update({ status: 'scheduled', scheduled_at: scheduledAt, updated_at: new Date().toISOString() })
-          .eq('id', args.postId)
-          .eq('workspace_id', workspace.id)
-          .eq('status', 'draft')
-          .select('id, caption, scheduled_at, status, updated_at')
-          .maybeSingle();
-        if (error) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
-        if (!updated) throw Object.assign(new Error('Only scheduled/draft posts can be rescheduled'), { code: 'INVALID_STATE' });
-        await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: args.postId, status: 'success' });
-        return { post: updated };
+        if (!scheduledRes.ok) throw mapServiceError(scheduledRes);
+        await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: postId, status: 'success' });
+        return { post: scheduledRes.post };
       }
 
       throw Object.assign(new Error('Only scheduled/draft posts can be rescheduled'), { code: 'INVALID_STATE' });
@@ -831,8 +746,7 @@ async function handleToolCall(c: any, name: string, args: any) {
   }
 
   if (name === 'submit_post_for_approval') {
-    const postId = typeof args?.postId === 'string' ? args.postId.trim() : '';
-    if (!postId) throw asInvalidInput('postId is required');
+    const postId = requireUuidArg(args?.postId, 'postId');
     const input = args?.scheduledAt !== undefined ? { scheduledAt: args.scheduledAt } : {};
     const result = await submitWorkspacePost({
       db: supabaseAdmin,
@@ -850,8 +764,7 @@ async function handleToolCall(c: any, name: string, args: any) {
   }
 
   if (name === 'withdraw_post_approval') {
-    const postId = typeof args?.postId === 'string' ? args.postId.trim() : '';
-    if (!postId) throw asInvalidInput('postId is required');
+    const postId = requireUuidArg(args?.postId, 'postId');
     const result = await withdrawWorkspacePost({
       db: supabaseAdmin,
       workspaceId: workspace.id,
@@ -865,11 +778,15 @@ async function handleToolCall(c: any, name: string, args: any) {
   }
 
   if (name === 'approve_post') {
-    const postId = typeof args?.postId === 'string' ? args.postId.trim() : '';
-    if (!postId) throw asInvalidInput('postId is required');
     const input: Record<string, unknown> = {};
     if (args?.scheduledAt !== undefined) input.scheduledAt = args.scheduledAt;
     if (args?.publishNow !== undefined) input.publishNow = args.publishNow;
+    const parsedApprove = ApprovePostSchema.safeParse(input);
+    if (!parsedApprove.success) {
+      throw asInvalidInput(parsedApprove.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT);
+    }
+    requireScope(scopes, parsedApprove.data.publishNow ? 'publish' : ['schedule', 'publish']);
+    const postId = requireUuidArg(args?.postId, 'postId');
     const result = await approveWorkspacePost({
       db: supabaseAdmin,
       adminDb: supabaseAdmin,
@@ -878,7 +795,7 @@ async function handleToolCall(c: any, name: string, args: any) {
       postId,
       userId: user.id,
       role: workspace.role,
-      input,
+      input: parsedApprove.data,
       getExecutionCtx: () => c.executionCtx,
     });
     if (!result.ok) throw mapServiceError(result);
@@ -887,8 +804,7 @@ async function handleToolCall(c: any, name: string, args: any) {
   }
 
   if (name === 'reject_post') {
-    const postId = typeof args?.postId === 'string' ? args.postId.trim() : '';
-    if (!postId) throw asInvalidInput('postId is required');
+    const postId = requireUuidArg(args?.postId, 'postId');
     const input = args?.reason !== undefined ? { reason: args.reason } : {};
     const result = await rejectWorkspacePost({
       db: supabaseAdmin,

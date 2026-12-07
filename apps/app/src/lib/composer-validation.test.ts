@@ -419,4 +419,47 @@ describe('draft & approval composer helpers', () => {
       shouldFetch: true,
     });
   });
+
+  it('includes cleared platform option objects when includeEmptyOptional is true on edit', () => {
+    const edited = buildPlatformOptionsPayload(
+      {
+        platforms: ['youtube', 'pinterest', 'threads', 'instagram', 'facebook'],
+        platformCaptions: {},
+        ytTitle: 'My Video',
+        ytDesc: 'Desc',
+        ytPrivacy: 'private',
+        ytMadeForKids: false,
+        ytTags: '',
+        ttPrivacy: '',
+        ttComment: false,
+        ttDuet: false,
+        ttStitch: false,
+        ttCommercial: 'none',
+        ttMusicConsent: false,
+        threadsReplyControl: 'everyone',
+        threadsTopicTag: '',
+        threadsAltText: '',
+        pinterestBoardId: 'board-1',
+        pinterestLink: 'https://example.com',
+        pinterestTitle: '',
+        pinterestAltText: '',
+        instagramAltText: '',
+      },
+      { strict: false, includeEmptyOptional: true }
+    );
+
+    expect(edited.threads).toEqual({ replyControl: 'everyone' });
+    expect(edited.instagram).toEqual({});
+    expect(edited.facebook).toEqual({});
+    expect(edited.youtube).toEqual({
+      title: 'My Video',
+      description: 'Desc',
+      privacyStatus: 'private',
+      selfDeclaredMadeForKids: false,
+    });
+    expect(edited.pinterest).toEqual({
+      boardId: 'board-1',
+      link: 'https://example.com',
+    });
+  });
 });

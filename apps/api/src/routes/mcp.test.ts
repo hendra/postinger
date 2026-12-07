@@ -1086,5 +1086,106 @@ describe('MCP server', () => {
       expect(okBody.result.structuredContent.post.status).toBe('draft');
       expect(okBody.result.structuredContent.post.rejection_reason).toBe('Fix CTA');
     });
+
+    it('approve_post rejects publishNow: true without publish scope', async () => {
+      setupMcpRoleMocks({ scopes: ['schedule'], role: 'owner' });
+      const res = await callTool('approve_post', { postId: POST_ID, publishNow: true });
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toContain('insufficient scope');
+    });
+
+    it('schedule_post validation failure on a draft leaves the draft fields, targets, and media unchanged', async () => {
+      const mutations: Array<{ table: string; op: string }> = [];
+      setupMcpRoleMocks({ scopes: ['schedule'], role: 'owner' }, (table) => {
+        const track = (b: any) => {
+          const origUpdate = b.update;
+          const origInsert = b.insert;
+          const origDelete = b.delete;
+          b.update = (...args: any[]) => {
+            mutations.push({ table, op: 'update' });
+            return origUpdate(...args);
+          };
+          b.insert = (...args: any[]) => {
+            mutations.push({ table, op: 'insert' });
+            return origInsert(...args);
+          };
+          b.delete = (...args: any[]) => {
+            mutations.push({ table, op: 'delete' });
+            return origDelete(...args);
+          };
+          return b;
+        };
+
+        if (table === 'posts') {
+          return track(
+            createBuilder({
+              data: {
+                id: POST_ID,
+                user_id: USER_ID,
+                status: 'draft',
+                caption: 'Existing draft',
+                scheduled_at: null,
+                media_asset_ids: [],
+                platform_options: {},
+              },
+              error: null,
+            })
+          );
+        }
+        if (table === 'post_targets') {
+          return track(
+            createBuilder({
+              data: [
+                {
+                  id: 'tgt-1',
+                  social_account_id: ACCOUNT_ID,
+                  platform: 'threads',
+                  platform_options: {},
+                },
+              ],
+              error: null,
+            })
+          );
+        }
+        if (table === 'social_accounts') {
+          return track(
+            createBuilder({
+              data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected' }],
+              error: null,
+            })
+          );
+        }
+        return null;
+      });
+
+      // Exceeds threads 500-char caption limit -> validation failure
+      const res = await callTool('schedule_post', {
+        postId: POST_ID,
+        scheduledAt: FUTURE_ISO,
+        caption: 'x'.repeat(550),
+      });
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBe(true);
+      expect(mutations).toEqual([]);
+    });
+
+    it('rejects non-UUID postId with INVALID_INPUT across draft/approval/schedule tools', async () => {
+      setupMcpRoleMocks({ scopes: ['draft', 'schedule', 'publish'], role: 'owner' });
+      const calls: Array<[string, Record<string, unknown>]> = [
+        ['schedule_post', { postId: 'not-a-uuid', scheduledAt: FUTURE_ISO }],
+        ['submit_post_for_approval', { postId: 'not-a-uuid' }],
+        ['withdraw_post_approval', { postId: 'not-a-uuid' }],
+        ['approve_post', { postId: 'not-a-uuid' }],
+        ['reject_post', { postId: 'not-a-uuid', reason: 'no' }],
+      ];
+
+      for (const [toolName, toolArgs] of calls) {
+        const res = await callTool(toolName, toolArgs);
+        const body = (await res.json()) as any;
+        expect(body.result.isError).toBe(true);
+        expect(body.result.content[0].text).toContain('must be a valid UUID');
+      }
+    });
   });
 });

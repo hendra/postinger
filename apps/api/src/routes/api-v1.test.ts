@@ -977,6 +977,25 @@ describe('/v1/api/* Workspace REST API', () => {
         TEST_ENV
       );
       await expectProblem(memberCancelRes, 403, 'FORBIDDEN');
+
+      // Member cannot delete another member's draft -> 403
+      const OTHER_USER_ID = '99999999-9999-4999-8999-999999999999';
+      setupBaseSupabase({ scopes: ['draft'], role: 'member' }, (table) => {
+        if (table === 'posts') {
+          return createBuilder({
+            data: { id: POST_ID, user_id: OTHER_USER_ID, status: 'draft', finalized_at: null, media_asset_ids: [] },
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const memberOtherDraftRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}`,
+        { method: 'DELETE', headers: apiHeaders() },
+        TEST_ENV
+      );
+      await expectProblem(memberOtherDraftRes, 403, 'FORBIDDEN');
     });
 
     it('POST /v1/api/posts/:id/publish returns 403 problem+json for member even with publish scope', async () => {
@@ -1222,6 +1241,71 @@ describe('/v1/api/* Workspace REST API', () => {
       const okBody = (await okRes.json()) as { post: { status: string }; dispatch: string };
       expect(okBody.post.status).toBe('scheduled');
       expect(okBody.dispatch).toBe('immediate');
+    });
+
+    it('POST /v1/api/posts/:id/approve rejects publishNow without publish scope (403) and missing/past scheduledAt (400)', async () => {
+      // schedule scope without publish scope cannot approve with publishNow: true -> 403
+      setupBaseSupabase({ scopes: ['schedule'], role: 'owner' });
+      const noPublishScopeRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/approve`,
+        { method: 'POST', headers: apiHeaders(), body: JSON.stringify({ publishNow: true }) },
+        TEST_ENV
+      );
+      await expectProblem(noPublishScopeRes, 403, 'FORBIDDEN');
+
+      // Missing scheduledAt on post with scheduled_at: null and no publishNow -> 400
+      setupBaseSupabase({ scopes: ['schedule'], role: 'owner' }, (table) => {
+        if (table === 'posts') {
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: USER_ID,
+              status: 'pending_approval',
+              caption: 'Needs schedule',
+              scheduled_at: null,
+              media_asset_ids: [],
+              platform_options: {},
+            },
+            error: null,
+          });
+        }
+        return null;
+      });
+      const missingScheduleRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/approve`,
+        { method: 'POST', headers: apiHeaders(), body: JSON.stringify({}) },
+        TEST_ENV
+      );
+      await expectProblem(missingScheduleRes, 400, 'VALIDATION_ERROR');
+
+      // Stale/past scheduledAt -> 400
+      setupBaseSupabase({ scopes: ['schedule'], role: 'owner' }, (table) => {
+        if (table === 'posts') {
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: USER_ID,
+              status: 'pending_approval',
+              caption: 'Stale schedule',
+              scheduled_at: null,
+              media_asset_ids: [],
+              platform_options: {},
+            },
+            error: null,
+          });
+        }
+        return null;
+      });
+      const pastScheduleRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/approve`,
+        {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify({ scheduledAt: '2020-01-01T00:00:00Z' }),
+        },
+        TEST_ENV
+      );
+      await expectProblem(pastScheduleRes, 400, 'VALIDATION_ERROR');
     });
 
     it('POST /v1/api/posts/:id/reject enforces schedule scope + owner/admin role and records rejection_reason', async () => {

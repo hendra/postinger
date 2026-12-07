@@ -567,6 +567,7 @@ export async function createScheduledPost(params: {
 
   const validated = await validatePublishablePost({
     db,
+    adminDb,
     env,
     workspaceId,
     caption,

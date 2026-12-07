@@ -6,12 +6,14 @@ import {
   canDirectScheduleOrPublish,
   canEditExtensionPost,
   canSubmitExtensionPost,
+  canToggleExtensionAccount,
   canWithdrawExtensionPost,
   formatScheduleLabel,
   getSchedulePresets,
   getTightestCaptionLimit,
   isPlatformSupportedInExtension,
   resolveApprovalScheduleDefault,
+  toggleExtensionAccountSelection,
   validateExtensionDraft,
   validateExtensionPost,
   validateInstagramImagePrecheck,
@@ -328,5 +330,35 @@ describe('extension composer rules', () => {
     expect(fromFuture.mode).toBe('custom');
     expect(fromFuture.iso).toBe('2026-12-08T09:00:00.000Z');
     expect(fromFuture.localValue.length).toBeGreaterThan(0);
+  });
+
+  it('allows video/* drafts for Instagram while still rejecting non-JPEG image/*', () => {
+    expect(
+      validateInstagramImagePrecheck(['instagram'], { url: null, contentType: 'video/mp4' })
+    ).toBeNull();
+    expect(
+      validateInstagramImagePrecheck(['instagram'], { url: null, contentType: 'image/jpeg' })
+    ).toBeNull();
+    expect(
+      validateInstagramImagePrecheck(['instagram'], { url: null, contentType: 'image/png' })
+    ).toBeTruthy();
+  });
+
+  it('allows deselecting already-selected unsupported accounts but blocks selecting new unsupported ones', () => {
+    expect(canToggleExtensionAccount('youtube', true)).toBe(true);
+    expect(canToggleExtensionAccount('youtube', false)).toBe(false);
+    expect(canToggleExtensionAccount('facebook', false)).toBe(true);
+
+    // Deselecting an existing unsupported YouTube account works
+    expect(toggleExtensionAccountSelection(['acc-yt', 'acc-fb'], 'acc-yt', 'youtube')).toEqual([
+      'acc-fb',
+    ]);
+    // Selecting an unselected unsupported TikTok account is a no-op
+    expect(toggleExtensionAccountSelection(['acc-fb'], 'acc-tt', 'tiktok')).toEqual(['acc-fb']);
+    // Selecting a supported Threads account adds it
+    expect(toggleExtensionAccountSelection(['acc-fb'], 'acc-th', 'threads')).toEqual([
+      'acc-fb',
+      'acc-th',
+    ]);
   });
 });

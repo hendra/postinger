@@ -215,29 +215,31 @@ describe('posts task5', () => {
   });
 
   it('DELETE processing with in-flight target returns 409', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
-      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'processing', finalized_at: null }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: pid, status: 'processing', finalized_at: null }, error: null });
       if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', status: 'processing' }], error: null });
       return createBuilder({ data: null, error: null });
     });
-    const res = await app.request('http://localhost/v1/posts/p1', { method:'DELETE', headers: { Authorization: 'Bearer jwt' } }, TEST_ENV);
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, { method:'DELETE', headers: { Authorization: 'Bearer jwt' } }, TEST_ENV);
     expect(res.status).toBe(409);
     expect((await res.json() as any).error).toBe(MESSAGES_ID.POST_IN_PROGRESS);
   });
 
   it('DELETE published returns 409 POST_NOT_CANCELLABLE', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
-      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'published', finalized_at: 'x' }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: pid, status: 'published', finalized_at: 'x' }, error: null });
       if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', status: 'published' }], error: null });
       return createBuilder({ data: null, error: null });
     });
-    const res = await app.request('http://localhost/v1/posts/p1', { method:'DELETE', headers: { Authorization: 'Bearer jwt' } }, TEST_ENV);
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, { method:'DELETE', headers: { Authorization: 'Bearer jwt' } }, TEST_ENV);
     expect(res.status).toBe(409);
     expect((await res.json() as any).error).toBe(MESSAGES_ID.POST_NOT_CANCELLABLE);
   });
@@ -273,16 +275,17 @@ describe('posts task5', () => {
   });
 
   it('PATCH rejects platformOptions for platforms not targeted by the post', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
-      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
       if (table === 'post_targets') return createBuilder({ data: [{ platform: 'facebook', platform_options: {} }], error: null });
       return createBuilder({ data: null, error: null });
     });
 
-    const res = await app.request('http://localhost/v1/posts/p1', {
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, {
       method: 'PATCH',
       headers: auth,
       body: JSON.stringify({ platformOptions: { youtube: { title: 'T', privacyStatus: 'private', selfDeclaredMadeForKids: false } } }),
@@ -292,16 +295,17 @@ describe('posts task5', () => {
   });
 
   it('PATCH fails closed when target discovery query errors', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
-      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
       if (table === 'post_targets') return createBuilder({ data: null, error: { code: 'db_err', message: 'select failed' } });
       return createBuilder({ data: null, error: null });
     });
 
-    const res = await app.request('http://localhost/v1/posts/p1', {
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, {
       method: 'PATCH',
       headers: auth,
       body: JSON.stringify({ caption: 'new' }),
@@ -311,16 +315,17 @@ describe('posts task5', () => {
   });
 
   it('PATCH surfaces target-option persistence failures (no false success)', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     let postTargetsCall = 0;
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'posts') {
-        const b: any = createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+        const b: any = createBuilder({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
         // update().eq()...select().single() returns updated post
-        b.single = mock().mockResolvedValue({ data: { id: 'p1', caption: 'new', scheduled_at: '2026-12-15T10:00:00Z', status: 'scheduled', updated_at: '2026-12-15T10:00:00Z' }, error: null });
-        b.maybeSingle = mock().mockResolvedValue({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+        b.single = mock().mockResolvedValue({ data: { id: pid, caption: 'new', scheduled_at: '2026-12-15T10:00:00Z', status: 'scheduled', updated_at: '2026-12-15T10:00:00Z' }, error: null });
+        b.maybeSingle = mock().mockResolvedValue({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
         return b;
       }
       if (table === 'post_targets') {
@@ -336,7 +341,7 @@ describe('posts task5', () => {
       return createBuilder({ data: null, error: null });
     });
 
-    const res = await app.request('http://localhost/v1/posts/p1', {
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, {
       method: 'PATCH',
       headers: auth,
       body: JSON.stringify({ caption: 'new', platformOptions: { facebook: { captionOverride: 'fb' } } }),
@@ -346,6 +351,7 @@ describe('posts task5', () => {
   });
 
   it('PATCH rolls back post and earlier targets when a later target update fails', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     let postTargetsCall = 0;
     const targetUpdates: any[] = [];
     const postUpdates: any[] = [];
@@ -354,10 +360,10 @@ describe('posts task5', () => {
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'posts') {
-        const b: any = createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+        const b: any = createBuilder({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
         b.update = mock((payload: any) => { postUpdates.push(payload); return b; });
-        b.maybeSingle = mock().mockResolvedValue({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
-        b.single = mock().mockResolvedValue({ data: { id: 'p1', caption: 'new', scheduled_at: '2026-12-15T10:00:00Z', status: 'scheduled', updated_at: '2026-12-15T10:00:00Z' }, error: null });
+        b.maybeSingle = mock().mockResolvedValue({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+        b.single = mock().mockResolvedValue({ data: { id: pid, caption: 'new', scheduled_at: '2026-12-15T10:00:00Z', status: 'scheduled', updated_at: '2026-12-15T10:00:00Z' }, error: null });
         return b;
       }
       if (table === 'post_targets') {
@@ -380,7 +386,7 @@ describe('posts task5', () => {
       return createBuilder({ data: null, error: null });
     });
 
-    const res = await app.request('http://localhost/v1/posts/p1', {
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, {
       method: 'PATCH',
       headers: auth,
       body: JSON.stringify({ caption: 'new', platformOptions: { facebook: { captionOverride: 'fb-new' }, instagram: { altText: 'ig-new' } } }),
@@ -418,6 +424,7 @@ describe('posts task5', () => {
   });
 
   it('PATCH rejects TikTok platformOptions violating creator constraints', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     spyOn(cryptoModule, 'decryptToken').mockResolvedValue('tt-token');
     spyOn(tiktokCreatorModule, 'fetchTikTokCreatorInfo').mockResolvedValue({
       creatorNickname: 'creator',
@@ -432,13 +439,13 @@ describe('posts task5', () => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
-      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
       if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', social_account_id: ACC, platform: 'tiktok', platform_options: { privacyLevel: 'PUBLIC_TO_EVERYONE', disableComment: true, musicConsent: true } }], error: null });
       if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, encrypted_access_token: 'enc' }], error: null });
       return createBuilder({ data: null, error: null });
     });
 
-    const res = await app.request('http://localhost/v1/posts/p1', {
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, {
       method: 'PATCH',
       headers: auth,
       body: JSON.stringify({
@@ -1063,5 +1070,41 @@ describe('posts draft & approval routes', () => {
       TEST_ENV
     );
     expect(invalidRes.status).toBe(400);
+  });
+
+  it('rejects non-UUID postId with 400 INVALID_INPUT before querying posts across mutation endpoints', async () => {
+    const db = createRouteInMemoryDb({ actorRole: 'owner' });
+    const queriedTables: string[] = [];
+    mockFrom.mockImplementation((table: string) => {
+      queriedTables.push(table);
+      return (db.from as any)(table);
+    });
+
+    const endpoints: Array<{ method: string; path: string; body?: string }> = [
+      { method: 'PATCH', path: '/v1/posts/not-a-uuid', body: JSON.stringify({ caption: 'x' }) },
+      { method: 'POST', path: '/v1/posts/not-a-uuid/submit', body: JSON.stringify({}) },
+      { method: 'POST', path: '/v1/posts/not-a-uuid/withdraw' },
+      { method: 'POST', path: '/v1/posts/not-a-uuid/approve', body: JSON.stringify({ publishNow: true }) },
+      { method: 'POST', path: '/v1/posts/not-a-uuid/reject', body: JSON.stringify({ reason: 'no' }) },
+      { method: 'DELETE', path: '/v1/posts/not-a-uuid' },
+    ];
+
+    for (const ep of endpoints) {
+      const res = await app.request(
+        `http://localhost${ep.path}`,
+        {
+          method: ep.method,
+          headers: ep.body
+            ? { Authorization: 'Bearer jwt', 'Content-Type': 'application/json' }
+            : { Authorization: 'Bearer jwt' },
+          body: ep.body,
+        },
+        TEST_ENV
+      );
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as any).error).toBe(MESSAGES_ID.INVALID_INPUT);
+    }
+
+    expect(queriedTables).not.toContain('posts');
   });
 });

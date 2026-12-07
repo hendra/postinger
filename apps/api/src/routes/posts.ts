@@ -33,6 +33,13 @@ export const postRoutes = new Hono<AppEnv>();
 postRoutes.use('*', authMiddleware);
 postRoutes.use('*', workspaceMiddleware);
 
+const UuidParamSchema = z.string().uuid();
+
+function parsePostIdParam(postId: string): string | null {
+  const parsed = UuidParamSchema.safeParse(postId.trim());
+  return parsed.success ? parsed.data : null;
+}
+
 const PostCreateIntentSchema = z.object({
   saveAsDraft: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).optional(),
   status: z
@@ -76,8 +83,8 @@ postRoutes.get('/', async (c) => {
 });
 
 postRoutes.get('/:id', async (c) => {
-  const postId = c.req.param('id');
-  if (!z.string().uuid().safeParse(postId).success) {
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
     return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
   }
   const workspace = c.get('workspace');
@@ -273,7 +280,10 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
 });
 
 postRoutes.patch('/:id', async (c) => {
-  const postId = c.req.param('id');
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
   const rawBody = await c.req.json().catch(() => null);
   const user = c.get('user');
   const workspace = c.get('workspace');
@@ -296,12 +306,15 @@ postRoutes.patch('/:id', async (c) => {
 });
 
 postRoutes.post('/:id/submit', async (c) => {
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
   const parsedBody = await parseOptionalJsonBody(c);
   if (!parsedBody.ok) {
     return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
   }
 
-  const postId = c.req.param('id');
   const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
@@ -323,7 +336,10 @@ postRoutes.post('/:id/submit', async (c) => {
 });
 
 postRoutes.post('/:id/withdraw', async (c) => {
-  const postId = c.req.param('id');
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
   const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
@@ -342,12 +358,15 @@ postRoutes.post('/:id/withdraw', async (c) => {
 });
 
 postRoutes.post('/:id/approve', async (c) => {
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
   const parsedBody = await parseOptionalJsonBody(c);
   if (!parsedBody.ok) {
     return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
   }
 
-  const postId = c.req.param('id');
   const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
@@ -370,12 +389,15 @@ postRoutes.post('/:id/approve', async (c) => {
 });
 
 postRoutes.post('/:id/reject', async (c) => {
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
   const parsedBody = await parseOptionalJsonBody(c);
   if (!parsedBody.ok) {
     return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
   }
 
-  const postId = c.req.param('id');
   const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
@@ -395,7 +417,10 @@ postRoutes.post('/:id/reject', async (c) => {
 });
 
 postRoutes.delete('/:id', async (c) => {
-  const postId = c.req.param('id');
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
   const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');

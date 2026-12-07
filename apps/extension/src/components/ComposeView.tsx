@@ -10,9 +10,11 @@ import type {
 import {
   buildExtensionPlatformOptions,
   canDirectScheduleOrPublish,
+  canToggleExtensionAccount,
   getSchedulePresets,
   getTightestCaptionLimit,
   isPlatformSupportedInExtension,
+  toggleExtensionAccountSelection,
   toLocalDateTimeInputValue,
   validateExtensionDraft,
   validateExtensionPost,
@@ -451,11 +453,13 @@ export function ComposeView({
   }, [pinterestAccount, pinterestBoardsByAccount, pinterestBoardId, sendMessage]);
 
   function toggleAccount(accountId: string, platform: Phase1Platform) {
-    if (!isPlatformSupportedInExtension(platform)) return;
+    if (!canToggleExtensionAccount(platform, selectedAccountIds.includes(accountId))) {
+      return;
+    }
     setSubmitError(null);
     setSuccessMessage(null);
     setSelectedAccountIds((prev) =>
-      prev.includes(accountId) ? prev.filter((id) => id !== accountId) : [...prev, accountId]
+      toggleExtensionAccountSelection(prev, accountId, platform)
     );
   }
 
@@ -989,6 +993,7 @@ export function ComposeView({
             {connectedAccounts.map((account) => {
               const supported = isPlatformSupportedInExtension(account.platform);
               const selected = selectedAccountIds.includes(account.id);
+              const canToggle = canToggleExtensionAccount(account.platform, selected);
               const label =
                 account.account_name ||
                 account.platform_account_id ||
@@ -998,11 +1003,13 @@ export function ComposeView({
                   key={account.id}
                   type="button"
                   class={`postinger-pill${selected ? ' is-selected' : ''}`}
-                  disabled={!supported || submittingAction !== null || !canMutate}
+                  disabled={!canToggle || submittingAction !== null || !canMutate}
                   title={
                     supported
                       ? `${formatPlatformLabel(account.platform)}: ${label}`
-                      : `${formatPlatformLabel(account.platform)} requires video upload and is unavailable in the browser extension.`
+                      : selected
+                        ? `${formatPlatformLabel(account.platform)} requires video upload and is unavailable in the browser extension. Click to deselect.`
+                        : `${formatPlatformLabel(account.platform)} requires video upload and is unavailable in the browser extension.`
                   }
                   onClick={() => toggleAccount(account.id, account.platform)}
                 >
