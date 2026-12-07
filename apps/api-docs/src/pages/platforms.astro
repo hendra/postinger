@@ -1,0 +1,154 @@
+---
+import DocsLayout from "../layouts/DocsLayout.astro";
+---
+<DocsLayout
+  title="Platform & Aturan"
+  description="Platform yang didukung Postinger, aturan validasi, batas media, opsi platform, dan limit publishing."
+  section="Platform & Aturan"
+>
+  <h1>Platform &amp; aturan validasi</h1>
+  <p class="lead">
+    Postinger memvalidasi post per platform sebelum dijadwalkan/dipublish. Gunakan aturan ini untuk menghindari
+    respons <code>VALIDATION_ERROR</code> dan target yang gagal.
+  </p>
+
+  <h2 id="supported-platforms">Platform yang didukung</h2>
+  <table>
+    <thead><tr><th>Platform</th><th>ID</th><th>Media umum</th><th>Limit publish harian (per akun)</th></tr></thead>
+    <tbody>
+      <tr><td>YouTube</td><td><code>youtube</code></td><td>Wajib video</td><td>2</td></tr>
+      <tr><td>Instagram</td><td><code>instagram</code></td><td>Gambar atau video</td><td>5</td></tr>
+      <tr><td>Facebook</td><td><code>facebook</code></td><td>Gambar atau video (sesuai aturan platform)</td><td>5</td></tr>
+      <tr><td>TikTok</td><td><code>tiktok</code></td><td>Wajib video</td><td>3</td></tr>
+      <tr><td>Threads</td><td><code>threads</code></td><td>Gambar atau video</td><td>5</td></tr>
+      <tr><td>Pinterest</td><td><code>pinterest</code></td><td>Gambar atau video (aturan Pin berlaku)</td><td>5</td></tr>
+    </tbody>
+  </table>
+  <p>Limit publish harian diberlakukan per akun sosial yang terhubung. Tangani error limit dengan retry/backoff yang sesuai.</p>
+
+  <h2 id="common-rules">Aturan umum</h2>
+  <table>
+    <thead><tr><th>Aturan</th><th>Nilai / perilaku</th></tr></thead>
+    <tbody>
+      <tr><td>Caption</td><td>Wajib, trimmed, maksimal 2200 karakter (global). Beberapa platform punya batas lebih ketat.</td></tr>
+      <tr><td>Akun tujuan</td><td>Minimal 1 akun. ID harus UUID. Duplikat ditolak.</td></tr>
+      <tr><td>Jumlah media</td><td>Maksimal 10 media asset per post (<code>mediaAssetIds</code> / maks carousel).</td></tr>
+      <tr><td>Kepemilikan media</td><td>Media harus ada di workspace yang sama dan valid/siap dipakai.</td></tr>
+      <tr><td>Waktu jadwal</td><td>ISO 8601 datetime dengan offset timezone (contoh: <code>2026-05-01T09:00:00+07:00</code>).</td></tr>
+      <tr><td>Import URL</td><td><code>POST /v1/api/media/from-url</code> menerima URL HTTPS publik yang valid.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="media-files">Batasan file media</h2>
+  <table>
+    <thead><tr><th>Batasan</th><th>Nilai</th></tr></thead>
+    <tbody>
+      <tr><td>Tipe gambar</td><td><code>image/jpeg</code>, <code>image/png</code>, <code>image/webp</code></td></tr>
+      <tr><td>Tipe video</td><td><code>video/mp4</code>, <code>video/quicktime</code>, <code>video/webm</code></td></tr>
+      <tr><td>Ukuran gambar maks (free tier)</td><td>10 MB</td></tr>
+      <tr><td>Ukuran video maks (free tier)</td><td>50 MB</td></tr>
+      <tr><td>Upload pending maks (free tier)</td><td>10 upload pending (belum dipasang) per konteks user/workspace</td></tr>
+      <tr><td>Akun terhubung maks</td><td>3 per platform (free tier)</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="platform-options">Opsi platform</h2>
+  <p>Kirim opsi spesifik platform di <code>platformOptions</code> saat membuat/menjadwalkan post.</p>
+
+  <h3 id="youtube">YouTube</h3>
+  <table>
+    <thead><tr><th>Field</th><th>Aturan</th></tr></thead>
+    <tbody>
+      <tr><td><code>platformOptions.youtube.title</code></td><td>Wajib untuk target YouTube. Trimmed, 1-100 karakter.</td></tr>
+      <tr><td><code>description</code></td><td>Opsional, maks 5000 karakter.</td></tr>
+      <tr><td><code>privacyStatus</code></td><td><code>public</code> | <code>unlisted</code> | <code>private</code> (default <code>private</code>).</td></tr>
+      <tr><td><code>selfDeclaredMadeForKids</code></td><td>Boolean, default <code>false</code>.</td></tr>
+      <tr><td><code>tags</code></td><td>Opsional array string; total panjang tag (gabungan koma) maks 500 karakter.</td></tr>
+      <tr><td>Media</td><td>Wajib video. Post gambar tidak didukung untuk YouTube.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="instagram">Instagram</h3>
+  <table>
+    <thead><tr><th>Field / aturan</th><th>Aturan</th></tr></thead>
+    <tbody>
+      <tr><td>Media</td><td>Minimal satu gambar atau video.</td></tr>
+      <tr><td>Format gambar</td><td>Hanya JPEG untuk post gambar (<code>.jpg/.jpeg</code>).</td></tr>
+      <tr><td>Ukuran gambar</td><td>Maks 8 MB untuk gambar Instagram.</td></tr>
+      <tr><td>Dimensi gambar</td><td>Lebar minimal 320px; rasio aspek harus antara 4:5 sampai 1.91:1.</td></tr>
+      <tr><td>Durasi video</td><td>3 detik sampai 15 menit.</td></tr>
+      <tr><td>Hashtag</td><td>Maksimal 30 hashtag per caption.</td></tr>
+      <tr><td><code>platformOptions.instagram.altText</code></td><td>Opsional, maks 1000 karakter.</td></tr>
+      <tr><td><code>captionOverride</code></td><td>Opsional; maks 2200 karakter.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="facebook">Facebook</h3>
+  <table>
+    <thead><tr><th>Aturan</th><th>Nilai</th></tr></thead>
+    <tbody>
+      <tr><td>Media</td><td>Tergantung tipe post; ikuti error validasi API untuk target yang dipilih.</td></tr>
+      <tr><td>Durasi video</td><td>Maksimal 4 jam.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="tiktok">TikTok</h3>
+  <table>
+    <thead><tr><th>Field / aturan</th><th>Aturan</th></tr></thead>
+    <tbody>
+      <tr><td>Media</td><td>Wajib video (MP4/MOV/WebM).</td></tr>
+      <tr><td><code>privacyLevel</code></td><td>Wajib. Salah satu dari <code>PUBLIC_TO_EVERYONE</code>, <code>MUTUAL_FOLLOW_FRIENDS</code>, <code>FOLLOWER_OF_CREATOR</code>, <code>SELF_ONLY</code>.</td></tr>
+      <tr><td><code>disableComment</code> / <code>disableDuet</code> / <code>disableStitch</code></td><td>Boolean, default <code>false</code>.</td></tr>
+      <tr><td><code>commercialContent</code></td><td>Opsional: <code>none</code>, <code>your_brand</code>, <code>branded_content</code>, <code>both</code>.</td></tr>
+      <tr><td><code>musicConsent</code></td><td>Harus <code>true</code> saat flow TikTok yang dipilih mewajibkannya.</td></tr>
+      <tr><td>Aturan branded content</td><td>Branded content tidak boleh memakai privacy <code>SELF_ONLY</code>.</td></tr>
+      <tr><td>Caption</td><td>Maksimal 2200 karakter untuk caption TikTok.</td></tr>
+      <tr><td>Batasan video</td><td>Resolusi minimal 360x360; durasi harus sesuai batas TikTok/akun.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="threads">Threads</h3>
+  <table>
+    <thead><tr><th>Field / aturan</th><th>Aturan</th></tr></thead>
+    <tbody>
+      <tr><td>Media</td><td>Gambar atau video diperlukan untuk post media Threads.</td></tr>
+      <tr><td>Caption</td><td>Maksimal 500 karakter.</td></tr>
+      <tr><td>Gambar</td><td>Maks 8 MB, lebar minimal 320px.</td></tr>
+      <tr><td>Rasio aspek</td><td>Maksimal 10:1.</td></tr>
+      <tr><td>Durasi video</td><td>Maksimal 5 menit.</td></tr>
+      <tr><td><code>replyControl</code></td><td>Opsional: <code>everyone</code>, <code>accounts_you_follow</code>, <code>mentioned_only</code>.</td></tr>
+      <tr><td><code>topicTag</code></td><td>Opsional, 1-50 karakter, tidak boleh mengandung <code>.</code> atau <code>&amp;</code>.</td></tr>
+      <tr><td><code>altText</code></td><td>Opsional, maks 1000 karakter.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="pinterest">Pinterest</h3>
+  <table>
+    <thead><tr><th>Field / aturan</th><th>Aturan</th></tr></thead>
+    <tbody>
+      <tr><td>Media</td><td>Wajib gambar atau video.</td></tr>
+      <tr><td><code>boardId</code></td><td>Wajib. Board tujuan Pinterest.</td></tr>
+      <tr><td><code>link</code></td><td>Wajib. URL HTTPS yang valid.</td></tr>
+      <tr><td><code>title</code></td><td>Opsional, maks 100 karakter.</td></tr>
+      <tr><td><code>altText</code></td><td>Opsional, maks 500 karakter.</td></tr>
+      <tr><td>Description/caption override</td><td>Maksimal 500 karakter.</td></tr>
+      <tr><td>Ukuran gambar</td><td>Minimal 100x100 piksel.</td></tr>
+      <tr><td>Durasi video</td><td>4 detik sampai 15 menit.</td></tr>
+      <tr><td>Carousel</td><td>Carousel Pinterest maksimal 5 gambar; hanya gambar.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="publishing-behavior">Perilaku publishing</h2>
+  <ul>
+    <li><strong>Post terjadwal</strong> disimpan dan dipublish oleh scheduled publisher Postinger.</li>
+    <li><strong>Publish now</strong> membuat/menandai post untuk dispatch segera dan memicu eksekusi publisher di background bila memungkinkan.</li>
+    <li><strong>Keamanan publish</strong>: publishing memakai claiming/finalization di sisi server untuk mengurangi duplikasi publish.</li>
+    <li><strong>Kegagalan provider</strong> bisa menghasilkan status <code>failed</code> atau <code>partial_failed</code> pada post/target; cek detail post untuk error per target.</li>
+    <li><strong>Limit/kuota</strong> bisa berasal dari Postinger (limit harian/workspace) atau dari platform tujuan.</li>
+  </ul>
+
+  <div class="callout callout-note">
+    <p class="callout-title">Sumber kebenaran validasi</p>
+    <p>Aturan platform diberlakukan di server (shared schema + platform rules). UI/CLI bisa melakukan pre-validasi, tetapi validasi API adalah acuan utama.</p>
+  </div>
+</DocsLayout>

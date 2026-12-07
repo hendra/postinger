@@ -1,0 +1,78 @@
+---
+import DocsLayout from "../layouts/DocsLayout.astro";
+---
+<DocsLayout
+  title="Postinger API Docs"
+  description="Dokumentasi developer Postinger: REST API, MCP server, CLI, autentikasi, rate limit, dan aturan validasi platform."
+  section="Ringkasan"
+>
+  <h1>Bangun integrasi dengan Postinger</h1>
+  <p class="lead">
+    Postinger membantu tim merencanakan, menjadwalkan, dan mempublikasikan konten sosial media ke banyak platform.
+    Dokumentasi ini mencakup REST API publik, MCP server untuk AI agent, CLI, autentikasi, penanganan error,
+    rate limit, serta aturan validasi per platform.
+  </p>
+
+  <div class="grid gap-4 sm:grid-cols-2" style="margin-top:1.6rem;">
+    <a class="section-card no-underline transition hover:-translate-y-0.5 hover:border-[#B9DCD3]" href="/rest-api/" style="text-decoration:none;">
+      <p class="m-0 font-mono text-[11px] font-600 uppercase tracking-[0.06em] text-[#0F8F7A]">REST API</p>
+      <p class="mt-2 mb-0 text-[15px] font-700 text-[#17202A]">Posts, media, akun, analytics</p>
+      <p class="mt-2 mb-0 text-[13px] leading-7 text-[#66798D]">API JSON berbasis resource di <code>/v1/api/*</code> untuk otomasi workspace.</p>
+    </a>
+    <a class="section-card no-underline transition hover:-translate-y-0.5 hover:border-[#B9DCD3]" href="/mcp/" style="text-decoration:none;">
+      <p class="m-0 font-mono text-[11px] font-600 uppercase tracking-[0.06em] text-[#0F8F7A]">MCP Server</p>
+      <p class="mt-2 mb-0 text-[15px] font-700 text-[#17202A]">Tool untuk AI agent</p>
+      <p class="mt-2 mb-0 text-[13px] leading-7 text-[#66798D]">Hubungkan MCP client untuk membaca akun, menjadwalkan post, dan mengambil analytics.</p>
+    </a>
+    <a class="section-card no-underline transition hover:-translate-y-0.5 hover:border-[#B9DCD3]" href="/cli/" style="text-decoration:none;">
+      <p class="m-0 font-mono text-[11px] font-600 uppercase tracking-[0.06em] text-[#0F8F7A]">CLI</p>
+      <p class="mt-2 mb-0 text-[15px] font-700 text-[#17202A]">Postinger dari terminal</p>
+      <p class="mt-2 mb-0 text-[13px] leading-7 text-[#66798D]">Login, kelola media, buat/publish post, dan cek analytics lewat perintah <code>postinger</code>.</p>
+    </a>
+    <a class="section-card no-underline transition hover:-translate-y-0.5 hover:border-[#B9DCD3]" href="/authentication/" style="text-decoration:none;">
+      <p class="m-0 font-mono text-[11px] font-600 uppercase tracking-[0.06em] text-[#0F8F7A]">Auth & Keandalan</p>
+      <p class="mt-2 mb-0 text-[15px] font-700 text-[#17202A]">Token, scope, error, limit</p>
+      <p class="mt-2 mb-0 text-[13px] leading-7 text-[#66798D]">Bearer auth, error RFC 9457, header rate limit, dan idempotency untuk retry aman.</p>
+    </a>
+  </div>
+
+  <h2 id="base-url">Base URL</h2>
+  <p class="code-label">production</p>
+  <pre><code>https://api.postinger.id</code></pre>
+  <p>
+    Resource REST publik berada di bawah <code>/v1/api</code>. Endpoint MCP tersedia di <code>/v1/mcp</code>.
+    Semua request wajib menggunakan HTTPS.
+  </p>
+
+  <h2 id="quickstart">Mulai cepat</h2>
+  <p>1. Buat API token workspace di aplikasi Postinger (pengaturan workspace). Simpan token dengan aman.</p>
+  <p>2. Panggil API dengan Bearer token:</p>
+  <pre><code>curl https://api.postinger.id/v1/api/whoami \
+  -H "Authorization: Bearer pst_your_token_here"</code></pre>
+  <p>3. Ambil daftar akun sosial yang terhubung, lalu buat post:</p>
+  <pre><code>curl https://api.postinger.id/v1/api/accounts \
+  -H "Authorization: Bearer pst_your_token_here"</code></pre>
+
+  <h2 id="konsep-utama">Konsep utama</h2>
+  <table>
+    <thead><tr><th>Konsep</th><th>Penjelasan</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Workspace</strong></td><td>Batas tenant. Token, post, media, akun, dan analytics di-scope ke workspace.</td></tr>
+      <tr><td><strong>Social account</strong></td><td>Akun platform yang terhubung (YouTube, Instagram, Facebook, TikTok, Threads, Pinterest). Post menargetkan satu atau lebih akun.</td></tr>
+      <tr><td><strong>Post</strong></td><td>Caption + media opsional + akun tujuan + jadwal. Post bisa dibuat sebagai draft placeholder, terjadwal, atau langsung dipublish.</td></tr>
+      <tr><td><strong>Media asset</strong></td><td>File gambar/video yang diupload (atau import URL) ke media library workspace dan dipakai lewat ID.</td></tr>
+      <tr><td><strong>Scope</strong></td><td>Izin pada token: <code>read</code>, <code>draft</code>, <code>schedule</code>, <code>publish</code>.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout callout-note">
+    <p class="callout-title">Catatan keamanan</p>
+    <p>Jangan pernah menaruh token API workspace di kode frontend, repository publik, atau aplikasi client-side. Gunakan token dari server tepercaya, CI, atau config CLI lokal.</p>
+  </div>
+
+  <h2 id="sumber-kebenaran">Sumber kebenaran</h2>
+  <p>
+    Dokumentasi ini menjelaskan permukaan developer Postinger v1 yang saat ini diimplementasikan di API dan CLI.
+    Jika ada perbedaan antara dokumen dan perilaku aktual, respons API dan source code repository adalah acuan utama.
+  </p>
+</DocsLayout>

@@ -1,0 +1,17 @@
+name = "postinger-api-docs-development"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"
+
+[env.staging]
+name = "postinger-api-docs"
+
+[env.production]
+name = "postinger-api-docs-production"
+workers_dev = false
+
+[observability]
+enabled = true

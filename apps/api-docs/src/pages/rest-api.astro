@@ -1,0 +1,227 @@
+---
+import DocsLayout from "../layouts/DocsLayout.astro";
+---
+<DocsLayout
+  title="REST API"
+  description="Referensi REST API Postinger: endpoint posts, media, accounts, analytics, field request, dan contoh."
+  section="REST API"
+>
+  <h1>Referensi REST API</h1>
+  <p class="lead">
+    REST API Postinger adalah API JSON untuk otomasi workspace. Semua endpoint di bawah membutuhkan
+    <code>Authorization: Bearer &lt;token&gt;</code> dan otomatis di-scope ke workspace token tersebut.
+  </p>
+
+  <div class="callout callout-note">
+    <p class="callout-title">Base URL</p>
+    <p><code>https://api.postinger.id/v1/api</code></p>
+  </div>
+
+  <h2 id="konvensi">Konvensi</h2>
+  <table>
+    <thead><tr><th>Topik</th><th>Perilaku</th></tr></thead>
+    <tbody>
+      <tr><td>Format</td><td>Request dan response body menggunakan JSON. Kirim <code>Content-Type: application/json</code> untuk body JSON.</td></tr>
+      <tr><td>Auth</td><td>Bearer token (workspace API token atau OAuth access token). Lihat <a href="/authentication/">Auth &amp; Error</a>.</td></tr>
+      <tr><td>ID</td><td>ID resource menggunakan UUID.</td></tr>
+      <tr><td>Timestamp</td><td>Format ISO 8601. <code>scheduledAt</code> wajib menyertakan offset timezone (contoh: <code>2026-05-01T09:00:00+07:00</code>).</td></tr>
+      <tr><td>Paginasi</td><td>Cursor-based: <code>limit</code> (1-50, default 20) dan <code>cursor</code>. Response berisi <code>data</code> dan <code>pagination</code>.</td></tr>
+      <tr><td>Idempotency</td><td>Request POST mendukung header <code>Idempotency-Key</code> (window 24 jam). Lihat <a href="/authentication/#idempotency">Idempotency</a>.</td></tr>
+      <tr><td>Error</td><td>Menggunakan RFC 9457 <code>application/problem+json</code> dengan field <code>code</code> yang stabil.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="posts">Posts</h2>
+  <p>Post adalah resource utama untuk publishing. Satu post bisa menargetkan satu atau lebih akun sosial yang terhubung.</p>
+
+  <div class="section-card" style="padding:0.25rem 1rem;">
+    <div class="endpoint">
+      <span class="method method-get">GET</span>
+      <div>
+        <div class="endpoint-path">/v1/api/posts</div>
+        <div class="endpoint-desc">Daftar post. Scope: <code>read</code>. Filter: <code>status</code>, <code>from</code>, <code>to</code>, <code>limit</code>, <code>cursor</code>.</div>
+      </div>
+    </div>
+    <div class="endpoint">
+      <span class="method method-get">GET</span>
+      <div>
+        <div class="endpoint-path">/v1/api/posts/:id</div>
+        <div class="endpoint-desc">Detail post berdasarkan ID. Scope: <code>read</code>.</div>
+      </div>
+    </div>
+    <div class="endpoint">
+      <span class="method method-post">POST</span>
+      <div>
+        <div class="endpoint-path">/v1/api/posts</div>
+        <div class="endpoint-desc">Buat post. Scope tergantung intent: <code>draft</code> (placeholder), <code>schedule</code> (jika ada <code>scheduledAt</code>), atau <code>publish</code> (jika <code>publishNow=true</code>). Mendukung idempotency.</div>
+      </div>
+    </div>
+    <div class="endpoint">
+      <span class="method method-patch">PATCH</span>
+      <div>
+        <div class="endpoint-path">/v1/api/posts/:id</div>
+        <div class="endpoint-desc">Update caption dan/atau jadwal. Scope: <code>schedule</code>. Body harus berisi minimal satu field.</div>
+      </div>
+    </div>
+    <div class="endpoint">
+      <span class="method method-post">POST</span>
+      <div>
+        <div class="endpoint-path">/v1/api/posts/:id/publish</div>
+        <div class="endpoint-desc">Publish post sekarang. Scope: <code>publish</code>. Mengembalikan <code>202</code> dengan status dispatch.</div>
+      </div>
+    </div>
+    <div class="endpoint">
+      <span class="method method-delete">DELETE</span>
+      <div>
+        <div class="endpoint-path">/v1/api/posts/:id</div>
+        <div class="endpoint-desc">Batalkan post. Scope: <code>schedule</code>.</div>
+      </div>
+    </div>
+  </div>
+
+  <h3 id="create-post">Buat post</h3>
+  <p>Body request:</p>
+  <table>
+    <thead><tr><th>Field</th><th>Tipe</th><th>Wajib</th><th>Catatan</th></tr></thead>
+    <tbody>
+      <tr><td><code>caption</code></td><td>string</td><td>Ya</td><td>Trimmed, 1-2200 karakter.</td></tr>
+      <tr><td><code>targetAccountIds</code></td><td>string[] (UUID)</td><td>Ya</td><td>Minimal 1 ID akun sosial. Duplikat ditolak.</td></tr>
+      <tr><td><code>scheduledAt</code></td><td>ISO 8601 datetime</td><td>Tidak</td><td>Wajib ada offset timezone. Jika kosong dan <code>publishNow</code> false, sistem memakai jadwal placeholder jauh di depan (perilaku draft placeholder).</td></tr>
+      <tr><td><code>mediaAssetIds</code></td><td>string[] (UUID)</td><td>Tidak</td><td>Maksimal 10 media asset. Urutan dipakai untuk carousel. Asset harus milik workspace dan siap dipakai.</td></tr>
+      <tr><td><code>platformOptions</code></td><td>object</td><td>Kondisional</td><td>Pengaturan per platform (contoh: judul YouTube, privacy TikTok). Lihat <a href="/platforms/">Platform &amp; Aturan</a>.</td></tr>
+      <tr><td><code>publishNow</code></td><td>boolean</td><td>Tidak</td><td>Default <code>false</code>. Jika <code>true</code>, post dibuat dan dispatch publish dipicu segera.</td></tr>
+    </tbody>
+  </table>
+
+  <pre><code>{`curl -X POST https://api.postinger.id/v1/api/posts \\
+  -H "Authorization: Bearer pst_your_token_here" \\
+  -H "Content-Type: application/json" \\
+  -H "Idempotency-Key: create-post-001" \\
+  -d '{
+    "caption": "Launching fitur baru hari ini 🚀",
+    "targetAccountIds": ["8d8d2f4e-8b2a-4b8a-9f2a-1d2f3a4b5c6d"],
+    "scheduledAt": "2026-05-01T09:00:00+07:00",
+    "mediaAssetIds": [],
+    "publishNow": false
+  }'`}</code></pre>
+
+  <p>Contoh response (<code>201</code>):</p>
+  <pre><code>{`{
+  "post": {
+    "id": "f4a0...",
+    "caption": "Launching fitur baru hari ini 🚀",
+    "scheduled_at": "2026-05-01T02:00:00.000Z",
+    "status": "scheduled"
+  },
+  "targets": [],
+  "dispatch": "scheduled"
+}`}</code></pre>
+  <p>Field <code>dispatch</code> bisa bernilai <code>immediate</code>, <code>scheduled</code>, atau <code>fallback</code> saat <code>publishNow</code> digunakan.</p>
+
+  <h3 id="update-post">Update post</h3>
+  <p>Body (minimal satu field):</p>
+  <pre><code>{`{
+  "caption": "Caption diperbarui",
+  "scheduledAt": "2026-05-02T09:00:00+07:00"
+}`}</code></pre>
+
+  <h3 id="list-posts">List posts</h3>
+  <p>Query params:</p>
+  <table>
+    <thead><tr><th>Param</th><th>Deskripsi</th></tr></thead>
+    <tbody>
+      <tr><td><code>status</code></td><td>Filter status (<code>scheduled</code>, <code>published</code>, <code>failed</code>, <code>partial_failed</code>, <code>cancelled</code>, <code>processing</code>).</td></tr>
+      <tr><td><code>from</code></td><td>Batas bawah ISO datetime (inklusif).</td></tr>
+      <tr><td><code>to</code></td><td>Batas atas ISO datetime (eksklusif).</td></tr>
+      <tr><td><code>limit</code></td><td>1-50 (default 20).</td></tr>
+      <tr><td><code>cursor</code></td><td>Cursor opaque dari response sebelumnya.</td></tr>
+    </tbody>
+  </table>
+  <pre><code>{`{
+  "data": [],
+  "pagination": { "limit": 20, "nextCursor": "...", "hasMore": true }
+}`}</code></pre>
+
+  <h2 id="media">Media</h2>
+  <p>Upload media sebelum dipasang ke post. Alur upload: presign → PUT ke <code>uploadUrl</code> → gunakan asset ID pada post.</p>
+
+  <div class="section-card" style="padding:0.25rem 1rem;">
+    <div class="endpoint">
+      <span class="method method-get">GET</span>
+      <div><div class="endpoint-path">/v1/api/media</div><div class="endpoint-desc">Daftar media asset. Scope: <code>read</code>. Filter: <code>status</code>, <code>limit</code>, <code>cursor</code>.</div></div>
+    </div>
+    <div class="endpoint">
+      <span class="method method-get">GET</span>
+      <div><div class="endpoint-path">/v1/api/media/:id</div><div class="endpoint-desc">Detail media asset. Scope: <code>read</code>.</div></div>
+    </div>
+    <div class="endpoint">
+      <span class="method method-post">POST</span>
+      <div><div class="endpoint-path">/v1/api/media/uploads</div><div class="endpoint-desc">Buat presigned upload. Scope: <code>draft</code>. Mengembalikan asset + <code>uploadUrl</code>.</div></div>
+    </div>
+    <div class="endpoint">
+      <span class="method method-post">POST</span>
+      <div><div class="endpoint-path">/v1/api/media/from-url</div><div class="endpoint-desc">Import media dari URL HTTPS publik. Scope: <code>draft</code>.</div></div>
+    </div>
+    <div class="endpoint">
+      <span class="method method-delete">DELETE</span>
+      <div><div class="endpoint-path">/v1/api/media/:id</div><div class="endpoint-desc">Hapus media asset. Scope: <code>draft</code>.</div></div>
+    </div>
+  </div>
+
+  <h3 id="presign-upload">Presign upload</h3>
+  <table>
+    <thead><tr><th>Field</th><th>Tipe</th><th>Wajib</th><th>Catatan</th></tr></thead>
+    <tbody>
+      <tr><td><code>filename</code></td><td>string</td><td>Ya</td><td>1-255 karakter.</td></tr>
+      <tr><td><code>contentType</code></td><td>string</td><td>Ya</td><td>Didukung: <code>image/jpeg</code>, <code>image/png</code>, <code>image/webp</code>, <code>video/mp4</code>, <code>video/quicktime</code>, <code>video/webm</code>.</td></tr>
+      <tr><td><code>sizeBytes</code></td><td>integer</td><td>Ya</td><td>Bilangan positif. Wajib lolos batas ukuran.</td></tr>
+    </tbody>
+  </table>
+  <pre><code>{`{
+  "asset": { "id": "...", "status": "pending" },
+  "uploadUrl": "https://...",
+  "publicUrl": "https://...",
+  "expiresIn": 900
+}`}</code></pre>
+
+  <h3 id="import-from-url">Import dari URL</h3>
+  <pre><code>{`POST /v1/api/media/from-url
+{
+  "url": "https://example.com/image.jpg"
+}`}</code></pre>
+  <p>URL harus HTTPS publik yang valid.</p>
+
+  <h2 id="accounts">Accounts</h2>
+  <div class="section-card" style="padding:0.25rem 1rem;">
+    <div class="endpoint">
+      <span class="method method-get">GET</span>
+      <div><div class="endpoint-path">/v1/api/accounts</div><div class="endpoint-desc">Daftar akun sosial terhubung. Scope: <code>read</code>. Filter: <code>status</code>, <code>platform</code>, <code>limit</code>, <code>cursor</code>.</div></div>
+    </div>
+    <div class="endpoint">
+      <span class="method method-get">GET</span>
+      <div><div class="endpoint-path">/v1/api/whoami</div><div class="endpoint-desc">Info workspace, user, dan token aktif. Scope: <code>read</code>.</div></div>
+    </div>
+  </div>
+  <p>Response akun tidak pernah menampilkan token/secret provider. Platform: <code>youtube</code>, <code>instagram</code>, <code>facebook</code>, <code>tiktok</code>, <code>threads</code>, <code>pinterest</code>.</p>
+
+  <h2 id="analytics">Analytics</h2>
+  <div class="section-card" style="padding:0.25rem 1rem;">
+    <div class="endpoint">
+      <span class="method method-get">GET</span>
+      <div><div class="endpoint-path">/v1/api/analytics/overview</div><div class="endpoint-desc">Ringkasan analytics workspace. Scope: <code>read</code>. Filter: <code>range</code> (<code>7d</code>|<code>30d</code>|<code>90d</code>), <code>platform</code>, <code>accountId</code>.</div></div>
+    </div>
+    <div class="endpoint">
+      <span class="method method-get">GET</span>
+      <div><div class="endpoint-path">/v1/api/analytics/posts</div><div class="endpoint-desc">Daftar analytics per post. Scope: <code>read</code>. Filter: <code>range</code>, <code>platform</code>, <code>accountId</code>, <code>limit</code>, <code>cursor</code>.</div></div>
+    </div>
+    <div class="endpoint">
+      <span class="method method-post">POST</span>
+      <div><div class="endpoint-path">/v1/api/analytics/sync</div><div class="endpoint-desc">Trigger sinkronisasi analytics workspace. Scope: <code>publish</code>. Bisa terkena cooldown.</div></div>
+    </div>
+  </div>
+
+  <div class="callout callout-warn">
+    <p class="callout-title">Catatan analytics</p>
+    <p>Endpoint read analytics mengembalikan data snapshot yang sudah tersimpan. Sync bisa dibatasi cooldown dan tergantung izin/ketersediaan data platform.</p>
+  </div>
+</DocsLayout>
