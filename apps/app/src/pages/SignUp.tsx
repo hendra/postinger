@@ -2,8 +2,12 @@ import { useState } from 'preact/hooks';
 import { Link } from 'wouter-preact';
 import { supabase } from '../lib/supabase';
 import { AuthShell } from '../components/AuthShell';
+import { ArrowRightIcon, MailIcon } from '../components/AuthIcons';
 import { Field } from '../components/Field';
 import { GoogleMark } from '../components/GoogleMark';
+import { PasswordInput } from '../components/PasswordInput';
+
+const SITE_URL = (import.meta.env.PUBLIC_SITE_URL as string | undefined) || 'https://postinger.id';
 
 export function SignUp() {
   const [email, setEmail] = useState('');
@@ -38,49 +42,63 @@ export function SignUp() {
 
   return (
     <AuthShell
-      title="Buat akun"
-      subtitle="Daftar gratis untuk mulai menjadwalkan postingan."
-      footer={<>Sudah punya akun? <Link href="/signin">Masuk</Link></>}
+      authMode="signup"
+      title="Buat akun gratis"
+      subtitle="Mulai jadwalkan konten ke semua kanal dalam hitungan menit."
+      footer={<>Sudah punya akun? <Link href="/signin" class="auth-inline-link">Masuk</Link></>}
     >
       <div class="auth-feedback" aria-live="assertive">
         {error && <div class="alert error" role="alert">{error}</div>}
       </div>
 
       {ok ? (
-        <div class="alert ok" role="status">Cek email kamu untuk konfirmasi akun.</div>
+        <div class="auth-status-box" role="status">
+          <div class="alert ok">
+            Tautan konfirmasi sudah dikirim ke <strong>{email.trim()}</strong>. Cek inbox atau folder spam kamu untuk mengaktifkan akun.
+          </div>
+          <Link href="/signin" class="btn btn-block">
+            Ke halaman masuk
+          </Link>
+        </div>
       ) : (
         <>
           <form class="auth-form" onSubmit={onSubmit}>
             <Field label="Email" required>
-              <input
-                type="email"
-                name="email"
-                autocomplete="email"
-                inputmode="email"
-                value={email}
-                onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
-                placeholder="nama@email.com"
-                disabled={loading}
-                required
-              />
+              <div class="auth-input-wrap">
+                <span class="auth-input-icon" aria-hidden="true">
+                  <MailIcon />
+                </span>
+                <input
+                  class="auth-input has-icon"
+                  type="email"
+                  name="email"
+                  autocomplete="email"
+                  inputmode="email"
+                  value={email}
+                  onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
+                  placeholder="nama@bisnis.id"
+                  disabled={loading}
+                  required
+                />
+              </div>
             </Field>
 
             <Field label="Password" required hint="Minimal 8 karakter.">
-              <input
-                type="password"
+              <PasswordInput
                 name="new-password"
                 autocomplete="new-password"
                 minLength={8}
                 value={password}
-                onInput={(e) => setPassword((e.target as HTMLInputElement).value)}
+                onInput={setPassword}
                 placeholder="Minimal 8 karakter"
                 disabled={loading}
                 required
               />
             </Field>
 
-            <button class="btn primary btn-block" disabled={loading} type="submit">
-              {loading ? 'Memproses...' : 'Daftar'}
+            <button class="btn primary btn-block auth-submit-btn" disabled={loading} type="submit">
+              <span>{loading ? 'Memproses...' : 'Daftar Gratis'}</span>
+              {!loading && <ArrowRightIcon />}
             </button>
           </form>
 
@@ -90,6 +108,18 @@ export function SignUp() {
             <GoogleMark />
             Daftar dengan Google
           </button>
+
+          <p class="auth-legal">
+            Dengan mendaftar, kamu menyetujui{' '}
+            <a href={`${SITE_URL}/syarat-ketentuan`} target="_blank" rel="noreferrer">
+              Syarat &amp; Ketentuan
+            </a>{' '}
+            serta{' '}
+            <a href={`${SITE_URL}/kebijakan-privasi`} target="_blank" rel="noreferrer">
+              Kebijakan Privasi
+            </a>{' '}
+            Postinger.id.
+          </p>
         </>
       )}
     </AuthShell>

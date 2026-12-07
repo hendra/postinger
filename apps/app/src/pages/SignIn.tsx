@@ -3,8 +3,10 @@ import { Link, useLocation } from 'wouter-preact';
 import { supabase } from '../lib/supabase';
 import { getPostAuthTarget, performPasswordSignIn } from '../lib/auth-gate';
 import { AuthShell } from '../components/AuthShell';
-import { Field } from '../components/Field';
+import { ArrowRightIcon, MailIcon } from '../components/AuthIcons';
 import { GoogleMark } from '../components/GoogleMark';
+import { PasswordInput } from '../components/PasswordInput';
+import { RequiredMark } from '../components/Field';
 
 export function SignIn() {
   const [, setLocation] = useLocation();
@@ -51,49 +53,63 @@ export function SignIn() {
 
   return (
     <AuthShell
-      title="Masuk"
-      subtitle="Selamat datang kembali. Masuk untuk mengelola postinganmu."
-      footer={<>Belum punya akun? <Link href="/signup">Daftar gratis</Link></>}
+      authMode="signin"
+      title="Selamat datang kembali"
+      subtitle="Masuk untuk mengelola jadwal dan postinganmu."
+      footer={<>Belum punya akun? <Link href="/signup" class="auth-inline-link">Daftar gratis</Link></>}
     >
       <div class="auth-feedback" aria-live="assertive">
         {error && <div class="alert error" role="alert">{error}</div>}
       </div>
 
       <form class="auth-form" onSubmit={onSubmit}>
-        <Field label="Email" required>
-          <input
-            type="email"
-            name="email"
-            autocomplete="email"
-            inputmode="email"
-            value={email}
-            onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
-            placeholder="nama@email.com"
-            disabled={loading}
-            required
-          />
-        </Field>
+        <label class="field">
+          <span class="field-label">
+            Email <RequiredMark />
+          </span>
+          <div class="auth-input-wrap">
+            <span class="auth-input-icon" aria-hidden="true">
+              <MailIcon />
+            </span>
+            <input
+              class="auth-input has-icon"
+              type="email"
+              name="email"
+              autocomplete="email"
+              inputmode="email"
+              value={email}
+              onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
+              placeholder="nama@bisnis.id"
+              disabled={loading}
+              required
+            />
+          </div>
+        </label>
 
-        <Field label="Password" required>
-          <input
-            type="password"
-            name="password"
-            autocomplete="current-password"
-            value={password}
-            onInput={(e) => setPassword((e.target as HTMLInputElement).value)}
-            placeholder="Masukkan password"
-            disabled={loading}
-            required
-          />
-        </Field>
-
-        <div class="auth-row">
-          <span />
-          <Link href="/forgot-password" class="auth-link">Lupa password?</Link>
+        <div class="field">
+          <div class="auth-label-row">
+            <label for="signin-password" class="field-label">
+              Password <RequiredMark />
+            </label>
+            <Link href="/forgot-password" class="auth-link">Lupa password?</Link>
+          </div>
+          <div class="auth-password-field" id="signin-password-wrap">
+            <PasswordInput
+              id="signin-password"
+              name="password"
+              autocomplete="current-password"
+              value={password}
+              onInput={setPassword}
+              placeholder="Masukkan password"
+              disabled={loading}
+              required
+            />
+          </div>
         </div>
 
-        <button class="btn primary btn-block" disabled={loading} type="submit">
-          {loading ? 'Memproses...' : 'Masuk'}
+        <button class="btn primary btn-block auth-submit-btn" disabled={loading} type="submit">
+          <span>{loading ? 'Memproses...' : 'Masuk'}</span>
+          {!loading && <ArrowRightIcon />}
         </button>
       </form>
 
