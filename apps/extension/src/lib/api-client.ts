@@ -21,9 +21,9 @@ export interface WorkspaceSummary {
 export interface SocialAccount {
   id: string;
   platform: Phase1Platform;
-  displayName?: string | null;
-  username?: string | null;
-  avatarUrl?: string | null;
+  platform_account_id?: string;
+  account_name?: string | null;
+  avatar_url?: string | null;
   status: string;
 }
 
@@ -41,17 +41,28 @@ export interface MediaAsset {
   objectKey?: string;
 }
 
+export interface ScheduledPostTarget {
+  id?: string;
+  post_id?: string;
+  social_account_id?: string;
+  platform?: Phase1Platform;
+  status?: string;
+  social_accounts?: {
+    id?: string;
+    platform?: Phase1Platform;
+    platform_account_id?: string;
+    account_name?: string | null;
+    avatar_url?: string | null;
+    status?: string;
+  } | null;
+}
+
 export interface ScheduledPostItem {
   id: string;
   caption: string;
-  scheduledAt: string;
+  scheduled_at: string;
   status: string;
-  targets?: Array<{
-    id?: string;
-    socialAccountId?: string;
-    platform?: Phase1Platform;
-    status?: string;
-  }>;
+  post_targets?: ScheduledPostTarget[];
 }
 
 export interface ScheduledPostsPage {

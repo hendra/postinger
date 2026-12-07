@@ -173,16 +173,25 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
             <div class="postinger-alert postinger-alert-error" role="alert">
               {loadError ?? 'Unable to connect to Postinger.'}
             </div>
-            <button
-              type="button"
-              class="postinger-btn postinger-btn-primary"
-              onClick={() => {
-                setLoading(true);
-                void refreshState();
-              }}
-            >
-              Retry
-            </button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                type="button"
+                class="postinger-btn postinger-btn-primary"
+                onClick={() => {
+                  setLoading(true);
+                  void refreshState();
+                }}
+              >
+                Retry
+              </button>
+              <button
+                type="button"
+                class="postinger-btn postinger-btn-secondary"
+                onClick={() => void handleSignOut()}
+              >
+                Sign in again
+              </button>
+            </div>
           </div>
         </div>
       </div>

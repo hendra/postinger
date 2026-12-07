@@ -6,6 +6,7 @@ import {
   getTightestCaptionLimit,
   isPlatformSupportedInExtension,
   validateExtensionPost,
+  validateInstagramImagePrecheck,
 } from '../lib/composer';
 import type { ExtensionMessage, ExtensionState, PageContext } from '../lib/messages';
 import { buildInitialCaption } from '../lib/page-capture';
@@ -69,6 +70,11 @@ export function ComposeView({
   );
   const [showImageGrid, setShowImageGrid] = useState(false);
   const [importedMedia, setImportedMedia] = useState<{ url: string; assetId: string } | null>(null);
+  const [imageDimensions, setImageDimensions] = useState<{
+    url: string;
+    width: number;
+    height: number;
+  } | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
 
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
@@ -107,6 +113,7 @@ export function ComposeView({
     setSelectedImageUrl(candidateImages[0] ?? null);
     setShowImageGrid(false);
     setImportedMedia(null);
+    setImageDimensions(null);
     setMediaError(null);
     setPinterestLink(initialContext.url?.startsWith('https://') ? initialContext.url : '');
   }, [initialContext, candidateImages]);
@@ -116,6 +123,7 @@ export function ComposeView({
     setSelectedAccountIds([]);
     setPinterestBoardId('');
     setBoardsError(null);
+    setImportedMedia(null);
   }, [state.activeWorkspaceId]);
 
   const connectedAccounts = useMemo(
@@ -142,6 +150,21 @@ export function ComposeView({
   const hasPinterest = selectedPlatforms.includes('pinterest');
   const charLimit = getTightestCaptionLimit(selectedPlatforms);
   const isOverLimit = caption.length > charLimit;
+  const instagramImageWarning = useMemo(
+    () =>
+      validateInstagramImagePrecheck(selectedPlatforms, {
+        url: selectedImageUrl,
+        naturalWidth:
+          imageDimensions && imageDimensions.url === selectedImageUrl
+            ? imageDimensions.width
+            : null,
+        naturalHeight:
+          imageDimensions && imageDimensions.url === selectedImageUrl
+            ? imageDimensions.height
+            : null,
+      }),
+    [selectedPlatforms, selectedImageUrl, imageDimensions]
+  );
 
   // Lazy-load Pinterest boards when a Pinterest account is selected.
   useEffect(() => {
@@ -202,6 +225,7 @@ export function ComposeView({
 
   function handleSelectImage(url: string | null) {
     setSelectedImageUrl(url);
+    setImageDimensions(null);
     setMediaError(null);
     setSubmitError(null);
     if (importedMedia && importedMedia.url !== url) {
@@ -260,6 +284,11 @@ export function ComposeView({
       return;
     }
 
+    if (instagramImageWarning) {
+      setMediaError(instagramImageWarning);
+      return;
+    }
+
     const scheduledAt = resolveScheduledAt(publishNow);
     if (!scheduledAt) {
       setSubmitError('Please choose a valid schedule date and time.');
@@ -313,6 +342,7 @@ export function ComposeView({
         input,
       });
 
+      setImportedMedia(null);
       setSuccessMessage(
         publishNow ? 'Post published successfully!' : 'Post scheduled successfully!'
       );
@@ -362,7 +392,9 @@ export function ComposeView({
               const supported = isPlatformSupportedInExtension(account.platform);
               const selected = selectedAccountIds.includes(account.id);
               const label =
-                account.displayName || account.username || formatPlatformLabel(account.platform);
+                account.account_name ||
+                account.platform_account_id ||
+                formatPlatformLabel(account.platform);
               return (
                 <button
                   key={account.id}
@@ -411,7 +443,21 @@ export function ComposeView({
         {selectedImageUrl ? (
           <div class="postinger-media-card">
             <div class="postinger-media-row">
-              <img class="postinger-media-thumb" src={selectedImageUrl} alt="Selected media" />
+              <img
+                class="postinger-media-thumb"
+                src={selectedImageUrl}
+                alt="Selected media"
+                onLoad={(e) => {
+                  const img = e.currentTarget;
+                  if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                    setImageDimensions({
+                      url: selectedImageUrl,
+                      width: img.naturalWidth,
+                      height: img.naturalHeight,
+                    });
+                  }
+                }}
+              />
               <div class="postinger-media-meta">
                 <span class="postinger-media-url" title={selectedImageUrl}>
                   {selectedImageUrl}
@@ -479,6 +525,10 @@ export function ComposeView({
         {mediaError ? (
           <div class="postinger-alert postinger-alert-error" role="alert">
             {mediaError}
+          </div>
+        ) : instagramImageWarning ? (
+          <div class="postinger-alert postinger-alert-error" role="alert">
+            {instagramImageWarning}
           </div>
         ) : null}
 

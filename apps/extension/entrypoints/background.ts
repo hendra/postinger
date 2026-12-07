@@ -179,16 +179,20 @@ async function openComposerForTab(
   }
 }
 
+function unauthenticatedState(): ExtensionState {
+  return {
+    authenticated: false,
+    userEmail: null,
+    workspaces: [],
+    activeWorkspaceId: null,
+    accounts: [],
+    scheduledPosts: [],
+  };
+}
+
 async function buildExtensionState(): Promise<ExtensionState> {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-    return {
-      authenticated: false,
-      userEmail: null,
-      workspaces: [],
-      activeWorkspaceId: null,
-      accounts: [],
-      scheduledPosts: [],
-    };
+    return unauthenticatedState();
   }
 
   const supabase = getSupabaseClient();
@@ -196,51 +200,53 @@ async function buildExtensionState(): Promise<ExtensionState> {
   const session = data.session;
 
   if (error || !session) {
-    return {
-      authenticated: false,
-      userEmail: null,
-      workspaces: [],
-      activeWorkspaceId: null,
-      accounts: [],
-      scheduledPosts: [],
-    };
+    return unauthenticatedState();
   }
 
-  const workspaces = await apiClient.listWorkspaces();
-  const storedWorkspaceId = await getActiveWorkspaceId();
-  const validStored = workspaces.some((ws) => ws.id === storedWorkspaceId);
-  const activeWorkspaceId = validStored
-    ? storedWorkspaceId
-    : (workspaces.find((ws) => ws.isPersonal)?.id ?? workspaces[0]?.id ?? null);
+  try {
+    const workspaces = await apiClient.listWorkspaces();
+    const storedWorkspaceId = await getActiveWorkspaceId();
+    const validStored = workspaces.some((ws) => ws.id === storedWorkspaceId);
+    const activeWorkspaceId = validStored
+      ? storedWorkspaceId
+      : (workspaces.find((ws) => ws.isPersonal)?.id ?? workspaces[0]?.id ?? null);
 
-  if (activeWorkspaceId !== storedWorkspaceId) {
-    await setActiveWorkspaceId(activeWorkspaceId);
-  }
+    if (activeWorkspaceId !== storedWorkspaceId) {
+      await setActiveWorkspaceId(activeWorkspaceId);
+    }
 
-  if (!activeWorkspaceId) {
+    if (!activeWorkspaceId) {
+      return {
+        authenticated: true,
+        userEmail: session.user.email ?? null,
+        workspaces,
+        activeWorkspaceId: null,
+        accounts: [],
+        scheduledPosts: [],
+      };
+    }
+
+    const [accounts, scheduledPage] = await Promise.all([
+      apiClient.listAccounts(),
+      apiClient.listScheduledPosts(),
+    ]);
+
     return {
       authenticated: true,
       userEmail: session.user.email ?? null,
       workspaces,
-      activeWorkspaceId: null,
-      accounts: [],
-      scheduledPosts: [],
+      activeWorkspaceId,
+      accounts,
+      scheduledPosts: scheduledPage.items,
     };
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      await supabase.auth.signOut().catch(() => {});
+      await setActiveWorkspaceId(null).catch(() => {});
+      return unauthenticatedState();
+    }
+    throw err;
   }
-
-  const [accounts, scheduledPage] = await Promise.all([
-    apiClient.listAccounts(),
-    apiClient.listScheduledPosts(),
-  ]);
-
-  return {
-    authenticated: true,
-    userEmail: session.user.email ?? null,
-    workspaces,
-    activeWorkspaceId,
-    accounts,
-    scheduledPosts: scheduledPage.items,
-  };
 }
 
 type BackgroundIncomingMessage =

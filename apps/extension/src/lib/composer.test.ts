@@ -4,6 +4,7 @@ import {
   getTightestCaptionLimit,
   isPlatformSupportedInExtension,
   validateExtensionPost,
+  validateInstagramImagePrecheck,
 } from './composer';
 
 describe('extension composer rules', () => {
@@ -18,7 +19,7 @@ describe('extension composer rules', () => {
 
   it('computes tightest caption limit across selected platforms', () => {
     expect(getTightestCaptionLimit(['facebook', 'threads'])).toBe(500);
-    expect(getTightestCaptionLimit(['facebook'])).toBe(63206);
+    expect(getTightestCaptionLimit(['facebook'])).toBe(2200);
     expect(getTightestCaptionLimit(['facebook', 'instagram'])).toBe(2200);
     expect(getTightestCaptionLimit(['instagram', 'pinterest'])).toBe(500);
     expect(getTightestCaptionLimit([])).toBe(2200);
@@ -117,6 +118,23 @@ describe('extension composer rules', () => {
       })
     ).toContain('https://');
 
+    // Facebook-only posts are still capped at shared CreatePostSchema CAPTION_MAX_LENGTH (2200)
+    expect(
+      validateExtensionPost({
+        caption: 'a'.repeat(2201),
+        platforms: ['facebook'],
+        hasImage: false,
+      })
+    ).toBeTruthy();
+
+    expect(
+      validateExtensionPost({
+        caption: 'a'.repeat(2200),
+        platforms: ['facebook'],
+        hasImage: false,
+      })
+    ).toBeNull();
+
     // Valid multi-platform post
     expect(
       validateExtensionPost({
@@ -146,5 +164,42 @@ describe('extension composer rules', () => {
 
     const defaultPresets = getSchedulePresets();
     expect(defaultPresets.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('pre-checks Instagram images for non-JPEG extensions and invalid aspect ratios', () => {
+    expect(
+      validateInstagramImagePrecheck(['instagram'], { url: 'https://cdn.test/photo.png' })
+    ).toContain('JPEG');
+    expect(
+      validateInstagramImagePrecheck(['instagram'], { url: 'https://cdn.test/photo.webp?w=800' })
+    ).toContain('JPEG');
+    expect(
+      validateInstagramImagePrecheck(['instagram'], { url: 'data:image/png;base64,AAA' })
+    ).toContain('JPEG');
+    expect(
+      validateInstagramImagePrecheck(['facebook'], { url: 'https://cdn.test/photo.png' })
+    ).toBeNull();
+
+    expect(
+      validateInstagramImagePrecheck(['instagram'], {
+        url: 'https://cdn.test/photo.jpg',
+        naturalWidth: 1000,
+        naturalHeight: 2000,
+      })
+    ).toContain('4:5');
+    expect(
+      validateInstagramImagePrecheck(['instagram'], {
+        url: 'https://cdn.test/photo.jpg',
+        naturalWidth: 2000,
+        naturalHeight: 1000,
+      })
+    ).toContain('1.91:1');
+    expect(
+      validateInstagramImagePrecheck(['instagram'], {
+        url: 'https://cdn.test/photo.jpg',
+        naturalWidth: 1080,
+        naturalHeight: 1080,
+      })
+    ).toBeNull();
   });
 });

@@ -41,7 +41,7 @@ export function QueueView({ posts, sendMessage, onQueueUpdated }: QueueViewProps
     setError(null);
     setConfirmCancelId(null);
     setReschedulingPostId(post.id);
-    setRescheduleValue(toLocalDateTimeInputValue(post.scheduledAt));
+    setRescheduleValue(toLocalDateTimeInputValue(post.scheduled_at));
   }
 
   async function saveReschedule(postId: string) {
@@ -107,7 +107,7 @@ export function QueueView({ posts, sendMessage, onQueueUpdated }: QueueViewProps
             const isConfirmingCancel = confirmCancelId === post.id;
             const platforms = Array.from(
               new Set(
-                (post.targets ?? [])
+                (post.post_targets ?? [])
                   .map((t) => t.platform)
                   .filter((p): p is NonNullable<typeof p> => Boolean(p))
               )
@@ -118,7 +118,7 @@ export function QueueView({ posts, sendMessage, onQueueUpdated }: QueueViewProps
                 <p class="postinger-queue-caption">{post.caption}</p>
 
                 <div class="postinger-queue-meta">
-                  <span>{formatScheduledAt(post.scheduledAt)}</span>
+                  <span>{formatScheduledAt(post.scheduled_at)}</span>
                   {platforms.length > 0 ? <span>{platforms.join(', ')}</span> : null}
                 </div>
 

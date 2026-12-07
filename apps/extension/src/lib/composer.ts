@@ -2,6 +2,7 @@ import {
   CAPTION_MAX_LENGTH,
   MESSAGES_ID,
   PLATFORM_RULES,
+  validateCaption,
   validatePlatformCaption,
   type Phase1Platform,
 } from '@postinger/shared';
@@ -43,7 +44,7 @@ export function getTightestCaptionLimit(platforms: readonly Phase1Platform[]): n
     return CAPTION_MAX_LENGTH;
   }
 
-  let tightest = Number.POSITIVE_INFINITY;
+  let tightest = CAPTION_MAX_LENGTH;
   for (const platform of platforms) {
     const limit = PLATFORM_RULES[platform].captionMaxLength;
     if (limit < tightest) {
@@ -51,7 +52,7 @@ export function getTightestCaptionLimit(platforms: readonly Phase1Platform[]): n
     }
   }
 
-  return Number.isFinite(tightest) ? tightest : CAPTION_MAX_LENGTH;
+  return tightest;
 }
 
 /**
@@ -69,8 +70,9 @@ export function validateExtensionPost(input: ExtensionPostValidationInput): stri
     }
   }
 
-  if (input.caption.trim().length === 0) {
-    return MESSAGES_ID.CAPTION_REQUIRED;
+  const captionLimitError = validateCaption(input.caption);
+  if (captionLimitError) {
+    return captionLimitError;
   }
 
   for (const platform of input.platforms) {
@@ -105,6 +107,56 @@ export function validateExtensionPost(input: ExtensionPostValidationInput): stri
       }
     } catch {
       return MESSAGES_ID.PINTEREST_LINK_INVALID;
+    }
+  }
+
+  return null;
+}
+
+const NON_JPEG_IMAGE_EXTENSIONS = /\.(png|webp|gif|bmp|svg|avif|tiff?)(\?.*|#.*)?$/i;
+const NON_JPEG_DATA_URL = /^data:image\/(?!jpe?g\b)[a-z0-9+.-]+;/i;
+const INSTAGRAM_MIN_ASPECT_RATIO = 0.8;
+const INSTAGRAM_MAX_ASPECT_RATIO = 1.91;
+
+export interface ImagePrecheckInput {
+  url: string | null;
+  naturalWidth?: number | null;
+  naturalHeight?: number | null;
+}
+
+/**
+ * Pre-checks an attached image against Instagram's JPEG-only and 4:5..1.91:1 aspect ratio rules
+ * before calling IMPORT_MEDIA_URL, avoiding wasted pending upload quota on guaranteed 400s.
+ */
+export function validateInstagramImagePrecheck(
+  platforms: readonly Phase1Platform[],
+  image: ImagePrecheckInput
+): string | null {
+  if (!platforms.includes('instagram') || !image.url) {
+    return null;
+  }
+
+  if (NON_JPEG_DATA_URL.test(image.url)) {
+    return MESSAGES_ID.INSTAGRAM_IMAGE_JPEG_ONLY;
+  }
+
+  let pathname = image.url;
+  try {
+    pathname = new URL(image.url).pathname;
+  } catch {
+    // Fall back to raw string if URL parsing fails
+  }
+
+  if (NON_JPEG_IMAGE_EXTENSIONS.test(pathname)) {
+    return MESSAGES_ID.INSTAGRAM_IMAGE_JPEG_ONLY;
+  }
+
+  const width = image.naturalWidth ?? 0;
+  const height = image.naturalHeight ?? 0;
+  if (width > 0 && height > 0) {
+    const ratio = width / height;
+    if (ratio < INSTAGRAM_MIN_ASPECT_RATIO || ratio > INSTAGRAM_MAX_ASPECT_RATIO) {
+      return MESSAGES_ID.INSTAGRAM_ASPECT_RATIO_INVALID;
     }
   }
 
