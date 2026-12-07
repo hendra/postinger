@@ -2,6 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { Link } from 'wouter-preact';
 import { Layout } from '../components/Layout';
+import { Icon } from '../components/Icon';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/timezone';
 import {
@@ -79,8 +80,8 @@ export function Dashboard() {
           <p class="muted">Pantau jadwal, tujuan platform, dan hasil publikasi postingan kamu.</p>
         </div>
         <div class="row" style="gap:8px;flex-wrap:wrap">
-          <Link href="/bulk" class="btn">Impor CSV</Link>
-          <Link href="/composer" class="btn primary">Buat Postingan</Link>
+          <Link href="/bulk" class="btn"><span class="icon"><Icon name="media" size={16} /></span>Impor CSV</Link>
+          <Link href="/composer" class="btn primary"><span class="icon"><Icon name="plus" size={16} /></span>Buat postingan</Link>
         </div>
       </div>
 
@@ -107,12 +108,12 @@ export function Dashboard() {
       {!error && (
         <>
           <section class="queue-summary" aria-label="Ringkasan antrian yang dimuat">
-            <div class="queue-stat"><span class="queue-stat-label">Dimuat</span><strong class="queue-stat-value">{summary.total}</strong></div>
-            <div class="queue-stat"><span class="queue-stat-label">Terjadwal</span><strong class="queue-stat-value">{summary.scheduled}</strong></div>
-            <div class="queue-stat"><span class="queue-stat-label">Diproses</span><strong class="queue-stat-value">{summary.processing}</strong></div>
-            <div class="queue-stat"><span class="queue-stat-label">Terbit</span><strong class="queue-stat-value">{summary.published}</strong></div>
-            <div class="queue-stat"><span class="queue-stat-label">Gagal</span><strong class="queue-stat-value">{summary.failed}</strong></div>
-            <div class="queue-stat"><span class="queue-stat-label">Dibatalkan</span><strong class="queue-stat-value">{summary.cancelled}</strong></div>
+            <div class="queue-stat"><div class="queue-stat-top"><span class="queue-stat-label">Dimuat</span><span class="queue-stat-icon"><Icon name="analytics" size={15} /></span></div><strong class="queue-stat-value">{summary.total}</strong></div>
+            <div class="queue-stat"><div class="queue-stat-top"><span class="queue-stat-label">Terjadwal</span><span class="queue-stat-icon"><Icon name="calendar" size={15} /></span></div><strong class="queue-stat-value">{summary.scheduled}</strong></div>
+            <div class="queue-stat"><div class="queue-stat-top"><span class="queue-stat-label">Diproses</span><span class="queue-stat-icon"><Icon name="composer" size={15} /></span></div><strong class="queue-stat-value">{summary.processing}</strong></div>
+            <div class="queue-stat"><div class="queue-stat-top"><span class="queue-stat-label">Terbit</span><span class="queue-stat-icon ok"><Icon name="check" size={15} /></span></div><strong class="queue-stat-value">{summary.published}</strong></div>
+            <div class="queue-stat"><div class="queue-stat-top"><span class="queue-stat-label">Gagal</span><span class="queue-stat-icon err"><Icon name="close" size={15} /></span></div><strong class="queue-stat-value">{summary.failed}</strong></div>
+            <div class="queue-stat"><div class="queue-stat-top"><span class="queue-stat-label">Dibatalkan</span><span class="queue-stat-icon muted"><Icon name="close" size={15} /></span></div><strong class="queue-stat-value">{summary.cancelled}</strong></div>
           </section>
           <p class="small queue-summary-note">Ringkasan ini berdasarkan {summary.total} postingan yang dimuat.</p>
 

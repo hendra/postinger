@@ -432,7 +432,7 @@ export function Composer() {
     <Layout>
       <div class="page-header">
         <div>
-          <h1>Buat Postingan</h1>
+          <h1>Buat postingan</h1>
           <p class="muted">Tulis caption, pilih akun tujuan, lalu jadwalkan atau terbitkan sekarang. <a href="/bulk">Impor CSV</a></p>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { Layout } from '../components/Layout';
+import { Icon } from '../components/Icon';
 import { api } from '../lib/api';
 import type { MediaAsset } from '../lib/types';
 
@@ -35,7 +36,7 @@ export function Media() {
     <Layout>
       <div class="page-header">
         <div>
-          <h1>Media</h1>
+          <h1><span class="heading-icon"><Icon name="media" size={24} /></span>Media</h1>
           <p class="muted">Lihat media yang pernah kamu unggah. Media yang belum dipakai bisa dihapus atau dipilih saat membuat posting.</p>
         </div>
       </div>
