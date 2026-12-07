@@ -1,6 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { ApiError, createApiClient } from '../src/lib/api-client';
 import {
+  buildWorkspaceExtensionState,
+  createUnauthenticatedExtensionState,
+  dispatchApiExtensionMessage,
+} from '../src/lib/background-actions';
+import {
   buildExtensionAuthUrl,
   generateExtState,
   isRestrictedUrl,
@@ -179,20 +184,9 @@ async function openComposerForTab(
   }
 }
 
-function unauthenticatedState(): ExtensionState {
-  return {
-    authenticated: false,
-    userEmail: null,
-    workspaces: [],
-    activeWorkspaceId: null,
-    accounts: [],
-    scheduledPosts: [],
-  };
-}
-
 async function buildExtensionState(): Promise<ExtensionState> {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-    return unauthenticatedState();
+    return createUnauthenticatedExtensionState();
   }
 
   const supabase = getSupabaseClient();
@@ -200,50 +194,22 @@ async function buildExtensionState(): Promise<ExtensionState> {
   const session = data.session;
 
   if (error || !session) {
-    return unauthenticatedState();
+    return createUnauthenticatedExtensionState();
   }
 
   try {
-    const workspaces = await apiClient.listWorkspaces();
-    const storedWorkspaceId = await getActiveWorkspaceId();
-    const validStored = workspaces.some((ws) => ws.id === storedWorkspaceId);
-    const activeWorkspaceId = validStored
-      ? storedWorkspaceId
-      : (workspaces.find((ws) => ws.isPersonal)?.id ?? workspaces[0]?.id ?? null);
-
-    if (activeWorkspaceId !== storedWorkspaceId) {
-      await setActiveWorkspaceId(activeWorkspaceId);
-    }
-
-    if (!activeWorkspaceId) {
-      return {
-        authenticated: true,
-        userEmail: session.user.email ?? null,
-        workspaces,
-        activeWorkspaceId: null,
-        accounts: [],
-        scheduledPosts: [],
-      };
-    }
-
-    const [accounts, scheduledPage] = await Promise.all([
-      apiClient.listAccounts(),
-      apiClient.listScheduledPosts(),
-    ]);
-
-    return {
-      authenticated: true,
+    return await buildWorkspaceExtensionState({
+      apiClient,
+      userId: session.user.id ?? null,
       userEmail: session.user.email ?? null,
-      workspaces,
-      activeWorkspaceId,
-      accounts,
-      scheduledPosts: scheduledPage.items,
-    };
+      getStoredWorkspaceId: () => getActiveWorkspaceId(),
+      setStoredWorkspaceId: (workspaceId) => setActiveWorkspaceId(workspaceId),
+    });
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
       await supabase.auth.signOut().catch(() => {});
       await setActiveWorkspaceId(null).catch(() => {});
-      return unauthenticatedState();
+      return createUnauthenticatedExtensionState();
     }
     throw err;
   }
@@ -321,29 +287,24 @@ async function handleRuntimeMessage(
         return { ok: true, data: state };
       }
 
-      case 'GET_PINTEREST_BOARDS': {
-        const boards = await apiClient.listPinterestBoards(message.accountId);
-        return { ok: true, data: boards };
-      }
-
-      case 'IMPORT_MEDIA_URL': {
-        const asset = await apiClient.importMediaFromUrl(message.url);
-        return { ok: true, data: asset };
-      }
-
-      case 'SUBMIT_POST': {
-        const result = await apiClient.createPost(message.input);
-        return { ok: true, data: result };
-      }
-
-      case 'RESCHEDULE_POST': {
-        const post = await apiClient.reschedulePost(message.postId, message.scheduledAt);
-        return { ok: true, data: post };
-      }
-
-      case 'CANCEL_POST': {
-        await apiClient.cancelPost(message.postId);
-        return { ok: true, data: { cancelled: true } };
+      case 'GET_ME':
+      case 'GET_PINTEREST_BOARDS':
+      case 'LIST_MEDIA':
+      case 'IMPORT_MEDIA_URL':
+      case 'LIST_POSTS':
+      case 'GET_POST':
+      case 'CREATE_POST':
+      case 'CREATE_DRAFT':
+      case 'UPDATE_POST':
+      case 'SUBMIT_POST':
+      case 'WITHDRAW_POST':
+      case 'APPROVE_POST':
+      case 'REJECT_POST':
+      case 'RESCHEDULE_POST':
+      case 'CANCEL_POST':
+      case 'DELETE_POST': {
+        const data = await dispatchApiExtensionMessage(apiClient, message);
+        return { ok: true, data };
       }
 
       default:

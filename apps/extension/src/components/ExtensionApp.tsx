@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
+import type { ScheduledPostItem } from '../lib/api-client';
+import { createUnauthenticatedExtensionState } from '../lib/background-actions';
 import type {
   ExtensionMessage,
   ExtensionResponse,
@@ -7,7 +9,7 @@ import type {
 } from '../lib/messages';
 import { AuthView } from './AuthView';
 import { ComposeView } from './ComposeView';
-import { QueueView } from './QueueView';
+import { QueueView, type QueueSubTab } from './QueueView';
 
 export interface ExtensionAppProps {
   initialContext: PageContext | null;
@@ -36,6 +38,8 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('compose');
+  const [queueSubTab, setQueueSubTab] = useState<QueueSubTab>('scheduled');
+  const [editingPost, setEditingPost] = useState<ScheduledPostItem | null>(null);
   const [switchingWorkspace, setSwitchingWorkspace] = useState(false);
 
   const refreshState = useCallback(async () => {
@@ -95,6 +99,7 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
         type: 'SWITCH_WORKSPACE',
         workspaceId,
       });
+      setEditingPost(null);
       setState(next);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to switch workspace.');
@@ -107,14 +112,8 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
     setLoadError(null);
     try {
       await sendExtensionMessage<{ signedOut: boolean }>({ type: 'SIGN_OUT' });
-      setState({
-        authenticated: false,
-        userEmail: null,
-        workspaces: [],
-        activeWorkspaceId: null,
-        accounts: [],
-        scheduledPosts: [],
-      });
+      setEditingPost(null);
+      setState(createUnauthenticatedExtensionState());
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to sign out.');
     }
@@ -278,7 +277,13 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
             class={`postinger-tab${activeTab === 'queue' ? ' is-active' : ''}`}
             onClick={() => setActiveTab('queue')}
           >
-            Queue{state.scheduledPosts.length > 0 ? ` (${state.scheduledPosts.length})` : ''}
+            {(() => {
+              const totalQueue =
+                state.scheduledPosts.length +
+                state.draftPosts.length +
+                state.pendingApprovalPosts.length;
+              return `Queue${totalQueue > 0 ? ` (${totalQueue})` : ''}`;
+            })()}
           </button>
         </div>
 
@@ -294,15 +299,28 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
           <ComposeView
             state={state}
             initialContext={initialContext}
+            editingPost={editingPost}
+            onEditPostChange={setEditingPost}
             sendMessage={sendExtensionMessage}
             onPostCreated={refreshState}
-            onOpenQueue={() => setActiveTab('queue')}
+            onOpenQueue={(subTab) => {
+              if (subTab) {
+                setQueueSubTab(subTab);
+              }
+              setActiveTab('queue');
+            }}
           />
         ) : (
           <QueueView
-            posts={state.scheduledPosts}
+            state={state}
+            activeSubTab={queueSubTab}
+            onSubTabChange={setQueueSubTab}
             sendMessage={sendExtensionMessage}
             onQueueUpdated={refreshState}
+            onEditPost={(post) => {
+              setEditingPost(post);
+              setActiveTab('compose');
+            }}
           />
         )}
       </div>

@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  buildExtensionPlatformOptions,
+  canApproveOrRejectExtensionPost,
+  canDeleteOrCancelExtensionPost,
+  canDirectScheduleOrPublish,
+  canEditExtensionPost,
+  canSubmitExtensionPost,
+  canWithdrawExtensionPost,
+  formatScheduleLabel,
   getSchedulePresets,
   getTightestCaptionLimit,
   isPlatformSupportedInExtension,
+  resolveApprovalScheduleDefault,
+  validateExtensionDraft,
   validateExtensionPost,
   validateInstagramImagePrecheck,
 } from './composer';
@@ -201,5 +211,122 @@ describe('extension composer rules', () => {
         naturalHeight: 1080,
       })
     ).toBeNull();
+    expect(
+      validateInstagramImagePrecheck(['instagram'], {
+        url: 'https://cdn.test/signed-asset',
+        contentType: 'image/jpeg',
+      })
+    ).toBeNull();
+    expect(
+      validateInstagramImagePrecheck(['instagram'], {
+        url: 'https://cdn.test/signed-asset',
+        contentType: 'image/png',
+      })
+    ).toContain('JPEG');
+  });
+
+  it('validates rough drafts without requiring accounts or schedule', () => {
+    expect(validateExtensionDraft({ caption: '   ', hasImage: false })).toBeTruthy();
+    expect(validateExtensionDraft({ caption: 'Rough idea', hasImage: false })).toBeNull();
+    expect(validateExtensionDraft({ caption: '', hasImage: true })).toBeNull();
+    expect(validateExtensionDraft({ caption: 'a'.repeat(2201), hasImage: false })).toBeTruthy();
+    expect(validateExtensionDraft({ caption: 'a'.repeat(2200), hasImage: false })).toBeNull();
+  });
+
+  it('omits incomplete pinterest options in draft mode and includes them when valid or strict', () => {
+    expect(
+      buildExtensionPlatformOptions({
+        platforms: ['pinterest'],
+        pinterestBoardId: '',
+        pinterestLink: 'https://example.com',
+        strict: false,
+      })
+    ).toEqual({});
+
+    expect(
+      buildExtensionPlatformOptions({
+        platforms: ['pinterest'],
+        pinterestBoardId: 'board-1',
+        pinterestLink: 'http://example.com',
+        strict: false,
+      })
+    ).toEqual({});
+
+    expect(
+      buildExtensionPlatformOptions({
+        platforms: ['pinterest'],
+        pinterestBoardId: 'board-1',
+        pinterestLink: 'https://example.com/pin',
+        strict: false,
+      })
+    ).toEqual({
+      pinterest: { boardId: 'board-1', link: 'https://example.com/pin' },
+    });
+
+    expect(
+      buildExtensionPlatformOptions({
+        platforms: ['pinterest'],
+        pinterestBoardId: '',
+        pinterestLink: '',
+        strict: true,
+      })
+    ).toEqual({
+      pinterest: { boardId: '', link: '' },
+    });
+  });
+
+  it('enforces role-aware composer and queue action permissions', () => {
+    expect(canDirectScheduleOrPublish('owner')).toBe(true);
+    expect(canDirectScheduleOrPublish('admin')).toBe(true);
+    expect(canDirectScheduleOrPublish('member')).toBe(false);
+    expect(canDirectScheduleOrPublish(null)).toBe(false);
+
+    const ownDraft = { status: 'draft', user_id: 'member-1' };
+    const otherDraft = { status: 'draft', user_id: 'member-2' };
+    const ownPending = { status: 'pending_approval', user_id: 'member-1' };
+    const otherPending = { status: 'pending_approval', user_id: 'member-2' };
+    const scheduledPost = { status: 'scheduled', user_id: 'member-1' };
+
+    // Member permissions
+    expect(canEditExtensionPost(ownDraft, 'member', 'member-1')).toBe(true);
+    expect(canEditExtensionPost(otherDraft, 'member', 'member-1')).toBe(false);
+    expect(canSubmitExtensionPost(ownDraft, 'member', 'member-1')).toBe(true);
+    expect(canSubmitExtensionPost(otherDraft, 'member', 'member-1')).toBe(false);
+    expect(canEditExtensionPost(ownPending, 'member', 'member-1')).toBe(false);
+    expect(canWithdrawExtensionPost(ownPending, 'member', 'member-1')).toBe(true);
+    expect(canWithdrawExtensionPost(otherPending, 'member', 'member-1')).toBe(false);
+    expect(canApproveOrRejectExtensionPost(ownPending, 'member')).toBe(false);
+    expect(canDeleteOrCancelExtensionPost(ownDraft, 'member', 'member-1')).toBe(true);
+    expect(canDeleteOrCancelExtensionPost(otherDraft, 'member', 'member-1')).toBe(false);
+    expect(canDeleteOrCancelExtensionPost(scheduledPost, 'member', 'member-1')).toBe(false);
+    expect(canEditExtensionPost(scheduledPost, 'member', 'member-1')).toBe(false);
+
+    // Owner/Admin permissions
+    expect(canEditExtensionPost(otherDraft, 'admin', 'admin-1')).toBe(true);
+    expect(canEditExtensionPost(otherPending, 'admin', 'admin-1')).toBe(true);
+    expect(canEditExtensionPost(scheduledPost, 'owner', 'owner-1')).toBe(true);
+    expect(canApproveOrRejectExtensionPost(otherPending, 'admin')).toBe(true);
+    expect(canApproveOrRejectExtensionPost(otherPending, 'owner')).toBe(true);
+    expect(canDeleteOrCancelExtensionPost(scheduledPost, 'admin', 'admin-1')).toBe(true);
+  });
+
+  it('formats nullable schedules and resolves approval schedule defaults', () => {
+    expect(formatScheduleLabel(null)).toBe('Unscheduled');
+    expect(formatScheduleLabel(undefined)).toBe('Unscheduled');
+    expect(formatScheduleLabel('2026-12-08T09:00:00.000Z')).not.toBe('Unscheduled');
+
+    const now = new Date('2026-12-07T10:00:00.000Z');
+    const fromNull = resolveApprovalScheduleDefault(null, now);
+    expect(fromNull.mode).toBe('in_1_hour');
+    expect(fromNull.iso).toBe('2026-12-07T11:00:00.000Z');
+
+    const fromPast = resolveApprovalScheduleDefault('2026-12-07T09:00:00.000Z', now);
+    expect(fromPast.mode).toBe('in_1_hour');
+    expect(fromPast.iso).toBe('2026-12-07T11:00:00.000Z');
+
+    const fromFuture = resolveApprovalScheduleDefault('2026-12-08T09:00:00.000Z', now);
+    expect(fromFuture.mode).toBe('custom');
+    expect(fromFuture.iso).toBe('2026-12-08T09:00:00.000Z');
+    expect(fromFuture.localValue.length).toBeGreaterThan(0);
   });
 });
