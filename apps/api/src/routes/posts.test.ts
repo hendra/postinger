@@ -1007,4 +1007,61 @@ describe('posts draft & approval routes', () => {
     expect(memberDb.state.mediaAssets[0].status).toBe('pending');
     expect(memberDb.state.mediaAssets[0].attached_post_id).toBeNull();
   });
+
+  it('GET /v1/posts/:id returns a workspace post, 404 when missing, and 400 for invalid UUID', async () => {
+    const db = createRouteInMemoryDb({
+      actorRole: 'member',
+      posts: [
+        {
+          id: POST_1_ID,
+          workspace_id: WORKSPACE_ID,
+          user_id: USER_ID,
+          status: 'draft',
+          caption: 'Rejected draft',
+          scheduled_at: null,
+          media_asset_ids: [],
+          platform_options: { youtube: { title: 'Video Draft' } },
+          rejection_reason: 'Tambahkan CTA',
+        },
+        {
+          id: '44444444-4444-4444-8444-444444444499',
+          workspace_id: 'ws-other',
+          user_id: OTHER_USER_ID,
+          status: 'draft',
+          caption: 'Other workspace post',
+          scheduled_at: null,
+          media_asset_ids: [],
+          platform_options: {},
+        },
+      ],
+    });
+    useDb(db);
+
+    const okRes = await app.request(
+      `http://localhost/v1/posts/${POST_1_ID}`,
+      { method: 'GET', headers: { Authorization: 'Bearer jwt' } },
+      TEST_ENV
+    );
+    expect(okRes.status).toBe(200);
+    const okBody = (await okRes.json()) as { post: any };
+    expect(okBody.post.id).toBe(POST_1_ID);
+    expect(okBody.post.status).toBe('draft');
+    expect(okBody.post.scheduled_at).toBeNull();
+    expect(okBody.post.rejection_reason).toBe('Tambahkan CTA');
+    expect(okBody.post.platform_options).toEqual({ youtube: { title: 'Video Draft' } });
+
+    const notFoundRes = await app.request(
+      'http://localhost/v1/posts/44444444-4444-4444-8444-444444444499',
+      { method: 'GET', headers: { Authorization: 'Bearer jwt' } },
+      TEST_ENV
+    );
+    expect(notFoundRes.status).toBe(404);
+
+    const invalidRes = await app.request(
+      'http://localhost/v1/posts/not-a-uuid',
+      { method: 'GET', headers: { Authorization: 'Bearer jwt' } },
+      TEST_ENV
+    );
+    expect(invalidRes.status).toBe(400);
+  });
 });

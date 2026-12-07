@@ -102,6 +102,55 @@ describe('apps/api core routes', () => {
     expect(res.headers.get('ETag')).toBeTruthy();
   });
 
+  it('GET /v1/me returns profile and active workspace context with role', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') {
+        return createBuilder({
+          data: {
+            role: 'member',
+            workspace_id: 'ws-team',
+            workspaces: { id: 'ws-team', name: 'Tim Marketing', is_personal: false, created_at: '2026-01-01T00:00:00Z' },
+          },
+          error: null,
+        });
+      }
+      if (table === 'profiles') {
+        return createBuilder({
+          data: {
+            id: USER_ID,
+            email: 'user@postinger.id',
+            full_name: 'Member Satu',
+            role: 'user',
+            timezone: 'Asia/Jakarta',
+            active_workspace_id: 'ws-team',
+            created_at: '2026-01-01T00:00:00Z',
+            updated_at: '2026-01-01T00:00:00Z',
+          },
+          error: null,
+        });
+      }
+      return createBuilder({ data: null, error: null });
+    });
+
+    const res = await app.request(
+      'http://localhost/v1/me',
+      { method: 'GET', headers: { Authorization: 'Bearer valid-jwt' } },
+      TEST_ENV
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      profile: { id: string; role: string };
+      workspace: { id: string; name: string; role: string };
+    };
+    expect(body.profile.id).toBe(USER_ID);
+    expect(body.workspace).toEqual({
+      id: 'ws-team',
+      name: 'Tim Marketing',
+      role: 'member',
+    });
+  });
+
   it('POST /v1/subscribe validates email and subscribes via Brevo', async () => {
     const invalidRes = await app.request(
       'http://localhost/v1/subscribe',

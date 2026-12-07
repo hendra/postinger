@@ -19,6 +19,7 @@ import { runScheduledPublisher } from '../cron/publisher';
 import {
   approveWorkspacePost,
   deleteOrCancelWorkspacePost,
+  getWorkspacePost,
   listWorkspacePosts,
   rejectWorkspacePost,
   submitWorkspacePost,
@@ -72,6 +73,25 @@ postRoutes.get('/', async (c) => {
     return c.json({ error: result.message }, result.status as any);
   }
   return c.json({ items: result.items, nextCursor: result.nextCursor }, 200);
+});
+
+postRoutes.get('/:id', async (c) => {
+  const postId = c.req.param('id');
+  if (!z.string().uuid().safeParse(postId).success) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+  const workspace = c.get('workspace');
+  const supabaseUser = c.get('supabaseUser');
+  const result = await getWorkspacePost({
+    db: supabaseUser,
+    workspaceId: workspace.id,
+    postId,
+  });
+
+  if (!result.ok) {
+    return c.json({ error: result.message }, result.status as any);
+  }
+  return c.json({ post: result.post }, 200);
 });
 
 postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {

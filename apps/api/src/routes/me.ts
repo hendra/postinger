@@ -26,7 +26,7 @@ meRoutes.get('/', async (c) => {
     .maybeSingle();
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   if (!data) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
-  return c.json({ profile: data });
+  return c.json({ profile: data, workspace: c.get('workspace') });
 });
 
 meRoutes.patch('/', async (c) => {
@@ -52,5 +52,5 @@ meRoutes.patch('/', async (c) => {
     .maybeSingle();
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   if (!data) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
-  return c.json({ profile: data });
+  return c.json({ profile: data, workspace: c.get('workspace') });
 });
