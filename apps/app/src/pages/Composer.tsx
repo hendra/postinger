@@ -1,16 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import useSWR from 'swr';
-import { useLocation } from 'wouter-preact';
-import { CAPTION_MAX_LENGTH, MAX_CAROUSEL_ITEMS, PLATFORM_RULES, countHashtags, resolvePlatformCaption, validateMediaFile } from '@postinger/shared';
+import { Link, useLocation, useSearch } from 'wouter-preact';
+import { CAPTION_MAX_LENGTH, MAX_CAROUSEL_ITEMS, PLATFORM_RULES, resolvePlatformCaption, validateMediaFile } from '@postinger/shared';
 import { Layout } from '../components/Layout';
 import { Field, RequiredMark } from '../components/Field';
-import { api, getTikTokCreatorInfo } from '../lib/api';
+import {
+  api,
+  approvePost,
+  createPost,
+  getPost,
+  getTikTokCreatorInfo,
+  submitPost,
+  updatePost,
+  withdrawPost,
+} from '../lib/api';
 import { createMediaPickGuard, readBrowserMediaMetadata, type BrowserMediaMetadata } from '../lib/media-metadata';
-import { datetimeLocalToIso, defaultScheduledLocal, tzConfig } from '../lib/timezone';
-import { validateComposerInput, type ComposerField } from '../lib/composer-validation';
+import { datetimeLocalToIso, defaultScheduledLocal, formatDateTime, isoToDatetimeLocal, tzConfig } from '../lib/timezone';
+import {
+  buildPlatformOptionsPayload,
+  canDirectPublishOrSchedule,
+  extractPostPlatformOptions,
+  validateComposerInput,
+  validateDraftInput,
+  type ComposerField,
+} from '../lib/composer-validation';
+import { POST_STATUS } from '../lib/queue';
 import { suggestBestTimes, type BestTimeRecommendation } from '../lib/best-time';
 import { consumePendingShareTarget } from '../pwa/share-target';
-import type { CaptionTemplate, MediaAsset, Platform, PresignResponse, Profile, SocialAccount, TikTokCreatorInfo } from '../lib/types';
+import type { CaptionTemplate, MediaAsset, MeResponse, Platform, Post, PresignResponse, SocialAccount, TikTokCreatorInfo } from '../lib/types';
+
+type ComposerIntent = 'draft' | 'submit' | 'schedule' | 'approve' | 'save_pending' | 'save_scheduled';
 
 const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', threads: 'Threads', pinterest: 'Pinterest' };
 const MEDIA_ACCEPT = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm';
@@ -51,15 +70,28 @@ function uploadWithProgress(url: string, file: File, onProgress: (pct: number) =
 
 export function Composer() {
   const [, setLocation] = useLocation();
+  const search = useSearch();
+  const editId = useMemo(() => new URLSearchParams(search).get('edit')?.trim() || null, [search]);
   const { data } = useSWR('/v1/social-accounts', (p) => api<{ accounts: SocialAccount[] }>(p));
-  const { data: meData } = useSWR('/v1/me', (p) => api<{ profile: Profile }>(p));
+  const { data: meData } = useSWR('/v1/me', (p) => api<MeResponse>(p));
   const { data: tplData } = useSWR('/v1/templates', (p) => api<{ items: CaptionTemplate[] }>(p));
   const templates = tplData?.items ?? [];
   const { data: mediaData } = useSWR('/v1/media', (p) => api<{ items: MediaAsset[] }>(p));
-  const pendingMedia = (mediaData?.items ?? []).filter((m) => m.status === 'pending');
+  const allMedia = mediaData?.items ?? [];
+  const pendingMedia = allMedia.filter((m) => m.status === 'pending');
   const tz = meData?.profile?.timezone;
   const tzLabel = tzConfig(tz).label;
+  const workspaceRole = meData?.workspace?.role;
+  const isApprover = canDirectPublishOrSchedule(workspaceRole);
   const accounts = (data?.accounts ?? []).filter((a) => a.status === 'connected');
+
+  const [editingPost, setEditingPost] = useState<Post | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
+  const [editLoadError, setEditLoadError] = useState('');
+  const [withdrawBusy, setWithdrawBusy] = useState(false);
+  const scheduleTouchedRef = useRef(false);
+  const hydratedEditRef = useRef<string | null>(null);
+  const hydratedEditTzRef = useRef<string | undefined>(undefined);
 
   const [caption, setCaption] = useState('');
   const [publishNow, setPublishNow] = useState(false);
@@ -156,12 +188,165 @@ export function Composer() {
   const [activePlatformTab, setActivePlatformTab] = useState<Platform | 'base'>('base');
 
   // Default and minimum schedule are now + 5 minutes in the user's timezone.
-  // Recomputed on mount and whenever the timezone changes (never at module load).
+  // Recomputed on mount and whenever the timezone changes (never at module load),
+  // without clobbering edits or unscheduled drafts/member workflows.
   useEffect(() => {
     const next = defaultScheduledLocal(tz);
     setMinLocal(next);
-    setScheduledLocal(next);
-  }, [tz]);
+    if (editId) {
+      if (editingPost?.scheduled_at && !scheduleTouchedRef.current && hydratedEditTzRef.current !== tz) {
+        setScheduledLocal(isoToDatetimeLocal(editingPost.scheduled_at, tz));
+        hydratedEditTzRef.current = tz;
+      }
+      return;
+    }
+    if (!scheduleTouchedRef.current) {
+      setScheduledLocal(workspaceRole === 'member' ? '' : next);
+    }
+  }, [tz, editId, editingPost?.id, editingPost?.scheduled_at, workspaceRole]);
+
+  useEffect(() => {
+    if (!editId) {
+      setEditingPost(null);
+      setEditLoading(false);
+      setEditLoadError('');
+      hydratedEditRef.current = null;
+      hydratedEditTzRef.current = undefined;
+      return;
+    }
+
+    let cancelled = false;
+    setEditLoading(true);
+    setEditLoadError('');
+    setErr('');
+    setMsg('');
+    void getPost(editId)
+      .then((res) => {
+        if (cancelled) return;
+        setEditingPost(res.post);
+      })
+      .catch((e: any) => {
+        if (cancelled) return;
+        setEditingPost(null);
+        setEditLoadError(e?.message || 'Gagal memuat postingan untuk diedit.');
+      })
+      .finally(() => {
+        if (!cancelled) setEditLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [editId]);
+
+  useEffect(() => {
+    if (!editingPost || hydratedEditRef.current === editingPost.id) return;
+    hydratedEditRef.current = editingPost.id;
+    hydratedEditTzRef.current = tz;
+    scheduleTouchedRef.current = false;
+
+    setCaption(editingPost.caption ?? '');
+    setPublishNow(false);
+    setSelected((editingPost.post_targets ?? []).map((t) => t.social_account_id).filter(Boolean));
+    setScheduledLocal(editingPost.scheduled_at ? isoToDatetimeLocal(editingPost.scheduled_at, tz) : '');
+
+    const opts = extractPostPlatformOptions(editingPost);
+    setYtTitle(opts.youtube?.title ?? '');
+    setYtDesc(opts.youtube?.description ?? '');
+    setYtPrivacy(opts.youtube?.privacyStatus ?? 'private');
+    setYtMadeForKids(Boolean(opts.youtube?.selfDeclaredMadeForKids));
+    setYtTags((opts.youtube?.tags ?? []).join(', '));
+
+    setTtPrivacy(opts.tiktok?.privacyLevel ?? '');
+    setTtComment(Boolean(opts.tiktok?.disableComment));
+    setTtDuet(Boolean(opts.tiktok?.disableDuet));
+    setTtStitch(Boolean(opts.tiktok?.disableStitch));
+    setTtCommercial(opts.tiktok?.commercialContent ?? 'none');
+    setTtMusicConsent(Boolean(opts.tiktok?.musicConsent));
+
+    setThreadsReplyControl(opts.threads?.replyControl ?? 'everyone');
+    setThreadsTopicTag(opts.threads?.topicTag ?? '');
+    setThreadsAltText(opts.threads?.altText ?? '');
+
+    setPinterestBoardId(opts.pinterest?.boardId ?? '');
+    setPinterestLink(opts.pinterest?.link ?? '');
+    setPinterestTitle(opts.pinterest?.title ?? '');
+    setPinterestAltText(opts.pinterest?.altText ?? '');
+
+    setInstagramAltText(opts.instagram?.altText ?? '');
+
+    const nextPlatformCaptions: Partial<Record<Platform, string>> = {};
+    for (const p of ['youtube', 'tiktok', 'instagram', 'facebook', 'threads', 'pinterest'] as Platform[]) {
+      const override = (opts[p] as { captionOverride?: string } | undefined)?.captionOverride;
+      if (override) nextPlatformCaptions[p] = override;
+    }
+    setPlatformCaptions(nextPlatformCaptions);
+
+    const mediaIds = editingPost.media_asset_ids ?? [];
+    setMediaSlides(
+      mediaIds.map((assetId) => {
+        const found = allMedia.find((m) => m.id === assetId);
+        if (found) {
+          return {
+            id: crypto.randomUUID(),
+            kind: 'asset',
+            asset: found,
+            label: found.object_key.split('/').pop() ?? found.content_type,
+            previewUrl: found.previewUrl ?? (found as any).preview_url ?? null,
+            contentType: found.content_type,
+            sizeBytes: found.size_bytes,
+            metadata: null,
+          };
+        }
+        return {
+          id: crypto.randomUUID(),
+          kind: 'asset',
+          asset: {
+            id: assetId,
+            user_id: editingPost.user_id ?? '',
+            object_key: assetId,
+            content_type: 'image/jpeg',
+            size_bytes: 1024,
+            status: 'attached',
+            attached_post_id: editingPost.id,
+            created_at: editingPost.created_at,
+          },
+          label: `Media ${assetId.slice(0, 8)}`,
+          previewUrl: null,
+          contentType: 'image/jpeg',
+          sizeBytes: 1024,
+          metadata: null,
+        };
+      })
+    );
+  }, [editingPost, tz, allMedia]);
+
+  // Hydrate placeholder slides once media library arrives after editingPost
+  useEffect(() => {
+    if (!editingPost || allMedia.length === 0) return;
+    setMediaSlides((prev) =>
+      prev.map((slide) => {
+        if (slide.kind !== 'asset' || slide.previewUrl) return slide;
+        const found = allMedia.find((m) => m.id === slide.asset.id);
+        if (!found) return slide;
+        return {
+          ...slide,
+          asset: found,
+          label: found.object_key.split('/').pop() ?? found.content_type,
+          previewUrl: found.previewUrl ?? (found as any).preview_url ?? null,
+          contentType: found.content_type,
+          sizeBytes: found.size_bytes,
+        };
+      })
+    );
+  }, [allMedia, editingPost?.id]);
+
+  // Members cannot directly publish now; force publishNow false when role resolves to member.
+  useEffect(() => {
+    if (workspaceRole === 'member' && publishNow) {
+      setPublishNow(false);
+    }
+  }, [workspaceRole, publishNow]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -267,9 +452,10 @@ export function Composer() {
     caption,
     platforms,
     selectedAccountCount: selected.length,
-    publishNow,
+    publishNow: isApprover ? publishNow : false,
     scheduledLocal,
     minLocal,
+    requireSchedule: isApprover,
     timezone: tz,
     file: null,
     mediaItems: mediaSlides.map((s) => ({
@@ -451,117 +637,303 @@ export function Composer() {
     }
   }
 
-  async function onSubmit(e: Event) {
-    e.preventDefault();
-    setErr(''); setMsg('');
-    setSubmitted(true);
-    if (hasTikTok && (tiktokCreatorInfoLoading || tiktokCreatorInfoError || !tiktokCreatorInfo)) {
-      setErr(tiktokCreatorInfoError || 'Info kreator TikTok belum siap. Coba muat ulang sebelum melanjutkan.');
-      return;
-    }
-    if (validation.firstError) {
-      setErr(validation.firstError);
-      return;
-    }
-    setLoading(true); setProgress(0);
-    try {
-      const mediaAssetIds: string[] = [];
-      const fileSlides = mediaSlides.filter((s) => s.kind === 'file');
-      let uploadedCount = 0;
-      for (const slide of mediaSlides) {
-        if (slide.kind === 'asset') {
-          mediaAssetIds.push(slide.asset.id);
-          continue;
-        }
-        let presign: PresignResponse;
-        try {
-          presign = await api<PresignResponse>('/v1/uploads/presign', {
-            method: 'POST',
-            body: JSON.stringify({ filename: slide.file.name, contentType: slide.file.type, sizeBytes: slide.file.size }),
-          });
-        } catch (e: any) {
-          if (String(e?.message || '').includes('Kuota upload tercapai')) setHasPendingUploads(true);
-          throw e;
-        }
-        await uploadWithProgress(presign.uploadUrl, slide.file, (pct) => {
-          const total = Math.max(1, fileSlides.length);
-          setProgress(Math.round(((uploadedCount * 100 + pct) / (total * 100)) * 100));
-        });
-        uploadedCount++;
-        mediaAssetIds.push(presign.asset.id);
-        setHasPendingUploads(false);
+  async function uploadPendingMediaSlides(): Promise<{
+    mediaAssetIds: string[];
+    mediaMetadataList: Array<BrowserMediaMetadata | Record<string, never>>;
+  }> {
+    const mediaAssetIds: string[] = [];
+    const fileSlides = mediaSlides.filter((s) => s.kind === 'file');
+    let uploadedCount = 0;
+    const nextSlides: ComposerSlide[] = [];
+
+    for (const slide of mediaSlides) {
+      if (slide.kind === 'asset') {
+        mediaAssetIds.push(slide.asset.id);
+        nextSlides.push(slide);
+        continue;
       }
-      const mediaMetadataList = mediaSlides.map((s) => s.metadata ?? {});
+      let presign: PresignResponse;
+      try {
+        presign = await api<PresignResponse>('/v1/uploads/presign', {
+          method: 'POST',
+          body: JSON.stringify({
+            filename: slide.file.name,
+            contentType: slide.file.type,
+            sizeBytes: slide.file.size,
+          }),
+        });
+      } catch (e: any) {
+        if (String(e?.message || '').includes('Kuota upload tercapai')) setHasPendingUploads(true);
+        throw e;
+      }
+      await uploadWithProgress(presign.uploadUrl, slide.file, (pct) => {
+        const total = Math.max(1, fileSlides.length);
+        setProgress(Math.round(((uploadedCount * 100 + pct) / (total * 100)) * 100));
+      });
+      uploadedCount++;
+      mediaAssetIds.push(presign.asset.id);
+      setHasPendingUploads(false);
+      nextSlides.push({
+        id: slide.id,
+        kind: 'asset',
+        asset: {
+          id: presign.asset.id,
+          user_id: meData?.profile?.id ?? '',
+          object_key: presign.asset.object_key,
+          content_type: presign.asset.content_type,
+          size_bytes: presign.asset.size_bytes,
+          status: 'pending',
+          created_at: new Date().toISOString(),
+          previewUrl: slide.previewUrl,
+        },
+        label: slide.label,
+        previewUrl: slide.previewUrl,
+        contentType: slide.contentType,
+        sizeBytes: slide.sizeBytes,
+        metadata: slide.metadata,
+      });
+    }
 
-      const platformOptions: Record<string, unknown> = {};
-      if (hasYouTube) platformOptions.youtube = {
-        title: ytTitle.trim(),
-        description: ytDesc,
-        privacyStatus: ytPrivacy,
-        selfDeclaredMadeForKids: ytMadeForKids,
-        ...(ytTags.trim() ? { tags: ytTags.split(',').map((t) => t.trim()).filter(Boolean) } : {}),
-        ...(platformCaptions.youtube?.trim() ? { captionOverride: platformCaptions.youtube.trim() } : {}),
+    if (uploadedCount > 0) {
+      setMediaSlides(nextSlides);
+    }
+
+    return {
+      mediaAssetIds,
+      mediaMetadataList: nextSlides.map((s) => s.metadata ?? {}),
+    };
+  }
+
+  function buildOptions(strict: boolean) {
+    return buildPlatformOptionsPayload(
+      {
+        platforms,
+        platformCaptions,
+        ytTitle,
+        ytDesc,
+        ytPrivacy,
+        ytMadeForKids,
+        ytTags,
+        ttPrivacy,
+        ttComment,
+        ttDuet,
+        ttStitch,
+        ttCommercial,
+        ttMusicConsent,
+        threadsReplyControl,
+        threadsTopicTag,
+        threadsAltText,
+        pinterestBoardId,
+        pinterestLink,
+        pinterestTitle,
+        pinterestAltText,
+        instagramAltText,
+      },
+      { strict }
+    );
+  }
+
+  async function handleWithdrawEditing() {
+    if (!editingPost) return;
+    setErr('');
+    setMsg('');
+    setWithdrawBusy(true);
+    try {
+      const res = await withdrawPost(editingPost.id);
+      setEditingPost((prev) => (prev ? { ...prev, ...res.post } : res.post));
+      setMsg('Pengajuan ditarik kembali ke draf. Kamu bisa melanjutkan pengeditan sekarang.');
+    } catch (e: any) {
+      setErr(e?.message || 'Gagal menarik kembali pengajuan.');
+    } finally {
+      setWithdrawBusy(false);
+    }
+  }
+
+  async function handleComposerAction(intent: ComposerIntent) {
+    setErr('');
+    setMsg('');
+
+    if (intent === 'draft') {
+      const draftErr = validateDraftInput({
+        caption,
+        mediaCount: mediaSlides.length,
+        scheduledLocal,
+        timezone: tz,
+      });
+      if (draftErr) {
+        setErr(draftErr);
+        return;
+      }
+    } else {
+      setSubmitted(true);
+      if (hasTikTok && (tiktokCreatorInfoLoading || tiktokCreatorInfoError || !tiktokCreatorInfo)) {
+        setErr(tiktokCreatorInfoError || 'Info kreator TikTok belum siap. Coba muat ulang sebelum melanjutkan.');
+        return;
+      }
+      const actionPublishNow =
+        intent === 'schedule' || intent === 'approve' ? effectivePublishNow : false;
+      const actionValidation = validateComposerInput({
+        caption,
+        platforms,
+        selectedAccountCount: selected.length,
+        publishNow: actionPublishNow,
+        scheduledLocal,
+        minLocal,
+        requireSchedule: intent === 'schedule' || intent === 'approve' || intent === 'save_scheduled',
+        timezone: tz,
+        file: null,
+        mediaItems: mediaSlides.map((s) => ({
+          contentType: s.contentType,
+          sizeBytes: s.sizeBytes,
+          metadata: s.metadata,
+        })),
+        youtubeTitle: ytTitle,
+        tiktokPrivacy: ttPrivacy,
+        pinterestBoardId,
+        pinterestLink,
+        platformCaptions,
+        tiktokCreatorInfo,
+        tiktokCommercialContent: ttCommercial,
+        tiktokMusicConsent: ttMusicConsent,
+        youtubeMadeForKids: ytMadeForKids,
+        threadsReplyControl,
+        threadsTopicTag,
+        altTexts: { instagram: instagramAltText, threads: threadsAltText, pinterest: pinterestAltText },
+      });
+      if (actionValidation.firstError) {
+        setErr(actionValidation.firstError);
+        return;
+      }
+    }
+
+    setLoading(true);
+    setProgress(0);
+    try {
+      const { mediaAssetIds, mediaMetadataList } = await uploadPendingMediaSlides();
+      const platformOptions = buildOptions(intent !== 'draft');
+      const optionalScheduledIso = scheduledLocal ? datetimeLocalToIso(scheduledLocal, tz) : null;
+      const buildPostBody = (scheduledAt: string | null) => ({
+        caption: caption.trim(),
+        scheduledAt,
+        targetAccountIds: selected,
+        mediaAssetIds,
+        platformOptions,
+        ...(mediaMetadataList.length > 0 ? { mediaMetadataList } : {}),
+      });
+      const patchEditingPost = async (scheduledAt: string | null) => {
+        if (!editingPost) return null;
+        const patchRes = await updatePost(editingPost.id, buildPostBody(scheduledAt));
+        setEditingPost((prev) => (prev ? { ...prev, ...patchRes.post } : patchRes.post));
+        return patchRes.post;
       };
-      if (hasTikTok) platformOptions.tiktok = {
-        privacyLevel: ttPrivacy,
-        disableComment: ttComment,
-        disableDuet: ttDuet,
-        disableStitch: ttStitch,
-        commercialContent: ttCommercial,
-        musicConsent: ttMusicConsent,
-        ...(platformCaptions.tiktok?.trim() ? { captionOverride: platformCaptions.tiktok.trim() } : {}),
-      };
-      if (platforms.includes('threads')) platformOptions.threads = {
-        replyControl: threadsReplyControl,
-        ...(threadsTopicTag.trim() ? { topicTag: threadsTopicTag.trim() } : {}),
-        ...(threadsAltText.trim() ? { altText: threadsAltText.trim() } : {}),
-        ...(platformCaptions.threads?.trim() ? { captionOverride: platformCaptions.threads.trim() } : {}),
-      };
-      if (platforms.includes('pinterest')) platformOptions.pinterest = {
-        boardId: pinterestBoardId.trim(),
-        link: pinterestLink.trim(),
-        ...(pinterestTitle.trim() ? { title: pinterestTitle.trim() } : {}),
-        ...(pinterestAltText.trim() ? { altText: pinterestAltText.trim() } : {}),
-        ...(platformCaptions.pinterest?.trim() ? { captionOverride: platformCaptions.pinterest.trim() } : {}),
-      };
-      if (platforms.includes('instagram')) platformOptions.instagram = {
-        ...(instagramAltText.trim() ? { altText: instagramAltText.trim() } : {}),
-        ...(platformCaptions.instagram?.trim() ? { captionOverride: platformCaptions.instagram.trim() } : {}),
-      };
-      if (platforms.includes('facebook')) platformOptions.facebook = {
-        ...(platformCaptions.facebook?.trim() ? { captionOverride: platformCaptions.facebook.trim() } : {}),
+      const formatDispatchMsg = (dispatch: string | undefined, approved = false) => {
+        if (!effectivePublishNow) {
+          return `${approved ? 'Postingan disetujui & dijadwalkan' : 'Postingan dijadwalkan'} pada ${scheduledLocal.replace('T', ' ')} ${tzLabel}.`;
+        }
+        if (dispatch === 'fallback') {
+          return `${approved ? 'Postingan disetujui' : 'Postingan tersimpan'}, tetapi pemrosesan langsung belum bisa dimulai. Sistem akan mencoba lagi secara otomatis.`;
+        }
+        return approved
+          ? 'Postingan disetujui dan sedang diproses sekarang di latar belakang.'
+          : 'Postingan diterima dan sedang diproses sekarang di latar belakang.';
       };
 
-      const scheduledAt = publishNow
+      if (intent === 'draft') {
+        if (editingPost) {
+          await patchEditingPost(optionalScheduledIso);
+        } else {
+          await createPost({ status: 'draft', ...buildPostBody(optionalScheduledIso) });
+        }
+        setMsg('Draf postingan berhasil disimpan.');
+        setTimeout(() => setLocation('/?filter=draft'), 900);
+        return;
+      }
+
+      if (intent === 'submit') {
+        if (editingPost) {
+          await patchEditingPost(optionalScheduledIso);
+          await submitPost(editingPost.id, { scheduledAt: optionalScheduledIso });
+        } else {
+          await createPost({ status: 'pending_approval', ...buildPostBody(optionalScheduledIso) });
+        }
+        setMsg('Postingan berhasil diajukan untuk persetujuan.');
+        setTimeout(() => setLocation('/?filter=pending_approval'), 900);
+        return;
+      }
+
+      if (intent === 'save_pending' || intent === 'save_scheduled') {
+        if (!editingPost) return;
+        const scheduledAt =
+          intent === 'save_scheduled'
+            ? datetimeLocalToIso(scheduledLocal, tz)
+            : optionalScheduledIso;
+        await patchEditingPost(scheduledAt);
+        setMsg('Perubahan postingan berhasil disimpan.');
+        setTimeout(() => setLocation(intent === 'save_pending' ? '/?filter=pending_approval' : '/'), 900);
+        return;
+      }
+
+      if (intent === 'approve' && editingPost) {
+        const scheduledAt = effectivePublishNow
+          ? new Date().toISOString()
+          : datetimeLocalToIso(scheduledLocal, tz);
+        await patchEditingPost(effectivePublishNow ? null : scheduledAt);
+        const approved = await approvePost(
+          editingPost.id,
+          effectivePublishNow ? { publishNow: true } : { scheduledAt }
+        );
+        setMsg(formatDispatchMsg(approved.dispatch, true));
+        setTimeout(() => setLocation('/'), 900);
+        return;
+      }
+
+      // intent === 'schedule' (direct schedule or publishNow for owner/admin)
+      const scheduledAt = effectivePublishNow
         ? new Date().toISOString()
         : datetimeLocalToIso(scheduledLocal, tz);
 
-      const result = await api<{ dispatch?: 'scheduled' | 'immediate' | 'fallback' }>('/v1/posts', {
-        method: 'POST',
-        body: JSON.stringify({
-          caption: caption.trim(),
-          scheduledAt,
-          targetAccountIds: selected,
-          mediaAssetIds,
-          platformOptions,
-          publishNow,
-          ...(mediaMetadataList.length > 0 ? { mediaMetadataList } : {}),
-        }),
-      });
+      if (editingPost && editingPost.status === 'draft') {
+        await patchEditingPost(effectivePublishNow ? null : scheduledAt);
+        const subRes = await submitPost(editingPost.id, {
+          scheduledAt: effectivePublishNow ? null : scheduledAt,
+        });
+        setEditingPost((prev) => (prev ? { ...prev, ...subRes.post } : subRes.post));
+        const appRes = await approvePost(
+          editingPost.id,
+          effectivePublishNow ? { publishNow: true } : { scheduledAt }
+        );
+        setMsg(formatDispatchMsg(appRes.dispatch, false));
+        setTimeout(() => setLocation('/'), 900);
+        return;
+      }
 
-      setMsg(
-        !publishNow
-          ? `Postingan dijadwalkan pada ${scheduledLocal.replace('T', ' ')} ${tzLabel}.`
-          : result.dispatch === 'fallback'
-            ? 'Postingan tersimpan, tetapi pemrosesan langsung belum bisa dimulai. Sistem akan mencoba lagi secara otomatis.'
-            : 'Postingan diterima dan sedang diproses sekarang di latar belakang.'
-      );
+      const result = await createPost({
+        ...buildPostBody(scheduledAt),
+        publishNow: effectivePublishNow,
+      });
+      setMsg(formatDispatchMsg(result.dispatch, false));
       setTimeout(() => setLocation('/'), 900);
     } catch (e: any) {
-      setErr(e.message || 'Gagal membuat postingan.');
+      setErr(e?.message || 'Gagal menyimpan postingan.');
     } finally {
       setLoading(false);
     }
+  }
+
+  function defaultPrimaryIntent(): ComposerIntent {
+    if (editingPost?.status === 'pending_approval') {
+      return isApprover ? 'approve' : 'submit';
+    }
+    if (editingPost?.status === 'scheduled') {
+      return 'save_scheduled';
+    }
+    return isApprover ? 'schedule' : 'submit';
+  }
+
+  function onSubmit(e: Event) {
+    e.preventDefault();
+    if (!canMutateCurrentPost) return;
+    void handleComposerAction(defaultPrimaryIntent());
   }
 
   const atCaptionLimit = caption.length >= CAPTION_MAX_LENGTH;
@@ -572,11 +944,41 @@ export function Composer() {
     : mediaSlides.length === 1
       ? `${mediaSlides[0]!.label} (${(mediaSlides[0]!.sizeBytes / (1024 * 1024)).toFixed(1)} MB)`
       : `Carousel (${mediaSlides.length} slide)`;
-  const scheduleSummary = publishNow
+  const currentUserId = meData?.profile?.id;
+  const editingStatus = editingPost?.status;
+  const isLockedStatus = Boolean(
+    editingPost &&
+      editingStatus !== 'draft' &&
+      editingStatus !== 'pending_approval' &&
+      editingStatus !== 'scheduled'
+  );
+  const isMemberLockedPending = Boolean(editingPost && editingStatus === 'pending_approval' && !isApprover);
+  const isMemberOtherDraft = Boolean(
+    editingPost &&
+      editingStatus === 'draft' &&
+      !isApprover &&
+      currentUserId &&
+      editingPost.user_id &&
+      editingPost.user_id !== currentUserId
+  );
+  const isMemberLockedScheduled = Boolean(editingPost && editingStatus === 'scheduled' && !isApprover);
+  const canMutateCurrentPost =
+    !editLoading &&
+    !editLoadError &&
+    !isLockedStatus &&
+    !isMemberLockedPending &&
+    !isMemberOtherDraft &&
+    !isMemberLockedScheduled;
+  const hasDraftContent = caption.trim().length > 0 || mediaSlides.length > 0;
+  const canSaveDraft = canMutateCurrentPost && (!editingPost || editingStatus === 'draft');
+  const canSubmitForApproval = canMutateCurrentPost && (!editingPost || editingStatus === 'draft');
+  const effectivePublishNow = isApprover && editingStatus !== 'scheduled' ? publishNow : false;
+
+  const scheduleSummary = effectivePublishNow
     ? 'Terbitkan sekarang'
     : scheduledLocal
       ? `${scheduledLocal.replace('T', ' ')} ${tzLabel}`
-      : `Belum dipilih (${tzLabel})`;
+      : `Belum dijadwalkan (${tzLabel})`;
   const invalidFieldLabels: Record<ComposerField, string> = {
     caption: 'Caption',
     media: 'Media',
@@ -608,14 +1010,91 @@ export function Composer() {
   const captionLimitFor = (p: Platform) => PLATFORM_RULES[p].captionMaxLength;
   const captionOverLimit = (p: Platform) => captionFor(p).length > captionLimitFor(p);
 
+  const pageHeading = editingPost
+    ? editingStatus === 'draft'
+      ? 'Edit draf postingan'
+      : editingStatus === 'pending_approval'
+        ? 'Tinjau & edit pengajuan'
+        : 'Edit postingan terjadwal'
+    : 'Buat postingan';
+
   return (
     <Layout>
       <div class="page-header">
         <div>
-          <h1>Buat postingan</h1>
-          <p class="muted">Tulis caption, pilih akun tujuan, lalu jadwalkan atau terbitkan sekarang. <a href="/bulk">Impor CSV</a></p>
+          <div class="row" style="gap:10px;align-items:center">
+            <h1>{pageHeading}</h1>
+            {editingPost && (
+              <span class={`badge ${(POST_STATUS[editingPost.status] || { tone: 'muted' }).tone}`}>
+                {(POST_STATUS[editingPost.status] || { label: editingPost.status }).label}
+              </span>
+            )}
+          </div>
+          <p class="muted">
+            {isApprover
+              ? 'Tulis caption, simpan sebagai draf, atau jadwalkan/terbitkan ke akun sosial.'
+              : 'Tulis caption, simpan sebagai draf, atau ajukan untuk persetujuan tim.'}{' '}
+            <a href="/bulk">Impor CSV</a>
+          </p>
         </div>
+        {editId && (
+          <Link href="/" class="btn">Kembali ke Antrian</Link>
+        )}
       </div>
+
+      {editLoading && (
+        <div class="card" style="margin-bottom:16px" aria-busy="true">
+          <p class="muted">Memuat detail postingan...</p>
+        </div>
+      )}
+
+      {editLoadError && (
+        <div class="alert error" style="margin-bottom:16px" role="alert">
+          {editLoadError}
+        </div>
+      )}
+
+      {editingPost?.rejection_reason && (
+        <div class="alert error composer-rejection-banner" style="margin-bottom:16px" role="alert">
+          <div>
+            <strong>Draf dikembalikan oleh peninjau</strong>
+            {editingPost.reviewed_at ? (
+              <span class="small" style="margin-left:8px;color:#7f1d1d">
+                · {formatDateTime(editingPost.reviewed_at, tz)}
+              </span>
+            ) : null}
+          </div>
+          <p style="margin-top:4px">{editingPost.rejection_reason}</p>
+        </div>
+      )}
+
+      {isMemberLockedPending && (
+        <div class="alert composer-role-note" style="margin-bottom:16px" role="status">
+          <div class="row" style="justify-content:space-between;gap:12px">
+            <span>
+              Postingan ini sedang <strong>Menunggu Persetujuan</strong> dan tidak bisa diedit langsung oleh member. Tarik kembali ke draf jika perlu mengubah isi.
+            </span>
+            <button
+              type="button"
+              class="btn"
+              disabled={withdrawBusy}
+              onClick={() => void handleWithdrawEditing()}
+            >
+              {withdrawBusy ? 'Menarik...' : 'Tarik Kembali ke Draf'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {(isLockedStatus || isMemberOtherDraft || isMemberLockedScheduled) && editingPost && (
+        <div class="alert error" style="margin-bottom:16px" role="alert">
+          {isMemberOtherDraft
+            ? 'Anda hanya dapat mengedit draf yang Anda buat sendiri.'
+            : isMemberLockedScheduled
+              ? 'Hanya owner atau admin workspace yang dapat mengubah postingan terjadwal.'
+              : `Postingan dengan status "${(POST_STATUS[editingPost.status] || { label: editingPost.status }).label}" tidak dapat diedit.`}
+        </div>
+      )}
 
       <form class="card composer-form composer-workspace-form" onSubmit={onSubmit}>
         <div class="composer-alerts">
@@ -629,7 +1108,7 @@ export function Composer() {
 
         <p class="form-note composer-form-note">
           Kolom bertanda <span class="req" aria-hidden="true">*</span>
-          <span class="sr-only">wajib diisi</span> harus diisi sebelum postingan dikirim.
+          <span class="sr-only">wajib diisi</span> wajib diisi sebelum mengajukan persetujuan atau menjadwalkan. Untuk <strong>Simpan sebagai Draf</strong>, cukup isi caption atau unggah media.
         </p>
 
         <div class="composer-workspace">
@@ -878,48 +1357,92 @@ export function Composer() {
 
               <div class="composer-schedule-block">
                 <div class="label-row">
-                  <span>Waktu publikasi <RequiredMark /></span>
+                  <span>
+                    {isApprover ? (
+                      <>Waktu publikasi <RequiredMark /></>
+                    ) : (
+                      'Rencana waktu publikasi (opsional)'
+                    )}
+                  </span>
                   <span class="small muted">{tzLabel} · <a href="/settings">Ubah</a></span>
                 </div>
-                <div class="segmented" role="group" aria-label="Mode publikasi">
-                  <button type="button" aria-pressed={!publishNow} class={publishNow ? 'seg' : 'seg active'} onClick={() => setPublishNow(false)}>Jadwalkan</button>
-                  <button type="button" aria-pressed={publishNow} class={publishNow ? 'seg publish active' : 'seg publish'} onClick={() => setPublishNow(true)}>Terbitkan sekarang</button>
-                </div>
 
-                {!publishNow ? (
+                {isApprover && editingStatus !== 'scheduled' ? (
+                  <div class="segmented" role="group" aria-label="Mode publikasi">
+                    <button type="button" aria-pressed={!publishNow} class={publishNow ? 'seg' : 'seg active'} onClick={() => setPublishNow(false)}>Jadwalkan</button>
+                    <button type="button" aria-pressed={publishNow} class={publishNow ? 'seg publish active' : 'seg publish'} onClick={() => setPublishNow(true)}>Terbitkan sekarang</button>
+                  </div>
+                ) : workspaceRole === 'member' ? (
+                  <div class="hint-box">
+                    Anggota tim mengajukan postingan untuk ditinjau owner/admin sebelum dijadwalkan atau diterbitkan.
+                  </div>
+                ) : null}
+
+                {!effectivePublishNow ? (
                   <>
-                    <div class="hint-box">Postingan akan diproses pada waktu yang dipilih.</div>
+                    {isApprover && (
+                      <div class="hint-box">Postingan akan diproses pada waktu yang dipilih (opsional saat menyimpan draf).</div>
+                    )}
                     <Field
                       label={`Waktu (${tzLabel})`}
-                      required
-                      hint={`Zona waktu ${tzLabel}. Pilih minimal 5 menit dari sekarang.`}
+                      required={isApprover}
+                      hint={
+                        isApprover
+                          ? `Zona waktu ${tzLabel}. Minimal 5 menit dari sekarang untuk menjadwalkan.`
+                          : `Zona waktu ${tzLabel}. Kosongkan jika ingin peninjau menentukan jadwal.`
+                      }
                       error={fieldError('schedule')}
                     >
                       <input
                         type="datetime-local"
                         value={scheduledLocal}
                         min={minLocal}
-                        onInput={(e) => setScheduledLocal((e.target as HTMLInputElement).value)}
+                        onInput={(e) => {
+                          scheduleTouchedRef.current = true;
+                          setScheduledLocal((e.target as HTMLInputElement).value);
+                        }}
                         onBlur={() => markTouched('schedule')}
                       />
                     </Field>
-                    <div>
+                    <div class="row" style="gap:8px;flex-wrap:wrap">
                       <button type="button" class="btn" onClick={() => setSuggestions(suggestBestTimes({ platforms, timezone: tz || 'Asia/Jakarta' }))}>
                         Saran waktu terbaik
                       </button>
-                      {suggestions && (
-                        <div class="hint-box" style="margin-top:8px">
-                          <div class="small" style="font-weight:700;margin-bottom:6px">Rekomendasi (fallback audiens Indonesia, bukan jaminan performa)</div>
-                          <div class="stack" style="gap:6px">
-                            {suggestions.map((s, i) => (
-                              <button key={i} type="button" class="btn composer-suggestion-btn" onClick={() => { setScheduledLocal(s.datetimeLocal); setSuggestions(null); markTouched('schedule'); }}>
-                                <span><strong>{s.datetimeLocal.replace('T', ' ')}</strong> <span class="small muted">— {s.reason}</span></span>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
+                      {scheduledLocal && (
+                        <button
+                          type="button"
+                          class="btn ghost"
+                          onClick={() => {
+                            scheduleTouchedRef.current = true;
+                            setScheduledLocal('');
+                          }}
+                        >
+                          Kosongkan jadwal
+                        </button>
                       )}
                     </div>
+                    {suggestions && (
+                      <div class="hint-box" style="margin-top:8px">
+                        <div class="small" style="font-weight:700;margin-bottom:6px">Rekomendasi (fallback audiens Indonesia, bukan jaminan performa)</div>
+                        <div class="stack" style="gap:6px">
+                          {suggestions.map((s, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              class="btn composer-suggestion-btn"
+                              onClick={() => {
+                                scheduleTouchedRef.current = true;
+                                setScheduledLocal(s.datetimeLocal);
+                                setSuggestions(null);
+                                markTouched('schedule');
+                              }}
+                            >
+                              <span><strong>{s.datetimeLocal.replace('T', ' ')}</strong> <span class="small muted">— {s.reason}</span></span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <div class="hint-box publish-now-hint">
@@ -1183,12 +1706,80 @@ export function Composer() {
                 </div>
               </dl>
 
-              {selectedAccounts.length === 0 && <p class="small muted">Pilih akun tujuan di bagian atas untuk melanjutkan.</p>}
+              {selectedAccounts.length === 0 && (
+                <p class="small muted">
+                  Pilih akun tujuan untuk {isApprover ? 'menjadwalkan atau mengajukan persetujuan' : 'mengajukan persetujuan'}. Untuk simpan draf, akun belum wajib dipilih.
+                </p>
+              )}
 
               <div class="form-actions composer-actions">
-                <button class="btn primary" type="submit" disabled={loading}>{loading ? 'Menyimpan...' : (publishNow ? 'Terbitkan Sekarang' : 'Jadwalkan Postingan')}</button>
+                {canMutateCurrentPost && (
+                  <>
+                    {editingStatus === 'pending_approval' && isApprover ? (
+                      <>
+                        <button class="btn primary" type="submit" disabled={loading}>
+                          {loading ? 'Menyimpan...' : (effectivePublishNow ? 'Simpan & Terbitkan' : 'Simpan & Setujui')}
+                        </button>
+                        <button
+                          class="btn"
+                          type="button"
+                          disabled={loading}
+                          onClick={() => void handleComposerAction('save_pending')}
+                        >
+                          Simpan Perubahan
+                        </button>
+                      </>
+                    ) : editingStatus === 'scheduled' && isApprover ? (
+                      <button class="btn primary" type="submit" disabled={loading}>
+                        {loading ? 'Menyimpan...' : 'Simpan Perubahan'}
+                      </button>
+                    ) : isApprover ? (
+                      <>
+                        <button class="btn primary" type="submit" disabled={loading}>
+                          {loading ? 'Menyimpan...' : (effectivePublishNow ? 'Terbitkan Sekarang' : 'Jadwalkan Postingan')}
+                        </button>
+                        {canSaveDraft && (
+                          <button
+                            class="btn"
+                            type="button"
+                            disabled={loading || !hasDraftContent}
+                            onClick={() => void handleComposerAction('draft')}
+                          >
+                            Simpan sebagai Draf
+                          </button>
+                        )}
+                        {canSubmitForApproval && (
+                          <button
+                            class="btn ghost"
+                            type="button"
+                            disabled={loading}
+                            onClick={() => void handleComposerAction('submit')}
+                          >
+                            Ajukan Persetujuan
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <button class="btn primary" type="submit" disabled={loading || !workspaceRole}>
+                          {loading ? 'Mengajukan...' : !workspaceRole ? 'Memuat akses...' : 'Ajukan Persetujuan'}
+                        </button>
+                        {canSaveDraft && (
+                          <button
+                            class="btn"
+                            type="button"
+                            disabled={loading || !hasDraftContent}
+                            onClick={() => void handleComposerAction('draft')}
+                          >
+                            Simpan sebagai Draf
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
                 <span class="small muted composer-action-note">
-                  {publishNow
+                  {effectivePublishNow
                     ? 'Diproses sekarang di latar belakang, tanpa menunggu jadwal cron.'
                     : `Zona waktu: ${tzLabel}${scheduledLocal ? ` · ${scheduledLocal.replace('T', ' ')} ${tzLabel}` : ''}`}
                 </span>

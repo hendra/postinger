@@ -1,9 +1,20 @@
-import type { Post, PostTarget } from './types';
+import { formatDateTime } from './timezone';
+import type { Post, PostTarget, WorkspaceRole } from './types';
 
-export type QueueFilter = 'all' | 'scheduled' | 'processing' | 'published' | 'failed' | 'cancelled';
+export type QueueFilter =
+  | 'all'
+  | 'draft'
+  | 'pending_approval'
+  | 'scheduled'
+  | 'processing'
+  | 'published'
+  | 'failed'
+  | 'cancelled';
 
 export const QUEUE_FILTERS: Array<{ id: QueueFilter; label: string }> = [
   { id: 'all', label: 'Semua' },
+  { id: 'draft', label: 'Draf' },
+  { id: 'pending_approval', label: 'Menunggu Persetujuan' },
   { id: 'scheduled', label: 'Terjadwal' },
   { id: 'processing', label: 'Diproses' },
   { id: 'published', label: 'Terbit' },
@@ -11,7 +22,24 @@ export const QUEUE_FILTERS: Array<{ id: QueueFilter; label: string }> = [
   { id: 'cancelled', label: 'Dibatalkan' },
 ];
 
+export const FILTER_STATUS_PARAM: Partial<Record<QueueFilter, string>> = {
+  draft: 'draft',
+  pending_approval: 'pending_approval',
+  scheduled: 'scheduled',
+  processing: 'processing',
+  published: 'published',
+  failed: 'failed,partial_failed',
+  cancelled: 'cancelled',
+};
+
+export function parseQueueFilter(raw: string | null | undefined): QueueFilter {
+  const valid = QUEUE_FILTERS.find((f) => f.id === raw);
+  return valid ? valid.id : 'all';
+}
+
 export const POST_STATUS: Record<Post['status'], { label: string; tone: 'warn' | 'ok' | 'err' | 'muted' }> = {
+  draft: { label: 'Draf', tone: 'muted' },
+  pending_approval: { label: 'Menunggu Persetujuan', tone: 'warn' },
   scheduled: { label: 'Terjadwal', tone: 'warn' },
   processing: { label: 'Diproses', tone: 'warn' },
   published: { label: 'Terbit', tone: 'ok' },
@@ -44,6 +72,8 @@ export function filterPosts(posts: readonly Post[], filter: QueueFilter): Post[]
 export function summarizePosts(posts: readonly Post[]) {
   return {
     total: posts.length,
+    draft: posts.filter((p) => p.status === 'draft').length,
+    pending_approval: posts.filter((p) => p.status === 'pending_approval').length,
     scheduled: posts.filter((p) => p.status === 'scheduled').length,
     processing: posts.filter((p) => p.status === 'processing').length,
     published: posts.filter((p) => p.status === 'published').length,
@@ -52,8 +82,99 @@ export function summarizePosts(posts: readonly Post[]) {
   };
 }
 
-export function canCancelPost(post: Pick<Post, 'status'>): boolean {
+export function isWorkspaceApprover(role?: WorkspaceRole | null): boolean {
+  return role === 'owner' || role === 'admin';
+}
+
+function isPostAuthor(
+  post: Pick<Post, 'user_id'>,
+  currentUserId?: string | null
+): boolean {
+  return Boolean(currentUserId && post.user_id && post.user_id === currentUserId);
+}
+
+export function canCancelPost(
+  post: Pick<Post, 'status'>,
+  role: WorkspaceRole | null = 'owner'
+): boolean {
+  if (!isWorkspaceApprover(role)) return false;
   return post.status === 'scheduled' || post.status === 'processing';
+}
+
+export function canDeletePost(
+  post: Pick<Post, 'status' | 'user_id'>,
+  role?: WorkspaceRole | null,
+  currentUserId?: string | null
+): boolean {
+  if (post.status !== 'draft' && post.status !== 'pending_approval') return false;
+  return isWorkspaceApprover(role) || isPostAuthor(post, currentUserId);
+}
+
+export function canEditPost(
+  post: Pick<Post, 'status' | 'user_id'>,
+  role?: WorkspaceRole | null,
+  currentUserId?: string | null
+): boolean {
+  if (post.status === 'draft') {
+    return isWorkspaceApprover(role) || isPostAuthor(post, currentUserId);
+  }
+  if (post.status === 'pending_approval' || post.status === 'scheduled') {
+    return isWorkspaceApprover(role);
+  }
+  return false;
+}
+
+export function canSubmitPost(
+  post: Pick<Post, 'status' | 'user_id'>,
+  role?: WorkspaceRole | null,
+  currentUserId?: string | null
+): boolean {
+  if (post.status !== 'draft') return false;
+  return isWorkspaceApprover(role) || isPostAuthor(post, currentUserId);
+}
+
+export function canWithdrawPost(
+  post: Pick<Post, 'status' | 'user_id'>,
+  role?: WorkspaceRole | null,
+  currentUserId?: string | null
+): boolean {
+  if (post.status !== 'pending_approval') return false;
+  return isWorkspaceApprover(role) || isPostAuthor(post, currentUserId);
+}
+
+export function canApprovePost(
+  post: Pick<Post, 'status'>,
+  role?: WorkspaceRole | null
+): boolean {
+  return post.status === 'pending_approval' && isWorkspaceApprover(role);
+}
+
+export function canRejectPost(
+  post: Pick<Post, 'status'>,
+  role?: WorkspaceRole | null
+): boolean {
+  return post.status === 'pending_approval' && isWorkspaceApprover(role);
+}
+
+export function draftCompletenessHints(
+  post: Pick<Post, 'status' | 'scheduled_at' | 'post_targets'>
+): string[] {
+  const hints: string[] = [];
+  if (post.status === 'draft' && (post.post_targets?.length ?? 0) === 0) {
+    hints.push('Belum ada akun dipilih');
+  }
+  if ((post.status === 'draft' || post.status === 'pending_approval') && !post.scheduled_at) {
+    hints.push('Belum dijadwalkan');
+  }
+  return hints;
+}
+
+export function formatScheduleDisplay(
+  scheduledAt: string | null | undefined,
+  tz?: string | null
+): string {
+  if (!scheduledAt) return 'Belum dijadwalkan';
+  return formatDateTime(scheduledAt, tz);
 }
 
 export function platformLabel(platform: string): string {

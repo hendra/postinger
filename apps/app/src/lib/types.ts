@@ -1,4 +1,8 @@
+import type { PostStatus } from '@postinger/shared';
+
+export type { PostStatus };
 export type Platform = 'youtube' | 'instagram' | 'facebook' | 'tiktok' | 'threads' | 'pinterest';
+export type WorkspaceRole = 'owner' | 'admin' | 'member';
 
 export interface PostTargetAnalytics {
   views: number | null;
@@ -63,13 +67,33 @@ export interface PostTarget {
 
 export interface Post {
   id: string;
+  user_id?: string;
   caption: string;
   media_asset_ids: string[];
-  scheduled_at: string;
-  status: 'scheduled' | 'processing' | 'published' | 'partial_failed' | 'failed' | 'cancelled';
+  scheduled_at: string | null;
+  status: PostStatus;
+  platform_options?: PlatformOptions;
+  submitted_by?: string | null;
+  submitted_at?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  rejection_reason?: string | null;
   created_at: string;
   updated_at: string;
   post_targets: PostTarget[];
+}
+
+export type PostItem = Post;
+
+export interface WorkspaceContextInfo {
+  id: string;
+  name: string;
+  role: WorkspaceRole;
+}
+
+export interface MeResponse {
+  profile: Profile;
+  workspace?: WorkspaceContextInfo;
 }
 
 export interface PresignResponse {
@@ -107,12 +131,12 @@ export interface Workspace {
   name: string;
   isPersonal: boolean;
   ownerUserId: string;
-  role: 'owner' | 'admin' | 'member';
+  role: WorkspaceRole;
 }
 
 export interface WorkspaceMember {
   userId: string;
-  role: 'owner' | 'admin' | 'member';
+  role: WorkspaceRole;
   status: string;
   email: string | null;
   fullName: string | null;
