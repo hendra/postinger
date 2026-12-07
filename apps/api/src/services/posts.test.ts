@@ -175,7 +175,8 @@ function createInMemoryDb(seed?: {
       if (op === 'insert') {
         const items = Array.isArray(payload) ? payload : [payload];
         const now = new Date().toISOString();
-        const inserted: Row[] = items.map((item) => {
+        const staged: Row[] = [];
+        for (const item of items) {
           const row: Row = {
             id: item.id ?? nextUuid(table === 'posts' ? '44' : '55'),
             created_at: item.created_at ?? now,
@@ -190,9 +191,24 @@ function createInMemoryDb(seed?: {
             locked_at: item.locked_at ?? null,
             ...item,
           };
-          store.push(row);
-          return { ...row };
-        });
+          if (table === 'media_assets' && row.attached_post_id !== null && row.attached_post_id !== undefined) {
+            const conflict = [...store, ...staged].some(
+              (other) => other.id !== row.id && other.attached_post_id === row.attached_post_id
+            );
+            if (conflict) {
+              return {
+                data: null,
+                error: {
+                  code: '23505',
+                  message: 'duplicate key value violates unique constraint "idx_media_assets_attached_post"',
+                },
+              };
+            }
+          }
+          staged.push(row);
+        }
+        store.push(...staged);
+        const inserted = staged.map((r) => ({ ...r }));
         if (mode === 'single') return { data: inserted[0], error: null };
         if (mode === 'maybeSingle') return { data: inserted[0] ?? null, error: null };
         return { data: inserted, error: null };
@@ -200,6 +216,22 @@ function createInMemoryDb(seed?: {
 
       if (op === 'update') {
         const matched = applyFilter(store);
+        if (table === 'media_assets' && 'attached_post_id' in (payload ?? {}) && payload.attached_post_id !== null && payload.attached_post_id !== undefined) {
+          for (const row of matched) {
+            const conflict = store.some(
+              (other) => other.id !== row.id && other.attached_post_id === payload.attached_post_id
+            );
+            if (conflict) {
+              return {
+                data: null,
+                error: {
+                  code: '23505',
+                  message: 'duplicate key value violates unique constraint "idx_media_assets_attached_post"',
+                },
+              };
+            }
+          }
+        }
         const updated = matched.map((row) => {
           Object.assign(row, payload);
           return { ...row };
@@ -226,7 +258,15 @@ function createInMemoryDb(seed?: {
           }
         }
       }
-      return { data: [...toDelete], error: null };
+      const deletedRows = [...toDelete].map((r) => ({ ...r }));
+      if (mode === 'single') {
+        if (deletedRows.length !== 1) return { data: null, error: { code: 'PGRST116', message: 'Not single row' } };
+        return { data: deletedRows[0], error: null };
+      }
+      if (mode === 'maybeSingle') {
+        return { data: deletedRows[0] ?? null, error: null };
+      }
+      return { data: deletedRows, error: null };
     }
 
     const chain: Record<string, any> = {
@@ -1187,7 +1227,7 @@ describe('posts draft and approval service', () => {
             content_type: 'image/jpeg',
             size_bytes: 1000,
             status: 'attached',
-            attached_post_id: POST_1_ID,
+            attached_post_id: POST_2_ID,
           },
         ],
         posts: [
@@ -1351,6 +1391,249 @@ describe('posts draft and approval service', () => {
       if (!mixed3.ok) return;
       expect(mixed3.items.map((p) => p.id)).toEqual([POST_2_ID]);
       expect(mixed3.nextCursor).toBeNull();
+    });
+
+    it('paginates mixed posts with tied scheduled_at timestamps without dropping rows', async () => {
+      const TIED_SCHED = '2026-12-20T10:00:00.000Z';
+      const TIED_UPDATED = '2026-12-07T11:00:00.000Z';
+      const POST_4_ID = '44444444-4444-4444-8444-444444444444';
+
+      const db = createInMemoryDb({
+        posts: [
+          {
+            id: POST_1_ID,
+            workspace_id: WS_ID,
+            user_id: OWNER_ID,
+            caption: 'Tied 1 (newest updated_at, lowest id)',
+            media_asset_ids: [],
+            scheduled_at: TIED_SCHED,
+            status: 'scheduled',
+            created_at: '2026-12-07T08:00:00.000Z',
+            updated_at: '2026-12-07T12:00:00.000Z',
+          },
+          {
+            id: POST_3_ID,
+            workspace_id: WS_ID,
+            user_id: OWNER_ID,
+            caption: 'Tied 2 (middle updated_at, highest id)',
+            media_asset_ids: [],
+            scheduled_at: TIED_SCHED,
+            status: 'scheduled',
+            created_at: '2026-12-07T08:00:00.000Z',
+            updated_at: TIED_UPDATED,
+          },
+          {
+            id: POST_2_ID,
+            workspace_id: WS_ID,
+            user_id: OWNER_ID,
+            caption: 'Tied 3 (same updated_at as Tied 2, lower id)',
+            media_asset_ids: [],
+            scheduled_at: TIED_SCHED,
+            status: 'scheduled',
+            created_at: '2026-12-07T08:00:00.000Z',
+            updated_at: TIED_UPDATED,
+          },
+          {
+            id: POST_4_ID,
+            workspace_id: WS_ID,
+            user_id: MEMBER_A_ID,
+            caption: 'Null scheduled_at draft',
+            media_asset_ids: [],
+            scheduled_at: null,
+            status: 'draft',
+            created_at: '2026-12-07T07:00:00.000Z',
+            updated_at: '2026-12-07T09:00:00.000Z',
+          },
+        ],
+      });
+
+      const collected: string[] = [];
+      let cursor: string | null = null;
+      for (let i = 0; i < 6; i++) {
+        const page = await listWorkspacePosts({ db, workspaceId: WS_ID, limit: 1, cursor });
+        expect(page.ok).toBe(true);
+        if (!page.ok) return;
+        collected.push(...page.items.map((p) => p.id));
+        if (!page.nextCursor) break;
+        cursor = page.nextCursor;
+      }
+
+      expect(collected).toEqual([POST_1_ID, POST_3_ID, POST_2_ID, POST_4_ID]);
+    });
+  });
+
+  describe('TOCTOU race protection', () => {
+    it('returns 409 and rolls back media changes when updateWorkspacePost hits a concurrent status change', async () => {
+      const db = createInMemoryDb({
+        media_assets: [
+          {
+            id: MEDIA_1_ID,
+            workspace_id: WS_ID,
+            user_id: MEMBER_A_ID,
+            object_key: 'uploads/1/old.jpg',
+            content_type: 'image/jpeg',
+            size_bytes: 1024,
+            status: 'attached',
+            attached_post_id: POST_1_ID,
+          },
+          {
+            id: MEDIA_2_ID,
+            workspace_id: WS_ID,
+            user_id: MEMBER_A_ID,
+            object_key: 'uploads/1/new.jpg',
+            content_type: 'image/jpeg',
+            size_bytes: 2048,
+            status: 'pending',
+            attached_post_id: null,
+          },
+        ],
+        posts: [
+          {
+            id: POST_1_ID,
+            workspace_id: WS_ID,
+            user_id: MEMBER_A_ID,
+            caption: 'Draft before race',
+            media_asset_ids: [MEDIA_1_ID],
+            scheduled_at: null,
+            status: 'draft',
+            platform_options: {},
+          },
+        ],
+      });
+
+      const racingDb = {
+        from(table: string) {
+          const q = db.from(table);
+          if (table !== 'posts') return q;
+          const origUpdate = q.update;
+          q.update = (val: any) => {
+            // Simulate concurrent transition to pending_approval right before update applies
+            db.tables.posts[0]!.status = 'pending_approval';
+            return origUpdate(val);
+          };
+          return q;
+        },
+      };
+
+      const res = await updateWorkspacePost({
+        db: racingDb,
+        adminDb: db,
+        env: TEST_ENV,
+        workspaceId: WS_ID,
+        postId: POST_1_ID,
+        userId: MEMBER_A_ID,
+        role: 'member',
+        input: { caption: 'Updated', mediaAssetIds: [MEDIA_2_ID] },
+      });
+
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.status).toBe(409);
+      const m1 = db.tables.media_assets.find((m) => m.id === MEDIA_1_ID);
+      const m2 = db.tables.media_assets.find((m) => m.id === MEDIA_2_ID);
+      expect(m1?.status).toBe('attached');
+      expect(m1?.attached_post_id).toBe(POST_1_ID);
+      expect(m2?.status).toBe('pending');
+      expect(m2?.attached_post_id).toBeNull();
+    });
+
+    it('returns 409 when deleteOrCancelWorkspacePost hits a concurrent status change on delete or cancel', async () => {
+      const db = createInMemoryDb({
+        media_assets: [
+          {
+            id: MEDIA_1_ID,
+            workspace_id: WS_ID,
+            user_id: MEMBER_A_ID,
+            object_key: 'uploads/1/a.jpg',
+            content_type: 'image/jpeg',
+            size_bytes: 1024,
+            status: 'attached',
+            attached_post_id: POST_1_ID,
+          },
+        ],
+        posts: [
+          {
+            id: POST_1_ID,
+            workspace_id: WS_ID,
+            user_id: MEMBER_A_ID,
+            caption: 'Draft race',
+            media_asset_ids: [MEDIA_1_ID],
+            scheduled_at: null,
+            status: 'draft',
+            platform_options: {},
+          },
+          {
+            id: POST_2_ID,
+            workspace_id: WS_ID,
+            user_id: OWNER_ID,
+            caption: 'Scheduled race',
+            media_asset_ids: [],
+            scheduled_at: '2026-12-20T10:00:00.000Z',
+            status: 'scheduled',
+            platform_options: {},
+          },
+        ],
+        post_targets: [
+          {
+            id: '55555555-5555-4555-8555-555555555552',
+            post_id: POST_2_ID,
+            workspace_id: WS_ID,
+            social_account_id: FB_ACC_ID,
+            platform: 'facebook',
+            status: 'pending',
+          },
+        ],
+      });
+
+      const racingDeleteDb = {
+        from(table: string) {
+          const q = db.from(table);
+          if (table !== 'posts') return q;
+          const origDelete = q.delete;
+          q.delete = () => {
+            db.tables.posts[0]!.status = 'scheduled';
+            return origDelete();
+          };
+          return q;
+        },
+      };
+
+      const delRace = await deleteOrCancelWorkspacePost({
+        db: racingDeleteDb,
+        adminDb: db,
+        workspaceId: WS_ID,
+        postId: POST_1_ID,
+        userId: MEMBER_A_ID,
+        role: 'member',
+      });
+      expect(delRace.ok).toBe(false);
+      if (!delRace.ok) expect(delRace.status).toBe(409);
+      expect(db.tables.posts.some((p) => p.id === POST_1_ID)).toBe(true);
+      expect(db.tables.media_assets[0]?.status).toBe('attached');
+
+      const racingCancelDb = {
+        from(table: string) {
+          const q = db.from(table);
+          if (table !== 'posts') return q;
+          const origUpdate = q.update;
+          q.update = (val: any) => {
+            db.tables.posts[1]!.status = 'processing';
+            return origUpdate(val);
+          };
+          return q;
+        },
+      };
+
+      const cancelRace = await deleteOrCancelWorkspacePost({
+        db: racingCancelDb,
+        adminDb: db,
+        workspaceId: WS_ID,
+        postId: POST_2_ID,
+        userId: OWNER_ID,
+        role: 'owner',
+      });
+      expect(cancelRace.ok).toBe(false);
+      if (!cancelRace.ok) expect(cancelRace.status).toBe(409);
+      expect(db.tables.post_targets[0]?.status).toBe('pending');
     });
   });
 });

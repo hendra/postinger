@@ -42,10 +42,21 @@ const DEFAULT_PAGE_LIMIT = 20;
 const MAX_PAGE_LIMIT = 50;
 const VALID_POST_STATUSES = new Set<string>(POST_STATUSES);
 
-const ScheduledPostCursorSchema = z.object({
+const ScheduledPostWithUpdatedCursorSchema = z.object({
+  scheduled_at: z.string().datetime({ offset: true }),
+  updated_at: z.string().datetime({ offset: true }),
+  id: z.string().uuid(),
+});
+
+const ScheduledPostLegacyCursorSchema = z.object({
   scheduled_at: z.string().datetime({ offset: true }),
   id: z.string().uuid(),
 });
+
+const ScheduledPostCursorSchema = z.union([
+  ScheduledPostWithUpdatedCursorSchema,
+  ScheduledPostLegacyCursorSchema,
+]);
 
 const UpdatedPostCursorSchema = z.object({
   updated_at: z.string().datetime({ offset: true }),
@@ -175,18 +186,35 @@ async function syncTargetPlatformOptionsIfNeeded(params: {
   }
 }
 
+type DetachedMediaSnapshot = Array<{
+  id: string;
+  status: string;
+  attached_post_id: string | null;
+}>;
+
 async function releaseUnreferencedMediaAssets(params: {
   db: DbClient;
   adminDb?: DbClient;
   workspaceId: string;
   postId: string;
   candidateMediaIds: string[];
-}): Promise<void> {
+}): Promise<{ ok: true; snapshot: DetachedMediaSnapshot } | { ok: false }> {
   const { db, adminDb, workspaceId, postId, candidateMediaIds } = params;
   const uniqueIds = [...new Set(candidateMediaIds.filter(Boolean))];
-  if (uniqueIds.length === 0) return;
+  if (uniqueIds.length === 0) return { ok: true, snapshot: [] };
 
   const client = adminDb ?? db;
+  const { data: currentAssets, error: assetErr } = await client
+    .from('media_assets')
+    .select('id, status, attached_post_id')
+    .in('id', uniqueIds)
+    .eq('workspace_id', workspaceId);
+
+  if (assetErr) {
+    console.error('releaseUnreferencedMediaAssets snapshot failed:', assetErr);
+    return { ok: false };
+  }
+
   const filterExpr = uniqueIds.map((id) => `media_asset_ids.cs.{${id}}`).join(',');
   const { data: otherPosts, error: refError } = await client
     .from('posts')
@@ -197,29 +225,97 @@ async function releaseUnreferencedMediaAssets(params: {
 
   if (refError) {
     console.error('releaseUnreferencedMediaAssets reference check failed:', refError);
-    return;
+    return { ok: false };
   }
 
-  const stillReferenced = new Set<string>();
+  const referencingPostByAsset = new Map<string, string>();
   for (const other of (otherPosts ?? []) as Array<{ id?: string; media_asset_ids?: string[] }>) {
-    if (other.id === postId) continue;
+    if (!other.id || other.id === postId) continue;
     for (const id of other.media_asset_ids ?? []) {
-      stillReferenced.add(id);
+      if (!referencingPostByAsset.has(id)) {
+        referencingPostByAsset.set(id, other.id);
+      }
     }
   }
 
-  const toRevert = uniqueIds.filter((id) => !stillReferenced.has(id));
-  if (toRevert.length === 0) return;
+  const snapshot: DetachedMediaSnapshot = [];
+  const toRevert: string[] = [];
+  const toReassign: Array<{ id: string; nextPostId: string }> = [];
 
-  const { error: revertError } = await client
-    .from('media_assets')
-    .update({ status: 'pending', attached_post_id: null })
-    .in('id', toRevert)
-    .eq('workspace_id', workspaceId)
-    .eq('status', 'attached');
+  for (const asset of (currentAssets ?? []) as Array<{
+    id: string;
+    status: string;
+    attached_post_id: string | null;
+  }>) {
+    const otherPostId = referencingPostByAsset.get(asset.id);
+    if (!otherPostId) {
+      if (asset.status === 'attached') {
+        snapshot.push({
+          id: asset.id,
+          status: asset.status,
+          attached_post_id: asset.attached_post_id ?? null,
+        });
+        toRevert.push(asset.id);
+      }
+    } else if (asset.attached_post_id === postId) {
+      snapshot.push({
+        id: asset.id,
+        status: asset.status,
+        attached_post_id: asset.attached_post_id,
+      });
+      toReassign.push({ id: asset.id, nextPostId: otherPostId });
+    }
+  }
 
-  if (revertError) {
-    console.error('releaseUnreferencedMediaAssets revert failed:', revertError);
+  if (toRevert.length > 0) {
+    const { error: revertError } = await client
+      .from('media_assets')
+      .update({ status: 'pending', attached_post_id: null })
+      .in('id', toRevert)
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'attached');
+
+    if (revertError) {
+      console.error('releaseUnreferencedMediaAssets revert failed:', revertError);
+      return { ok: false };
+    }
+  }
+
+  for (const item of toReassign) {
+    const { error: reassignErr } = await client
+      .from('media_assets')
+      .update({ attached_post_id: item.nextPostId })
+      .eq('id', item.id)
+      .eq('workspace_id', workspaceId);
+    if (reassignErr) {
+      // Fallback: clear attached_post_id while keeping status='attached' if target post already holds the unique slot.
+      const { error: clearErr } = await client
+        .from('media_assets')
+        .update({ attached_post_id: null })
+        .eq('id', item.id)
+        .eq('workspace_id', workspaceId);
+      if (clearErr) {
+        console.error('releaseUnreferencedMediaAssets reassign clear failed:', clearErr);
+        return { ok: false };
+      }
+    }
+  }
+
+  return { ok: true, snapshot };
+}
+
+async function restoreDetachedMediaAssets(params: {
+  adminDb: DbClient;
+  workspaceId: string;
+  snapshot: DetachedMediaSnapshot;
+}): Promise<void> {
+  const { adminDb, workspaceId, snapshot } = params;
+  for (const prev of snapshot) {
+    await adminDb
+      .from('media_assets')
+      .update({ status: prev.status, attached_post_id: prev.attached_post_id })
+      .eq('id', prev.id)
+      .eq('workspace_id', workspaceId);
   }
 }
 
@@ -382,9 +478,15 @@ export async function listWorkspacePosts(params: {
         `updated_at.lt.${cursor.updated_at},and(updated_at.eq.${cursor.updated_at},id.lt.${cursor.id})`
       );
     } else if ('scheduled_at' in cursor) {
-      query = query.or(
-        `scheduled_at.lt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.lt.${cursor.id}),scheduled_at.is.null`
-      );
+      if ('updated_at' in cursor && cursor.updated_at) {
+        query = query.or(
+          `scheduled_at.lt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},updated_at.lt.${cursor.updated_at}),and(scheduled_at.eq.${cursor.scheduled_at},updated_at.eq.${cursor.updated_at},id.lt.${cursor.id}),scheduled_at.is.null`
+        );
+      } else {
+        query = query.or(
+          `scheduled_at.lt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.lt.${cursor.id}),scheduled_at.is.null`
+        );
+      }
     } else if ('updated_at' in cursor) {
       query = query.or(
         `and(scheduled_at.is.null,updated_at.lt.${cursor.updated_at}),and(scheduled_at.is.null,updated_at.eq.${cursor.updated_at},id.lt.${cursor.id})`
@@ -426,7 +528,12 @@ export async function listWorkspacePosts(params: {
         nextCursor = encodeCursor({ updated_at: sortTs, id: last.id });
       }
     } else if (last.scheduled_at) {
-      nextCursor = encodeCursor({ scheduled_at: last.scheduled_at, id: last.id });
+      const sortTs = last.updated_at ?? last.created_at;
+      nextCursor = encodeCursor(
+        sortTs
+          ? { scheduled_at: last.scheduled_at, updated_at: sortTs, id: last.id }
+          : { scheduled_at: last.scheduled_at, id: last.id }
+      );
     } else {
       const sortTs = last.updated_at ?? last.created_at;
       if (sortTs) {
@@ -935,6 +1042,23 @@ export async function updateWorkspacePost(params: {
     if (!patchCheck.ok) return patchCheck;
   }
 
+  // Release removed media assets BEFORE attaching new ones so unique partial index
+  // idx_media_assets_attached_post on (attached_post_id) is freed cleanly.
+  let detachedSnapshot: DetachedMediaSnapshot = [];
+  if (removedMediaIds.length > 0) {
+    const detachRes = await releaseUnreferencedMediaAssets({
+      db,
+      adminDb,
+      workspaceId,
+      postId,
+      candidateMediaIds: removedMediaIds,
+    });
+    if (!detachRes.ok) {
+      return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+    }
+    detachedSnapshot = detachRes.snapshot;
+  }
+
   let attachedNewIds: string[] = [];
   if (addedMediaIds.length > 0) {
     const attachRes = await attachMediaAssets({
@@ -944,10 +1068,16 @@ export async function updateWorkspacePost(params: {
       assetIds: addedMediaIds,
     });
     if (!attachRes.ok) {
+      await restoreDetachedMediaAssets({ adminDb, workspaceId, snapshot: detachedSnapshot });
       return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.MEDIA_ALREADY_ATTACHED);
     }
     attachedNewIds = attachRes.attachedIds;
   }
+
+  const rollbackMediaChanges = async () => {
+    await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedNewIds });
+    await restoreDetachedMediaAssets({ adminDb, workspaceId, snapshot: detachedSnapshot });
+  };
 
   const originalPost = {
     caption: (existing as any).caption as string,
@@ -975,11 +1105,16 @@ export async function updateWorkspacePost(params: {
     .update(update)
     .eq('id', postId)
     .eq('workspace_id', workspaceId)
+    .eq('status', status)
     .select(POST_MUTATION_SELECT)
     .single();
 
+  if ((error as any)?.code === 'PGRST116' || (!error && !data)) {
+    await rollbackMediaChanges();
+    return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
+  }
   if (error || !data) {
-    await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedNewIds });
+    await rollbackMediaChanges();
     return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
   }
 
@@ -1003,18 +1138,8 @@ export async function updateWorkspacePost(params: {
     if (parsed.data.mediaAssetIds !== undefined) rbPayload.media_asset_ids = originalPost.media_asset_ids;
     if (parsed.data.platformOptions !== undefined) rbPayload.platform_options = originalPost.platform_options;
     await db.from('posts').update(rbPayload).eq('id', postId).eq('workspace_id', workspaceId);
-    await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedNewIds });
+    await rollbackMediaChanges();
     return targetSync;
-  }
-
-  if (removedMediaIds.length > 0) {
-    await releaseUnreferencedMediaAssets({
-      db,
-      adminDb,
-      workspaceId,
-      postId,
-      candidateMediaIds: removedMediaIds,
-    });
   }
 
   return { ok: true, post: data };
@@ -1340,13 +1465,17 @@ export async function deleteOrCancelWorkspacePost(params: {
       ? (post as any).media_asset_ids
       : [];
 
-    const { error: deleteErr } = await db
+    const { data: deleted, error: deleteErr } = await db
       .from('posts')
       .delete()
       .eq('id', postId)
-      .eq('workspace_id', workspaceId);
+      .eq('workspace_id', workspaceId)
+      .eq('status', status)
+      .select('id')
+      .maybeSingle();
 
     if (deleteErr) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+    if (!deleted) return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
 
     await releaseUnreferencedMediaAssets({
       db,
@@ -1380,7 +1509,7 @@ export async function deleteOrCancelWorkspacePost(params: {
   }
 
   const now = new Date().toISOString();
-  const { error: postErr } = await db
+  const { data: cancelledRows, error: postErr } = await db
     .from('posts')
     .update({
       status: 'cancelled',
@@ -1388,9 +1517,14 @@ export async function deleteOrCancelWorkspacePost(params: {
       updated_at: now,
     })
     .eq('id', postId)
-    .eq('workspace_id', workspaceId);
+    .eq('workspace_id', workspaceId)
+    .eq('status', status)
+    .select('id');
 
   if (postErr) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (Array.isArray(cancelledRows) && cancelledRows.length === 0) {
+    return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.POST_NOT_CANCELLABLE);
+  }
 
   // Cancel non-published targets only
   const nonPublished = targetList
