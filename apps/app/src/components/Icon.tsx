@@ -34,6 +34,20 @@ function iconShape(name: IconName): ComponentChildren {
       return <><path d="m6 6 12 12M18 6 6 18" /></>;
     case 'check':
       return <path d="m5 12 4 4L19 6" />;
+    case 'upload':
+      return <><path d="M12 15V4M7 9l5-5 5 5" /><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></>;
+    case 'clock':
+      return <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>;
+    case 'alert':
+      return <><circle cx="12" cy="12" r="9" /><path d="M12 8v4M12 16h.01" /></>;
+    case 'chevron-left':
+      return <path d="m15 18-6-6 6-6" />;
+    case 'chevron-right':
+      return <path d="m9 18 6-6-6-6" />;
+    case 'external-link':
+      return <><path d="M15 3h6v6M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></>;
+    case 'sparkles':
+      return <><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" /><path d="M19 3v3M20.5 4.5h-3" /></>;
   }
 }
 

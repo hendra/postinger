@@ -1,18 +1,30 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import useSWR from 'swr';
 import { Link, useLocation } from 'wouter-preact';
+import { api } from '../lib/api';
 import { supabase } from '../lib/supabase';
+import type { MeResponse } from '../lib/types';
 import { usePwaState } from '../pwa/usePwaState';
 import { Icon } from './Icon';
 import { PwaBanners } from './PwaBanners';
-import { mobileMoreNav, mobilePrimaryNav, publishingNav, workspaceNav, type NavItem } from './navigation';
+import {
+  formatShellIdentity,
+  mobileMoreNav,
+  mobilePrimaryNav,
+  publishingNav,
+  workspaceNav,
+  type NavItem,
+} from './navigation';
 
-export { mobileMoreNav, mobilePrimaryNav, publishingNav, workspaceNav } from './navigation';
+export { formatShellIdentity, mobileMoreNav, mobilePrimaryNav, publishingNav, workspaceNav } from './navigation';
 
 export function Layout({ children }: { children: ComponentChildren }) {
   const [loc] = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const pwa = usePwaState();
+  const { data: meData } = useSWR('/v1/me', (p) => api<MeResponse>(p));
+  const identity = formatShellIdentity(meData);
 
   async function logout() {
     await supabase.auth.signOut();
@@ -50,11 +62,29 @@ export function Layout({ children }: { children: ComponentChildren }) {
   return (
     <div class="shell">
       <aside class="sidebar">
-        <div>
-          <div class="brand">Postinger<span>.id</span></div>
-          <div class="small" style="margin:6px 10px 0">Social workspace</div>
+        <div class="sidebar-top">
+          <Link href="/" class="brand">
+            <svg class="brand-logo" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+              <rect width="32" height="32" rx="9" fill="#6D5EFc" />
+              <path d="M18 5 8 18h6l-1 9 10-13h-6z" fill="#fff" />
+            </svg>
+            <span class="brand-text">Postinger<span>.id</span></span>
+          </Link>
         </div>
-        <nav aria-label="Navigasi utama">
+
+        <div class="sidebar-workspace">
+          <div class="sidebar-workspace-label">Workspace Aktif</div>
+          <div class="sidebar-workspace-name" title={identity.workspaceName}>{identity.workspaceName}</div>
+          <div class="sidebar-workspace-meta">
+            <span class="badge">{identity.roleLabel}</span>
+            <Link href="/composer" class="sidebar-quick-new">
+              <Icon name="plus" size={13} />
+              <span>Baru</span>
+            </Link>
+          </div>
+        </div>
+
+        <nav aria-label="Navigasi utama" class="sidebar-nav">
           <div class="nav-group">
             <div class="nav-group-label">Workspace</div>
             {renderNav(workspaceNav)}
@@ -71,20 +101,48 @@ export function Layout({ children }: { children: ComponentChildren }) {
             </Link>
           </div>
         </nav>
+
         <div class="sidebar-footer">
-          <Link href="/composer" class="btn primary"><span class="icon"><Icon name="plus" size={17} /></span>Buat post</Link>
           {pwa.canInstall ? (
             <button type="button" class="btn" onClick={() => void pwa.promptInstall()}>
               <span class="icon"><Icon name="plus" size={16} /></span>Pasang aplikasi
             </button>
           ) : null}
-          <button type="button" class="btn ghost" onClick={logout}><span class="icon"><Icon name="logout" size={17} /></span>Keluar</button>
+          <div class="sidebar-user">
+            <div class="sidebar-user-name">{identity.userName}</div>
+            {identity.userEmail ? <div class="sidebar-user-email">{identity.userEmail}</div> : null}
+          </div>
+          <button type="button" class="btn ghost sidebar-logout" onClick={logout}>
+            <span class="icon"><Icon name="logout" size={16} /></span>
+            <span>Keluar</span>
+          </button>
         </div>
       </aside>
 
       <div class="shell-body">
+        <header class="topbar">
+          <div class="topbar-left">
+            <div class="topbar-title">{identity.workspaceName}</div>
+            <div class="topbar-sub">Social Workspace · {identity.timezone}</div>
+          </div>
+          <div class="topbar-right">
+            {!pwa.isOnline ? <span class="badge warn">Offline</span> : null}
+            <span class="badge muted">{identity.roleLabel}</span>
+            <Link href="/composer" class="btn primary topbar-cta">
+              <span class="icon"><Icon name="plus" size={15} /></span>
+              <span>Buat post</span>
+            </Link>
+          </div>
+        </header>
+
         <header class="mobile-topbar">
-          <div class="brand">Postinger<span>.id</span></div>
+          <Link href="/" class="brand">
+            <svg class="brand-logo" width="26" height="26" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+              <rect width="32" height="32" rx="9" fill="#6D5EFc" />
+              <path d="M18 5 8 18h6l-1 9 10-13h-6z" fill="#fff" />
+            </svg>
+            <span class="brand-text">Postinger<span>.id</span></span>
+          </Link>
           <div class="mobile-topbar-actions">
             {!pwa.isOnline ? (
               <span class="mobile-status-pill offline">Offline</span>

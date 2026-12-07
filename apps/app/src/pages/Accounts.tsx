@@ -3,6 +3,7 @@ import useSWR from 'swr';
 import { Link, useSearch } from 'wouter-preact';
 import { Layout } from '../components/Layout';
 import { Icon } from '../components/Icon';
+import { SocialIcon } from '../components/SocialIcon';
 import { api, getWorkspaceUsage, PLAN_DEFINITIONS } from '../lib/api';
 import type { MeResponse, Platform, SocialAccount } from '../lib/types';
 
@@ -137,7 +138,8 @@ export function Accounts() {
             {pending.map((a) => (
               <div class="item row" style="justify-content:space-between" key={a.id}>
                 <div class="account-main">
-                  {a.avatar_url ? <img src={a.avatar_url} alt="" class="account-avatar" /> : <div class="account-avatar" aria-hidden="true" />}
+                  <SocialIcon platform={a.platform} size={18} variant="badge" />
+                  {a.avatar_url ? <img src={a.avatar_url} alt="" class="account-avatar" /> : null}
                   <div style="min-width:0">
                     <div class="account-name" style="overflow-wrap:anywhere">{a.account_name || a.platform_account_id}</div>
                     <div class="account-sub">{a.platform} · <span class={`badge ${statusClass[a.status] || 'muted'}`}>{statusLabel[a.status] || a.status}</span></div>
@@ -162,6 +164,9 @@ export function Accounts() {
             {activeAccountCount} / {maxSocialAccounts} akun
           </span>
         </div>
+        <div class="progress" style="margin-top:12px" aria-hidden="true">
+          <div style={`width:${Math.min(100, Math.round((activeAccountCount / Math.max(1, maxSocialAccounts)) * 100))}%`} />
+        </div>
         {atCapacity && (
           <div class="alert error" style="margin-top:12px" role="status">
             Batas {maxSocialAccounts} akun sosial media untuk paket {currentPlanName} sudah tercapai.{' '}
@@ -179,12 +184,15 @@ export function Accounts() {
             const isDisabled = atCapacity && !hasReconnectable;
             return (
               <div class={`platform-card ${count > 0 ? 'connected' : ''}`} key={p.id}>
-                <div class="platform-meta">
-                  <div class="platform-name">{p.label}</div>
-                  <div class="small muted">{count} akun terhubung · {p.hint}</div>
+                <div class="platform-card-head">
+                  <SocialIcon platform={p.id} size={20} variant="badge" />
+                  <div class="platform-meta">
+                    <div class="platform-name">{p.label}</div>
+                    <div class="small muted">{count} akun terhubung · {p.hint}</div>
+                  </div>
                 </div>
                 <button
-                  class={`btn ${isDisabled ? '' : 'primary'}`}
+                  class={`btn ${isDisabled ? '' : count > 0 ? '' : 'primary'}`}
                   type="button"
                   onClick={() => connect(p.id)}
                   disabled={isDisabled}
@@ -206,16 +214,18 @@ export function Accounts() {
           </div>
         </div>
         {isLoading ? <p class="muted" style="margin-top:12px">Memuat akun...</p> : accounts.length === 0 ? (
-          <div class="empty" style="margin-top:14px">
+          <div class="empty-panel" style="margin-top:14px">
+            <span class="empty-panel-icon"><Icon name="accounts" size={18} /></span>
             <strong>Belum ada akun terhubung</strong>
-            <p class="muted small" style="margin:6px 0 0">Hubungkan platform di atas untuk mulai menjadwalkan posting.</p>
+            <p>Hubungkan platform di atas untuk mulai menjadwalkan posting.</p>
           </div>
         ) : (
           <div style="margin-top:14px">
             {accounts.map((a) => (
               <div class="account-row" key={a.id}>
                 <div class="account-main">
-                  {a.avatar_url ? <img src={a.avatar_url} alt="" class="account-avatar" /> : <div class="account-avatar" aria-hidden="true" />}
+                  <SocialIcon platform={a.platform} size={18} variant="badge" />
+                  {a.avatar_url ? <img src={a.avatar_url} alt="" class="account-avatar" /> : null}
                   <div style="min-width:0">
                     <div class="account-name" style="overflow-wrap:anywhere">{a.account_name || a.platform_account_id}</div>
                     <div class="account-sub">

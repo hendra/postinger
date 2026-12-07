@@ -3,6 +3,7 @@ import useSWR from 'swr';
 import { Link, useLocation, useSearch } from 'wouter-preact';
 import { CAPTION_MAX_LENGTH, MAX_CAROUSEL_ITEMS, PLATFORM_RULES, resolvePlatformCaption, validateMediaFile } from '@postinger/shared';
 import { Layout } from '../components/Layout';
+import { SocialIcon } from '../components/SocialIcon';
 import { Field, RequiredMark } from '../components/Field';
 import {
   api,
@@ -1284,7 +1285,10 @@ export function Composer() {
                   </button>
                   {platformTabs.map((p) => (
                     <button key={p} type="button" role="tab" aria-selected={activePlatformTab === p} class={activePlatformTab === p ? 'seg active' : 'seg'} onClick={() => setActivePlatformTab(p)}>
-                      {PLATFORM_LABEL[p]}
+                      <span class="row" style="gap:6px;flex-wrap:nowrap">
+                        <SocialIcon platform={p} size={14} />
+                        <span>{PLATFORM_LABEL[p]}</span>
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -1450,6 +1454,7 @@ export function Composer() {
                       return (
                         <label key={a.id} class={`choice ${checked ? 'active' : ''}`}>
                           <input type="checkbox" checked={checked} onChange={() => toggle(a.id)} />
+                          <SocialIcon platform={a.platform} size={18} variant="badge" />
                           <span class="choice-main">
                             <span class="choice-title">{PLATFORM_LABEL[a.platform]}</span>
                             <span class="small">{a.account_name || a.platform_account_id}</span>
@@ -1572,7 +1577,7 @@ export function Composer() {
                   {hasYouTube && (
                     <details class="composer-disclosure" open={youtubeHasError || undefined}>
                       <summary class="composer-disclosure-summary">
-                        <span class="composer-disclosure-title">YouTube</span>
+                        <span class="composer-disclosure-title row" style="gap:8px"><SocialIcon platform="youtube" size={16} />YouTube</span>
                         <span class={`composer-disclosure-meta${youtubeHasError ? ' error' : ''}`}>{youtubeHasError ? 'Perlu diperbaiki' : 'Wajib saat dipilih'}</span>
                       </summary>
                       <div class="composer-disclosure-body">
@@ -1612,7 +1617,7 @@ export function Composer() {
                   {hasTikTok && (
                     <details class="composer-disclosure" open={tiktokHasError || undefined}>
                       <summary class="composer-disclosure-summary">
-                        <span class="composer-disclosure-title">TikTok</span>
+                        <span class="composer-disclosure-title row" style="gap:8px"><SocialIcon platform="tiktok" size={16} />TikTok</span>
                         <span class={`composer-disclosure-meta${tiktokHasError ? ' error' : ''}`}>{tiktokHasError ? 'Perlu diperbaiki' : 'Wajib saat dipilih'}</span>
                       </summary>
                       <div class="composer-disclosure-body">
@@ -1695,7 +1700,7 @@ export function Composer() {
                   {hasPinterest && (
                     <details class="composer-disclosure" open={pinterestHasError || undefined}>
                       <summary class="composer-disclosure-summary">
-                        <span class="composer-disclosure-title">Pinterest</span>
+                        <span class="composer-disclosure-title row" style="gap:8px"><SocialIcon platform="pinterest" size={16} />Pinterest</span>
                         <span class={`composer-disclosure-meta${pinterestHasError ? ' error' : ''}`}>{pinterestHasError ? 'Perlu diperbaiki' : 'Wajib saat dipilih'}</span>
                       </summary>
                       <div class="composer-disclosure-body">
@@ -1726,7 +1731,7 @@ export function Composer() {
                   {hasThreads && (
                     <details class="composer-disclosure" open={threadsHasError || undefined}>
                       <summary class="composer-disclosure-summary">
-                        <span class="composer-disclosure-title">Threads</span>
+                        <span class="composer-disclosure-title row" style="gap:8px"><SocialIcon platform="threads" size={16} />Threads</span>
                         <span class={`composer-disclosure-meta${threadsHasError ? ' error' : ''}`}>{threadsHasError ? 'Perlu diperbaiki' : 'Opsional'}</span>
                       </summary>
                       <div class="composer-disclosure-body">
@@ -1752,7 +1757,7 @@ export function Composer() {
                   {hasInstagram && (
                     <details class="composer-disclosure">
                       <summary class="composer-disclosure-summary">
-                        <span class="composer-disclosure-title">Instagram</span>
+                        <span class="composer-disclosure-title row" style="gap:8px"><SocialIcon platform="instagram" size={16} />Instagram</span>
                         <span class="composer-disclosure-meta">Opsional</span>
                       </summary>
                       <div class="composer-disclosure-body">
@@ -1782,7 +1787,10 @@ export function Composer() {
                     {selectedAccounts.length > 0 ? (
                       <div class="composer-summary-accounts">
                         {selectedAccounts.map((a) => (
-                          <span key={a.id} class="composer-pill">{PLATFORM_LABEL[a.platform]} · {a.account_name || a.platform_account_id}</span>
+                          <span key={a.id} class="composer-pill">
+                            <SocialIcon platform={a.platform} size={13} />
+                            <span>{PLATFORM_LABEL[a.platform]} · {a.account_name || a.platform_account_id}</span>
+                          </span>
                         ))}
                       </div>
                     ) : (
