@@ -7,14 +7,22 @@ import {
   validateMediaMetadataList,
   validatePlatformOptionsForPost,
   type MediaMetadata,
+  type PlanId,
   type Platform,
 } from '@postinger/shared';
 import { decryptToken } from './crypto';
+import {
+  releaseDailyPostSlot,
+  reserveDailyPostSlot,
+  resolveWorkspacePlanAndTimezone,
+  resolveWorkspaceUsageDate,
+} from './plans';
 import { headTigrisObject } from './tigris';
 import { fetchTikTokCreatorInfo, validateTikTokCreatorConstraints } from './tiktok-creator-info';
 
 export type DbClient = {
   from: (table: string) => any;
+  rpc?: (...args: any[]) => any;
 };
 
 export type TigrisEnv = {
@@ -535,6 +543,8 @@ export async function createScheduledPost(params: {
   env: TigrisEnv;
   workspaceId: string;
   userId: string;
+  planId?: PlanId;
+  timezone?: string | null;
   input: CreateScheduledPostInput;
 }): Promise<CreateScheduledPostResult> {
   const { db, adminDb, env, workspaceId, userId, input } = params;
@@ -581,6 +591,28 @@ export async function createScheduledPost(params: {
 
   const { accounts, uniqueMediaIds } = validated;
 
+  const { planId, timezone } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
+    planId: params.planId,
+    timezone: params.timezone,
+  });
+  const usageDate = resolveWorkspaceUsageDate(
+    parsed.data.publishNow ? null : scheduledAt,
+    timezone
+  );
+  const reserveRes = await reserveDailyPostSlot(adminDb, {
+    workspaceId,
+    planId,
+    usageDate,
+  });
+  if (!reserveRes.ok) {
+    return {
+      ok: false,
+      status: reserveRes.status,
+      error: reserveRes.message,
+      code: reserveRes.status === 429 ? 'QUOTA_EXCEEDED' : undefined,
+    };
+  }
+
   const { data: post, error: postError } = await db
     .from('posts')
     .insert({
@@ -596,6 +628,7 @@ export async function createScheduledPost(params: {
     .single();
 
   if (postError || !post) {
+    await releaseDailyPostSlot(adminDb, { workspaceId, usageDate });
     console.error('post-creation insert failed:', {
       code: (postError as any)?.code,
       message: (postError as any)?.message,
@@ -614,6 +647,7 @@ export async function createScheduledPost(params: {
     });
     if (!attachRes.ok) {
       await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
+      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate });
       return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
     }
     attachedIds = attachRes.attachedIds;
@@ -642,6 +676,7 @@ export async function createScheduledPost(params: {
     });
     await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedIds });
     await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
+    await releaseDailyPostSlot(adminDb, { workspaceId, usageDate });
     return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
   }
 

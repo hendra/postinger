@@ -10,6 +10,7 @@ import {
 import { runScheduledPublisher } from '../cron/publisher';
 import { dispatchInBackground } from '../lib/background';
 import { paginatedJson, parsePaginationParams } from '../lib/pagination';
+import { getWorkspacePlan } from '../lib/plans';
 import {
   createDraftPost,
   createScheduledPost,
@@ -338,6 +339,7 @@ apiV1Routes.post('/posts', async (c) => {
     env: c.env,
     workspaceId: workspace.id,
     userId: user.id,
+    planId: getWorkspacePlan(workspace),
     input: {
       caption,
       scheduledAt,
@@ -349,7 +351,8 @@ apiV1Routes.post('/posts', async (c) => {
   });
 
   if (!created.ok) {
-    const code = statusToProblemCode(created.status);
+    const code =
+      created.code === 'QUOTA_EXCEEDED' ? 'QUOTA_EXCEEDED' : statusToProblemCode(created.status);
     return serviceErrorResponse(c, {
       status: created.status,
       code,
@@ -396,6 +399,7 @@ apiV1Routes.patch('/posts/:id', async (c) => {
     postId: id.value,
     userId: c.get('user').id,
     role: c.get('workspace').role,
+    planId: getWorkspacePlan(c.get('workspace')),
     authorizeStatus: (status) => (status === 'draft' ? hasDraft : hasSchedule),
     input: parsed.data,
   });
@@ -475,6 +479,7 @@ apiV1Routes.post('/posts/:id/approve', async (c) => {
     postId: id.value,
     userId: c.get('user').id,
     role: c.get('workspace').role,
+    planId: getWorkspacePlan(c.get('workspace')),
     input: parsedApprove.data,
     getExecutionCtx: () => c.executionCtx,
   });
@@ -507,12 +512,15 @@ apiV1Routes.post('/posts/:id/publish', requireAgentScope('publish'), async (c) =
   const id = parseUuidParam(c);
   if (!id.ok) return id.response;
 
+  const supabaseAdmin = c.get('supabaseAdmin');
   const result = await publishWorkspacePostNow({
-    db: c.get('supabaseAdmin'),
+    db: supabaseAdmin,
+    adminDb: supabaseAdmin,
     env: c.env,
     workspaceId: c.get('workspace').id,
     postId: id.value,
     role: c.get('workspace').role,
+    planId: getWorkspacePlan(c.get('workspace')),
     getExecutionCtx: () => c.executionCtx,
   });
 
@@ -535,6 +543,7 @@ apiV1Routes.delete('/posts/:id', async (c) => {
   const result = await deleteOrCancelWorkspacePost({
     db: supabaseAdmin,
     adminDb: supabaseAdmin,
+    env: c.env,
     workspaceId: c.get('workspace').id,
     postId: id.value,
     userId: c.get('user').id,

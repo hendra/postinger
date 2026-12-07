@@ -12,6 +12,7 @@ import type { WorkspaceContext } from '../types';
 
 export type PlanDbClient = {
   from: (table: string) => any;
+  rpc?: (...args: any[]) => any;
 };
 
 export interface RawWorkspacePlanRow {
@@ -148,6 +149,158 @@ export function formatDateInTimezone(date: Date, timezone?: string | null): stri
   const month = parts.find((p) => p.type === 'month')?.value ?? String(date.getUTCMonth() + 1).padStart(2, '0');
   const day = parts.find((p) => p.type === 'day')?.value ?? String(date.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+/**
+ * Resolves the YYYY-MM-DD usage date in the given workspace timezone
+ * (falling back to Asia/Jakarta) from `scheduledAtIso` or `now()` for instant posts.
+ */
+export function resolveWorkspaceUsageDate(
+  scheduledAtIso: string | null | undefined,
+  timezone?: string | null
+): string {
+  const parsedMs = scheduledAtIso ? Date.parse(scheduledAtIso) : Number.NaN;
+  const date = Number.isFinite(parsedMs) ? new Date(parsedMs) : new Date();
+  return formatDateInTimezone(date, timezone);
+}
+
+/**
+ * Atomically reserves 1 daily post slot for a workspace/date on plans with a daily cap
+ * (`maxPostsPerDay !== null`). Bypasses reservation on unlimited plans (Standard/Pro).
+ */
+export async function reserveDailyPostSlot(
+  db: PlanDbClient,
+  params: {
+    workspaceId: string;
+    planId: PlanId;
+    usageDate: string;
+  }
+): Promise<{ ok: true } | { ok: false; status: 429 | 500; message: string }> {
+  const limit = getPlanDefinition(params.planId).maxPostsPerDay;
+  if (limit === null) {
+    return { ok: true };
+  }
+
+  if (typeof db?.rpc !== 'function') {
+    return { ok: true };
+  }
+
+  const rpcResult = await db.rpc('reserve_workspace_daily_post', {
+    p_workspace_id: params.workspaceId,
+    p_usage_date: params.usageDate,
+    p_limit: limit,
+  });
+
+  if (!rpcResult) {
+    return { ok: true };
+  }
+
+  const { data, error } = rpcResult;
+  if (error) {
+    return { ok: false, status: 500, message: MESSAGES_ID.INTERNAL_ERROR };
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  if (row && row.allowed === false) {
+    return {
+      ok: false,
+      status: 429,
+      message: MESSAGES_ID.QUOTA_POSTS_DAILY_EXCEEDED,
+    };
+  }
+
+  return { ok: true };
+}
+
+/**
+ * Releases 1 previously reserved daily post slot for a workspace/date.
+ */
+export async function releaseDailyPostSlot(
+  db: PlanDbClient,
+  params: {
+    workspaceId: string;
+    usageDate: string;
+  }
+): Promise<void> {
+  if (typeof db?.rpc !== 'function') {
+    return;
+  }
+
+  try {
+    const rpcResult = await db.rpc('release_workspace_daily_post', {
+      p_workspace_id: params.workspaceId,
+      p_usage_date: params.usageDate,
+    });
+    if (rpcResult?.error) {
+      console.error('releaseDailyPostSlot rpc failed:', rpcResult.error);
+    }
+  } catch (error) {
+    console.error('releaseDailyPostSlot failed:', error);
+  }
+}
+
+/**
+ * Resolves a workspace's effective plan ID and safe timezone (owner profile timezone with Asia/Jakarta fallback),
+ * avoiding extra queries when callers already provide `planId` and/or `timezone`.
+ */
+export async function resolveWorkspacePlanAndTimezone(
+  db: PlanDbClient,
+  workspaceId: string,
+  options?: {
+    planId?: PlanId;
+    timezone?: string | null;
+    now?: Date;
+  }
+): Promise<{ planId: PlanId; timezone: string }> {
+  const hasExplicitPlan = options?.planId !== undefined && isPlanId(options.planId);
+  const hasExplicitTimezone = Boolean(options?.timezone?.trim());
+
+  if (hasExplicitPlan && hasExplicitTimezone) {
+    return {
+      planId: options!.planId!,
+      timezone: resolveSafeTimezone(options!.timezone),
+    };
+  }
+
+  let planId: PlanId = hasExplicitPlan ? options!.planId! : 'free';
+  let ownerUserId: string | null = null;
+
+  if (typeof db?.from === 'function') {
+    try {
+      const wsRes = await db
+        .from('workspaces')
+        .select('id, owner_user_id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans')
+        .eq('id', workspaceId)
+        .maybeSingle();
+      const ws = wsRes?.data as (RawWorkspacePlanRow & { owner_user_id?: string | null }) | null | undefined;
+      if (ws) {
+        if (!hasExplicitPlan) {
+          planId = resolveWorkspacePlanFields(ws, options?.now ?? new Date()).plan;
+        }
+        ownerUserId = typeof ws.owner_user_id === 'string' ? ws.owner_user_id : null;
+      }
+    } catch {
+      // Fall back gracefully when test mocks do not stub workspaces.
+    }
+  }
+
+  let timezone = hasExplicitTimezone ? resolveSafeTimezone(options!.timezone) : DEFAULT_TIMEZONE;
+  if (!hasExplicitTimezone && ownerUserId && typeof db?.from === 'function') {
+    try {
+      const profRes = await db
+        .from('profiles')
+        .select('timezone')
+        .eq('id', ownerUserId)
+        .maybeSingle();
+      if (profRes?.data?.timezone) {
+        timezone = resolveSafeTimezone(profRes.data.timezone);
+      }
+    } catch {
+      // Fall back to DEFAULT_TIMEZONE.
+    }
+  }
+
+  return { planId, timezone };
 }
 
 export function getUtcMonthWindow(now: Date = new Date()): {

@@ -19,6 +19,7 @@ import {
 import { createSupabaseAdmin } from '@postinger/db';
 import { isDbError } from '../lib/db-errors';
 import { csvTemplate, parseCsv } from '../lib/csv';
+import { getWorkspacePlan } from '../lib/plans';
 import {
   createDraftPost,
   createScheduledPost,
@@ -830,6 +831,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
           env,
           workspaceId: workspace.id,
           userId: user.id,
+          planId: getWorkspacePlan(workspace),
           input: {
             caption: n.caption,
             scheduledAt: n.scheduledAtIso,
