@@ -182,8 +182,41 @@ function countQueryResult(
 
 export const ACTIVE_SOCIAL_ACCOUNT_STATUSES = ['connected', 'expired', 'error'] as const;
 
+export interface ActiveSocialAccountRow {
+  id: string;
+  user_id?: string | null;
+  platform?: string | null;
+  platform_account_id?: string | null;
+  status?: string | null;
+}
+
 export function isActiveSocialAccountStatus(status: unknown): boolean {
   return status === undefined || status === null || status === 'connected' || status === 'expired' || status === 'error';
+}
+
+/**
+ * Lists active (connected, expired, error) social accounts across all platforms in a workspace
+ * along with the exact active count.
+ */
+export async function listActiveSocialAccounts(
+  db: PlanDbClient,
+  workspaceId: string
+): Promise<{ count: number; accounts: ActiveSocialAccountRow[] }> {
+  const res = await db
+    .from('social_accounts')
+    .select('id, user_id, platform, platform_account_id, status', { count: 'exact' })
+    .eq('workspace_id', workspaceId)
+    .in('status', [...ACTIVE_SOCIAL_ACCOUNT_STATUSES]);
+  if (res.error) throw res.error;
+  const accounts = Array.isArray(res.data)
+    ? (res.data as ActiveSocialAccountRow[]).filter((row) => isActiveSocialAccountStatus(row?.status))
+    : [];
+  const count = Array.isArray(res.data)
+    ? accounts.length
+    : typeof res.count === 'number'
+      ? res.count
+      : 0;
+  return { count, accounts };
 }
 
 /**
@@ -193,13 +226,8 @@ export async function countActiveSocialAccounts(
   db: PlanDbClient,
   workspaceId: string
 ): Promise<number> {
-  const res = await db
-    .from('social_accounts')
-    .select('id, status', { count: 'exact' })
-    .eq('workspace_id', workspaceId)
-    .in('status', [...ACTIVE_SOCIAL_ACCOUNT_STATUSES]);
-  if (res.error) throw res.error;
-  return countQueryResult(res, (row) => isActiveSocialAccountStatus(row?.status));
+  const { count } = await listActiveSocialAccounts(db, workspaceId);
+  return count;
 }
 
 /**

@@ -197,6 +197,86 @@ describe('social account routes', () => {
     expect(((await resFull.json()) as any).error).toBe(MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED);
   });
 
+  it('GET /connect/youtube at 5/5 on Free allows OAuth when an expired or error account exists on youtube', async () => {
+    const uid = '11111111-1111-4111-8111-111111111122';
+    mockGetUser.mockResolvedValue({ data: { user: { id: uid, email: 'u2@test.id' } }, error: null });
+    for (const badStatus of ['expired', 'error'] as const) {
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'profiles') return createBuilder({ data: { id: uid, role: 'user' }, error: null });
+        if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, plan: 'free', plan_status: 'active', created_at: '2026-01-01T00:00:00Z' } }, error: null });
+        if (table === 'social_accounts') {
+          return createBuilder({
+            data: [
+              { id: 'acc-1', user_id: uid, platform: 'youtube', status: badStatus },
+              { id: 'acc-2', user_id: uid, platform: 'instagram', status: 'connected' },
+              { id: 'acc-3', user_id: uid, platform: 'facebook', status: 'connected' },
+              { id: 'acc-4', user_id: uid, platform: 'tiktok', status: 'connected' },
+              { id: 'acc-5', user_id: uid, platform: 'threads', status: 'connected' },
+            ],
+            error: null,
+          });
+        }
+        return createBuilder({ data: null, error: null });
+      });
+      const res = await app.request('http://localhost/v1/social-accounts/connect/youtube', { headers: authHeaders() }, TEST_ENV);
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as any).url).toContain('accounts.google.com');
+    }
+  });
+
+  it('GET /connect/youtube at 5/5 on Free handles reconnectAccountId and rejects when no reconnectable youtube account exists', async () => {
+    const uid = '11111111-1111-4111-8111-111111111133';
+    mockGetUser.mockResolvedValue({ data: { user: { id: uid, email: 'u3@test.id' } }, error: null });
+    const accountsAllConnected = [
+      { id: 'acc-1', user_id: uid, platform: 'youtube', status: 'connected' },
+      { id: 'acc-2', user_id: uid, platform: 'instagram', status: 'connected' },
+      { id: 'acc-3', user_id: uid, platform: 'facebook', status: 'connected' },
+      { id: 'acc-4', user_id: uid, platform: 'tiktok', status: 'connected' },
+      { id: 'acc-5', user_id: uid, platform: 'threads', status: 'connected' },
+    ];
+    const setupAtCapacity = (accounts: any[]) => {
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'profiles') return createBuilder({ data: { id: uid, role: 'user' }, error: null });
+        if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, plan: 'free', plan_status: 'active', created_at: '2026-01-01T00:00:00Z' } }, error: null });
+        if (table === 'social_accounts') return createBuilder({ data: accounts, error: null });
+        return createBuilder({ data: null, error: null });
+      });
+    };
+
+    // Valid reconnectAccountId for connected youtube account -> 200
+    setupAtCapacity(accountsAllConnected);
+    const resReconnectOk = await app.request(
+      'http://localhost/v1/social-accounts/connect/youtube?reconnectAccountId=acc-1',
+      { headers: authHeaders() },
+      TEST_ENV
+    );
+    expect(resReconnectOk.status).toBe(200);
+
+    // reconnectAccountId pointing to another platform -> 409
+    setupAtCapacity(accountsAllConnected);
+    const resWrongPlatform = await app.request(
+      'http://localhost/v1/social-accounts/connect/youtube?reconnectAccountId=acc-2',
+      { headers: authHeaders() },
+      TEST_ENV
+    );
+    expect(resWrongPlatform.status).toBe(409);
+
+    // No youtube account at all (all 5 on other platforms, even with expired on another platform) -> 409
+    setupAtCapacity([
+      { id: 'acc-1', user_id: uid, platform: 'instagram', status: 'expired' },
+      { id: 'acc-2', user_id: uid, platform: 'facebook', status: 'connected' },
+      { id: 'acc-3', user_id: uid, platform: 'tiktok', status: 'connected' },
+      { id: 'acc-4', user_id: uid, platform: 'threads', status: 'connected' },
+      { id: 'acc-5', user_id: uid, platform: 'pinterest', status: 'connected' },
+    ]);
+    const resNoYoutube = await app.request(
+      'http://localhost/v1/social-accounts/connect/youtube',
+      { headers: authHeaders() },
+      TEST_ENV
+    );
+    expect(resNoYoutube.status).toBe(409);
+  });
+
   it('callback with bad state redirects to oauth_state_invalid', async () => {
     mockDecode.mockResolvedValueOnce(null as any);
     mockFrom.mockImplementation(() => createBuilder({ data: null, error: null }));
