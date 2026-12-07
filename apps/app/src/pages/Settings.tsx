@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import useSWR from 'swr';
-import { CAPTION_MAX_LENGTH, DEFAULT_TIMEZONE, TIMEZONES, TIMEZONE_IDS, type TimezoneId } from '@postinger/shared';
+import { CAPTION_MAX_LENGTH, DEFAULT_TIMEZONE, TEMPLATE_HASHTAGS_MAX_LENGTH, TEMPLATE_TITLE_MAX_LENGTH, TIMEZONES, TIMEZONE_IDS, type TimezoneId } from '@postinger/shared';
 import { Layout } from '../components/Layout';
 import { Icon } from '../components/Icon';
 import { api } from '../lib/api';
 import type { CaptionTemplate, Profile } from '../lib/types';
 
 type TemplateDraft = { title: string; caption: string; hashtags: string };
+type AiTemplateDraft = { title: string; caption: string; hashtags: string[] };
 const emptyDraft: TemplateDraft = { title: '', caption: '', hashtags: '' };
 
 export function Settings() {
@@ -26,6 +27,13 @@ export function Settings() {
   const [draft, setDraft] = useState<TemplateDraft>(emptyDraft);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tplSaving, setTplSaving] = useState(false);
+
+  const [aiTopic, setAiTopic] = useState('');
+  const [aiTone, setAiTone] = useState<'santai' | 'profesional' | 'promosi' | 'informatif'>('santai');
+  const [aiSize, setAiSize] = useState<'short' | 'medium' | 'long'>('medium');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiResult, setAiResult] = useState<AiTemplateDraft | null>(null);
 
   useEffect(() => {
     if (!profile) return;
@@ -59,6 +67,42 @@ export function Settings() {
   function cancelEdit() {
     setEditingId(null);
     setDraft(emptyDraft);
+  }
+
+  const hasDraftContent = Boolean(draft.title.trim() || draft.caption.trim() || draft.hashtags.trim());
+
+  async function generateTemplateAi() {
+    setAiError('');
+    const topic = aiTopic.trim();
+    if (topic.length < 3) {
+      setAiError('Isi ide template minimal 3 karakter.');
+      return;
+    }
+    setAiLoading(true);
+    try {
+      const res = await api<AiTemplateDraft>('/v1/ai/template', {
+        method: 'POST',
+        body: JSON.stringify({ topic, language: 'id', tone: aiTone, outputSize: aiSize }),
+      });
+      setAiResult({ title: res.title, caption: res.caption, hashtags: res.hashtags });
+    } catch (e: any) {
+      setAiError(e?.message || 'Gagal menghasilkan template AI.');
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
+  function applyAiTemplate() {
+    if (!aiResult) return;
+    setDraft({
+      title: aiResult.title.slice(0, TEMPLATE_TITLE_MAX_LENGTH),
+      caption: aiResult.caption.slice(0, CAPTION_MAX_LENGTH),
+      hashtags: aiResult.hashtags.join(' ').slice(0, TEMPLATE_HASHTAGS_MAX_LENGTH),
+    });
+    setAiResult(null);
+    setAiError('');
+    setTplErr('');
+    setTplMsg('Draf AI diterapkan ke form. Tinjau lalu simpan template.');
   }
 
   async function saveTemplate(e: Event) {
@@ -185,15 +229,85 @@ export function Settings() {
 
           <div class="settings-templates-grid">
             <div class="stack" style="gap:10px">
+              <details class="composer-disclosure composer-ai-card settings-ai-studio">
+                <summary class="composer-disclosure-summary">
+                  <span>
+                    <span class="composer-disclosure-title">Buat template dengan AI</span>
+                    <span class="small muted composer-disclosure-sub">Isi ide singkat untuk menghasilkan judul, caption, dan hashtag sekaligus.</span>
+                  </span>
+                  <span class="composer-disclosure-meta">Opsional</span>
+                </summary>
+                <div class="composer-disclosure-body">
+                  <input
+                    type="text"
+                    aria-label="Ide template AI"
+                    value={aiTopic}
+                    maxLength={500}
+                    placeholder="Ide template (contoh: promo kopi pagi akhir pekan)"
+                    onInput={(e) => setAiTopic((e.target as HTMLInputElement).value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void generateTemplateAi();
+                      }
+                    }}
+                  />
+                  <div class="settings-ai-controls">
+                    <select aria-label="Nada template AI" value={aiTone} onChange={(e) => setAiTone((e.target as HTMLSelectElement).value as any)}>
+                      <option value="santai">Santai</option>
+                      <option value="profesional">Profesional</option>
+                      <option value="promosi">Promosi</option>
+                      <option value="informatif">Informatif</option>
+                    </select>
+                    <select aria-label="Panjang caption AI" value={aiSize} onChange={(e) => setAiSize((e.target as HTMLSelectElement).value as any)}>
+                      <option value="short">Singkat</option>
+                      <option value="medium">Sedang</option>
+                      <option value="long">Panjang</option>
+                    </select>
+                    <button type="button" class="btn primary" disabled={aiLoading} onClick={() => void generateTemplateAi()}>
+                      {aiLoading ? 'Membuat...' : 'Generate template'}
+                    </button>
+                  </div>
+                  {aiError && <div class="field-error" role="alert">{aiError}</div>}
+                  {aiResult && (
+                    <div class="composer-ai-result">
+                      <div class="small muted">Pratinjau template (belum diterapkan):</div>
+                      <div class="settings-ai-preview">
+                        <div class="settings-ai-preview-row">
+                          <span class="settings-ai-preview-label">Judul</span>
+                          <span class="settings-ai-preview-value" style="font-weight:600">{aiResult.title}</span>
+                        </div>
+                        <div class="settings-ai-preview-row">
+                          <span class="settings-ai-preview-label">Caption</span>
+                          <span class="settings-ai-preview-value">{aiResult.caption}</span>
+                        </div>
+                        {aiResult.hashtags.length > 0 && (
+                          <div class="settings-ai-preview-row">
+                            <span class="settings-ai-preview-label">Hashtag</span>
+                            <span class="settings-ai-preview-value muted">{aiResult.hashtags.join(' ')}</span>
+                          </div>
+                        )}
+                      </div>
+                      <div class="row" style="gap:8px;flex-wrap:wrap">
+                        <button type="button" class="btn primary" onClick={applyAiTemplate}>
+                          {hasDraftContent ? 'Ganti isi form' : 'Pakai ke form'}
+                        </button>
+                        <button type="button" class="btn" onClick={() => setAiResult(null)}>Tutup</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </details>
+
               <label>Judul template
-                <input type="text" value={draft.title} maxLength={120} placeholder="Contoh: Promo minggu ini" onInput={(e) => setDraft({ ...draft, title: (e.target as HTMLInputElement).value })} />
+                <input type="text" value={draft.title} maxLength={TEMPLATE_TITLE_MAX_LENGTH} placeholder="Contoh: Promo minggu ini" onInput={(e) => setDraft({ ...draft, title: (e.target as HTMLInputElement).value })} />
               </label>
               <label>Caption
                 <textarea value={draft.caption} maxLength={CAPTION_MAX_LENGTH} rows={3} placeholder="Tulis caption template..." onInput={(e) => setDraft({ ...draft, caption: (e.target as HTMLTextAreaElement).value })} />
               </label>
               <p class="small muted" style="margin-top:-4px">{draft.caption.length}/{CAPTION_MAX_LENGTH}</p>
               <label>Hashtag (opsional)
-                <input type="text" value={draft.hashtags} maxLength={500} placeholder="#postinger #umkm" onInput={(e) => setDraft({ ...draft, hashtags: (e.target as HTMLInputElement).value })} />
+                <input type="text" value={draft.hashtags} maxLength={TEMPLATE_HASHTAGS_MAX_LENGTH} placeholder="#postinger #umkm" onInput={(e) => setDraft({ ...draft, hashtags: (e.target as HTMLInputElement).value })} />
               </label>
               <div class="row">
                 <button class="btn primary" type="submit" disabled={tplSaving}>{tplSaving ? 'Menyimpan...' : editingId ? 'Simpan perubahan' : 'Tambah template'}</button>

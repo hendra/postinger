@@ -1,4 +1,8 @@
-import { CAPTION_MAX_LENGTH } from '@postinger/shared';
+import {
+  CAPTION_MAX_LENGTH,
+  TEMPLATE_HASHTAGS_MAX_LENGTH,
+  TEMPLATE_TITLE_MAX_LENGTH,
+} from '@postinger/shared';
 
 export type CaptionTone = 'santai' | 'profesional' | 'promosi' | 'informatif';
 export type CaptionLanguage = 'id' | 'en';
@@ -13,37 +17,78 @@ export type CaptionInput = {
   outputSize: CaptionOutputSize;
 };
 
+export type TemplateInput = {
+  topic: string;
+  language: CaptionLanguage;
+  tone: CaptionTone;
+  outputSize: CaptionOutputSize;
+};
+
 const DEFAULT_GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const DEFAULT_GROQ_MODEL = 'llama-3.1-8b-instant';
 
-function buildPrompt(input: CaptionInput) {
+function lengthInstruction(outputSize: CaptionOutputSize): string {
+  if (outputSize === 'short') return 'singkat (maks 280 karakter)';
+  if (outputSize === 'long') return 'panjang tapi tetap dalam batas (maks 900 karakter)';
+  return 'sedang (maks 500 karakter)';
+}
+
+function buildCaptionPrompt(input: CaptionInput) {
   const platformText = input.platforms.length > 0 ? input.platforms.join(', ') : 'umum';
   const lang = input.language === 'id' ? 'Bahasa Indonesia' : 'English';
-  const length = input.outputSize === 'short'
-    ? 'singkat (maks 280 karakter)'
-    : input.outputSize === 'long'
-      ? 'panjang tapi tetap dalam batas (maks 900 karakter)'
-      : 'sedang (maks 500 karakter)';
+  const length = lengthInstruction(input.outputSize);
   return {
     system: `Kamu adalah asisten penulis caption media sosial. Jawab HANYA dengan JSON valid tanpa markdown. Format: {"caption":"...","hashtags":["#tag1","#tag2"]}. Caption harus ${length}, bahasa ${lang}, nada ${input.tone}, relevan untuk platform: ${platformText}. Jangan sertakan klaim palsu, jangan menyebut data pribadi. Berikan maksimal 8 hashtag yang relevan.`,
     user: `Topik/konteks: ${input.topic}${input.keywords ? `\nKata kunci: ${input.keywords}` : ''}`,
   };
 }
 
-function normalizeResult(raw: unknown): { caption: string; hashtags: string[] } | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const obj = raw as any;
-  const caption = typeof obj.caption === 'string' ? obj.caption.trim() : '';
-  const hashtagsRaw = Array.isArray(obj.hashtags) ? obj.hashtags : [];
-  const hashtags = hashtagsRaw
+function buildTemplatePrompt(input: TemplateInput) {
+  const lang = input.language === 'id' ? 'Bahasa Indonesia' : 'English';
+  const length = lengthInstruction(input.outputSize);
+  return {
+    system: `Kamu adalah asisten pembuat template caption media sosial yang dapat dipakai berulang. Jawab HANYA dengan JSON valid tanpa markdown. Format: {"title":"...","caption":"...","hashtags":["#tag1","#tag2"]}. Judul template (title) harus singkat dan jelas (maks 60 karakter, maksimal mutlak ${TEMPLATE_TITLE_MAX_LENGTH} karakter). Caption harus ${length}, bahasa ${lang}, nada ${input.tone}, dan boleh memakai placeholder seperti [Nama Produk] atau [Promo] agar mudah dipakai ulang. Jangan sertakan klaim palsu atau data pribadi. Berikan maksimal 8 hashtag yang relevan.`,
+    user: `Ide template: ${input.topic}`,
+  };
+}
+
+function normalizeHashtags(raw: unknown): string[] {
+  const hashtagsRaw = Array.isArray(raw) ? raw : [];
+  const normalized = hashtagsRaw
     .filter((h: unknown) => typeof h === 'string')
     .map((h: string) => h.trim())
     .filter((h: string) => h.length > 0)
     .map((h: string) => (h.startsWith('#') ? h : `#${h.replace(/[^a-zA-Z0-9_]/g, '')}`))
-    .filter((h: string) => h.length > 1)
-    .slice(0, 8);
+    .filter((h: string) => h.length > 1);
+
+  const unique: string[] = [];
+  let totalLen = 0;
+  for (const tag of normalized) {
+    if (unique.includes(tag)) continue;
+    const nextLen = totalLen === 0 ? tag.length : totalLen + 1 + tag.length;
+    if (nextLen > TEMPLATE_HASHTAGS_MAX_LENGTH) break;
+    unique.push(tag);
+    totalLen = nextLen;
+    if (unique.length >= 8) break;
+  }
+  return unique;
+}
+
+function normalizeCaptionResult(raw: unknown): { caption: string; hashtags: string[] } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const caption = typeof obj.caption === 'string' ? obj.caption.trim() : '';
   if (!caption) return null;
-  return { caption, hashtags };
+  return { caption, hashtags: normalizeHashtags(obj.hashtags) };
+}
+
+function normalizeTemplateResult(raw: unknown): { title: string; caption: string; hashtags: string[] } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const title = typeof obj.title === 'string' ? obj.title.trim().slice(0, TEMPLATE_TITLE_MAX_LENGTH).trim() : '';
+  const caption = typeof obj.caption === 'string' ? obj.caption.trim() : '';
+  if (!title || !caption) return null;
+  return { title, caption, hashtags: normalizeHashtags(obj.hashtags) };
 }
 
 function parseProviderJson(text: string): unknown {
@@ -61,17 +106,20 @@ export type CaptionGenerationResult =
   | { ok: true; caption: string; hashtags: string[]; model: string }
   | { ok: false; status: number; error: string; configured: boolean };
 
-export async function generateCaptionWithGroq(
+export type TemplateGenerationResult =
+  | { ok: true; title: string; caption: string; hashtags: string[]; model: string }
+  | { ok: false; status: number; error: string; configured: boolean };
+
+async function callGroqJson(
   env: CaptionGenerationEnv,
-  input: CaptionInput,
-): Promise<CaptionGenerationResult> {
+  prompt: { system: string; user: string },
+): Promise<{ ok: true; parsed: unknown; model: string } | { ok: false; status: number; error: string; configured: boolean }> {
   const apiKey = env.GROQ_API_KEY?.trim();
   if (!apiKey) {
     return { ok: false, status: 503, error: 'AI belum dikonfigurasi. Hubungi admin untuk mengatur GROQ_API_KEY.', configured: false };
   }
-  const apiUrl = (env.GROQ_API_URL?.trim() || DEFAULT_GROQ_URL);
-  const model = (env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL);
-  const prompt = buildPrompt(input);
+  const apiUrl = env.GROQ_API_URL?.trim() || DEFAULT_GROQ_URL;
+  const model = env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL;
 
   let providerRes: Response;
   try {
@@ -84,7 +132,7 @@ export async function generateCaptionWithGroq(
       body: JSON.stringify({
         model,
         temperature: 0.7,
-        max_tokens: 500,
+        max_tokens: 550,
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: prompt.system },
@@ -93,8 +141,9 @@ export async function generateCaptionWithGroq(
       }),
       signal: AbortSignal.timeout(15000),
     });
-  } catch (e: any) {
-    const msg = e?.name === 'TimeoutError' || e?.name === 'AbortError'
+  } catch (e: unknown) {
+    const errName = e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : '';
+    const msg = errName === 'TimeoutError' || errName === 'AbortError'
       ? 'Permintaan AI timeout. Coba lagi.'
       : 'Layanan AI tidak dapat dihubungi. Coba lagi.';
     return { ok: false, status: 502, error: msg, configured: true };
@@ -118,22 +167,59 @@ export async function generateCaptionWithGroq(
     return { ok: false, status: 502, error: 'Respons AI kosong. Coba lagi.', configured: true };
   }
 
-  let normalized: { caption: string; hashtags: string[] } | null = null;
   try {
-    normalized = normalizeResult(parseProviderJson(content));
+    return { ok: true, parsed: parseProviderJson(content), model };
   } catch {
-    normalized = null;
+    return { ok: false, status: 502, error: 'Respons AI tidak bisa dipahami. Coba lagi.', configured: true };
   }
+}
+
+export async function generateCaptionWithGroq(
+  env: CaptionGenerationEnv,
+  input: CaptionInput,
+): Promise<CaptionGenerationResult> {
+  const res = await callGroqJson(env, buildCaptionPrompt(input));
+  if (!res.ok) return res;
+
+  const normalized = normalizeCaptionResult(res.parsed);
   if (!normalized) {
     return { ok: false, status: 502, error: 'Respons AI tidak bisa dipahami. Coba lagi.', configured: true };
   }
 
-  if (normalized.caption.length > CAPTION_MAX_LENGTH) {
-    normalized.caption = normalized.caption.slice(0, CAPTION_MAX_LENGTH).trim();
-  }
-  if (!normalized.caption) {
+  const caption = normalized.caption.length > CAPTION_MAX_LENGTH
+    ? normalized.caption.slice(0, CAPTION_MAX_LENGTH).trim()
+    : normalized.caption;
+  if (!caption) {
     return { ok: false, status: 502, error: 'Caption AI kosong. Coba lagi.', configured: true };
   }
 
-  return { ok: true, caption: normalized.caption, hashtags: normalized.hashtags, model };
+  return { ok: true, caption, hashtags: normalized.hashtags, model: res.model };
+}
+
+export async function generateTemplateWithGroq(
+  env: CaptionGenerationEnv,
+  input: TemplateInput,
+): Promise<TemplateGenerationResult> {
+  const res = await callGroqJson(env, buildTemplatePrompt(input));
+  if (!res.ok) return res;
+
+  const normalized = normalizeTemplateResult(res.parsed);
+  if (!normalized) {
+    return { ok: false, status: 502, error: 'Respons AI tidak bisa dipahami. Coba lagi.', configured: true };
+  }
+
+  const caption = normalized.caption.length > CAPTION_MAX_LENGTH
+    ? normalized.caption.slice(0, CAPTION_MAX_LENGTH).trim()
+    : normalized.caption;
+  if (!caption) {
+    return { ok: false, status: 502, error: 'Caption AI kosong. Coba lagi.', configured: true };
+  }
+
+  return {
+    ok: true,
+    title: normalized.title,
+    caption,
+    hashtags: normalized.hashtags,
+    model: res.model,
+  };
 }
