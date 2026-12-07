@@ -13,6 +13,7 @@ import {
   formatScheduleDisplay,
   mediaSummary,
   parseQueueFilter,
+  resolveApproveScheduleDefaults,
   summarizePosts,
   targetDisplayName,
 } from './queue';
@@ -127,6 +128,30 @@ describe('queue helpers', () => {
       'Belum ada akun dipilih',
       'Belum dijadwalkan',
     ]);
+  });
+
+  it('computes approve modal min/initial schedule without rejecting 1-5 minute future timestamps', () => {
+    const from = new Date('2026-12-10T03:00:30.000Z'); // 10:00:30 WIB
+    // Pre-filled 2 minutes in the future (10:02 WIB): initialLocal must be >= minLocal
+    const nearFuture = resolveApproveScheduleDefaults('2026-12-10T03:02:30.000Z', 'Asia/Jakarta', from);
+    expect(nearFuture).toEqual({
+      minLocal: '2026-12-10T10:00',
+      initialLocal: '2026-12-10T10:02',
+    });
+    expect(nearFuture.initialLocal >= nearFuture.minLocal).toBe(true);
+
+    // Past or null scheduled_at falls back to default now + 5m
+    const past = resolveApproveScheduleDefaults('2026-12-10T02:50:00.000Z', 'Asia/Jakarta', from);
+    expect(past).toEqual({
+      minLocal: '2026-12-10T10:00',
+      initialLocal: '2026-12-10T10:05',
+    });
+
+    const unscheduled = resolveApproveScheduleDefaults(null, 'Asia/Jakarta', from);
+    expect(unscheduled).toEqual({
+      minLocal: '2026-12-10T10:00',
+      initialLocal: '2026-12-10T10:05',
+    });
   });
 
   it('builds a safe caption preview without dropping empty captions', () => {

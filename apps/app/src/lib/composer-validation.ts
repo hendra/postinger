@@ -1,6 +1,7 @@
 import {
   CAPTION_MAX_LENGTH,
   CAPTION_TOO_LONG_MESSAGE,
+  MAX_CAROUSEL_ITEMS,
   MESSAGES_ID,
   PLATFORM_RULES,
   mediaRequirementError,
@@ -55,6 +56,7 @@ export interface ComposerValidationInput {
     contentType: string;
     sizeBytes: number;
     metadata?: { width?: number; height?: number; durationSeconds?: number } | null;
+    unhydrated?: boolean;
   }>;
   youtubeTitle: string;
   tiktokPrivacy: string;
@@ -145,19 +147,52 @@ export function validateComposerInput(input: ComposerValidationInput): ComposerV
     if (input.mediaItems.length === 0) {
       const mediaError = mediaRequirementError(input.platforms, null);
       if (mediaError) errors.media = mediaError;
+    } else if (input.mediaItems.length > MAX_CAROUSEL_ITEMS) {
+      errors.media = MESSAGES_ID.CAROUSEL_TOO_MANY_ITEMS;
     } else {
-      for (const item of input.mediaItems) {
+      const hydratedItems = input.mediaItems.filter((item) => !item.unhydrated && Boolean(item.contentType));
+      for (const item of hydratedItems) {
         const fileErr = validateMediaFile({ contentType: item.contentType, sizeBytes: item.sizeBytes });
         if (fileErr) { errors.media = fileErr; break; }
       }
       if (!errors.media) {
-        const reqErr = mediaRequirementError(input.platforms, input.mediaItems.map((i) => i.contentType));
-        if (reqErr) errors.media = reqErr;
+        if (hydratedItems.length === input.mediaItems.length) {
+          const reqErr = mediaRequirementError(input.platforms, input.mediaItems.map((i) => i.contentType));
+          if (reqErr) errors.media = reqErr;
+        } else {
+          if (input.mediaItems.length > 1) {
+            for (const platform of input.platforms) {
+              const carousel = PLATFORM_RULES[platform].carousel;
+              if (!carousel) {
+                errors.media = MESSAGES_ID.CAROUSEL_PLATFORM_NOT_SUPPORTED;
+                break;
+              }
+              if (input.mediaItems.length > carousel.maxItems) {
+                errors.media =
+                  platform === 'pinterest'
+                    ? MESSAGES_ID.PINTEREST_CAROUSEL_MAX_ITEMS
+                    : MESSAGES_ID.CAROUSEL_TOO_MANY_ITEMS;
+                break;
+              }
+              if (!carousel.allowVideo && hydratedItems.some((i) => i.contentType.startsWith('video/'))) {
+                errors.media =
+                  platform === 'pinterest'
+                    ? MESSAGES_ID.PINTEREST_CAROUSEL_IMAGE_ONLY
+                    : MESSAGES_ID.MEDIA_TYPE_MISMATCH;
+                break;
+              }
+            }
+          }
+          if (!errors.media && hydratedItems.length > 0) {
+            const reqErr = mediaRequirementError(input.platforms, hydratedItems.map((i) => i.contentType));
+            if (reqErr) errors.media = reqErr;
+          }
+        }
       }
-      if (!errors.media) {
+      if (!errors.media && hydratedItems.length > 0) {
         const metaErr = validateMediaMetadataList(
           input.platforms,
-          input.mediaItems.map((i) => ({
+          hydratedItems.map((i) => ({
             contentType: i.contentType,
             sizeBytes: i.sizeBytes,
             width: i.metadata?.width,
@@ -167,7 +202,7 @@ export function validateComposerInput(input: ComposerValidationInput): ComposerV
         );
         if (metaErr) errors.media = metaErr;
       }
-      const firstDur = input.mediaItems[0]?.metadata?.durationSeconds;
+      const firstDur = hydratedItems[0]?.metadata?.durationSeconds;
       if (!errors.media && input.platforms.includes('tiktok') && firstDur !== undefined) {
         const max = input.tiktokCreatorInfo?.maxVideoPostDurationSec;
         if (typeof max === 'number' && firstDur > max) {
@@ -247,6 +282,16 @@ export function validateComposerInput(input: ComposerValidationInput): ComposerV
 
 export function canDirectPublishOrSchedule(role?: WorkspaceRole | null): boolean {
   return role === 'owner' || role === 'admin';
+}
+
+export function resolveComposerEditTransition(
+  prevEditId: string | null,
+  nextEditId: string | null
+): { shouldReset: boolean; shouldFetch: boolean } {
+  return {
+    shouldReset: prevEditId !== nextEditId,
+    shouldFetch: Boolean(nextEditId),
+  };
 }
 
 export function validateDraftInput(input: {

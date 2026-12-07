@@ -5,6 +5,7 @@ import {
   buildPlatformOptionsPayload,
   canDirectPublishOrSchedule,
   extractPostPlatformOptions,
+  resolveComposerEditTransition,
   validateComposerInput,
   validateDraftInput,
   type ComposerValidationInput,
@@ -347,5 +348,75 @@ describe('draft & approval composer helpers', () => {
       ],
     });
     expect(merged.youtube).toEqual({ title: 'Dari Post', privacyStatus: 'unlisted' });
+  });
+
+  it('skips client MIME/size failure for unhydrated attached media on YouTube and TikTok posts', () => {
+    const ytRes = validateComposerInput(
+      input({
+        platforms: ['youtube'],
+        youtubeTitle: 'Video YouTube Tersimpan',
+        mediaItems: [{ contentType: '', sizeBytes: 0, unhydrated: true }],
+      })
+    );
+    expect(ytRes.errors.media).toBeUndefined();
+    expect(ytRes.firstError).toBeNull();
+
+    const ttRes = validateComposerInput(
+      input({
+        platforms: ['tiktok'],
+        tiktokPrivacy: 'PUBLIC_TO_EVERYONE',
+        tiktokMusicConsent: true,
+        mediaItems: [{ contentType: '', sizeBytes: 0, unhydrated: true }],
+      })
+    );
+    expect(ttRes.errors.media).toBeUndefined();
+    expect(ttRes.firstError).toBeNull();
+
+    // Still catches carousel incompatibility and hydrated invalid files alongside unhydrated assets
+    const ytCarousel = validateComposerInput(
+      input({
+        platforms: ['youtube'],
+        youtubeTitle: 'Video',
+        mediaItems: [
+          { contentType: '', sizeBytes: 0, unhydrated: true },
+          { contentType: 'video/mp4', sizeBytes: 1024 },
+        ],
+      })
+    );
+    expect(ytCarousel.errors.media).toBe(MESSAGES_ID.CAROUSEL_PLATFORM_NOT_SUPPORTED);
+
+    const igBadNewFile = validateComposerInput(
+      input({
+        platforms: ['instagram'],
+        mediaItems: [
+          { contentType: '', sizeBytes: 0, unhydrated: true },
+          { contentType: 'application/pdf', sizeBytes: 1024 },
+        ],
+      })
+    );
+    expect(igBadNewFile.errors.media).toBe(MESSAGES_ID.UNSUPPORTED_MIME_TYPE);
+  });
+
+  it('resets composer form state when edit query param changes or clears', () => {
+    expect(resolveComposerEditTransition(null, null)).toEqual({
+      shouldReset: false,
+      shouldFetch: false,
+    });
+    expect(resolveComposerEditTransition('post-1', 'post-1')).toEqual({
+      shouldReset: false,
+      shouldFetch: true,
+    });
+    expect(resolveComposerEditTransition('post-1', null)).toEqual({
+      shouldReset: true,
+      shouldFetch: false,
+    });
+    expect(resolveComposerEditTransition('post-1', 'post-2')).toEqual({
+      shouldReset: true,
+      shouldFetch: true,
+    });
+    expect(resolveComposerEditTransition(null, 'post-1')).toEqual({
+      shouldReset: true,
+      shouldFetch: true,
+    });
   });
 });

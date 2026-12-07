@@ -1,4 +1,4 @@
-import { formatDateTime } from './timezone';
+import { defaultScheduledLocal, formatDateTime, isoToDatetimeLocal } from './timezone';
 import type { Post, PostTarget, WorkspaceRole } from './types';
 
 export type QueueFilter =
@@ -175,6 +175,27 @@ export function formatScheduleDisplay(
 ): string {
   if (!scheduledAt) return 'Belum dijadwalkan';
   return formatDateTime(scheduledAt, tz);
+}
+
+/**
+ * Computes `<input type="datetime-local">` bounds for the approval modal.
+ * `minLocal` uses `from` (matching `> Date.now()` in `confirmApprove` and the backend)
+ * so valid pre-filled `scheduled_at` timestamps 1-5 minutes ahead are never blocked by HTML5 `min`.
+ */
+export function resolveApproveScheduleDefaults(
+  scheduledAt: string | null | undefined,
+  tz?: string | null,
+  from: Date = new Date()
+): { minLocal: string; initialLocal: string } {
+  const minLocal = isoToDatetimeLocal(from.toISOString(), tz);
+  let initialLocal = defaultScheduledLocal(tz, from);
+  if (scheduledAt) {
+    const scheduledMs = Date.parse(scheduledAt);
+    if (Number.isFinite(scheduledMs) && scheduledMs > from.getTime() + 60_000) {
+      initialLocal = isoToDatetimeLocal(scheduledAt, tz);
+    }
+  }
+  return { minLocal, initialLocal };
 }
 
 export function platformLabel(platform: string): string {

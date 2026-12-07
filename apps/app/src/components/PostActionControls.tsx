@@ -17,11 +17,10 @@ import {
   canSubmitPost,
   canWithdrawPost,
   captionPreview,
+  resolveApproveScheduleDefaults,
 } from '../lib/queue';
 import {
   datetimeLocalToIso,
-  defaultScheduledLocal,
-  isoToDatetimeLocal,
   tzConfig,
 } from '../lib/timezone';
 import type { Post, WorkspaceRole } from '../lib/types';
@@ -76,16 +75,9 @@ export function usePostActionState({ tz, onSuccess, onError }: UsePostActionStat
   }
 
   function openApprove(post: Post) {
-    const min = defaultScheduledLocal(tz);
-    let initial = min;
-    if (post.scheduled_at) {
-      const scheduledMs = Date.parse(post.scheduled_at);
-      if (Number.isFinite(scheduledMs) && scheduledMs > Date.now() + 60_000) {
-        initial = isoToDatetimeLocal(post.scheduled_at, tz);
-      }
-    }
-    setApproveMinLocal(min);
-    setApproveLocal(initial);
+    const { minLocal, initialLocal } = resolveApproveScheduleDefaults(post.scheduled_at, tz);
+    setApproveMinLocal(minLocal);
+    setApproveLocal(initialLocal);
     setApprovePublishNow(false);
     setApproveErr('');
     setApproveTarget(post);

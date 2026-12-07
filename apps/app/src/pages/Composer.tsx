@@ -20,6 +20,7 @@ import {
   buildPlatformOptionsPayload,
   canDirectPublishOrSchedule,
   extractPostPlatformOptions,
+  resolveComposerEditTransition,
   validateComposerInput,
   validateDraftInput,
   type ComposerField,
@@ -54,6 +55,7 @@ type ComposerSlide =
       contentType: string;
       sizeBytes: number;
       metadata: BrowserMediaMetadata | null;
+      unhydrated?: boolean;
     };
 
 function uploadWithProgress(url: string, file: File, onProgress: (pct: number) => void) {
@@ -92,6 +94,7 @@ export function Composer() {
   const scheduleTouchedRef = useRef(false);
   const hydratedEditRef = useRef<string | null>(null);
   const hydratedEditTzRef = useRef<string | undefined>(undefined);
+  const prevEditIdRef = useRef<string | null>(editId);
 
   const [caption, setCaption] = useState('');
   const [publishNow, setPublishNow] = useState(false);
@@ -187,6 +190,67 @@ export function Composer() {
   const [instagramAltText, setInstagramAltText] = useState('');
   const [activePlatformTab, setActivePlatformTab] = useState<Platform | 'base'>('base');
 
+  const mediaSlidesRef = useRef<ComposerSlide[]>(mediaSlides);
+  mediaSlidesRef.current = mediaSlides;
+
+  useEffect(() => {
+    return () => {
+      for (const slide of mediaSlidesRef.current) {
+        if (slide.kind === 'file' && slide.previewUrl) {
+          URL.revokeObjectURL(slide.previewUrl);
+        }
+      }
+    };
+  }, []);
+
+  function resetComposerFields(nextScheduledLocal: string) {
+    setCaption('');
+    setPublishNow(false);
+    scheduleTouchedRef.current = false;
+    setScheduledLocal(nextScheduledLocal);
+    setSelected([]);
+    setMediaSlides((prev) => {
+      for (const slide of prev) {
+        if (slide.kind === 'file' && slide.previewUrl) {
+          URL.revokeObjectURL(slide.previewUrl);
+        }
+      }
+      return [];
+    });
+    setMediaUrlInput('');
+    setMediaUrlErr('');
+    setProgress(0);
+    setMsg('');
+    setErr('');
+    setSubmitted(false);
+    setTouched({});
+    setSuggestions(null);
+    setAiTopic('');
+    setAiError('');
+    setAiResult(null);
+    setYtTitle('');
+    setYtDesc('');
+    setYtPrivacy('private');
+    setYtMadeForKids(false);
+    setYtTags('');
+    setTtPrivacy('');
+    setTtComment(false);
+    setTtDuet(false);
+    setTtStitch(false);
+    setTtCommercial('none');
+    setTtMusicConsent(false);
+    setPinterestBoardId('');
+    setPinterestLink('');
+    setPinterestTitle('');
+    setPinterestAltText('');
+    setPlatformCaptions({});
+    setThreadsReplyControl('everyone');
+    setThreadsTopicTag('');
+    setThreadsAltText('');
+    setInstagramAltText('');
+    setActivePlatformTab('base');
+  }
+
   // Default and minimum schedule are now + 5 minutes in the user's timezone.
   // Recomputed on mount and whenever the timezone changes (never at module load),
   // without clobbering edits or unscheduled drafts/member workflows.
@@ -206,13 +270,27 @@ export function Composer() {
   }, [tz, editId, editingPost?.id, editingPost?.scheduled_at, workspaceRole]);
 
   useEffect(() => {
-    if (!editId) {
+    const prevEditId = prevEditIdRef.current;
+    prevEditIdRef.current = editId;
+    const transition = resolveComposerEditTransition(prevEditId, editId);
+
+    if (!editId || !transition.shouldFetch) {
       setEditingPost(null);
       setEditLoading(false);
       setEditLoadError('');
       hydratedEditRef.current = null;
       hydratedEditTzRef.current = undefined;
+      if (transition.shouldReset) {
+        resetComposerFields(workspaceRole === 'member' ? '' : defaultScheduledLocal(tz));
+      }
       return;
+    }
+
+    if (transition.shouldReset) {
+      setEditingPost(null);
+      hydratedEditRef.current = null;
+      hydratedEditTzRef.current = undefined;
+      resetComposerFields('');
     }
 
     let cancelled = false;
@@ -296,6 +374,7 @@ export function Composer() {
             contentType: found.content_type,
             sizeBytes: found.size_bytes,
             metadata: null,
+            unhydrated: false,
           };
         }
         return {
@@ -305,17 +384,18 @@ export function Composer() {
             id: assetId,
             user_id: editingPost.user_id ?? '',
             object_key: assetId,
-            content_type: 'image/jpeg',
-            size_bytes: 1024,
+            content_type: '',
+            size_bytes: 0,
             status: 'attached',
             attached_post_id: editingPost.id,
             created_at: editingPost.created_at,
           },
           label: `Media ${assetId.slice(0, 8)}`,
           previewUrl: null,
-          contentType: 'image/jpeg',
-          sizeBytes: 1024,
+          contentType: '',
+          sizeBytes: 0,
           metadata: null,
+          unhydrated: true,
         };
       })
     );
@@ -326,7 +406,7 @@ export function Composer() {
     if (!editingPost || allMedia.length === 0) return;
     setMediaSlides((prev) =>
       prev.map((slide) => {
-        if (slide.kind !== 'asset' || slide.previewUrl) return slide;
+        if (slide.kind !== 'asset' || !slide.unhydrated) return slide;
         const found = allMedia.find((m) => m.id === slide.asset.id);
         if (!found) return slide;
         return {
@@ -336,6 +416,7 @@ export function Composer() {
           previewUrl: found.previewUrl ?? (found as any).preview_url ?? null,
           contentType: found.content_type,
           sizeBytes: found.size_bytes,
+          unhydrated: false,
         };
       })
     );
@@ -462,6 +543,7 @@ export function Composer() {
       contentType: s.contentType,
       sizeBytes: s.sizeBytes,
       metadata: s.metadata,
+      unhydrated: s.kind === 'asset' ? s.unhydrated : false,
     })),
     youtubeTitle: ytTitle,
     tiktokPrivacy: ttPrivacy,
@@ -786,6 +868,7 @@ export function Composer() {
           contentType: s.contentType,
           sizeBytes: s.sizeBytes,
           metadata: s.metadata,
+          unhydrated: s.kind === 'asset' ? s.unhydrated : false,
         })),
         youtubeTitle: ytTitle,
         tiktokPrivacy: ttPrivacy,
@@ -942,7 +1025,9 @@ export function Composer() {
   const selectedMediaLabel = mediaSlides.length === 0
     ? 'Belum ada media'
     : mediaSlides.length === 1
-      ? `${mediaSlides[0]!.label} (${(mediaSlides[0]!.sizeBytes / (1024 * 1024)).toFixed(1)} MB)`
+      ? mediaSlides[0]!.kind === 'asset' && mediaSlides[0]!.unhydrated
+        ? `${mediaSlides[0]!.label} (tersimpan)`
+        : `${mediaSlides[0]!.label} (${(mediaSlides[0]!.sizeBytes / (1024 * 1024)).toFixed(1)} MB)`
       : `Carousel (${mediaSlides.length} slide)`;
   const currentUserId = meData?.profile?.id;
   const editingStatus = editingPost?.status;
@@ -1281,30 +1366,35 @@ export function Composer() {
 
               {mediaSlides.length > 0 ? (
                 <div class="composer-carousel-tray" aria-label="Daftar slide media">
-                  {mediaSlides.map((slide, idx) => (
-                    <div key={slide.id} class="composer-slide-card">
-                      <div class="composer-slide-thumb">
-                        {slide.previewUrl && slide.contentType.startsWith('image/') ? (
-                          <img src={slide.previewUrl} alt={slide.label} />
-                        ) : (
-                          <span class="composer-slide-badge">{slide.contentType.startsWith('video/') ? 'VIDEO' : 'IMG'}</span>
-                        )}
-                        <span class="composer-slide-index">{idx + 1}</span>
-                      </div>
-                      <div class="composer-slide-info">
-                        <div class="composer-slide-name" title={slide.label}>{slide.label}</div>
-                        <div class="small muted">
-                          {(slide.sizeBytes / (1024 * 1024)).toFixed(1)} MB
-                          {slide.metadata?.width && slide.metadata?.height ? ` · ${slide.metadata.width}×${slide.metadata.height}` : ''}
+                  {mediaSlides.map((slide, idx) => {
+                    const isUnhydrated = slide.kind === 'asset' && Boolean(slide.unhydrated);
+                    return (
+                      <div key={slide.id} class="composer-slide-card">
+                        <div class="composer-slide-thumb">
+                          {slide.previewUrl && slide.contentType.startsWith('image/') ? (
+                            <img src={slide.previewUrl} alt={slide.label} />
+                          ) : (
+                            <span class="composer-slide-badge">
+                              {isUnhydrated ? 'MEDIA' : slide.contentType.startsWith('video/') ? 'VIDEO' : 'IMG'}
+                            </span>
+                          )}
+                          <span class="composer-slide-index">{idx + 1}</span>
+                        </div>
+                        <div class="composer-slide-info">
+                          <div class="composer-slide-name" title={slide.label}>{slide.label}</div>
+                          <div class="small muted">
+                            {isUnhydrated ? 'Media tersimpan' : `${(slide.sizeBytes / (1024 * 1024)).toFixed(1)} MB`}
+                            {slide.metadata?.width && slide.metadata?.height ? ` · ${slide.metadata.width}×${slide.metadata.height}` : ''}
+                          </div>
+                        </div>
+                        <div class="composer-slide-actions">
+                          <button type="button" class="btn ghost" aria-label="Geser kiri" disabled={idx === 0} onClick={() => moveSlide(idx, -1)}>←</button>
+                          <button type="button" class="btn ghost" aria-label="Geser kanan" disabled={idx === mediaSlides.length - 1} onClick={() => moveSlide(idx, 1)}>→</button>
+                          <button type="button" class="btn ghost" aria-label="Hapus slide" onClick={() => removeSlide(idx)}>×</button>
                         </div>
                       </div>
-                      <div class="composer-slide-actions">
-                        <button type="button" class="btn ghost" aria-label="Geser kiri" disabled={idx === 0} onClick={() => moveSlide(idx, -1)}>←</button>
-                        <button type="button" class="btn ghost" aria-label="Geser kanan" disabled={idx === mediaSlides.length - 1} onClick={() => moveSlide(idx, 1)}>→</button>
-                        <button type="button" class="btn ghost" aria-label="Hapus slide" onClick={() => removeSlide(idx)}>×</button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div class="row composer-media-meta">
