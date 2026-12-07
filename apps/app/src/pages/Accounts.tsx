@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { useSearch } from 'wouter-preact';
 import { Layout } from '../components/Layout';
+import { Icon } from '../components/Icon';
 import { api } from '../lib/api';
 import type { Platform, SocialAccount } from '../lib/types';
 
@@ -105,7 +106,7 @@ export function Accounts() {
     <Layout>
       <div class="page-header">
         <div>
-          <h1>Akun Sosial</h1>
+          <h1><span class="heading-icon"><Icon name="accounts" size={24} /></span>Akun sosial</h1>
           <p class="muted">Hubungkan akun tujuan agar bisa menjadwalkan dan menerbitkan posting.</p>
         </div>
       </div>

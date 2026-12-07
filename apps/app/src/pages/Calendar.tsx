@@ -2,6 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { Link } from 'wouter-preact';
 import { Layout } from '../components/Layout';
+import { Icon } from '../components/Icon';
 import { api } from '../lib/api';
 import { formatDateTime, tzConfig } from '../lib/timezone';
 import { POST_STATUS, analyticsMetricPills, canCancelPost, captionPreview, platformLabel, targetDisplayName } from '../lib/queue';
@@ -128,7 +129,7 @@ export function Calendar() {
           <h1>Kalender</h1>
           <p class="muted">Lihat jadwal posting berdasarkan zona waktu {tzLabel}.</p>
         </div>
-        <Link href="/composer" class="btn primary">Buat Postingan</Link>
+        <Link href="/composer" class="btn primary"><span class="icon"><Icon name="plus" size={16} /></span>Buat postingan</Link>
       </div>
 
       {notice && <div class={`alert ${notice.tone === 'err' ? 'error' : 'ok'}`} style="margin-bottom:16px" role={notice.tone === 'err' ? 'alert' : 'status'}>{notice.text}</div>}

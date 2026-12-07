@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { CAPTION_MAX_LENGTH, DEFAULT_TIMEZONE, TIMEZONES, TIMEZONE_IDS, type TimezoneId } from '@postinger/shared';
 import { Layout } from '../components/Layout';
+import { Icon } from '../components/Icon';
 import { api } from '../lib/api';
 import type { CaptionTemplate, Profile } from '../lib/types';
 
@@ -104,7 +105,7 @@ export function Settings() {
     <Layout>
       <div class="page-header">
         <div>
-          <h1>Pengaturan</h1>
+          <h1><span class="heading-icon"><Icon name="settings" size={24} /></span>Pengaturan</h1>
           <p class="muted">Kelola profil, zona waktu, dan template caption.</p>
         </div>
       </div>
