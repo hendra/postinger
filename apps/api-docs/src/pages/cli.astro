@@ -1,0 +1,149 @@
+---
+import DocsLayout from "../layouts/DocsLayout.astro";
+---
+<DocsLayout
+  title="CLI"
+  description="Referensi CLI Postinger: autentikasi, accounts, media, posts, analytics, command dan opsi."
+  section="CLI"
+>
+  <h1>CLI</h1>
+  <p class="lead">
+    CLI Postinger (<code>postinger</code>) memungkinkan Anda login, melihat resource workspace, mengelola media,
+    membuat/publish post, dan membaca analytics langsung dari terminal.
+  </p>
+
+  <h2 id="installation">Instalasi</h2>
+  <p>CLI ada di repository ini sebagai <code>@postinger/cli</code> (Bun/TypeScript). Dari root repo:</p>
+  <pre><code>bun install
+bun run --filter @postinger/cli build
+# entry binary: apps/cli/dist/index.js (nama bin: postinger)</code></pre>
+  <p>Anda juga bisa menjalankannya saat development dengan Bun dari workspace. Untuk API lokal, arahkan <code>--api-url</code> ke API development Anda.</p>
+
+  <h2 id="global-options">Opsi global</h2>
+  <table>
+    <thead><tr><th>Opsi</th><th>Deskripsi</th></tr></thead>
+    <tbody>
+      <tr><td><code>--json</code></td><td>Output JSON yang mudah diparse mesin.</td></tr>
+      <tr><td><code>--api-url &lt;url&gt;</code></td><td>Override base URL API (default: <code>https://api.postinger.id</code>).</td></tr>
+      <tr><td><code>--profile &lt;name&gt;</code></td><td>Gunakan profil CLI tertentu (default: <code>default</code>).</td></tr>
+      <tr><td><code>-h, --help</code></td><td>Tampilkan bantuan.</td></tr>
+      <tr><td><code>-V, --version</code></td><td>Tampilkan versi CLI.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="auth">auth</h2>
+  <p>Kelola profil autentikasi.</p>
+  <pre><code>postinger auth login
+postinger auth login --api-key pst_your_token_here
+postinger auth status
+postinger auth logout</code></pre>
+  <table>
+    <thead><tr><th>Command / opsi</th><th>Deskripsi</th></tr></thead>
+    <tbody>
+      <tr><td><code>auth login</code></td><td>Autentikasi via browser OAuth 2.1 PKCE (default) atau static API key.</td></tr>
+      <tr><td><code>--api-key &lt;key&gt;</code></td><td>Pakai workspace API key statis (<code>pst_...</code>). Gunakan <code>-</code> untuk membaca dari stdin. OAuth token tidak diterima di sini.</td></tr>
+      <tr><td><code>auth status</code></td><td>Tampilkan profil aktif dan token yang dimask.</td></tr>
+      <tr><td><code>auth logout</code></td><td>Revoke OAuth token (jika berlaku) dan hapus profil lokal.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="whoami">whoami</h2>
+  <pre><code>postinger whoami</code></pre>
+  <p>Menampilkan workspace aktif, user terautentikasi, metode auth, label, dan scope.</p>
+
+  <h2 id="accounts">accounts</h2>
+  <pre><code>postinger accounts list
+postinger accounts list --platform instagram --status connected</code></pre>
+  <table>
+    <thead><tr><th>Opsi</th><th>Deskripsi</th></tr></thead>
+    <tbody>
+      <tr><td><code>--platform &lt;platform&gt;</code></td><td><code>instagram</code>, <code>youtube</code>, <code>facebook</code>, <code>tiktok</code>, <code>threads</code>, <code>pinterest</code></td></tr>
+      <tr><td><code>--status &lt;status&gt;</code></td><td><code>connected</code>, <code>expired</code>, <code>error</code></td></tr>
+      <tr><td><code>--limit &lt;n&gt;</code></td><td>1-50</td></tr>
+      <tr><td><code>--cursor &lt;cursor&gt;</code></td><td>Cursor paginasi</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="media">media</h2>
+  <pre><code>postinger media list
+postinger media get &lt;id&gt;
+postinger media upload ./image.jpg
+postinger media import-url https://example.com/image.jpg
+postinger media delete &lt;id&gt; --yes</code></pre>
+  <table>
+    <thead><tr><th>Command / opsi</th><th>Deskripsi</th></tr></thead>
+    <tbody>
+      <tr><td><code>media list</code></td><td>Daftar media asset. Filter: <code>--status</code> (<code>pending</code>|<code>attached</code>), <code>--limit</code>, <code>--cursor</code>.</td></tr>
+      <tr><td><code>media upload &lt;path&gt;</code></td><td>Upload file gambar/video lokal lewat presigned upload.</td></tr>
+      <tr><td><code>media import-url &lt;url&gt;</code></td><td>Import media dari URL HTTPS publik.</td></tr>
+      <tr><td><code>media delete &lt;id&gt;</code></td><td>Hapus media asset pending. Gunakan <code>-y/--yes</code> untuk lewati konfirmasi.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="posts">posts</h2>
+  <pre><code>{`postinger posts list --status scheduled
+postinger posts get <id>
+
+postinger posts create \\
+  --account <account-id> \\
+  --caption "Halo dari CLI" \\
+  --schedule "2026-05-01T09:00:00+07:00"
+
+postinger posts create --account <account-id> --caption-file ./caption.txt --now
+postinger posts update <id> --schedule "2026-05-02T09:00:00+07:00"
+postinger posts publish <id>
+postinger posts delete <id> --yes`}</code></pre>
+
+  <h3 id="posts-create">Opsi create</h3>
+  <table>
+    <thead><tr><th>Opsi</th><th>Deskripsi</th></tr></thead>
+    <tbody>
+      <tr><td><code>--account &lt;id&gt;</code></td><td>UUID akun sosial tujuan (bisa diulang, wajib).</td></tr>
+      <tr><td><code>--caption &lt;text&gt;</code></td><td>Teks caption.</td></tr>
+      <tr><td><code>--caption-file &lt;path&gt;</code></td><td>Baca caption dari file teks UTF-8.</td></tr>
+      <tr><td><code>--media &lt;id&gt;</code></td><td>UUID media asset untuk dilampirkan (bisa diulang, maks 10).</td></tr>
+      <tr><td><code>--schedule &lt;iso8601&gt;</code></td><td>Waktu jadwal (ISO 8601 dengan offset timezone).</td></tr>
+      <tr><td><code>--now</code></td><td>Publish segera.</td></tr>
+      <tr><td><code>--draft</code></td><td>Buat sebagai draft/placeholder (tanpa jadwal).</td></tr>
+      <tr><td><code>--platform-options &lt;json|@file&gt;</code></td><td>JSON object atau <code>@path</code> ke file JSON untuk opsi platform.</td></tr>
+      <tr><td><code>--youtube-title &lt;title&gt;</code></td><td>Shorthand judul YouTube.</td></tr>
+      <tr><td><code>--tiktok-privacy &lt;level&gt;</code></td><td>Shorthand privacy TikTok.</td></tr>
+      <tr><td><code>--tiktok-music-consent</code></td><td>Shorthand consent musik TikTok.</td></tr>
+      <tr><td><code>--pinterest-board &lt;id&gt;</code></td><td>Shorthand board ID Pinterest.</td></tr>
+      <tr><td><code>--pinterest-link &lt;url&gt;</code></td><td>Shorthand URL tujuan Pinterest (HTTPS).</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="posts-other">Command post lainnya</h3>
+  <table>
+    <thead><tr><th>Command</th><th>Opsi utama</th></tr></thead>
+    <tbody>
+      <tr><td><code>posts list</code></td><td><code>--status</code>, <code>--from</code>, <code>--to</code>, <code>--limit</code>, <code>--cursor</code></td></tr>
+      <tr><td><code>posts update &lt;id&gt;</code></td><td><code>--caption</code>, <code>--caption-file</code>, <code>--schedule</code></td></tr>
+      <tr><td><code>posts publish &lt;id&gt;</code></td><td>Publish post sekarang.</td></tr>
+      <tr><td><code>posts delete &lt;id&gt;</code></td><td><code>-y/--yes</code> untuk lewati konfirmasi.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="analytics">analytics</h2>
+  <pre><code>postinger analytics overview --range 30d
+postinger analytics posts --platform instagram --range 7d
+postinger analytics sync</code></pre>
+  <table>
+    <thead><tr><th>Command / opsi</th><th>Deskripsi</th></tr></thead>
+    <tbody>
+      <tr><td><code>analytics overview</code></td><td>Total workspace, breakdown platform, dan top posts.</td></tr>
+      <tr><td><code>analytics posts</code></td><td>Baris analytics per post.</td></tr>
+      <tr><td><code>analytics sync</code></td><td>Trigger sync analytics on-demand (butuh token dengan scope publish).</td></tr>
+      <tr><td><code>--range &lt;7d|30d|90d&gt;</code></td><td>Rentang laporan (default 30d).</td></tr>
+      <tr><td><code>--platform &lt;platform&gt;</code></td><td>Filter platform.</td></tr>
+      <tr><td><code>--account &lt;id&gt;</code></td><td>Filter berdasarkan UUID akun sosial.</td></tr>
+      <tr><td><code>--limit</code> / <code>--cursor</code></td><td>Paginasi untuk <code>analytics posts</code>.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout callout-note">
+    <p class="callout-title">Perilaku exit code</p>
+    <p>CLI mengembalikan exit code non-zero untuk error usage, auth, validasi, dan API. Gunakan <code>--json</code> di script untuk parsing yang stabil.</p>
+  </div>
+</DocsLayout>

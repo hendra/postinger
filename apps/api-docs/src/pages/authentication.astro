@@ -1,0 +1,119 @@
+---
+import DocsLayout from "../layouts/DocsLayout.astro";
+---
+<DocsLayout
+  title="Autentikasi & Error"
+  description="Autentikasi API Postinger, scope, rate limit, idempotency, dan format error RFC 9457."
+  section="Auth & Error"
+>
+  <h1>Autentikasi, error, dan limit</h1>
+  <p class="lead">
+    Permukaan developer Postinger memakai Bearer token, otorisasi berbasis workspace, rate limit yang jelas,
+    dan respons problem RFC 9457 untuk REST API.
+  </p>
+
+  <h2 id="authentication">Autentikasi</h2>
+  <p>Kirim token lewat header <code>Authorization</code>:</p>
+  <pre><code>Authorization: Bearer pst_your_token_here</code></pre>
+
+  <table>
+    <thead><tr><th>Jenis token</th><th>Format / sumber</th><th>Penggunaan</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Workspace API token</strong></td><td>Token statis dengan prefix <code>pst_</code> (dibuat di pengaturan workspace Postinger)</td><td>Otomasi server-to-server, script, CI, CLI dengan <code>--api-key</code>.</td></tr>
+      <tr><td><strong>OAuth access token</strong></td><td>Diterbitkan lewat flow OAuth Postinger (<code>/oauth/*</code>, MCP OAuth)</td><td>MCP client dan aplikasi yang terintegrasi OAuth. Access token bisa kedaluwarsa; refresh ditangani oleh OAuth client.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout callout-warn">
+    <p class="callout-title">Jaga kerahasiaan token</p>
+    <p>Token memberi akses ke workspace. Jangan taruh di frontend, aplikasi mobile, atau repo publik. Segera rotasi/revoke token yang bocor.</p>
+  </div>
+
+  <h3 id="scopes">Scope</h3>
+  <p>Setiap token memiliki scope. Request akan ditolak dengan <code>403 FORBIDDEN</code> jika scope tidak cukup.</p>
+  <table>
+    <thead><tr><th>Scope</th><th>Izin</th><th>Contoh endpoint</th></tr></thead>
+    <tbody>
+      <tr><td><code>read</code></td><td>Membaca resource workspace</td><td>GET posts/media/accounts/whoami/analytics</td></tr>
+      <tr><td><code>draft</code></td><td>Membuat draft/placeholder dan mengelola media</td><td>POST /posts (tanpa schedule/publish), POST /media/uploads, POST /media/from-url, DELETE /media/:id</td></tr>
+      <tr><td><code>schedule</code></td><td>Menjadwalkan/update/membatalkan post</td><td>POST /posts (dengan <code>scheduledAt</code>), PATCH /posts/:id, DELETE /posts/:id</td></tr>
+      <tr><td><code>publish</code></td><td>Publish sekarang dan trigger operasi sinkronisasi</td><td>POST /posts (dengan <code>publishNow=true</code>), POST /posts/:id/publish, POST /analytics/sync</td></tr>
+    </tbody>
+  </table>
+  <p>Untuk <code>POST /v1/api/posts</code>, scope yang dibutuhkan dipilih berdasarkan intent: <code>publish</code> jika <code>publishNow</code> true, selain itu <code>schedule</code> jika ada <code>scheduledAt</code>, selain itu <code>draft</code>.</p>
+
+  <h3 id="whoami">Who am I</h3>
+  <pre><code>GET /v1/api/whoami</code></pre>
+  <p>Mengembalikan workspace, user terautentikasi, dan metadata token (tipe, ID token, label, scope). Berguna untuk verifikasi kredensial sebelum otomasi.</p>
+
+  <h2 id="errors">Format error</h2>
+  <p>Error REST API (<code>/v1/api/*</code>) memakai format RFC 9457 <code>application/problem+json</code>:</p>
+  <pre><code>{`{
+  "type": "https://api.postinger.id/problems/validation-error",
+  "title": "Validation Error",
+  "status": 400,
+  "detail": "Caption wajib diisi.",
+  "instance": "/v1/api/posts",
+  "code": "VALIDATION_ERROR",
+  "errors": [
+    { "field": "caption", "message": "Caption wajib diisi.", "code": "too_small" }
+  ]
+}`}</code></pre>
+
+  <p>Kode problem umum:</p>
+  <table>
+    <thead><tr><th>Code</th><th>HTTP</th><th>Arti</th></tr></thead>
+    <tbody>
+      <tr><td><code>VALIDATION_ERROR</code></td><td>400</td><td>Body, param, query, atau header tidak valid.</td></tr>
+      <tr><td><code>UNAUTHORIZED</code></td><td>401</td><td>Token hilang/invalid/kedaluwarsa.</td></tr>
+      <tr><td><code>FORBIDDEN</code></td><td>403</td><td>Scope token tidak cukup atau tidak punya akses workspace.</td></tr>
+      <tr><td><code>NOT_FOUND</code></td><td>404</td><td>Resource atau endpoint tidak ditemukan.</td></tr>
+      <tr><td><code>RATE_LIMIT_EXCEEDED</code></td><td>429</td><td>Terlalu banyak request dalam window saat ini.</td></tr>
+      <tr><td><code>IDEMPOTENCY_CONFLICT</code></td><td>409</td><td>Idempotency key yang sama sedang diproses.</td></tr>
+      <tr><td><code>IDEMPOTENCY_MISMATCH</code></td><td>422</td><td>Idempotency key yang sama dipakai dengan payload berbeda.</td></tr>
+      <tr><td><code>QUOTA_EXCEEDED</code></td><td>429/4xx</td><td>Kuota plan/resource terlampaui (tergantung konteks).</td></tr>
+      <tr><td><code>INVALID_STATE</code></td><td>409</td><td>Operasi tidak valid untuk state resource saat ini.</td></tr>
+      <tr><td><code>INTERNAL_ERROR</code></td><td>500</td><td>Error server tak terduga.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="rate-limits">Rate limit</h2>
+  <p>REST API dan MCP berbagi limit fixed-window per token:</p>
+  <table>
+    <thead><tr><th>Limit</th><th>Nilai</th></tr></thead>
+    <tbody>
+      <tr><td>Request</td><td>120 per token</td></tr>
+      <tr><td>Window</td><td>60 detik (fixed window)</td></tr>
+      <tr><td>Bucket</td><td>Per agent token (<code>token:&lt;token.id&gt;</code>), dipakai bersama oleh <code>/v1/api/*</code> dan <code>/v1/mcp</code></td></tr>
+    </tbody>
+  </table>
+  <p>Header response:</p>
+  <pre><code>X-RateLimit-Limit: 120
+X-RateLimit-Remaining: 119
+X-RateLimit-Reset: 1760000000
+Retry-After: 42   (hanya saat 429)</code></pre>
+  <p>Saat kena limit, REST API mengembalikan <code>429</code> dengan <code>RATE_LIMIT_EXCEEDED</code>. Lakukan backoff sampai <code>Retry-After</code> / waktu reset.</p>
+
+  <h2 id="idempotency">Idempotency</h2>
+  <p>Untuk retry aman pada <code>POST /v1/api/*</code>, kirim header <code>Idempotency-Key</code>:</p>
+  <pre><code>Idempotency-Key: create-post-001</code></pre>
+  <ul>
+    <li>Panjang key: 1-255 karakter non-whitespace.</li>
+    <li>Window: 24 jam (per token + key).</li>
+    <li>Key sama + payload sama: response asli di-replay dengan header <code>Idempotent-Replayed: true</code>.</li>
+    <li>Key sama + payload berbeda: <code>422 IDEMPOTENCY_MISMATCH</code>.</li>
+    <li>Key sama saat request awal masih diproses: <code>409 IDEMPOTENCY_CONFLICT</code>.</li>
+    <li>Hanya berlaku untuk request POST yang menyertakan header ini.</li>
+  </ul>
+
+  <div class="callout callout-note">
+    <p class="callout-title">Panduan retry</p>
+    <p>Gunakan idempotency key unik per aksi create yang sama secara logis. Retry pada network error / 5xx / 429 (setelah backoff) dengan key yang sama untuk menghindari post duplikat.</p>
+  </div>
+
+  <h2 id="cors">CORS &amp; origin</h2>
+  <p>
+    API publik mengizinkan request dari web app Postinger, localhost, dan browser extension untuk flow aplikasi normal.
+    Pemanggilan server-to-server (tanpa Origin browser) didukung. MCP memiliki validasi origin yang lebih ketat untuk MCP client berbasis browser.
+  </p>
+</DocsLayout>

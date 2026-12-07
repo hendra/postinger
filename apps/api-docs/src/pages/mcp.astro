@@ -1,0 +1,114 @@
+---
+import DocsLayout from "../layouts/DocsLayout.astro";
+---
+<DocsLayout
+  title="MCP Server"
+  description="Dokumentasi MCP server Postinger: endpoint, metode JSON-RPC, tools, scope, dan contoh untuk AI agent."
+  section="MCP"
+>
+  <h1>MCP server</h1>
+  <p class="lead">
+    Postinger menyediakan server Model Context Protocol (MCP) agar AI agent bisa membaca data workspace dan
+    membuat/menjadwalkan konten dengan aman menggunakan auth dan rate limit yang sama seperti REST API.
+  </p>
+
+  <h2 id="endpoint">Endpoint</h2>
+  <pre><code>POST https://api.postinger.id/v1/mcp</code></pre>
+  <ul>
+    <li>Protokol: JSON-RPC 2.0 over HTTP.</li>
+    <li>Versi MCP yang didukung: <code>2025-03-26</code>, <code>2025-06-18</code>.</li>
+    <li>Header <code>MCP-Protocol-Version</code> divalidasi jika dikirim; versi tidak didukung akan mengembalikan 400.</li>
+    <li>Tipe response dinegosiasikan lewat <code>Accept</code>: <code>application/json</code> (default) atau <code>text/event-stream</code> (SSE).</li>
+    <li><code>GET</code> dan <code>DELETE</code> ke <code>/v1/mcp</code> mengembalikan <code>405 Method Not Allowed</code>.</li>
+  </ul>
+
+  <h2 id="authentication">Autentikasi</h2>
+  <p>Gunakan Bearer token yang sama dengan REST API:</p>
+  <pre><code>Authorization: Bearer pst_your_token_here</code></pre>
+  <p>
+    MCP memakai bucket rate limit per token yang sama dengan <code>/v1/api/*</code> (120 request / 60 detik).
+    Pemanggilan tool juga dicek terhadap scope token.
+  </p>
+
+  <h2 id="methods">Metode yang didukung</h2>
+  <table>
+    <thead><tr><th>Method</th><th>Deskripsi</th></tr></thead>
+    <tbody>
+      <tr><td><code>initialize</code></td><td>Negosiasi versi protokol dan mengembalikan capability/info server (<code>postinger-mcp</code>).</td></tr>
+      <tr><td><code>notifications/initialized</code></td><td>Notifikasi dari client; server mengembalikan <code>202</code>.</td></tr>
+      <tr><td><code>ping</code></td><td>Health/check; mengembalikan result kosong.</td></tr>
+      <tr><td><code>tools/list</code></td><td>Menampilkan daftar tool beserta input schema dan anotasi.</td></tr>
+      <tr><td><code>tools/call</code></td><td>Menjalankan tool berdasarkan nama dan argumen.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="tools">Tools</h2>
+  <table>
+    <thead><tr><th>Tool</th><th>Scope</th><th>Fungsi</th></tr></thead>
+    <tbody>
+      <tr><td><code>list_social_accounts</code></td><td><span class="pill pill-green">read</span></td><td>Menampilkan akun sosial terhubung di workspace. Tidak pernah mengembalikan token/secret.</td></tr>
+      <tr><td><code>list_posts</code></td><td><span class="pill pill-green">read</span></td><td>Menampilkan daftar post. Filter: <code>status</code> (comma-separated), <code>platform</code>, <code>from</code>, <code>to</code>, <code>limit</code> (1-50).</td></tr>
+      <tr><td><code>get_content_calendar</code></td><td><span class="pill pill-green">read</span></td><td>Mengambil post terjadwal dalam rentang tanggal. Wajib <code>from</code> dan <code>to</code> (ISO datetime); maks range 90 hari; maks 100 item.</td></tr>
+      <tr><td><code>get_post_analytics</code></td><td><span class="pill pill-green">read</span></td><td>Membaca analytics post yang sudah tersimpan (tidak memicu sync provider). Filter: <code>range</code> (7d/30d/90d), <code>platform</code>, <code>accountId</code>, <code>postId</code>.</td></tr>
+      <tr><td><code>generate_caption</code></td><td><span class="pill pill-blue">draft</span></td><td>Menghasilkan saran caption lewat provider LLM yang dikonfigurasi. Input: <code>prompt</code> (wajib), <code>platform</code>, <code>tone</code> (<code>netral</code>|<code>promosi</code>|<code>edukatif</code>|<code>santai</code>). Ada efek/cost eksternal; tidak menulis record Postinger.</td></tr>
+      <tr><td><code>create_scheduled_post_placeholder</code></td><td><span class="pill pill-blue">draft</span></td><td>Membuat post placeholder terjadwal (status <code>scheduled</code>, <code>scheduled_at</code> ~+365 hari). Bukan draft non-publishable. Bisa dijadwalkan ulang nanti.</td></tr>
+      <tr><td><code>create_draft</code></td><td><span class="pill pill-blue">draft</span></td><td><strong>Alias deprecated</strong> dari <code>create_scheduled_post_placeholder</code>. Perilaku dan auth sama.</td></tr>
+      <tr><td><code>schedule_post</code></td><td><span class="pill pill-amber">schedule</span></td><td>Membuat post terjadwal, atau menjadwalkan ulang placeholder yang sudah ada jika <code>postId</code> diberikan. Wajib <code>scheduledAt</code> (ISO datetime dengan offset). Tidak langsung publish.</td></tr>
+      <tr><td><code>media_import_url</code></td><td><span class="pill pill-blue">draft</span></td><td>Import gambar/video dari URL HTTPS publik ke media library workspace sebagai asset pending. Input: <code>url</code>.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="tool-inputs">Input tool umum</h3>
+  <p>Tool pembuatan/penjadwalan post menerima field berikut (field wajib tergantung tool):</p>
+  <table>
+    <thead><tr><th>Field</th><th>Tipe</th><th>Catatan</th></tr></thead>
+    <tbody>
+      <tr><td><code>caption</code></td><td>string</td><td>Caption post.</td></tr>
+      <tr><td><code>targetAccountIds</code></td><td>string[]</td><td>UUID akun sosial workspace.</td></tr>
+      <tr><td><code>mediaAssetIds</code></td><td>string[]</td><td>Maksimal 10 media asset.</td></tr>
+      <tr><td><code>platformOptions</code></td><td>object</td><td>Opsi spesifik platform (YouTube/TikTok/Threads/Pinterest, dll.).</td></tr>
+      <tr><td><code>scheduledAt</code></td><td>string</td><td>ISO datetime dengan offset (wajib untuk <code>schedule_post</code>).</td></tr>
+      <tr><td><code>postId</code></td><td>string</td><td>ID post terjadwal yang ingin dijadwalkan ulang (khusus <code>schedule_post</code>).</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="examples">Contoh</h2>
+  <h3 id="initialize">Initialize</h3>
+  <pre><code>{`curl -X POST https://api.postinger.id/v1/mcp \\
+  -H "Authorization: Bearer pst_your_token_here" \\
+  -H "Content-Type: application/json" \\
+  -H "Accept: application/json" \\
+  -H "MCP-Protocol-Version: 2025-06-18" \\
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "my-agent", "version": "1.0.0" } }
+  }'`}</code></pre>
+
+  <h3 id="tools-list">tools/list</h3>
+  <pre><code>{`{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/list",
+  "params": {}
+}`}</code></pre>
+
+  <h3 id="tools-call">tools/call</h3>
+  <pre><code>{`{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "list_social_accounts",
+    "arguments": {}
+  }
+}`}</code></pre>
+
+  <p>Hasil tool dikembalikan sebagai MCP tool content. Untuk protokol <code>2025-06-18</code>, pemanggilan tool juga menyertakan <code>structuredContent</code> jika tersedia.</p>
+
+  <div class="callout callout-note">
+    <p class="callout-title">Model keamanan</p>
+    <p>Tool MCP di-scope ke workspace dan dicek berdasarkan scope token. Server tidak mengekspos token OAuth provider. Tool tulis membuat record workspace nyata; gunakan tool read-only untuk inspeksi dan konfirmasi sebelum aksi schedule/publish.</p>
+  </div>
+</DocsLayout>
