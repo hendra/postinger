@@ -59,9 +59,12 @@ function createApp(): Hono<AppEnv> {
       if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
         return origin;
       }
+      if (/^(chrome|moz)-extension:\/\/[a-z0-9-]+$/i.test(origin)) {
+        return origin;
+      }
       return '';
     },
-    allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+    allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Workspace-Id'],
     exposeHeaders: [
       'X-RateLimit-Limit',
       'X-RateLimit-Remaining',
