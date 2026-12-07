@@ -59,6 +59,7 @@ describe('bulk import', () => {
     const text = await res.text();
     expect(text).toContain('caption,scheduled_at');
     expect(text).toContain('target_accounts');
+    expect(text).toContain('status');
   });
 
   it('dry-run rejects bad headers', async () => {
@@ -293,5 +294,210 @@ describe('bulk import', () => {
     expect(badBody.summary.invalid).toBe(2);
     expect(badBody.rows[0].errors).toContain(MESSAGES_ID.PINTEREST_CAROUSEL_MAX_ITEMS);
     expect(badBody.rows[1].errors.some((e: string) => e.includes(MESSAGES_ID.INVALID_MEDIA_URL))).toBe(true);
+  });
+
+  it('dry-run and import support status=draft with blank scheduled_at and empty target_accounts', async () => {
+    const testUserId = '11111111-1111-4111-8111-111111111112';
+    mockGetUser.mockResolvedValue({ data: { user: { id: testUserId, email: 'u2@test.id' } }, error: null });
+    const insertedPosts: any[] = [];
+    const insertedTargets: any[] = [];
+    let bulkImportsCall = 0;
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: testUserId, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, platform: 'facebook', platform_account_id: 'p1', account_name: 'Halaman Ku', status: 'connected' }], error: null });
+      if (table === 'media_assets') return createBuilder({ data: [], error: null });
+      if (table === 'posts') {
+        const b = createBuilder({ data: { id: 'post-draft-1', status: 'draft', scheduled_at: null }, error: null });
+        (b as any).insert = mock((payload: any) => {
+          insertedPosts.push(payload);
+          return b;
+        });
+        return b;
+      }
+      if (table === 'post_targets') {
+        const b = createBuilder({ data: [], error: null });
+        (b as any).insert = mock((payload: any) => {
+          insertedTargets.push(payload);
+          return b;
+        });
+        return b;
+      }
+      if (table === 'bulk_imports') {
+        bulkImportsCall++;
+        if (bulkImportsCall === 1) return createBuilder({ data: null, error: null });
+        if (bulkImportsCall === 2) return createBuilder({ data: { id: 'imp-draft' }, error: null });
+        return createBuilder({ data: { id: 'imp-draft', status: 'completed', total_rows: 1, created_count: 1, failed_count: 0, duplicate_count: 0, error_summary: null }, error: null });
+      }
+      if (table === 'bulk_import_rows') return createBuilder({ data: [], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+
+    const csv = `caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy,tiktok_music_consent,status\n"Ide draf baru","","","","","","","","","draft"`;
+    const dry = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: auth, body: JSON.stringify({ csv, fileName: 'draft.csv' }) }, TEST_ENV);
+    expect(dry.status).toBe(200);
+    const dryBody = await dry.json() as any;
+    expect(dryBody.ok).toBe(true);
+    expect(dryBody.summary.valid).toBe(1);
+    expect(dryBody.rows[0].status).toBe('valid');
+    expect(dryBody.rows[0].postStatus).toBe('draft');
+
+    const imp = await app.request('http://localhost/v1/bulk/import', { method: 'POST', headers: auth, body: JSON.stringify({ csv, fileName: 'draft.csv', idempotencyKey: 'idem-draft-1' }) }, TEST_ENV);
+    expect(imp.status).toBe(200);
+    const impBody = await imp.json() as any;
+    expect(impBody.import.created_count).toBe(1);
+    expect(impBody.rows[0].status).toBe('created');
+    expect(insertedPosts).toHaveLength(1);
+    expect(insertedPosts[0].status).toBe('draft');
+    expect(insertedPosts[0].scheduled_at).toBeNull();
+    expect(insertedTargets).toHaveLength(0);
+  });
+
+  it('defaults omitted status column to draft when scheduled_at is blank and allows partial YouTube draft options', async () => {
+    const testUserId = '11111111-1111-4111-8111-111111111113';
+    mockGetUser.mockResolvedValue({ data: { user: { id: testUserId, email: 'u3@test.id' } }, error: null });
+    const insertedPosts: any[] = [];
+    let bulkImportsCall = 0;
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: testUserId, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, platform: 'youtube', platform_account_id: 'yt1', account_name: 'Channel Ku', status: 'connected' }], error: null });
+      if (table === 'media_assets') return createBuilder({ data: [], error: null });
+      if (table === 'posts') {
+        const b = createBuilder({ data: { id: 'post-draft-2', status: 'draft', scheduled_at: null }, error: null });
+        (b as any).insert = mock((payload: any) => {
+          insertedPosts.push(payload);
+          return b;
+        });
+        return b;
+      }
+      if (table === 'post_targets') return createBuilder({ data: [], error: null });
+      if (table === 'bulk_imports') {
+        bulkImportsCall++;
+        if (bulkImportsCall === 1) return createBuilder({ data: null, error: null });
+        if (bulkImportsCall === 2) return createBuilder({ data: { id: 'imp-draft-2' }, error: null });
+        return createBuilder({ data: { id: 'imp-draft-2', status: 'completed', total_rows: 1, created_count: 1, failed_count: 0, duplicate_count: 0, error_summary: null }, error: null });
+      }
+      if (table === 'bulk_import_rows') return createBuilder({ data: [], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+
+    const csv = `caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy,tiktok_music_consent\n"Draf YT tanpa judul","","","youtube:Channel Ku","","","","",""`;
+    const dry = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: auth, body: JSON.stringify({ csv, fileName: 'yt-draft.csv' }) }, TEST_ENV);
+    expect(dry.status).toBe(200);
+    const dryBody = await dry.json() as any;
+    expect(dryBody.ok).toBe(true);
+    expect(dryBody.rows[0].postStatus).toBe('draft');
+
+    const imp = await app.request('http://localhost/v1/bulk/import', { method: 'POST', headers: auth, body: JSON.stringify({ csv, fileName: 'yt-draft.csv', idempotencyKey: 'idem-yt-draft-1' }) }, TEST_ENV);
+    expect(imp.status).toBe(200);
+    expect(insertedPosts[0].status).toBe('draft');
+  });
+
+  it('blocks member from importing status=scheduled with 403 and dry-run error, while allowing draft and pending_approval', async () => {
+    const memberUserId = '11111111-1111-4111-8111-111111111114';
+    mockGetUser.mockResolvedValue({ data: { user: { id: memberUserId, email: 'm@test.id' } }, error: null });
+    const postUpdates: any[] = [];
+    let bulkImportsCall = 0;
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: memberUserId, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'member', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Team', is_personal: false, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Team', is_personal: false }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, platform: 'facebook', platform_account_id: 'p1', account_name: 'Halaman Ku', status: 'connected' }], error: null });
+      if (table === 'media_assets') return createBuilder({ data: [], error: null });
+      if (table === 'posts') {
+        const b = createBuilder({
+          data: {
+            id: 'post-member-1',
+            user_id: memberUserId,
+            status: 'draft',
+            caption: 'Konten tim',
+            scheduled_at: '2030-01-01T02:00:00.000Z',
+            media_asset_ids: [],
+            platform_options: {},
+          },
+          error: null,
+        });
+        (b as any).update = mock((payload: any) => {
+          postUpdates.push(payload);
+          return createBuilder({ data: { id: 'post-member-1', ...payload }, error: null });
+        });
+        return b;
+      }
+      if (table === 'post_targets') {
+        return createBuilder({
+          data: [{ id: 't-1', post_id: 'post-member-1', social_account_id: ACC, platform: 'facebook', platform_options: {} }],
+          error: null,
+        });
+      }
+      if (table === 'bulk_imports') {
+        bulkImportsCall++;
+        if (bulkImportsCall === 1) return createBuilder({ data: null, error: null });
+        if (bulkImportsCall === 2) return createBuilder({ data: { id: 'imp-member' }, error: null });
+        return createBuilder({ data: { id: 'imp-member', status: 'completed', total_rows: 2, created_count: 2, failed_count: 0, duplicate_count: 0, error_summary: null }, error: null });
+      }
+      if (table === 'bulk_import_rows') return createBuilder({ data: [], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+
+    const csvScheduled = `caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy,tiktok_music_consent,status\n"Promo","2030-01-01T09:00:00","Asia/Jakarta","facebook:Halaman Ku","","","","","","scheduled"`;
+    const dryScheduled = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: auth, body: JSON.stringify({ csv: csvScheduled, fileName: 'sched.csv' }) }, TEST_ENV);
+    expect(dryScheduled.status).toBe(200);
+    const drySchedBody = await dryScheduled.json() as any;
+    expect(drySchedBody.ok).toBe(false);
+    expect(drySchedBody.rows[0].status).toBe('invalid');
+    expect(drySchedBody.rows[0].errors).toContain(MESSAGES_ID.APPROVAL_REQUIRED);
+
+    const impScheduled = await app.request('http://localhost/v1/bulk/import', { method: 'POST', headers: auth, body: JSON.stringify({ csv: csvScheduled, fileName: 'sched.csv', idempotencyKey: 'idem-member-sched-1' }) }, TEST_ENV);
+    expect(impScheduled.status).toBe(403);
+    const impSchedBody = await impScheduled.json() as any;
+    expect(impSchedBody.error).toBe(MESSAGES_ID.APPROVAL_REQUIRED);
+
+    const csvAllowed = [
+      `caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy,tiktok_music_consent,status`,
+      `"Draf member","","","","","","","","","draft"`,
+      `"Ajukan approval","2030-01-01T09:00:00","Asia/Jakarta","facebook:Halaman Ku","","","","","","pending_approval"`,
+    ].join('\n');
+    const dryAllowed = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: auth, body: JSON.stringify({ csv: csvAllowed, fileName: 'member-ok.csv' }) }, TEST_ENV);
+    expect(dryAllowed.status).toBe(200);
+    const dryAllowedBody = await dryAllowed.json() as any;
+    expect(dryAllowedBody.ok).toBe(true);
+    expect(dryAllowedBody.rows[0].postStatus).toBe('draft');
+    expect(dryAllowedBody.rows[1].postStatus).toBe('pending_approval');
+
+    const impAllowed = await app.request('http://localhost/v1/bulk/import', { method: 'POST', headers: auth, body: JSON.stringify({ csv: csvAllowed, fileName: 'member-ok.csv', idempotencyKey: 'idem-member-ok-1' }) }, TEST_ENV);
+    expect(impAllowed.status).toBe(200);
+    const impAllowedBody = await impAllowed.json() as any;
+    expect(impAllowedBody.import.created_count).toBe(2);
+    expect(impAllowedBody.rows[0].status).toBe('created');
+    expect(impAllowedBody.rows[1].status).toBe('created');
+    expect(postUpdates.some((u) => u.status === 'pending_approval' && u.submitted_by === memberUserId)).toBe(true);
+  });
+
+  it('dry-run rejects invalid status column value and incomplete pending_approval row', async () => {
+    const testUserId = '11111111-1111-4111-8111-111111111115';
+    mockGetUser.mockResolvedValue({ data: { user: { id: testUserId, email: 'u5@test.id' } }, error: null });
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: testUserId, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, platform: 'facebook', platform_account_id: 'p1', account_name: 'Halaman Ku', status: 'connected' }], error: null });
+      if (table === 'media_assets') return createBuilder({ data: [], error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const csv = [
+      `caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy,tiktok_music_consent,status`,
+      `"Invalid status","2030-01-01T09:00:00","Asia/Jakarta","facebook:Halaman Ku","","","","","","published"`,
+      `"Pending tanpa target","","","","","","","","","pending_approval"`,
+    ].join('\n');
+    const dry = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: auth, body: JSON.stringify({ csv, fileName: 'bad-status.csv' }) }, TEST_ENV);
+    expect(dry.status).toBe(200);
+    const body = await dry.json() as any;
+    expect(body.ok).toBe(false);
+    expect(body.summary.invalid).toBe(2);
+    expect(body.rows[0].postStatus).toBeNull();
+    expect(body.rows[1].postStatus).toBe('pending_approval');
   });
 });

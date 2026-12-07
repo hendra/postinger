@@ -3,8 +3,11 @@ import { MAX_BULK_CSV_ROWS } from '@postinger/shared';
 import {
   BULK_CSV_MAX_FILE_BYTES,
   BULK_IMPORT_GUIDANCE,
+  BULK_POST_STATUS_BADGE,
   canSubmitDryRun,
   countCsvDataRows,
+  parseBulkCsvPreview,
+  resolveBulkRowStatus,
   validateBulkCsvText,
 } from './bulk-csv';
 
@@ -52,5 +55,41 @@ describe('bulk CSV client validation', () => {
     expect(canSubmitDryRun(makeCsv(MAX_BULK_CSV_ROWS + 1), false)).toBe(false);
     expect(canSubmitDryRun(makeCsv(MAX_BULK_CSV_ROWS), true)).toBe(false);
     expect(canSubmitDryRun('', false)).toBe(false);
+  });
+
+  it('resolves optional status column and defaults omitted status from scheduled_at', () => {
+    expect(resolveBulkRowStatus('draft', '')).toEqual({ status: 'draft', error: null });
+    expect(resolveBulkRowStatus('PENDING_APPROVAL', '')).toEqual({ status: 'pending_approval', error: null });
+    expect(resolveBulkRowStatus('scheduled', '2030-01-01T09:00:00')).toEqual({ status: 'scheduled', error: null });
+    expect(resolveBulkRowStatus('', '')).toEqual({ status: 'draft', error: null });
+    expect(resolveBulkRowStatus(undefined, '2030-01-01T09:00:00')).toEqual({ status: 'scheduled', error: null });
+
+    const invalid = resolveBulkRowStatus('published', '2030-01-01T09:00:00');
+    expect(invalid.status).toBeNull();
+    expect(invalid.error).toContain('Status');
+  });
+
+  it('parses preview rows with draft blank scheduled_at and empty target_accounts', () => {
+    const csv = [
+      'caption,scheduled_at,timezone,target_accounts,media_filename,status',
+      '"Draf ide","","","","","draft"',
+      '"Omitted status blank sched","","","","",""',
+      '"Ajukan","","Asia/Jakarta","facebook:Page A","","pending_approval"',
+      '"Jadwal normal","2030-01-01T09:00:00","Asia/Jakarta","facebook:Page A","","scheduled"',
+      '"Jadwal tanpa tanggal","","Asia/Jakarta","facebook:Page A","","scheduled"',
+    ].join('\n');
+
+    const rows = parseBulkCsvPreview(csv);
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toMatchObject({ rowNumber: 2, postStatus: 'draft', scheduledAt: '', clientErrors: [] });
+    expect(rows[1]).toMatchObject({ rowNumber: 3, postStatus: 'draft', scheduledAt: '', clientErrors: [] });
+    expect(rows[2]).toMatchObject({ rowNumber: 4, postStatus: 'pending_approval', scheduledAt: '', clientErrors: [] });
+    expect(rows[3]).toMatchObject({ rowNumber: 5, postStatus: 'scheduled', scheduledAt: '2030-01-01T09:00:00', clientErrors: [] });
+    expect(rows[4].postStatus).toBe('scheduled');
+    expect(rows[4].clientErrors.length).toBeGreaterThan(0);
+
+    expect(BULK_POST_STATUS_BADGE.draft.label).toBeTruthy();
+    expect(BULK_POST_STATUS_BADGE.pending_approval.label).toBeTruthy();
+    expect(BULK_POST_STATUS_BADGE.scheduled.label).toBeTruthy();
   });
 });
