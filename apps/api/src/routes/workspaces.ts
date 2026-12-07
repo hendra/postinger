@@ -10,31 +10,11 @@ import {
   countActiveWorkspaceMembers,
   countWorkspaceSeats,
   getWorkspaceUsageSummary,
+  loadWorkspacePlanLimits,
   normalizeTrialUsedPlans,
   resolveWorkspacePlanFields,
-  type PlanDbClient,
 } from '../lib/plans';
 import type { AppEnv } from '../types';
-
-async function loadWorkspacePlanLimits(
-  supabaseAdmin: PlanDbClient,
-  workspaceId: string,
-  now: Date = new Date()
-) {
-  const { data: ws, error } = await supabaseAdmin
-    .from('workspaces')
-    .select('id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans')
-    .eq('id', workspaceId)
-    .maybeSingle();
-  if (error) {
-    return { ok: false as const, status: 500 as const, error: MESSAGES_ID.INTERNAL_ERROR };
-  }
-  if (!ws) {
-    return { ok: false as const, status: 404 as const, error: 'Workspace tidak ditemukan.' };
-  }
-  const { plan } = resolveWorkspacePlanFields(ws, now);
-  return { ok: true as const, limits: getPlanDefinition(plan) };
-}
 
 export const workspaceRoutes = new Hono<AppEnv>();
 

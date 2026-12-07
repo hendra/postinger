@@ -1,5 +1,6 @@
 import {
   DEFAULT_TIMEZONE,
+  MESSAGES_ID,
   computeMonthlyApiLimit,
   getPlanDefinition,
   resolveEffectivePlan,
@@ -179,6 +180,54 @@ function countQueryResult(
   return 0;
 }
 
+export const ACTIVE_SOCIAL_ACCOUNT_STATUSES = ['connected', 'expired', 'error'] as const;
+
+export function isActiveSocialAccountStatus(status: unknown): boolean {
+  return status === undefined || status === null || status === 'connected' || status === 'expired' || status === 'error';
+}
+
+/**
+ * Counts active (connected, expired, error) social accounts across all platforms in a workspace.
+ */
+export async function countActiveSocialAccounts(
+  db: PlanDbClient,
+  workspaceId: string
+): Promise<number> {
+  const res = await db
+    .from('social_accounts')
+    .select('id, status', { count: 'exact' })
+    .eq('workspace_id', workspaceId)
+    .in('status', [...ACTIVE_SOCIAL_ACCOUNT_STATUSES]);
+  if (res.error) throw res.error;
+  return countQueryResult(res, (row) => isActiveSocialAccountStatus(row?.status));
+}
+
+/**
+ * Loads a workspace's effective plan and limits by workspace ID.
+ */
+export async function loadWorkspacePlanLimits(
+  db: PlanDbClient,
+  workspaceId: string,
+  now: Date = new Date()
+): Promise<
+  | { ok: true; limits: PlanDefinition; plan: PlanId }
+  | { ok: false; status: 404 | 500; error: string }
+> {
+  const { data: ws, error } = await db
+    .from('workspaces')
+    .select('id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans')
+    .eq('id', workspaceId)
+    .maybeSingle();
+  if (error) {
+    return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+  }
+  if (!ws) {
+    return { ok: false, status: 404, error: 'Workspace tidak ditemukan.' };
+  }
+  const { plan } = resolveWorkspacePlanFields(ws, now);
+  return { ok: true, limits: getPlanDefinition(plan), plan };
+}
+
 /**
  * Counts active members in a workspace and returns both the count and user IDs when rows are available.
  */
@@ -303,13 +352,9 @@ export async function getWorkspaceUsageSummary(
   const { monthKey, monthStart } = getUtcMonthWindow(now);
   const rateKey = `ws:${workspaceId}:month:${monthKey}`;
 
-  const [seats, accountsRes, dailyRes, apiKeys, monthlyRes] = await Promise.all([
+  const [seats, socialAccounts, dailyRes, apiKeys, monthlyRes] = await Promise.all([
     countWorkspaceSeats(db, workspaceId, now),
-    db
-      .from('social_accounts')
-      .select('id, status', { count: 'exact' })
-      .eq('workspace_id', workspaceId)
-      .in('status', ['connected', 'expired', 'error']),
+    countActiveSocialAccounts(db, workspaceId),
     db
       .from('workspace_daily_post_usage')
       .select('post_count')
@@ -325,16 +370,10 @@ export async function getWorkspaceUsageSummary(
       .maybeSingle(),
   ]);
 
-  if (accountsRes.error) throw accountsRes.error;
   if (dailyRes.error) throw dailyRes.error;
   if (monthlyRes.error) throw monthlyRes.error;
 
   const users = seats.total;
-
-  const socialAccounts = countQueryResult(
-    accountsRes,
-    (row) => !row?.status || row.status === 'connected' || row.status === 'expired' || row.status === 'error'
-  );
 
   const postsToday = Number((dailyRes.data as any)?.post_count ?? 0);
 
