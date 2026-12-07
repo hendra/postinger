@@ -376,7 +376,7 @@ workspaceRoutes.post('/:id/trial', async (c) => {
   const { data: ws, error: wsError } = await supabaseAdmin
     .from('workspaces')
     .select(
-      'id, name, owner_user_id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans'
+      'id, name, owner_user_id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans, updated_at'
     )
     .eq('id', workspaceId)
     .maybeSingle();
@@ -389,11 +389,14 @@ workspaceRoutes.post('/:id/trial', async (c) => {
 
   const { data: ownerProfile, error: profileError } = await supabaseAdmin
     .from('profiles')
-    .select('id, trial_used_plans')
+    .select('id, trial_used_plans, updated_at')
     .eq('id', ownerId)
     .maybeSingle();
 
   if (profileError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!ownerProfile) return c.json({ error: 'Profil pemilik workspace tidak ditemukan.' }, 404);
+
+  const ownerProfileRow = ownerProfile as any;
 
   const now = new Date();
   const effective = resolveEffectivePlan(wsRow, now);
@@ -402,7 +405,7 @@ workspaceRoutes.post('/:id/trial', async (c) => {
   }
 
   const wsUsed = normalizeTrialUsedPlans(wsRow.trial_used_plans);
-  const profileUsed = normalizeTrialUsedPlans((ownerProfile as any)?.trial_used_plans);
+  const profileUsed = normalizeTrialUsedPlans(ownerProfileRow.trial_used_plans);
   if (wsUsed.includes(requestedPlan) || profileUsed.includes(requestedPlan)) {
     return c.json({ error: MESSAGES_ID.TRIAL_NOT_ELIGIBLE }, 409);
   }
@@ -415,7 +418,7 @@ workspaceRoutes.post('/:id/trial', async (c) => {
   const nextWsUsed = Array.from(new Set([...wsUsed, requestedPlan]));
   const nextProfileUsed = Array.from(new Set([...profileUsed, requestedPlan]));
 
-  const { error: updateWsError } = await supabaseAdmin
+  let wsUpdateQuery = supabaseAdmin
     .from('workspaces')
     .update({
       plan: requestedPlan,
@@ -426,11 +429,24 @@ workspaceRoutes.post('/:id/trial', async (c) => {
       trial_used_plans: nextWsUsed,
       updated_at: trialStartedAt,
     })
-    .eq('id', workspaceId);
+    .eq('id', workspaceId)
+    .eq('plan', wsRow.plan ?? 'free')
+    .eq('plan_status', wsRow.plan_status ?? 'active');
+
+  if (wsRow.updated_at) {
+    wsUpdateQuery = wsUpdateQuery.eq('updated_at', wsRow.updated_at);
+  }
+
+  const { data: updatedWs, error: updateWsError } = await wsUpdateQuery
+    .select('id')
+    .maybeSingle();
 
   if (updateWsError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!updatedWs) {
+    return c.json({ error: MESSAGES_ID.TRIAL_ALREADY_ACTIVE }, 409);
+  }
 
-  const { error: updateProfileError } = await supabaseAdmin
+  let profileUpdateQuery = supabaseAdmin
     .from('profiles')
     .update({
       trial_used_plans: nextProfileUsed,
@@ -438,8 +454,16 @@ workspaceRoutes.post('/:id/trial', async (c) => {
     })
     .eq('id', ownerId);
 
-  if (updateProfileError) {
-    // Best-effort rollback if recording owner-level trial history fails
+  if (ownerProfileRow.updated_at) {
+    profileUpdateQuery = profileUpdateQuery.eq('updated_at', ownerProfileRow.updated_at);
+  }
+
+  const { data: updatedProfile, error: updateProfileError } = await profileUpdateQuery
+    .select('id')
+    .maybeSingle();
+
+  if (updateProfileError || !updatedProfile) {
+    // Best-effort rollback if recording owner-level trial history fails or conflicts
     await supabaseAdmin
       .from('workspaces')
       .update({
@@ -451,8 +475,13 @@ workspaceRoutes.post('/:id/trial', async (c) => {
         trial_used_plans: wsUsed,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', workspaceId);
-    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+      .eq('id', workspaceId)
+      .eq('updated_at', trialStartedAt);
+
+    if (updateProfileError) {
+      return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+    }
+    return c.json({ error: MESSAGES_ID.TRIAL_NOT_ELIGIBLE }, 409);
   }
 
   c.set('workspace', {

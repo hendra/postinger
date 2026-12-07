@@ -818,4 +818,195 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
     expect(body.workspace.trialUsedPlans).toEqual(['standard', 'pro']);
     expect(wsUpdatePayloads[0].trial_used_plans).toEqual(['standard', 'pro']);
   });
+
+  it('POST /v1/workspaces/:id/trial fails closed with 404 when owner profile is missing', async () => {
+    const wsUpdatePayloads: any[] = [];
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') {
+        return createBuilder({ data: { role: 'owner' }, error: null });
+      }
+      if (table === 'workspaces') {
+        const builder = createBuilder({
+          data: {
+            id: WS_ID,
+            name: 'Free WS',
+            owner_user_id: USER_ID,
+            plan: 'free',
+            plan_status: 'active',
+            trial_started_at: null,
+            trial_ends_at: null,
+            plan_expires_at: null,
+            trial_used_plans: [],
+            updated_at: '2026-12-01T00:00:00.000Z',
+          },
+          error: null,
+        });
+        const origUpdate = builder.update as any;
+        builder.update = mock((payload: any) => {
+          wsUpdatePayloads.push(payload);
+          return origUpdate(payload);
+        });
+        return builder;
+      }
+      if (table === 'profiles') {
+        return createBuilder({ data: null, error: null });
+      }
+      return createBuilder({ data: null, error: null });
+    });
+
+    const res = await app.request(
+      `http://localhost/v1/workspaces/${WS_ID}/trial`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer valid-jwt',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ plan: 'standard' }),
+      },
+      TEST_ENV
+    );
+
+    expect(res.status).toBe(404);
+    expect(wsUpdatePayloads).toHaveLength(0);
+  });
+
+  it('POST /v1/workspaces/:id/trial returns 409 on workspaces optimistic concurrency conflict without updating profiles', async () => {
+    const profileUpdatePayloads: any[] = [];
+    let wsCall = 0;
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') {
+        return createBuilder({ data: { role: 'owner' }, error: null });
+      }
+      if (table === 'workspaces') {
+        wsCall += 1;
+        if (wsCall === 1) {
+          return createBuilder({
+            data: {
+              id: WS_ID,
+              name: 'Free WS',
+              owner_user_id: USER_ID,
+              plan: 'free',
+              plan_status: 'active',
+              trial_started_at: null,
+              trial_ends_at: null,
+              plan_expires_at: null,
+              trial_used_plans: [],
+              updated_at: '2026-12-01T00:00:00.000Z',
+            },
+            error: null,
+          });
+        }
+        // Concurrent update won: 0 rows matched
+        return createBuilder({ data: null, error: null });
+      }
+      if (table === 'profiles') {
+        const builder = createBuilder({
+          data: { id: USER_ID, trial_used_plans: [], updated_at: '2026-12-01T00:00:00.000Z' },
+          error: null,
+        });
+        const origUpdate = builder.update as any;
+        builder.update = mock((payload: any) => {
+          profileUpdatePayloads.push(payload);
+          return origUpdate(payload);
+        });
+        return builder;
+      }
+      return createBuilder({ data: null, error: null });
+    });
+
+    const res = await app.request(
+      `http://localhost/v1/workspaces/${WS_ID}/trial`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer valid-jwt',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ plan: 'standard' }),
+      },
+      TEST_ENV
+    );
+
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe(MESSAGES_ID.TRIAL_ALREADY_ACTIVE);
+    expect(profileUpdatePayloads).toHaveLength(0);
+  });
+
+  it('POST /v1/workspaces/:id/trial rolls back workspace and returns 409 on profiles optimistic concurrency conflict', async () => {
+    const wsUpdatePayloads: any[] = [];
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') {
+        return createBuilder({ data: { role: 'owner' }, error: null });
+      }
+      if (table === 'workspaces') {
+        const builder = createBuilder({
+          data: {
+            id: WS_ID,
+            name: 'Free WS',
+            owner_user_id: USER_ID,
+            plan: 'free',
+            plan_status: 'active',
+            trial_started_at: null,
+            trial_ends_at: null,
+            plan_expires_at: null,
+            trial_used_plans: [],
+            updated_at: '2026-12-01T00:00:00.000Z',
+          },
+          error: null,
+        });
+        const origUpdate = builder.update as any;
+        builder.update = mock((payload: any) => {
+          wsUpdatePayloads.push(payload);
+          return origUpdate(payload);
+        });
+        return builder;
+      }
+      if (table === 'profiles') {
+        const builder = createBuilder({
+          data: {
+            id: USER_ID,
+            role: 'user',
+            trial_used_plans: [],
+            updated_at: '2026-12-01T00:00:00.000Z',
+          },
+          error: null,
+        });
+        // Simulate concurrent profile update winning: 0 rows matched on update
+        builder.update = mock(() => createBuilder({ data: null, error: null }));
+        return builder;
+      }
+      return createBuilder({ data: null, error: null });
+    });
+
+    const res = await app.request(
+      `http://localhost/v1/workspaces/${WS_ID}/trial`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer valid-jwt',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ plan: 'pro' }),
+      },
+      TEST_ENV
+    );
+
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe(MESSAGES_ID.TRIAL_NOT_ELIGIBLE);
+    expect(wsUpdatePayloads).toHaveLength(2);
+    expect(wsUpdatePayloads[0]).toMatchObject({ plan: 'pro', plan_status: 'trialing' });
+    expect(wsUpdatePayloads[1]).toMatchObject({
+      plan: 'free',
+      plan_status: 'active',
+      trial_started_at: null,
+      trial_ends_at: null,
+      plan_expires_at: null,
+      trial_used_plans: [],
+    });
+  });
 });
