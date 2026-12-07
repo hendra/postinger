@@ -3,7 +3,7 @@ import useSWR, { useSWRConfig } from 'swr';
 import { CAPTION_MAX_LENGTH, DEFAULT_TIMEZONE, TEMPLATE_HASHTAGS_MAX_LENGTH, TEMPLATE_TITLE_MAX_LENGTH, TIMEZONES, TIMEZONE_IDS, type TimezoneId } from '@postinger/shared';
 import { Layout } from '../components/Layout';
 import { Icon } from '../components/Icon';
-import { api } from '../lib/api';
+import { api, ApiError, formatPlanPriceIdr, formatRemainingDays, getPlanStatusLabel, getWorkspaceUsage, PLAN_DEFINITIONS, startWorkspaceTrial, UPGRADE_CTA_URL } from '../lib/api';
 import type { CaptionTemplate, MeResponse, Profile } from '../lib/types';
 
 type TemplateDraft = { title: string; caption: string; hashtags: string };
@@ -157,6 +157,8 @@ export function Settings() {
       {error && <div class="alert error" style="margin-bottom:16px">{(error as any).message}</div>}
 
       <div class="settings-grid">
+        <PlanUsageSection />
+
         <form class="card stack" onSubmit={onSubmit}>
           <div>
             <h2>Profil</h2>
@@ -346,6 +348,220 @@ export function Settings() {
   );
 }
 
+function PlanUsageSection() {
+  const { mutate: mutateCache } = useSWRConfig();
+  const { data: meData } = useSWR('/v1/me', (p) => api<MeResponse>(p));
+  const workspaceId = meData?.workspace?.id;
+  const workspaceName = meData?.workspace?.name;
+  const workspaceRole = meData?.workspace?.role;
+  const isOwner = workspaceRole === 'owner';
+
+  const usageKey = workspaceId ? `/v1/workspaces/${workspaceId}/usage` : null;
+  const { data: usageData, error, isLoading, mutate } = useSWR(
+    usageKey,
+    () => getWorkspaceUsage(workspaceId!)
+  );
+
+  const [trialBusy, setTrialBusy] = useState<'standard' | 'pro' | null>(null);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  async function activateTrial(plan: 'standard' | 'pro') {
+    if (!workspaceId) return;
+    setMsg('');
+    setErr('');
+    setTrialBusy(plan);
+    try {
+      await startWorkspaceTrial(workspaceId, plan);
+      await mutate();
+      await mutateCache((key) => typeof key === 'string' && key.startsWith('/v1/'));
+      setMsg(`Uji coba 14 hari paket ${PLAN_DEFINITIONS[plan].name} berhasil diaktifkan.`);
+    } catch (e: any) {
+      setErr(e?.message || 'Gagal mengaktifkan uji coba.');
+    } finally {
+      setTrialBusy(null);
+    }
+  }
+
+  const planDef = usageData ? PLAN_DEFINITIONS[usageData.plan] : null;
+  const statusBadgeClass = usageData
+    ? usageData.isExpired || usageData.planStatus === 'expired'
+      ? 'err'
+      : usageData.planStatus === 'trialing'
+        ? 'warn'
+        : 'ok'
+    : 'muted';
+
+  const countdownDate =
+    usageData?.planStatus === 'trialing'
+      ? usageData.trialEndsAt
+      : usageData?.planStatus === 'active'
+        ? usageData.planExpiresAt
+        : null;
+  const remainingLabel = formatRemainingDays(countdownDate);
+  const formattedEndDate = countdownDate
+    ? new Date(countdownDate).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
+    : null;
+
+  const canStartTrial = Boolean(usageData && isOwner && usageData.plan === 'free');
+  const upgradeTargetIsHttp = UPGRADE_CTA_URL.startsWith('http');
+
+  return (
+    <div id="paket-penggunaan" class="card stack settings-templates" style="grid-column: 1 / -1;">
+      <div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+        <div>
+          <h2>Paket & Penggunaan</h2>
+          <p class="muted small">
+            {workspaceName ? `Workspace aktif: ${workspaceName}. ` : ''}
+            Pantau kuota tim, akun sosial, posting harian, dan API.
+          </p>
+        </div>
+        {usageData && planDef && (
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <span class="badge">{planDef.name} · {formatPlanPriceIdr(planDef.priceIdr)}</span>
+            <span class={`badge ${statusBadgeClass}`}>
+              {getPlanStatusLabel(usageData.planStatus, usageData.isExpired)}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {err && <div class="alert error" role="alert">{err}</div>}
+      {msg && <div class="alert ok" role="status">{msg}</div>}
+      {error && <div class="alert error" role="alert">{(error as any).message || 'Gagal memuat info paket.'}</div>}
+
+      {isLoading ? (
+        <p class="muted small">Memuat informasi paket dan penggunaan...</p>
+      ) : !usageData ? (
+        <p class="muted small">Pilih workspace untuk melihat penggunaan paket.</p>
+      ) : (
+        <>
+          {usageData.isExpired && (
+            <div class="alert error" role="status">
+              Masa paket atau uji coba {PLAN_DEFINITIONS[usageData.rawPlan].name} telah berakhir. Workspace saat ini menggunakan batas paket Free.
+            </div>
+          )}
+
+          {!usageData.isExpired && formattedEndDate && remainingLabel && (
+            <div class="small muted">
+              {usageData.planStatus === 'trialing' ? 'Uji coba berakhir' : 'Paket berlaku hingga'}{' '}
+              <strong>{formattedEndDate}</strong> ({remainingLabel}).
+            </div>
+          )}
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px">
+            <UsageMeter
+              label="Tim / Pengguna"
+              used={usageData.usage.users}
+              limit={usageData.limits.maxUsers}
+            />
+            <UsageMeter
+              label="Akun Sosial Media"
+              used={usageData.usage.socialAccounts}
+              limit={usageData.limits.maxSocialAccounts}
+            />
+            <UsageMeter
+              label="Post Hari Ini"
+              used={usageData.usage.postsToday}
+              limit={usageData.limits.maxPostsPerDay}
+            />
+            <UsageMeter
+              label="API Keys"
+              used={usageData.usage.apiKeys}
+              limit={usageData.limits.maxApiKeys}
+            />
+            <UsageMeter
+              label="Request API Bulan Ini"
+              used={usageData.usage.apiRequestsThisMonth}
+              limit={usageData.usage.apiRequestsLimit}
+              formatNumber
+            />
+          </div>
+
+          <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:4px">
+            <div class="row" style="gap:8px;flex-wrap:wrap">
+              {canStartTrial &&
+                (['standard', 'pro'] as const).map((tier) => {
+                  const def = PLAN_DEFINITIONS[tier];
+                  const alreadyUsed = usageData.trialUsedPlans.includes(tier);
+                  return (
+                    <button
+                      key={tier}
+                      type="button"
+                      class="btn"
+                      disabled={alreadyUsed || trialBusy !== null}
+                      onClick={() => void activateTrial(tier)}
+                      title={alreadyUsed ? `Uji coba ${def.name} sudah pernah digunakan.` : undefined}
+                    >
+                      {trialBusy === tier
+                        ? 'Mengaktifkan...'
+                        : alreadyUsed
+                          ? `Uji Coba ${def.name} Terpakai`
+                          : `Mulai Uji Coba 14 Hari — ${def.name} (${formatPlanPriceIdr(def.priceIdr)})`}
+                    </button>
+                  );
+                })}
+              {!isOwner && usageData.plan === 'free' && (
+                <span class="small muted">Hanya owner workspace yang dapat memulai uji coba atau upgrade paket.</span>
+              )}
+            </div>
+
+            <a
+              class="btn primary"
+              href={UPGRADE_CTA_URL}
+              target={upgradeTargetIsHttp ? '_blank' : undefined}
+              rel={upgradeTargetIsHttp ? 'noopener noreferrer' : undefined}
+            >
+              Upgrade Paket
+            </a>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function UsageMeter({
+  label,
+  used,
+  limit,
+  formatNumber = false,
+}: {
+  label: string;
+  used: number;
+  limit: number | null;
+  formatNumber?: boolean;
+}) {
+  const fmt = (v: number) => (formatNumber ? v.toLocaleString('id-ID') : String(v));
+  const pct = limit && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  const barColor =
+    limit !== null && used >= limit
+      ? '#DC2626'
+      : limit !== null && pct >= 80
+        ? '#D97706'
+        : 'var(--primary)';
+
+  return (
+    <div class="tz-item" style="flex-direction:column;align-items:stretch;gap:6px">
+      <div class="row" style="justify-content:space-between;gap:8px">
+        <span class="small muted">{label}</span>
+        <strong class="small">
+          {fmt(used)} / {limit === null ? 'Tanpa batas' : fmt(limit)}
+        </strong>
+      </div>
+      {limit !== null && (
+        <div style="height:6px;border-radius:999px;background:#E5E7EB;overflow:hidden">
+          <div style={`height:100%;width:${pct}%;background:${barColor};border-radius:999px;transition:width .2s ease`} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function WorkspaceSection() {
   const { mutate: mutateCache } = useSWRConfig();
   const { data: meData } = useSWR('/v1/me', (p) => api<MeResponse>(p));
@@ -353,6 +569,7 @@ function WorkspaceSection() {
   const [name, setName] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [limitHit, setLimitHit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'admin'|'member'>('member');
@@ -375,15 +592,18 @@ function WorkspaceSection() {
   }, [activeWorkspaceId, workspaces.length, selectedId]);
 
   async function createWorkspace(e: Event) {
-    e.preventDefault(); setMsg(''); setErr(''); setInviteToken('');
+    e.preventDefault(); setMsg(''); setErr(''); setLimitHit(false); setInviteToken('');
     if (!name.trim()) { setErr('Nama workspace wajib diisi.'); return; }
     setBusy(true);
     try { await api('/v1/workspaces', { method:'POST', body: JSON.stringify({ name: name.trim() }) }); setName(''); setMsg('Workspace dibuat.'); await mutate(); }
-    catch (e:any) { setErr(e.message || 'Gagal membuat workspace.'); }
+    catch (e:any) {
+      setErr(e.message || 'Gagal membuat workspace.');
+      setLimitHit(e instanceof ApiError && (e.status === 403 || e.status === 409));
+    }
     finally { setBusy(false); }
   }
   async function switchWorkspace(id: string) {
-    setMsg(''); setErr(''); setBusy(true);
+    setMsg(''); setErr(''); setLimitHit(false); setBusy(true);
     try {
       await api(`/v1/workspaces/${id}/activate`, { method:'POST' });
       setSelectedId(id);
@@ -394,15 +614,18 @@ function WorkspaceSection() {
     finally { setBusy(false); }
   }
   async function invite(e: Event) {
-    e.preventDefault(); if (!active) return; setMsg(''); setErr(''); setInviteToken(''); setBusy(true);
-    try { const res = await api<{ invitation: any; inviteToken: string }>(`/v1/workspaces/${active.id}/invitations`, { method:'POST', body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole }) }); setInviteEmail(''); setInviteToken(res.inviteToken); setMsg('Undangan dibuat. Salin token undangan dan kirim ke user.'); await mutateInvites(); }
-    catch (e:any) { setErr(e.message || 'Gagal membuat undangan.'); }
+    e.preventDefault(); if (!active) return; setMsg(''); setErr(''); setLimitHit(false); setInviteToken(''); setBusy(true);
+    try { const res = await api<{ invitation: any; inviteToken: string }>(`/v1/workspaces/${active.id}/invitations`, { method:'POST', body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole }) }); setInviteEmail(''); setInviteToken(res.inviteToken); setMsg('Undangan dibuat. Salin token undangan dan kirim ke user.'); await Promise.all([mutateInvites(), mutateCache(`/v1/workspaces/${active.id}/usage`)]); }
+    catch (e:any) {
+      setErr(e.message || 'Gagal membuat undangan.');
+      setLimitHit(e instanceof ApiError && (e.status === 403 || e.status === 409));
+    }
     finally { setBusy(false); }
   }
   async function removeMember(userId: string) {
     if (!active || !confirm('Hapus member ini dari workspace?')) return;
     setMsg(''); setErr(''); setBusy(true);
-    try { await api(`/v1/workspaces/${active.id}/members/${userId}`, { method:'DELETE' }); setMsg('Member dihapus.'); await mutateMembers(); }
+    try { await api(`/v1/workspaces/${active.id}/members/${userId}`, { method:'DELETE' }); setMsg('Member dihapus.'); await Promise.all([mutateMembers(), mutateCache(`/v1/workspaces/${active.id}/usage`)]); }
     catch (e:any) { setErr(e.message || 'Gagal menghapus member.'); }
     finally { setBusy(false); }
   }
@@ -414,7 +637,12 @@ function WorkspaceSection() {
         <p class="muted small">Workspace memisahkan akun sosial, posting, media, dan token agen. Akses selalu dicek di server.</p>
       </div>
       {error && <div class="alert error">{(error as any).message}</div>}
-      {err && <div class="alert error">{err}</div>}
+      {err && (
+        <div class="alert error" role="alert">
+          {err}{' '}
+          {limitHit && <a href="#paket-penggunaan" style="font-weight:700;text-decoration:underline">Lihat Paket & Upgrade</a>}
+        </div>
+      )}
       {msg && <div class="alert ok">{msg}</div>}
       {isLoading ? <p class="muted small">Memuat workspace...</p> : (
         <div class="settings-templates-grid">
@@ -508,6 +736,7 @@ function AcceptInvite({ onAccepted }: { onAccepted: () => Promise<void> }) {
 }
 
 function AgentTokensSection() {
+  const { mutate: mutateCache } = useSWRConfig();
   const { data: wsData } = useSWR('/v1/workspaces', (p) => api<{ workspaces: import('../lib/types').Workspace[] }>(p));
   const workspaces = wsData?.workspaces ?? [];
   const [selectedId, setSelectedId] = useState('');
@@ -521,26 +750,30 @@ function AgentTokensSection() {
   const [rawToken, setRawToken] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [limitHit, setLimitHit] = useState(false);
   const [busy, setBusy] = useState(false);
 
   function toggleScope(s: string) {
     setScopes((prev) => prev.includes(s) ? prev.filter((x)=>x!==s) : [...prev, s]);
   }
   async function createToken(e: Event) {
-    e.preventDefault(); if (!active) return; setErr(''); setMsg(''); setRawToken('');
+    e.preventDefault(); if (!active) return; setErr(''); setLimitHit(false); setMsg(''); setRawToken('');
     if (!name.trim() || scopes.length === 0) { setErr('Nama token dan minimal 1 scope wajib diisi.'); return; }
     setBusy(true);
     try {
       const res = await api<{ token: any; rawToken: string }>(`/v1/workspaces/${active.id}/agent-tokens`, { method:'POST', body: JSON.stringify({ name: name.trim(), scopes }) });
       setRawToken(res.rawToken); setName(''); setScopes(['read']); setMsg('Token dibuat. Salin sekarang — token asli tidak akan ditampilkan lagi.');
-      await mutate();
-    } catch (e:any) { setErr(e.message || 'Gagal membuat token.'); }
+      await Promise.all([mutate(), mutateCache(`/v1/workspaces/${active.id}/usage`)]);
+    } catch (e:any) {
+      setErr(e.message || 'Gagal membuat token.');
+      setLimitHit(e instanceof ApiError && (e.status === 403 || e.status === 409));
+    }
     finally { setBusy(false); }
   }
   async function revoke(id: string) {
     if (!active || !confirm('Cabut token ini? Agen yang memakai token ini akan langsung kehilangan akses.')) return;
-    setErr(''); setMsg(''); setBusy(true);
-    try { await api(`/v1/workspaces/${active.id}/agent-tokens/${id}/revoke`, { method:'POST' }); setMsg('Token dicabut.'); await mutate(); }
+    setErr(''); setLimitHit(false); setMsg(''); setBusy(true);
+    try { await api(`/v1/workspaces/${active.id}/agent-tokens/${id}/revoke`, { method:'POST' }); setMsg('Token dicabut.'); await Promise.all([mutate(), mutateCache(`/v1/workspaces/${active.id}/usage`)]); }
     catch (e:any) { setErr(e.message || 'Gagal mencabut token.'); }
     finally { setBusy(false); }
   }
@@ -551,7 +784,12 @@ function AgentTokensSection() {
         <h2>Token Akses Agen (MCP)</h2>
         <p class="muted small">Token ini dipakai agen eksternal (ChatGPT/Claude/Gemini/n8n/dll) untuk mengakses Postinger lewat MCP. Perlakukan seperti password. Token hanya ditampilkan sekali saat dibuat.</p>
       </div>
-      {err && <div class="alert error">{err}</div>}
+      {err && (
+        <div class="alert error" role="alert">
+          {err}{' '}
+          {limitHit && <a href="#paket-penggunaan" style="font-weight:700;text-decoration:underline">Lihat Paket & Upgrade</a>}
+        </div>
+      )}
       {msg && <div class="alert ok">{msg}</div>}
       {error && <div class="alert error">{(error as any).message}</div>}
       <div class="settings-templates-grid">

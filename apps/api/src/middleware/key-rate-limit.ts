@@ -1,5 +1,7 @@
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
+import { MESSAGES_ID, computeMonthlyApiLimit } from '@postinger/shared';
 import type { AppEnv } from '../types';
+import { countActiveSocialAccounts, getUtcMonthWindow, getWorkspacePlan } from '../lib/plans';
 import { problemResponse } from '../lib/problem-details';
 
 export interface KeyRateLimitOptions {
@@ -7,10 +9,27 @@ export interface KeyRateLimitOptions {
   windowSeconds?: number;
 }
 
+function rateLimitExceededResponse(
+  c: Context<AppEnv>,
+  apiDetail: string,
+  mcpError: string
+): Response {
+  if (c.req.path.startsWith('/v1/api')) {
+    return problemResponse(c, {
+      status: 429,
+      code: 'RATE_LIMIT_EXCEEDED',
+      title: 'Rate Limit Exceeded',
+      detail: apiDetail,
+    });
+  }
+
+  return c.json({ error: mcpError }, 429);
+}
+
 /**
- * Shared per-agent-token fixed-window rate limiter backed by Supabase
- * `increment_api_rate_limit` RPC. Enforces a unified quota across `/v1/api/*`
- * and `/v1/mcp` using `token:<token.id>`.
+ * Shared per-agent-token fixed-window burst rate limiter (`increment_api_rate_limit`)
+ * plus workspace-wide monthly API request pool enforcement (`increment_monthly_api_quota`)
+ * across `/v1/api/*` and `/v1/mcp`.
  */
 export function keyRateLimitMiddleware(
   opts?: KeyRateLimitOptions
@@ -27,49 +46,101 @@ export function keyRateLimitMiddleware(
       return;
     }
 
-    const { data, error } = await supabaseAdmin.rpc('increment_api_rate_limit', {
+    const burstResult = await supabaseAdmin.rpc('increment_api_rate_limit', {
       p_rate_key: `token:${token.id}`,
       p_limit: limit,
       p_window_seconds: windowSeconds,
     });
 
-    if (error) {
+    let burstRemaining: number | null = null;
+
+    if (burstResult && !burstResult.error) {
+      const row = Array.isArray(burstResult.data) ? burstResult.data[0] : burstResult.data;
+      if (row) {
+        const resetMs = new Date(row.reset_at).getTime();
+        const resetUnixSeconds = Number.isFinite(resetMs)
+          ? Math.ceil(resetMs / 1000)
+          : Math.ceil(Date.now() / 1000) + windowSeconds;
+        burstRemaining = Math.max(0, Number(row.remaining ?? 0));
+
+        c.header('X-RateLimit-Limit', String(limit));
+        c.header('X-RateLimit-Remaining', String(burstRemaining));
+        c.header('X-RateLimit-Reset', String(resetUnixSeconds));
+
+        if (!row.allowed) {
+          const retryAfter = Number.isFinite(resetMs)
+            ? Math.max(1, Math.ceil((resetMs - Date.now()) / 1000))
+            : windowSeconds;
+          c.header('Retry-After', String(retryAfter));
+
+          return rateLimitExceededResponse(
+            c,
+            'Too many requests. Please retry after the rate limit window resets.',
+            'Too many requests'
+          );
+        }
+      }
+    }
+
+    const workspace = c.get('workspace');
+    if (!workspace || typeof supabaseAdmin.from !== 'function') {
       await next();
       return;
     }
 
-    const row = Array.isArray(data) ? data[0] : data;
-    if (!row) {
+    let activeAccountsCount: number;
+    try {
+      activeAccountsCount = await countActiveSocialAccounts(supabaseAdmin, workspace.id);
+    } catch {
       await next();
       return;
     }
 
-    const resetMs = new Date(row.reset_at).getTime();
-    const resetUnixSeconds = Number.isFinite(resetMs)
-      ? Math.ceil(resetMs / 1000)
-      : Math.ceil(Date.now() / 1000) + windowSeconds;
-    const remaining = Math.max(0, Number(row.remaining ?? 0));
+    const planId = getWorkspacePlan(workspace);
+    const monthlyLimit = computeMonthlyApiLimit(planId, activeAccountsCount);
+    const { monthKey, monthStart, monthEnd } = getUtcMonthWindow();
 
-    c.header('X-RateLimit-Limit', String(limit));
-    c.header('X-RateLimit-Remaining', String(remaining));
-    c.header('X-RateLimit-Reset', String(resetUnixSeconds));
+    const monthlyResult = await supabaseAdmin.rpc('increment_monthly_api_quota', {
+      p_rate_key: `ws:${workspace.id}:month:${monthKey}`,
+      p_limit: monthlyLimit,
+      p_month_start: monthStart,
+      p_month_end: monthEnd,
+    });
 
-    if (!row.allowed) {
-      const retryAfter = Number.isFinite(resetMs)
-        ? Math.max(1, Math.ceil((resetMs - Date.now()) / 1000))
-        : windowSeconds;
+    if (!monthlyResult || monthlyResult.error) {
+      await next();
+      return;
+    }
+
+    const monthlyRow = Array.isArray(monthlyResult.data)
+      ? monthlyResult.data[0]
+      : monthlyResult.data;
+    if (!monthlyRow) {
+      await next();
+      return;
+    }
+
+    const monthlyRemaining = Math.max(0, Number(monthlyRow.remaining ?? 0));
+    const parsedResetMs = new Date(monthlyRow.reset_at ?? monthEnd).getTime();
+    const fallbackResetMs = new Date(monthEnd).getTime();
+    const monthlyResetMs = Number.isFinite(parsedResetMs) ? parsedResetMs : fallbackResetMs;
+    const monthlyResetUnixSeconds = Math.ceil(monthlyResetMs / 1000);
+
+    if (!monthlyRow.allowed || burstRemaining === null || monthlyRemaining < burstRemaining) {
+      c.header('X-RateLimit-Limit', String(monthlyLimit));
+      c.header('X-RateLimit-Remaining', String(monthlyRemaining));
+      c.header('X-RateLimit-Reset', String(monthlyResetUnixSeconds));
+    }
+
+    if (!monthlyRow.allowed) {
+      const retryAfter = Math.max(1, Math.ceil((monthlyResetMs - Date.now()) / 1000));
       c.header('Retry-After', String(retryAfter));
 
-      if (c.req.path.startsWith('/v1/api')) {
-        return problemResponse(c, {
-          status: 429,
-          code: 'RATE_LIMIT_EXCEEDED',
-          title: 'Rate Limit Exceeded',
-          detail: 'Too many requests. Please retry after the rate limit window resets.',
-        });
-      }
-
-      return c.json({ error: 'Too many requests' }, 429);
+      return rateLimitExceededResponse(
+        c,
+        MESSAGES_ID.QUOTA_API_MONTHLY_EXCEEDED,
+        MESSAGES_ID.QUOTA_API_MONTHLY_EXCEEDED
+      );
     }
 
     await next();

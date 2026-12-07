@@ -1,3 +1,10 @@
+import {
+  PLAN_IDS,
+  PLAN_STATUSES,
+  type PlanId,
+  type PlanStatus,
+} from '@postinger/shared';
+
 export type Stats = {
   total_users?: number;
   total_posts?: number;
@@ -51,6 +58,85 @@ export type AdminLog = {
   created_at: string;
   [k: string]: unknown;
 };
+
+export type AdminWorkspaceOwner = {
+  id: string;
+  email: string | null;
+  full_name: string | null;
+};
+
+export type AdminWorkspace = {
+  id: string;
+  name: string;
+  slug: string;
+  owner_user_id: string;
+  is_personal: boolean;
+  owner: AdminWorkspaceOwner | null;
+  plan: PlanId;
+  plan_status: PlanStatus;
+  effective_plan: PlanId;
+  effective_status: PlanStatus;
+  is_expired: boolean;
+  trial_started_at: string | null;
+  trial_ends_at: string | null;
+  plan_expires_at: string | null;
+  trial_used_plans: string[];
+  created_at: string;
+  updated_at: string | null;
+};
+
+export const PLAN_FILTER_OPTIONS: ReadonlyArray<{ value: '' | PlanId; label: string }> = [
+  { value: '', label: 'Semua' },
+  { value: 'free', label: 'Free' },
+  { value: 'standard', label: 'Standard' },
+  { value: 'pro', label: 'Pro' },
+];
+
+export const ADMIN_PLAN_OPTIONS = PLAN_IDS;
+export const ADMIN_PLAN_STATUS_OPTIONS = PLAN_STATUSES;
+
+export const PLAN_STATUS_LABELS: Record<PlanStatus, string> = {
+  active: 'Aktif',
+  trialing: 'Uji coba',
+  expired: 'Kedaluwarsa',
+};
+
+export function planBadgeTone(plan: PlanId, isExpired = false): Tone {
+  if (isExpired) return 'err';
+  if (plan === 'pro') return 'ok';
+  if (plan === 'standard') return 'warn';
+  return 'muted';
+}
+
+export function buildWorkspacesQuery(opts: {
+  q?: string;
+  plan?: string;
+  limit?: number;
+  offset?: number;
+}): string {
+  const params = new URLSearchParams();
+  params.set('limit', String(opts.limit ?? 50));
+  if (opts.offset && opts.offset > 0) params.set('offset', String(opts.offset));
+  if (opts.q?.trim()) params.set('q', opts.q.trim());
+  if (opts.plan) params.set('plan', opts.plan);
+  return `/v1/admin/workspaces?${params.toString()}`;
+}
+
+export function toLocalDateTimeInput(iso?: string | null): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function fromLocalDateTimeInput(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString();
+}
 
 export type PublisherStatusResponse = {
   lastPublishLog: {
@@ -115,13 +201,6 @@ export const PLATFORM_LABELS: Record<string, string> = {
   facebook: 'Facebook',
   tiktok: 'TikTok',
 };
-
-export const FREE_TIER_LIMITS = [
-  { platform: 'youtube', label: 'YouTube', maxAccounts: '3', dailyLimit: '2 / hari', monthlySchedule: 'Tanpa batas' },
-  { platform: 'instagram', label: 'Instagram', maxAccounts: '3', dailyLimit: '5 / hari', monthlySchedule: 'Tanpa batas' },
-  { platform: 'facebook', label: 'Facebook', maxAccounts: '3', dailyLimit: '5 / hari', monthlySchedule: 'Tanpa batas' },
-  { platform: 'tiktok', label: 'TikTok', maxAccounts: '3', dailyLimit: '3 / hari', monthlySchedule: 'Tanpa batas' },
-] as const;
 
 export function fmt(iso?: string | null): string {
   if (!iso) return '-';

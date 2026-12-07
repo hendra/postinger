@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { MESSAGES_ID, PHASE1_PLATFORMS, FREE_TIER_QUOTAS, type Phase1Platform } from '@postinger/shared';
+import { MESSAGES_ID, PHASE1_PLATFORMS, getPlanDefinition, type Phase1Platform } from '@postinger/shared';
 import { encryptToken, decryptToken } from '../lib/crypto';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
@@ -17,6 +17,12 @@ import {
 import { fetchTikTokCreatorInfo } from '../lib/tiktok-creator-info';
 import { encodeOAuthState, decodeOAuthState, type OAuthStatePayload } from '../lib/oauth-state';
 import { DB_ERROR_CODES, isDbError } from '../lib/db-errors';
+import {
+  countActiveSocialAccounts,
+  getWorkspacePlan,
+  listActiveSocialAccounts,
+  loadWorkspacePlanLimits,
+} from '../lib/plans';
 import { listWorkspaceAccounts } from '../services/accounts';
 import type { AppEnv } from '../types';
 
@@ -58,16 +64,29 @@ socialAccountRoutes.get('/connect/:platform', authMiddleware, workspaceMiddlewar
   const supabaseUser = c.get('supabaseUser');
   const env = c.env;
 
-  const { data: active, error } = await supabaseUser
-    .from('social_accounts')
-    .select('id')
-    .eq('workspace_id', workspace.id)
-    .eq('platform', platform)
-    .in('status', ['connected', 'expired', 'error']);
+  const limits = getPlanDefinition(getWorkspacePlan(workspace));
+  const reconnectAccountId = c.req.query('reconnectAccountId')?.trim() || null;
 
-  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  if ((active?.length ?? 0) >= FREE_TIER_QUOTAS.maxAccountsPerPlatform) {
-    return c.json({ error: MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED }, 409);
+  let activeAccounts;
+  try {
+    activeAccounts = await listActiveSocialAccounts(supabaseUser, workspace.id);
+  } catch {
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
+
+  if (activeAccounts.count >= limits.maxSocialAccounts) {
+    const canReconnect = activeAccounts.accounts.some((acc) => {
+      if (acc.platform !== platform) return false;
+      if (acc.user_id != null && acc.user_id !== user.id) return false;
+      if (reconnectAccountId && acc.id === reconnectAccountId) {
+        return acc.status === 'connected' || acc.status === 'expired' || acc.status === 'error';
+      }
+      return acc.status === 'expired' || acc.status === 'error';
+    });
+
+    if (!canReconnect) {
+      return c.json({ error: MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED }, 409);
+    }
   }
 
   const nonce = crypto.randomUUID();
@@ -170,16 +189,29 @@ socialAccountRoutes.get('/callback/:platform', async (c) => {
     for (const r of rows) r.pending_group_id = groupId;
   }
 
-  // Check quota before activating single candidate
+  // Check quota before activating single candidate (allow reconnecting an existing active/expired/error account)
   if (rows.length === 1) {
-    const { data: active, error: quotaErr } = await supabaseAdmin
-      .from('social_accounts')
-      .select('id')
-      .eq('workspace_id', workspaceId)
-      .eq('platform', platform)
-      .in('status', ['connected', 'expired', 'error']);
-    if (quotaErr) return appRedirect(env, { error: 'oauth_exchange_failed' });
-    if ((active?.length ?? 0) >= FREE_TIER_QUOTAS.maxAccountsPerPlatform) {
+    const planResult = await loadWorkspacePlanLimits(supabaseAdmin, workspaceId);
+    if (!planResult.ok) {
+      return appRedirect(env, { error: 'oauth_exchange_failed' });
+    }
+
+    let activeAccounts;
+    try {
+      activeAccounts = await listActiveSocialAccounts(supabaseAdmin, workspaceId);
+    } catch {
+      return appRedirect(env, { error: 'oauth_exchange_failed' });
+    }
+
+    const target = rows[0];
+    const isReconnectingExisting = activeAccounts.accounts.some(
+      (acc) =>
+        acc.platform === platform &&
+        acc.platform_account_id === target.platform_account_id &&
+        (acc.user_id == null || acc.user_id === state.userId)
+    );
+
+    if (!isReconnectingExisting && activeAccounts.count >= planResult.limits.maxSocialAccounts) {
       return appRedirect(env, { error: 'quota_exceeded' });
     }
   }
@@ -220,14 +252,14 @@ socialAccountRoutes.post('/:id/activate', authMiddleware, workspaceMiddleware, a
     return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
   }
 
-  const { data: active, error: quotaErr } = await supabaseAdmin
-    .from('social_accounts')
-    .select('id')
-    .eq('workspace_id', workspace.id)
-    .eq('platform', candidate.platform)
-    .in('status', ['connected', 'expired', 'error']);
-  if (quotaErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  if ((active?.length ?? 0) >= FREE_TIER_QUOTAS.maxAccountsPerPlatform) {
+  const limits = getPlanDefinition(getWorkspacePlan(workspace));
+  let activeCount: number;
+  try {
+    activeCount = await countActiveSocialAccounts(supabaseAdmin, workspace.id);
+  } catch {
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
+  if (activeCount >= limits.maxSocialAccounts) {
     return c.json({ error: MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED }, 409);
   }
 

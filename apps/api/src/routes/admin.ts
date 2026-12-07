@@ -5,8 +5,12 @@ import {
   FREE_TIER_QUOTAS,
   MESSAGES_ID,
   PHASE1_PLATFORMS,
+  PLAN_DEFINITIONS,
+  PLAN_IDS,
+  PLAN_STATUSES,
   PLATFORM_LABELS,
   POST_STATUSES,
+  resolveEffectivePlan,
 } from '@postinger/shared';
 import { authMiddleware, adminMiddleware } from '../middleware/auth';
 import { userRateLimit } from '../middleware/rate-limit';
@@ -26,6 +30,75 @@ const adminUsersQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
+const adminWorkspacesQuerySchema = z.object({
+  q: z.string().optional(),
+  plan: z.enum(PLAN_IDS).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+const workspaceIdParamSchema = z.string().uuid();
+
+const adminUpdateWorkspacePlanSchema = z.object({
+  plan: z.enum(PLAN_IDS),
+  plan_status: z.enum(PLAN_STATUSES).optional(),
+  plan_expires_at: z.string().datetime({ offset: true }).nullable().optional(),
+  trial_ends_at: z.string().datetime({ offset: true }).nullable().optional(),
+});
+
+const WORKSPACE_ADMIN_SELECT =
+  'id, name, slug, owner_user_id, is_personal, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans, created_at, updated_at, profiles!workspaces_owner_user_id_fkey(id, email, full_name)';
+
+interface AdminWorkspaceDbRow {
+  id: string;
+  name: string;
+  slug: string;
+  owner_user_id: string;
+  is_personal: boolean;
+  plan?: string | null;
+  plan_status?: string | null;
+  trial_started_at?: string | null;
+  trial_ends_at?: string | null;
+  plan_expires_at?: string | null;
+  trial_used_plans?: string[] | null;
+  created_at: string;
+  updated_at?: string | null;
+  profiles?:
+    | { id?: string; email?: string | null; full_name?: string | null }
+    | Array<{ id?: string; email?: string | null; full_name?: string | null }>
+    | null;
+}
+
+function formatAdminWorkspace(row: AdminWorkspaceDbRow, now: Date = new Date()) {
+  const ownerProfile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+  const effective = resolveEffectivePlan(row, now);
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    owner_user_id: row.owner_user_id,
+    is_personal: Boolean(row.is_personal),
+    owner: ownerProfile
+      ? {
+          id: ownerProfile.id ?? row.owner_user_id,
+          email: ownerProfile.email ?? null,
+          full_name: ownerProfile.full_name ?? null,
+        }
+      : null,
+    plan: row.plan ?? 'free',
+    plan_status: row.plan_status ?? 'active',
+    effective_plan: effective.planId,
+    effective_status: effective.effectiveStatus,
+    is_expired: effective.isExpired,
+    trial_started_at: row.trial_started_at ?? null,
+    trial_ends_at: row.trial_ends_at ?? null,
+    plan_expires_at: row.plan_expires_at ?? null,
+    trial_used_plans: Array.isArray(row.trial_used_plans) ? row.trial_used_plans : [],
+    created_at: row.created_at,
+    updated_at: row.updated_at ?? null,
+  };
+}
+
 export const adminRoutes = new Hono<AppEnv>();
 adminRoutes.use('*', authMiddleware, adminMiddleware, userRateLimit('admin', 120, 60_000));
 
@@ -41,6 +114,7 @@ adminRoutes.get('/stats', async (c) => {
       maxAccountsPerPlatform: FREE_TIER_QUOTAS.maxAccountsPerPlatform,
       dailyPublishLimits: DAILY_PUBLISH_LIMITS,
       maxScheduledPostsPerMonth: FREE_TIER_QUOTAS.maxScheduledPostsPerMonth,
+      plans: PLAN_DEFINITIONS,
     },
   });
 });
@@ -77,6 +151,114 @@ adminRoutes.get('/users', async (c) => {
     limit,
     offset,
     hasMore: offset + users.length < total,
+  });
+});
+
+adminRoutes.get('/workspaces', async (c) => {
+  const parsed = adminWorkspacesQuerySchema.safeParse({
+    q: c.req.query('q') || undefined,
+    plan: c.req.query('plan') || undefined,
+    limit: c.req.query('limit'),
+    offset: c.req.query('offset'),
+  });
+  if (!parsed.success) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+
+  const db = c.get('supabaseAdmin');
+  const q = (parsed.data.q ?? '').replace(/[(),]/g, '');
+  const { plan, limit, offset } = parsed.data;
+
+  let query = db
+    .from('workspaces')
+    .select(WORKSPACE_ADMIN_SELECT, { count: 'exact' })
+    .order('created_at', { ascending: false })
+    .range(offset, offset + limit - 1);
+
+  if (q) query = query.or(`name.ilike.%${q}%,slug.ilike.%${q}%`);
+  if (plan) query = query.eq('plan', plan);
+
+  const { data, error, count } = await query;
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+
+  const now = new Date();
+  const rows = ((data ?? []) as unknown as AdminWorkspaceDbRow[]).map((row) =>
+    formatAdminWorkspace(row, now)
+  );
+  const total = count ?? rows.length;
+  return c.json({
+    workspaces: rows,
+    total,
+    limit,
+    offset,
+    hasMore: offset + rows.length < total,
+  });
+});
+
+adminRoutes.patch('/workspaces/:id/plan', async (c) => {
+  const idParsed = workspaceIdParamSchema.safeParse(c.req.param('id'));
+  if (!idParsed.success) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+
+  const body = await c.req.json().catch(() => null);
+  const parsed = adminUpdateWorkspacePlanSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+
+  const { plan, plan_status, plan_expires_at, trial_ends_at } = parsed.data;
+  const now = new Date();
+  const nowIso = now.toISOString();
+
+  const updatePayload: {
+    plan: (typeof PLAN_IDS)[number];
+    plan_status: (typeof PLAN_STATUSES)[number];
+    plan_expires_at?: string | null;
+    trial_started_at?: string | null;
+    trial_ends_at?: string | null;
+    updated_at: string;
+  } = {
+    plan,
+    plan_status: plan === 'free' ? 'active' : (plan_status ?? 'active'),
+    updated_at: nowIso,
+  };
+
+  if (plan === 'free') {
+    updatePayload.plan_status = 'active';
+    updatePayload.trial_ends_at = null;
+    updatePayload.plan_expires_at = null;
+  } else {
+    if (plan_expires_at !== undefined) {
+      updatePayload.plan_expires_at = plan_expires_at;
+    }
+    if (
+      updatePayload.plan_status === 'trialing' &&
+      (trial_ends_at === undefined || trial_ends_at === null)
+    ) {
+      const trialDays = PLAN_DEFINITIONS[plan].trialDays;
+      updatePayload.trial_started_at = nowIso;
+      updatePayload.trial_ends_at = new Date(
+        now.getTime() + trialDays * 24 * 60 * 60 * 1000
+      ).toISOString();
+    } else if (trial_ends_at !== undefined) {
+      updatePayload.trial_ends_at = trial_ends_at;
+    }
+  }
+
+  const db = c.get('supabaseAdmin');
+  const { data, error } = await db
+    .from('workspaces')
+    .update(updatePayload)
+    .eq('id', idParsed.data)
+    .select(WORKSPACE_ADMIN_SELECT)
+    .maybeSingle();
+
+  if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!data) return c.json({ error: 'Workspace tidak ditemukan.' }, 404);
+
+  return c.json({
+    workspace: formatAdminWorkspace(data as unknown as AdminWorkspaceDbRow),
   });
 });
 

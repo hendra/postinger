@@ -4,29 +4,66 @@ import Announcement from '../components/Announcement.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 import Pricing from '../components/Pricing.astro';
-const jsonLd = {"@context":"https://schema.org","@type":"WebPage","name":"Harga Postinger.id","description":"Harga Postinger.id: paket Gratis MVP tersedia sekarang. Paket berbayar belum dibuka."};
+import { planComparison } from '../data/site';
+
+const appUrl = import.meta.env.PUBLIC_APP_URL || 'https://app.postinger.id';
+const pageDescription =
+  'Harga Postinger.id: paket Free (Rp 0/bulan), Standard (Rp 199rb/bulan), dan Pro (Rp 399rb/bulan) dengan uji coba gratis 14 hari.';
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Harga Postinger.id',
+  description: pageDescription,
+};
 ---
-<Layout title="Harga — Postinger.id" description="Harga Postinger.id: paket Gratis MVP tersedia sekarang. Paket berbayar belum dibuka." jsonLd={jsonLd} includeLandingScript={true}>
+<Layout title="Harga — Postinger.id" description={pageDescription} jsonLd={jsonLd} includeLandingScript={true}>
   <div class="min-h-dvh overflow-x-clip bg-white font-sans text-[#0B0B1A]">
     <Announcement />
     <Navbar />
     <main class="pt-8">
       <Pricing />
       <section class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-        <h2 class="text-center font-display text-[clamp(1.8rem,4vw,2.6rem)] font-extrabold tracking-tight">Yang tersedia di MVP</h2>
+        <div class="text-center">
+          <h2 class="font-display text-[clamp(1.8rem,4vw,2.6rem)] font-extrabold tracking-tight">Perbandingan Paket Lengkap</h2>
+          <p class="mt-2 text-sm text-[#5B5B72]">Bandingkan kuota pengguna, akun sosial media, batas post harian, dan kuota API di setiap paket.</p>
+        </div>
         <div class="mt-8 overflow-x-auto rounded-[24px] border border-[#E7E3FF] bg-white shadow-xs">
-          <table class="w-full min-w-[560px] border-collapse text-sm">
-            <thead><tr class="border-b border-[#E7E3FF] bg-[#F7F5FF]"><th class="px-5 py-4 text-left font-bold">Fitur</th><th class="px-5 py-4 text-center font-bold text-[#7C5CFF]">Gratis (MVP)</th><th class="px-5 py-4 text-center font-bold">Paket berbayar</th></tr></thead>
+          <table class="w-full min-w-[640px] border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-[#E7E3FF] bg-[#F7F5FF]">
+                <th scope="col" class="px-5 py-4 text-left font-bold">Fitur</th>
+                <th scope="col" class="px-5 py-4 text-center font-bold">Free</th>
+                <th scope="col" class="bg-[#EDE8FF] px-5 py-4 text-center font-extrabold text-[#5B3DF5]">Standard</th>
+                <th scope="col" class="px-5 py-4 text-center font-bold">Pro</th>
+              </tr>
+            </thead>
             <tbody>
-              <tr class="border-b border-[#F0EDFF]"><td class="px-5 py-4">Platform</td><td class="px-5 py-4 text-center">YouTube, Instagram, Facebook, TikTok</td><td class="px-5 py-4 text-center text-[#5B5B72]">Segera hadir</td></tr>
-              <tr class="border-b border-[#F0EDFF]"><td class="px-5 py-4">Akun per platform</td><td class="px-5 py-4 text-center">1</td><td class="px-5 py-4 text-center text-[#5B5B72]">Segera hadir</td></tr>
-              <tr class="border-b border-[#F0EDFF]"><td class="px-5 py-4">Post terjadwal / bulan</td><td class="px-5 py-4 text-center">15</td><td class="px-5 py-4 text-center text-[#5B5B72]">Segera hadir</td></tr>
-              <tr class="border-b border-[#F0EDFF]"><td class="px-5 py-4">Jadwalkan / terbitkan sekarang</td><td class="px-5 py-4 text-center">✓</td><td class="px-5 py-4 text-center text-[#5B5B72]">Segera hadir</td></tr>
-              <tr><td class="px-5 py-4">Status antrian & error per target</td><td class="px-5 py-4 text-center">✓</td><td class="px-5 py-4 text-center text-[#5B5B72]">Segera hadir</td></tr>
+              {planComparison.map((row) => (
+                <tr class="border-b border-[#F0EDFF] last:border-0">
+                  <th scope="row" class="px-5 py-4 text-left font-semibold text-[#0B0B1A]">{row.feature}</th>
+                  <td class="px-5 py-4 text-center text-[#3B3B55]">{row.free}</td>
+                  <td class="bg-[#FAF8FF] px-5 py-4 text-center font-semibold text-[#0B0B1A]">{row.standard}</td>
+                  <td class="px-5 py-4 text-center text-[#3B3B55]">{row.pro}</td>
+                </tr>
+              ))}
             </tbody>
+            <tfoot>
+              <tr class="border-t border-[#E7E3FF] bg-[#F7F5FF]/60">
+                <td class="px-5 py-4 font-semibold text-[#5B5B72]">Mulai sekarang</td>
+                <td class="px-5 py-4 text-center">
+                  <a href={`${appUrl}/signup`} class="inline-block rounded-full bg-[#0B0B1A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#7C5CFF]">Mulai Gratis</a>
+                </td>
+                <td class="bg-[#FAF8FF] px-5 py-4 text-center">
+                  <a href={`${appUrl}/signup`} class="inline-block rounded-full bg-[#7C5CFF] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#5B3DF5]">Coba Gratis 14 Hari</a>
+                </td>
+                <td class="px-5 py-4 text-center">
+                  <a href={`${appUrl}/signup`} class="inline-block rounded-full bg-[#0B0B1A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#7C5CFF]">Coba Gratis 14 Hari</a>
+                </td>
+              </tr>
+            </tfoot>
           </table>
         </div>
-        <p class="mt-6 text-center text-sm text-[#5B5B72]">Belum ada pembayaran aktif. Pertanyaan? <a href="mailto:halo@postinger.id" class="font-bold text-[#7C5CFF]">Hubungi kami →</a></p>
+        <p class="mt-6 text-center text-sm text-[#5B5B72]">Butuh upgrade manual atau pertanyaan seputar paket? <a href="mailto:halo@postinger.id" class="font-bold text-[#7C5CFF] hover:underline">Hubungi halo@postinger.id →</a></p>
       </section>
     </main>
     <Footer />

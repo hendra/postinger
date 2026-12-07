@@ -1,11 +1,20 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { MESSAGES_ID } from '@postinger/shared';
+import { MESSAGES_ID, getPlanDefinition, resolveEffectivePlan } from '@postinger/shared';
 import { authMiddleware } from '../middleware/auth';
-import { workspaceMiddleware, requireWorkspaceRole } from '../lib/workspace';
-import type { AppEnv } from '../types';
 import { generateAgentToken, hashAgentToken, normalizeScopes } from '../lib/agent-tokens';
 import { recordWorkspaceAudit } from '../lib/audit';
+import {
+  WorkspaceNotFoundError,
+  countActiveApiKeys,
+  countActiveWorkspaceMembers,
+  countWorkspaceSeats,
+  getWorkspaceUsageSummary,
+  loadWorkspacePlanLimits,
+  normalizeTrialUsedPlans,
+  resolveWorkspacePlanFields,
+} from '../lib/plans';
+import type { AppEnv } from '../types';
 
 export const workspaceRoutes = new Hono<AppEnv>();
 
@@ -17,7 +26,9 @@ workspaceRoutes.get('/', async (c) => {
   const supabaseAdmin = c.get('supabaseAdmin');
   const { data, error } = await supabaseAdmin
     .from('workspace_members')
-    .select('role, workspace_id, workspaces!inner(id, name, is_personal, owner_user_id, created_at)')
+    .select(
+      'role, workspace_id, workspaces!inner(id, name, is_personal, owner_user_id, created_at, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans)'
+    )
     .eq('user_id', user.id)
     .eq('status', 'active')
     .order('created_at', { ascending: true });
@@ -28,6 +39,7 @@ workspaceRoutes.get('/', async (c) => {
     isPersonal: row.workspaces.is_personal,
     ownerUserId: row.workspaces.owner_user_id,
     role: row.role,
+    ...resolveWorkspacePlanFields(row.workspaces),
   }));
   return c.json({ workspaces: items });
 });
@@ -38,6 +50,28 @@ workspaceRoutes.post('/', async (c) => {
   const body = await c.req.json().catch(() => null);
   const parsed = z.object({ name: z.string().trim().min(1).max(80) }).safeParse(body);
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
+
+  const { data: ownedWorkspaces, error: ownedError } = await supabaseAdmin
+    .from('workspaces')
+    .select('id, plan, plan_status, trial_ends_at, plan_expires_at')
+    .eq('owner_user_id', user.id);
+  if (ownedError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  const ownedList = Array.isArray(ownedWorkspaces) ? ownedWorkspaces : [];
+  if (ownedList.length >= 1) {
+    const now = new Date();
+    const canCreateAdditional = ownedList.some((wsRow: any) => {
+      const effective = resolveEffectivePlan(wsRow, now);
+      const limits = getPlanDefinition(effective.planId);
+      return (
+        limits.maxOwnedWorkspaces === null &&
+        (effective.effectiveStatus === 'active' || effective.effectiveStatus === 'trialing')
+      );
+    });
+    if (!canCreateAdditional) {
+      return c.json({ error: MESSAGES_ID.QUOTA_WORKSPACES_EXCEEDED }, 403);
+    }
+  }
+
   const name = parsed.data.name;
   const slug = `ws-${crypto.randomUUID().slice(0, 8)}`;
   const { data: ws, error } = await supabaseAdmin
@@ -100,6 +134,21 @@ workspaceRoutes.post('/:id/invitations', async (c) => {
   const body = await c.req.json().catch(() => null);
   const parsed = z.object({ email: z.string().trim().email(), role: z.enum(['admin','member']).default('member') }).safeParse(body);
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
+
+  const now = new Date();
+  const planResult = await loadWorkspacePlanLimits(supabaseAdmin, workspaceId, now);
+  if (!planResult.ok) return c.json({ error: planResult.error }, planResult.status);
+  let seats: Awaited<ReturnType<typeof countWorkspaceSeats>>;
+  try {
+    seats = await countWorkspaceSeats(supabaseAdmin, workspaceId, now);
+  } catch {
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
+  if (seats.total >= planResult.limits.maxUsers) {
+    const status = planResult.limits.maxUsers === 1 ? 403 : 409;
+    return c.json({ error: MESSAGES_ID.QUOTA_USERS_EXCEEDED }, status);
+  }
+
   const rawToken = crypto.randomUUID() + crypto.randomUUID();
   const tokenHash = await hashAgentToken(rawToken); // reuse sha256 helper
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -146,6 +195,21 @@ workspaceRoutes.post('/invitations/accept', async (c) => {
   if (String(row.email).toLowerCase() !== String(user.email).toLowerCase()) {
     return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
   }
+
+  const now = new Date();
+  const planResult = await loadWorkspacePlanLimits(supabaseAdmin, row.workspace_id, now);
+  if (!planResult.ok) return c.json({ error: planResult.error }, planResult.status);
+  let members: Awaited<ReturnType<typeof countActiveWorkspaceMembers>>;
+  try {
+    members = await countActiveWorkspaceMembers(supabaseAdmin, row.workspace_id);
+  } catch {
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
+  const alreadyActiveMember = members.userIds.includes(user.id);
+  if (!alreadyActiveMember && members.count >= planResult.limits.maxUsers) {
+    return c.json({ error: MESSAGES_ID.QUOTA_USERS_EXCEEDED }, 409);
+  }
+
   const { error: mErr } = await supabaseAdmin.from('workspace_members').upsert({ workspace_id: row.workspace_id, user_id: user.id, role: row.role, status: 'active', updated_at: new Date().toISOString() }, { onConflict: 'workspace_id,user_id' });
   if (mErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   await supabaseAdmin.from('workspace_invitations').update({ status: 'accepted', accepted_by: user.id, accepted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', row.id);
@@ -197,6 +261,20 @@ workspaceRoutes.post('/:id/agent-tokens', async (c) => {
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
   const scopes = normalizeScopes(parsed.data.scopes);
   if (!scopes) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+
+  const now = new Date();
+  const planResult = await loadWorkspacePlanLimits(supabaseAdmin, workspaceId, now);
+  if (!planResult.ok) return c.json({ error: planResult.error }, planResult.status);
+  let activeApiKeys: number;
+  try {
+    activeApiKeys = await countActiveApiKeys(supabaseAdmin, workspaceId, now);
+  } catch {
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
+  if (activeApiKeys >= planResult.limits.maxApiKeys) {
+    return c.json({ error: MESSAGES_ID.QUOTA_API_KEYS_EXCEEDED }, 409);
+  }
+
   const { raw, prefix } = generateAgentToken();
   const tokenHash = await hashAgentToken(raw);
   const { data, error } = await supabaseAdmin.from('workspace_agent_tokens').insert({
@@ -304,4 +382,212 @@ workspaceRoutes.post('/:id/oauth-grants/:grantId/revoke', async (c) => {
   });
 
   return c.json({ ok: true });
+});
+
+// Workspace plan & usage summary
+workspaceRoutes.get('/:id/usage', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const workspaceId = c.req.param('id');
+
+  const { data: me, error: meError } = await supabaseAdmin
+    .from('workspace_members')
+    .select('role')
+    .eq('workspace_id', workspaceId)
+    .eq('user_id', user.id)
+    .eq('status', 'active')
+    .maybeSingle();
+
+  if (meError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!me) return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+
+  try {
+    const summary = await getWorkspaceUsageSummary(supabaseAdmin, workspaceId);
+    return c.json(summary);
+  } catch (err) {
+    if (err instanceof WorkspaceNotFoundError) {
+      return c.json({ error: 'Workspace tidak ditemukan.' }, 404);
+    }
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
+});
+
+// Start 14-day trial for Standard or Pro (owner-only)
+const StartTrialSchema = z.object({
+  plan: z.enum(['standard', 'pro']),
+});
+
+workspaceRoutes.post('/:id/trial', async (c) => {
+  const user = c.get('user');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const workspaceId = c.req.param('id');
+
+  const { data: me, error: meError } = await supabaseAdmin
+    .from('workspace_members')
+    .select('role')
+    .eq('workspace_id', workspaceId)
+    .eq('user_id', user.id)
+    .eq('status', 'active')
+    .maybeSingle();
+
+  if (meError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!me || (me as any).role !== 'owner') {
+    return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
+  }
+
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = StartTrialSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+
+  const requestedPlan = parsed.data.plan;
+
+  const { data: ws, error: wsError } = await supabaseAdmin
+    .from('workspaces')
+    .select(
+      'id, name, owner_user_id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans, updated_at'
+    )
+    .eq('id', workspaceId)
+    .maybeSingle();
+
+  if (wsError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!ws) return c.json({ error: 'Workspace tidak ditemukan.' }, 404);
+
+  const wsRow = ws as any;
+  const ownerId: string = wsRow.owner_user_id ?? user.id;
+
+  const { data: ownerProfile, error: profileError } = await supabaseAdmin
+    .from('profiles')
+    .select('id, trial_used_plans, updated_at')
+    .eq('id', ownerId)
+    .maybeSingle();
+
+  if (profileError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!ownerProfile) return c.json({ error: 'Profil pemilik workspace tidak ditemukan.' }, 404);
+
+  const ownerProfileRow = ownerProfile as any;
+
+  const now = new Date();
+  const effective = resolveEffectivePlan(wsRow, now);
+  if (effective.planId !== 'free') {
+    return c.json({ error: MESSAGES_ID.TRIAL_ALREADY_ACTIVE }, 409);
+  }
+
+  const wsUsed = normalizeTrialUsedPlans(wsRow.trial_used_plans);
+  const profileUsed = normalizeTrialUsedPlans(ownerProfileRow.trial_used_plans);
+  if (wsUsed.includes(requestedPlan) || profileUsed.includes(requestedPlan)) {
+    return c.json({ error: MESSAGES_ID.TRIAL_NOT_ELIGIBLE }, 409);
+  }
+
+  const planDef = getPlanDefinition(requestedPlan);
+  const trialStartedAt = now.toISOString();
+  const trialEndsAt = new Date(
+    now.getTime() + planDef.trialDays * 24 * 60 * 60 * 1000
+  ).toISOString();
+  const nextWsUsed = Array.from(new Set([...wsUsed, requestedPlan]));
+  const nextProfileUsed = Array.from(new Set([...profileUsed, requestedPlan]));
+
+  let wsUpdateQuery = supabaseAdmin
+    .from('workspaces')
+    .update({
+      plan: requestedPlan,
+      plan_status: 'trialing',
+      trial_started_at: trialStartedAt,
+      trial_ends_at: trialEndsAt,
+      plan_expires_at: null,
+      trial_used_plans: nextWsUsed,
+      updated_at: trialStartedAt,
+    })
+    .eq('id', workspaceId)
+    .eq('plan', wsRow.plan ?? 'free')
+    .eq('plan_status', wsRow.plan_status ?? 'active');
+
+  if (wsRow.updated_at) {
+    wsUpdateQuery = wsUpdateQuery.eq('updated_at', wsRow.updated_at);
+  }
+
+  const { data: updatedWs, error: updateWsError } = await wsUpdateQuery
+    .select('id')
+    .maybeSingle();
+
+  if (updateWsError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!updatedWs) {
+    return c.json({ error: MESSAGES_ID.TRIAL_ALREADY_ACTIVE }, 409);
+  }
+
+  let profileUpdateQuery = supabaseAdmin
+    .from('profiles')
+    .update({
+      trial_used_plans: nextProfileUsed,
+      updated_at: trialStartedAt,
+    })
+    .eq('id', ownerId);
+
+  if (ownerProfileRow.updated_at) {
+    profileUpdateQuery = profileUpdateQuery.eq('updated_at', ownerProfileRow.updated_at);
+  }
+
+  const { data: updatedProfile, error: updateProfileError } = await profileUpdateQuery
+    .select('id')
+    .maybeSingle();
+
+  if (updateProfileError || !updatedProfile) {
+    // Best-effort rollback if recording owner-level trial history fails or conflicts
+    await supabaseAdmin
+      .from('workspaces')
+      .update({
+        plan: wsRow.plan ?? 'free',
+        plan_status: wsRow.plan_status ?? 'active',
+        trial_started_at: wsRow.trial_started_at ?? null,
+        trial_ends_at: wsRow.trial_ends_at ?? null,
+        plan_expires_at: wsRow.plan_expires_at ?? null,
+        trial_used_plans: wsUsed,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', workspaceId)
+      .eq('updated_at', trialStartedAt);
+
+    if (updateProfileError) {
+      return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+    }
+    return c.json({ error: MESSAGES_ID.TRIAL_NOT_ELIGIBLE }, 409);
+  }
+
+  c.set('workspace', {
+    id: workspaceId,
+    name: wsRow.name ?? '',
+    role: 'owner',
+    plan: requestedPlan,
+    rawPlan: requestedPlan,
+    planStatus: 'trialing',
+    trialEndsAt,
+    planExpiresAt: null,
+    trialUsedPlans: nextWsUsed,
+  });
+  await recordWorkspaceAudit(c, {
+    action: 'workspace.trial.start',
+    targetType: 'workspace',
+    targetId: workspaceId,
+    status: 'success',
+    metadata: {
+      plan: requestedPlan,
+      trialEndsAt,
+    },
+  });
+
+  return c.json({
+    ok: true,
+    workspace: {
+      id: workspaceId,
+      plan: requestedPlan,
+      rawPlan: requestedPlan,
+      planStatus: 'trialing' as const,
+      trialStartedAt,
+      trialEndsAt,
+      planExpiresAt: null,
+      trialUsedPlans: nextWsUsed,
+    },
+    limits: planDef,
+  });
 });

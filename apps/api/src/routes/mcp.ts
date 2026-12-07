@@ -6,6 +6,13 @@ import { agentTokenAuthMiddleware } from '../middleware/agent-token-auth';
 import { keyRateLimitMiddleware } from '../middleware/key-rate-limit';
 import { recordWorkspaceAudit } from '../lib/audit';
 import { generateCaptionWithGroq } from '../lib/ai-caption';
+import {
+  getWorkspacePlan,
+  releaseDailyPostSlot,
+  reserveDailyPostSlot,
+  resolveWorkspacePlanAndTimezone,
+  resolveWorkspaceUsageDate,
+} from '../lib/plans';
 import { createDraftPost, createScheduledPost } from '../lib/post-creation';
 import { hasWorkspaceRole } from '../lib/workspace';
 import { importWorkspaceMediaFromUrl } from '../services/media';
@@ -428,7 +435,9 @@ function mapServiceError(err: PostServiceError): Error {
           ? 'NOT_FOUND'
           : err.code === 'INVALID_STATE'
             ? 'INVALID_STATE'
-            : 'INTERNAL_ERROR';
+            : err.code === 'QUOTA_EXCEEDED'
+              ? 'QUOTA_EXCEEDED'
+              : 'INTERNAL_ERROR';
   return Object.assign(new Error(err.message), { code });
 }
 
@@ -602,6 +611,7 @@ async function handleToolCall(c: any, name: string, args: any) {
       env: c.env,
       workspaceId: workspace.id,
       userId: user.id,
+      planId: getWorkspacePlan(workspace),
       input: {
         caption,
         scheduledAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
@@ -612,7 +622,12 @@ async function handleToolCall(c: any, name: string, args: any) {
       },
     });
     if (!created.ok) {
-      const code = created.status === 500 ? 'INTERNAL_ERROR' : 'INVALID_INPUT';
+      const code =
+        created.code === 'QUOTA_EXCEEDED'
+          ? 'QUOTA_EXCEEDED'
+          : created.status === 500
+            ? 'INTERNAL_ERROR'
+            : 'INVALID_INPUT';
       throw Object.assign(new Error(created.error), { code });
     }
 
@@ -680,22 +695,62 @@ async function handleToolCall(c: any, name: string, args: any) {
             postId,
             userId: user.id,
             role: workspace.role,
+            planId: getWorkspacePlan(workspace),
             input: { ...patchFields, scheduledAt },
           });
           if (!upd.ok) throw mapServiceError(upd);
           await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: postId, status: 'success' });
           return { post: upd.post };
         }
-        const { data: updated, error } = await supabaseAdmin
+        const { planId, timezone } = await resolveWorkspacePlanAndTimezone(supabaseAdmin, workspace.id, {
+          planId: getWorkspacePlan(workspace),
+        });
+        const oldUsageDate = (existing as any).scheduled_at
+          ? resolveWorkspaceUsageDate((existing as any).scheduled_at, timezone)
+          : null;
+        const newUsageDate = resolveWorkspaceUsageDate(scheduledAt, timezone);
+        const movedDate = oldUsageDate !== newUsageDate;
+        if (movedDate) {
+          const reserveRes = await reserveDailyPostSlot(supabaseAdmin, {
+            workspaceId: workspace.id,
+            planId,
+            usageDate: newUsageDate,
+          });
+          if (!reserveRes.ok) {
+            throw Object.assign(new Error(reserveRes.message), {
+              code: reserveRes.status === 429 ? 'QUOTA_EXCEEDED' : 'INTERNAL_ERROR',
+            });
+          }
+        }
+        let updateQuery = supabaseAdmin
           .from('posts')
           .update({ scheduled_at: scheduledAt, updated_at: new Date().toISOString() })
           .eq('id', postId)
           .eq('workspace_id', workspace.id)
-          .eq('status', 'scheduled')
+          .eq('status', 'scheduled');
+        if (movedDate) {
+          updateQuery = (existing as any).scheduled_at
+            ? updateQuery.eq('scheduled_at', (existing as any).scheduled_at)
+            : updateQuery.is('scheduled_at', null);
+        }
+        const { data: updated, error } = await updateQuery
           .select('id, caption, scheduled_at, status, updated_at')
           .maybeSingle();
-        if (error) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
-        if (!updated) throw Object.assign(new Error('Only scheduled/draft posts can be rescheduled'), { code: 'INVALID_STATE' });
+        if (error) {
+          if (movedDate) {
+            await releaseDailyPostSlot(supabaseAdmin, { workspaceId: workspace.id, usageDate: newUsageDate });
+          }
+          throw new Error(MESSAGES_ID.INTERNAL_ERROR);
+        }
+        if (!updated) {
+          if (movedDate) {
+            await releaseDailyPostSlot(supabaseAdmin, { workspaceId: workspace.id, usageDate: newUsageDate });
+          }
+          throw Object.assign(new Error('Only scheduled/draft posts can be rescheduled'), { code: 'INVALID_STATE' });
+        }
+        if (movedDate && oldUsageDate) {
+          await releaseDailyPostSlot(supabaseAdmin, { workspaceId: workspace.id, usageDate: oldUsageDate });
+        }
         await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: postId, status: 'success' });
         return { post: updated };
       }
@@ -709,6 +764,7 @@ async function handleToolCall(c: any, name: string, args: any) {
           postId,
           userId: user.id,
           role: workspace.role,
+          planId: getWorkspacePlan(workspace),
           scheduledAt,
           patch: hasPatchFields ? patchFields : undefined,
           existingPost: existing,
@@ -727,6 +783,7 @@ async function handleToolCall(c: any, name: string, args: any) {
       env: c.env,
       workspaceId: workspace.id,
       userId: user.id,
+      planId: getWorkspacePlan(workspace),
       input: {
         caption: typeof args?.caption === 'string' ? args.caption : '',
         scheduledAt,
@@ -737,7 +794,12 @@ async function handleToolCall(c: any, name: string, args: any) {
       },
     });
     if (!created.ok) {
-      const code = created.status === 500 ? 'INTERNAL_ERROR' : 'INVALID_INPUT';
+      const code =
+        created.code === 'QUOTA_EXCEEDED'
+          ? 'QUOTA_EXCEEDED'
+          : created.status === 500
+            ? 'INTERNAL_ERROR'
+            : 'INVALID_INPUT';
       throw Object.assign(new Error(created.error), { code });
     }
 
@@ -795,6 +857,7 @@ async function handleToolCall(c: any, name: string, args: any) {
       postId,
       userId: user.id,
       role: workspace.role,
+      planId: getWorkspacePlan(workspace),
       input: parsedApprove.data,
       getExecutionCtx: () => c.executionCtx,
     });
@@ -932,7 +995,7 @@ mcpRoutes.post('/', async (c) => {
         await recordWorkspaceAudit(c, { action: `mcp.${name}`, status: 'failure', errorCategory: 'forbidden' });
         return sendRpc(c, jsonRpcResult(id ?? null, { content: [{ type: 'text', text: e.message || MESSAGES_ID.FORBIDDEN }], isError: true }), responseType);
       }
-      if (code === 'INVALID_INPUT' || code === 'INVALID_STATE' || code === 'NOT_FOUND' || code === 'UNKNOWN_TOOL') {
+      if (code === 'INVALID_INPUT' || code === 'INVALID_STATE' || code === 'NOT_FOUND' || code === 'UNKNOWN_TOOL' || code === 'QUOTA_EXCEEDED') {
         await recordWorkspaceAudit(c, { action: `mcp.${typeof name === 'string' ? name : 'unknown'}`, status: 'failure', errorCategory: String(code).toLowerCase() });
         return sendRpc(c, jsonRpcResult(id ?? null, { content: [{ type: 'text', text: e.message || 'Invalid request' }], isError: true }), responseType);
       }

@@ -1,13 +1,14 @@
 import { useEffect } from 'preact/hooks';
-import { FREE_TIER_LIMITS } from '../lib/admin-helpers';
-import { PlatformIcon, XIcon } from './Icons';
+import { PLAN_DEFINITIONS, PLAN_IDS, type PlanDefinition, type PlanId } from '@postinger/shared';
+import { XIcon } from './Icons';
 
 type LimitsModalProps = {
   open: boolean;
   onClose: () => void;
+  plans?: Record<PlanId, PlanDefinition>;
 };
 
-export function LimitsModal({ open, onClose }: LimitsModalProps) {
+export function LimitsModal({ open, onClose, plans }: LimitsModalProps) {
   useEffect(() => {
     if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -18,6 +19,8 @@ export function LimitsModal({ open, onClose }: LimitsModalProps) {
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const activePlans = plans ?? PLAN_DEFINITIONS;
 
   return (
     <div
@@ -30,9 +33,9 @@ export function LimitsModal({ open, onClose }: LimitsModalProps) {
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="limits-modal-title">
         <div class="modal-header">
           <div>
-            <h2 id="limits-modal-title">Limit Paket Gratis (aktif)</h2>
+            <h2 id="limits-modal-title">Limit Paket Langganan (aktif)</h2>
             <p class="small">
-              Konfigurasi dibaca dari kode/deploy saat ini. Batas internal Postinger tidak menggantikan batas resmi platform.
+              Konfigurasi dibaca dari definisi paket saat ini. Batas internal Postinger tidak menggantikan batas resmi platform.
             </p>
           </div>
           <button type="button" class="icon-btn" onClick={onClose} aria-label="Tutup dialog">
@@ -44,26 +47,30 @@ export function LimitsModal({ open, onClose }: LimitsModalProps) {
           <table class="modal-table">
             <thead>
               <tr>
-                <th>Platform</th>
-                <th>Maks akun/user</th>
-                <th>Batas publikasi/akun/hari</th>
-                <th>Jadwal bulanan</th>
+                <th>Paket</th>
+                <th>Kursi</th>
+                <th>Akun Sosial</th>
+                <th>Post/Hari</th>
+                <th>Analitik</th>
+                <th>API Key</th>
+                <th>Request API/Akun/Bulan</th>
               </tr>
             </thead>
             <tbody>
-              {FREE_TIER_LIMITS.map((row) => (
-                <tr key={row.platform}>
-                  <td>
-                    <span class="target-account">
-                      <PlatformIcon platform={row.platform} size={16} />
-                      <span>{row.label}</span>
-                    </span>
-                  </td>
-                  <td>{row.maxAccounts}</td>
-                  <td>{row.dailyLimit}</td>
-                  <td>{row.monthlySchedule}</td>
-                </tr>
-              ))}
+              {PLAN_IDS.map((planId) => {
+                const plan = activePlans[planId];
+                return (
+                  <tr key={planId}>
+                    <td><strong>{plan.name}</strong></td>
+                    <td>{plan.maxUsers}</td>
+                    <td>{plan.maxSocialAccounts}</td>
+                    <td>{plan.maxPostsPerDay === null ? 'Tanpa batas' : plan.maxPostsPerDay}</td>
+                    <td>{plan.analyticsEnabled ? 'Aktif' : 'Nonaktif'}</td>
+                    <td>{plan.maxApiKeys}</td>
+                    <td>{plan.apiRequestsPerAccountPerMonth.toLocaleString('id-ID')}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

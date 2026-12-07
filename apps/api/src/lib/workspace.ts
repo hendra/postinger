@@ -1,6 +1,20 @@
 import type { MiddlewareHandler } from 'hono';
 import { MESSAGES_ID } from '@postinger/shared';
+import { resolveWorkspacePlanFields } from './plans';
 import type { AppEnv, WorkspaceContext, WorkspaceRole } from '../types';
+
+const WORKSPACE_SELECT_FIELDS =
+  'id, name, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans';
+
+function buildWorkspaceContext(ws: any, role: WorkspaceRole): WorkspaceContext {
+  const planFields = resolveWorkspacePlanFields(ws);
+  return {
+    id: ws.id,
+    name: ws.name,
+    role,
+    ...planFields,
+  };
+}
 
 export function hasWorkspaceRole(role: WorkspaceRole, allowed: WorkspaceRole[]): boolean {
   return allowed.includes(role);
@@ -16,14 +30,14 @@ export async function resolveWorkspaceForUser(
   if (requested) {
     const { data } = await supabaseAdmin
       .from('workspace_members')
-      .select('role, workspaces!inner(id, name)')
+      .select(`role, workspaces!inner(${WORKSPACE_SELECT_FIELDS})`)
       .eq('workspace_id', requested)
       .eq('user_id', userId)
       .eq('status', 'active')
       .maybeSingle();
     if (data) {
       const ws = (data as any).workspaces;
-      return { id: ws.id, name: ws.name, role: (data as any).role as WorkspaceRole };
+      return buildWorkspaceContext(ws, (data as any).role as WorkspaceRole);
     }
     return null;
   }
@@ -38,21 +52,21 @@ export async function resolveWorkspaceForUser(
   if (activeId) {
     const { data } = await supabaseAdmin
       .from('workspace_members')
-      .select('role, workspaces!inner(id, name)')
+      .select(`role, workspaces!inner(${WORKSPACE_SELECT_FIELDS})`)
       .eq('workspace_id', activeId)
       .eq('user_id', userId)
       .eq('status', 'active')
       .maybeSingle();
     if (data) {
       const ws = (data as any).workspaces;
-      return { id: ws.id, name: ws.name, role: (data as any).role as WorkspaceRole };
+      return buildWorkspaceContext(ws, (data as any).role as WorkspaceRole);
     }
   }
 
   // Fallback: first active membership (personal preferred)
   const { data: memberships } = await supabaseAdmin
     .from('workspace_members')
-    .select('role, workspace_id, workspaces!inner(id, name, is_personal, created_at)')
+    .select(`role, workspace_id, workspaces!inner(${WORKSPACE_SELECT_FIELDS}, is_personal, created_at)`)
     .eq('user_id', userId)
     .eq('status', 'active')
     .limit(20);
@@ -66,7 +80,7 @@ export async function resolveWorkspaceForUser(
     return String(a.workspaces?.created_at ?? '').localeCompare(String(b.workspaces?.created_at ?? ''));
   });
   const best = list[0];
-  return { id: best.workspaces.id, name: best.workspaces.name, role: best.role as WorkspaceRole };
+  return buildWorkspaceContext(best.workspaces, best.role as WorkspaceRole);
 }
 
 /**

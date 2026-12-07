@@ -1,11 +1,13 @@
 import { useState } from 'preact/hooks';
 import useSWR from 'swr';
+import type { PlanDefinition, PlanId } from '@postinger/shared';
 import {
   ActivityIcon,
   AlertTriangleIcon,
   CheckCircleIcon,
   ClockIcon,
   FileTextIcon,
+  LayersIcon,
   TerminalIcon,
   UsersIcon,
 } from '../components/Icons';
@@ -14,6 +16,7 @@ import { LogsPanel } from '../components/LogsPanel';
 import { PostsPanel } from '../components/PostsPanel';
 import { Topbar } from '../components/Topbar';
 import { UsersPanel } from '../components/UsersPanel';
+import { WorkspacesPanel } from '../components/WorkspacesPanel';
 import {
   derivePublisherHealth,
   type PublisherStatusResponse,
@@ -22,7 +25,7 @@ import {
 import { api } from '../lib/api';
 import { supabase } from '../lib/supabase';
 
-type AdminTab = 'posts' | 'users' | 'logs';
+type AdminTab = 'posts' | 'users' | 'workspaces' | 'logs';
 
 export function AdminDashboard() {
   const [tab, setTab] = useState<AdminTab>('posts');
@@ -33,7 +36,9 @@ export function AdminDashboard() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  const stats = useSWR('/v1/admin/stats', (p: string) => api<{ stats: Stats }>(p));
+  const stats = useSWR('/v1/admin/stats', (p: string) =>
+    api<{ stats: Stats; limits?: { plans?: Record<PlanId, PlanDefinition> } }>(p),
+  );
   const publisherStatus = useSWR(
     '/v1/admin/publisher-status',
     (p: string) => api<PublisherStatusResponse>(p),
@@ -289,6 +294,23 @@ export function AdminDashboard() {
           </button>
 
           <button
+            id="tab-workspaces"
+            role="tab"
+            type="button"
+            aria-selected={tab === 'workspaces'}
+            aria-controls="panel-workspaces"
+            class="tab-btn"
+            onClick={() => {
+              setMsg('');
+              setErr('');
+              setTab('workspaces');
+            }}
+          >
+            <LayersIcon size={15} />
+            <span>Workspace &amp; Langganan</span>
+          </button>
+
+          <button
             id="tab-logs"
             role="tab"
             type="button"
@@ -327,10 +349,23 @@ export function AdminDashboard() {
 
         {tab === 'users' && <UsersPanel onInspectUserPosts={inspectUserPosts} />}
 
+        {tab === 'workspaces' && (
+          <WorkspacesPanel
+            onFeedback={(nextMsg, nextErr) => {
+              setMsg(nextMsg);
+              setErr(nextErr);
+            }}
+          />
+        )}
+
         {tab === 'logs' && <LogsPanel />}
       </main>
 
-      <LimitsModal open={limitsOpen} onClose={() => setLimitsOpen(false)} />
+      <LimitsModal
+        open={limitsOpen}
+        plans={stats.data?.limits?.plans}
+        onClose={() => setLimitsOpen(false)}
+      />
     </div>
   );
 }

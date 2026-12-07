@@ -7,6 +7,7 @@ import {
 } from '@postinger/shared';
 import { createSupabaseAdmin } from '@postinger/db';
 import { dispatchInBackground } from '../lib/background';
+import { getWorkspacePlan } from '../lib/plans';
 import {
   createDraftPost,
   createScheduledPost,
@@ -142,7 +143,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     }
 
     const created = await createDraftPost({
-      db: supabaseUser,
+      db: supabaseAdmin,
       adminDb: supabaseAdmin,
       env,
       workspaceId: workspace.id,
@@ -181,7 +182,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     }
 
     const created = await createDraftPost({
-      db: supabaseUser,
+      db: supabaseAdmin,
       adminDb: supabaseAdmin,
       env,
       workspaceId: workspace.id,
@@ -191,7 +192,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     if (!created.ok) return c.json({ error: created.error }, created.status as any);
 
     const submitted = await submitWorkspacePost({
-      db: supabaseUser,
+      db: supabaseAdmin,
       adminDb: supabaseAdmin,
       env,
       workspaceId: workspace.id,
@@ -202,7 +203,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     });
     if (!submitted.ok) {
       await deleteOrCancelWorkspacePost({
-        db: supabaseUser,
+        db: supabaseAdmin,
         adminDb: supabaseAdmin,
         workspaceId: workspace.id,
         postId: created.post.id,
@@ -245,11 +246,12 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
   const scheduledAt = publishNow ? new Date().toISOString() : requestedScheduledAt;
 
   const created = await createScheduledPost({
-    db: supabaseUser,
+    db: supabaseAdmin,
     adminDb: supabaseAdmin,
     env,
     workspaceId: workspace.id,
     userId: user.id,
+    planId: getWorkspacePlan(workspace),
     input: {
       caption,
       scheduledAt,
@@ -261,7 +263,14 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
       mediaMetadataList,
     },
   });
-  if (!created.ok) return c.json({ error: created.error }, created.status as any);
+  if (!created.ok) {
+    return c.json(
+      created.code === 'QUOTA_EXCEEDED'
+        ? { error: created.error, code: created.code }
+        : { error: created.error },
+      created.status as any
+    );
+  }
   const { post, targets } = created;
 
   // `dispatch` tells the client whether the immediate background run started.
@@ -287,20 +296,26 @@ postRoutes.patch('/:id', async (c) => {
   const rawBody = await c.req.json().catch(() => null);
   const user = c.get('user');
   const workspace = c.get('workspace');
-  const supabaseUser = c.get('supabaseUser');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const result = await updateWorkspacePost({
-    db: supabaseUser,
-    adminDb: createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY),
+    db: supabaseAdmin,
+    adminDb: supabaseAdmin,
     env: c.env,
     workspaceId: workspace.id,
     postId,
     userId: user.id,
     role: workspace.role,
+    planId: getWorkspacePlan(workspace),
     input: rawBody,
   });
 
   if (!result.ok) {
-    return c.json({ error: result.message }, result.status as any);
+    return c.json(
+      result.code === 'QUOTA_EXCEEDED'
+        ? { error: result.message, code: result.code }
+        : { error: result.message },
+      result.status as any
+    );
   }
   return c.json({ post: result.post });
 });
@@ -317,10 +332,10 @@ postRoutes.post('/:id/submit', async (c) => {
 
   const user = c.get('user');
   const workspace = c.get('workspace');
-  const supabaseUser = c.get('supabaseUser');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const result = await submitWorkspacePost({
-    db: supabaseUser,
-    adminDb: createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY),
+    db: supabaseAdmin,
+    adminDb: supabaseAdmin,
     env: c.env,
     workspaceId: workspace.id,
     postId,
@@ -342,9 +357,9 @@ postRoutes.post('/:id/withdraw', async (c) => {
   }
   const user = c.get('user');
   const workspace = c.get('workspace');
-  const supabaseUser = c.get('supabaseUser');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const result = await withdrawWorkspacePost({
-    db: supabaseUser,
+    db: supabaseAdmin,
     workspaceId: workspace.id,
     postId,
     userId: user.id,
@@ -369,21 +384,27 @@ postRoutes.post('/:id/approve', async (c) => {
 
   const user = c.get('user');
   const workspace = c.get('workspace');
-  const supabaseUser = c.get('supabaseUser');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const result = await approveWorkspacePost({
-    db: supabaseUser,
-    adminDb: createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY),
+    db: supabaseAdmin,
+    adminDb: supabaseAdmin,
     env: c.env,
     workspaceId: workspace.id,
     postId,
     userId: user.id,
     role: workspace.role,
+    planId: getWorkspacePlan(workspace),
     input: parsedBody.data,
     getExecutionCtx: () => c.executionCtx,
   });
 
   if (!result.ok) {
-    return c.json({ error: result.message }, result.status as any);
+    return c.json(
+      result.code === 'QUOTA_EXCEEDED'
+        ? { error: result.message, code: result.code }
+        : { error: result.message },
+      result.status as any
+    );
   }
   return c.json({ post: result.post, dispatch: result.dispatch }, 200);
 });
@@ -400,9 +421,9 @@ postRoutes.post('/:id/reject', async (c) => {
 
   const user = c.get('user');
   const workspace = c.get('workspace');
-  const supabaseUser = c.get('supabaseUser');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const result = await rejectWorkspacePost({
-    db: supabaseUser,
+    db: supabaseAdmin,
     workspaceId: workspace.id,
     postId,
     userId: user.id,
@@ -423,11 +444,12 @@ postRoutes.delete('/:id', async (c) => {
   }
   const user = c.get('user');
   const workspace = c.get('workspace');
-  const supabaseUser = c.get('supabaseUser');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
 
   const result = await deleteOrCancelWorkspacePost({
-    db: supabaseUser,
-    adminDb: createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY),
+    db: supabaseAdmin,
+    adminDb: supabaseAdmin,
+    env: c.env,
     workspaceId: workspace.id,
     postId,
     userId: user.id,

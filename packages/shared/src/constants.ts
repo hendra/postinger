@@ -88,7 +88,21 @@ export const MESSAGES_ID = {
   QUOTA_UPLOADS_EXCEEDED:
     'Kuota upload tercapai. Hapus media yang tidak terpakai atau buat postingan dahulu.',
   QUOTA_ACCOUNTS_EXCEEDED:
-    'Batas akun gratis untuk platform ini sudah tercapai (maks. 3 akun per platform).',
+    'Batas akun sosial media pada paket workspace Anda sudah tercapai. Upgrade paket untuk menambah akun.',
+  QUOTA_USERS_EXCEEDED:
+    'Batas anggota tim pada paket workspace Anda sudah tercapai. Upgrade paket untuk mengundang lebih banyak anggota.',
+  QUOTA_WORKSPACES_EXCEEDED:
+    'Paket Free hanya mendukung 1 workspace milik sendiri. Upgrade ke paket Standard atau Pro untuk membuat workspace tambahan.',
+  QUOTA_POSTS_DAILY_EXCEEDED:
+    'Batas publikasi dan penjadwalan harian pada paket Anda sudah tercapai. Upgrade ke Standard atau Pro untuk posting tanpa batas.',
+  QUOTA_API_KEYS_EXCEEDED:
+    'Batas maksimal 5 API key aktif pada workspace ini sudah tercapai. Cabut API key yang tidak dipakai untuk membuat baru.',
+  QUOTA_API_MONTHLY_EXCEEDED:
+    'Kuota permintaan API bulanan untuk workspace ini sudah habis. Upgrade paket atau hubungkan akun tambahan untuk menambah kuota.',
+  TRIAL_NOT_ELIGIBLE:
+    'Uji coba gratis 14 hari untuk paket ini sudah pernah digunakan.',
+  TRIAL_ALREADY_ACTIVE:
+    'Workspace ini sudah menggunakan paket berbayar atau uji coba yang sedang aktif.',
   DAILY_PUBLISH_LIMIT_REACHED:
     'Batas publikasi harian untuk akun ini sudah tercapai. Coba lagi setelah kuota harian reset.',
   PROVIDER_RATE_LIMITED:
