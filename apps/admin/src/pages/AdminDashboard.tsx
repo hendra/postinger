@@ -1,34 +1,64 @@
 import { useState } from 'preact/hooks';
 import useSWR from 'swr';
-import { FreeLimitsPanel } from '../components/FreeLimitsPanel';
-import { LogsTab } from '../components/LogsTab';
-import { PostsTab } from '../components/PostsTab';
-import { PublisherHealthPanel } from '../components/PublisherHealthPanel';
-import { UsersTab } from '../components/UsersTab';
+import {
+  ActivityIcon,
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  FileTextIcon,
+  TerminalIcon,
+  UsersIcon,
+} from '../components/Icons';
+import { LimitsModal } from '../components/LimitsModal';
+import { LogsPanel } from '../components/LogsPanel';
+import { PostsPanel } from '../components/PostsPanel';
+import { Topbar } from '../components/Topbar';
+import { UsersPanel } from '../components/UsersPanel';
+import {
+  derivePublisherHealth,
+  type PublisherStatusResponse,
+  type Stats,
+} from '../lib/admin-helpers';
 import { api } from '../lib/api';
 import { supabase } from '../lib/supabase';
 
-type Stats = {
-  total_users?: number;
-  total_posts?: number;
-  scheduled_posts?: number;
-  published_posts?: number;
-  failed_posts?: number;
-  total_social_accounts?: number;
-  total_subscribers?: number;
-  emails_sent_30d?: number;
-};
+type AdminTab = 'posts' | 'users' | 'logs';
 
 export function AdminDashboard() {
-  const [tab, setTab] = useState<'posts' | 'users' | 'logs'>('posts');
+  const [tab, setTab] = useState<AdminTab>('posts');
+  const [postStatus, setPostStatus] = useState('');
+  const [postPlatform, setPostPlatform] = useState('');
+  const [postUserId, setPostUserId] = useState('');
+  const [limitsOpen, setLimitsOpen] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
   const stats = useSWR('/v1/admin/stats', (p: string) => api<{ stats: Stats }>(p));
+  const publisherStatus = useSWR(
+    '/v1/admin/publisher-status',
+    (p: string) => api<PublisherStatusResponse>(p),
+    { refreshInterval: 30_000 },
+  );
 
-  function handleFeedback(nextMsg: string, nextErr = '') {
-    setMsg(nextMsg);
-    setErr(nextErr);
+  const health = derivePublisherHealth(
+    publisherStatus.data,
+    publisherStatus.isLoading,
+    Boolean(publisherStatus.error),
+  );
+
+  function jumpToPosts(nextStatus: string) {
+    setMsg('');
+    setErr('');
+    setPostStatus(nextStatus);
+    setTab('posts');
+  }
+
+  function inspectUserPosts(userId: string) {
+    setMsg('');
+    setErr('');
+    setPostUserId(userId);
+    setPostStatus('');
+    setTab('posts');
   }
 
   async function logout() {
@@ -37,98 +67,231 @@ export function AdminDashboard() {
   }
 
   const s = stats.data?.stats ?? {};
-  const statCards = [
-    { label: 'Total pengguna', value: s.total_users, tone: '' },
-    { label: 'Total post', value: s.total_posts, tone: '' },
-    { label: 'Terjadwal', value: s.scheduled_posts, tone: '' },
-    { label: 'Terbit', value: s.published_posts, tone: '' },
-    { label: 'Gagal/parsial', value: s.failed_posts, tone: (s.failed_posts ?? 0) > 0 ? 'warn' : '' },
-    { label: 'Akun sosial', value: s.total_social_accounts, tone: '' },
-  ] as const;
+  const failedPostsCount = s.failed_posts ?? 0;
 
   return (
     <div class="admin-shell">
-      <a class="skip-link" href="#admin-main">Lewati ke konten</a>
-      <header class="topbar">
-        <div class="topbar-title">
-          <div class="brand-mark" aria-label="Postinger" style="margin:0">
-            <span class="brand-dot" aria-hidden="true"></span>
-            <span>Postinger</span>
-          </div>
-          <div>
-            <h1>Admin</h1>
-            <p class="small">Panel operasional untuk memantau posting dan akun</p>
-          </div>
-        </div>
-        <button class="btn ghost" type="button" onClick={() => void logout()}>Keluar</button>
-      </header>
+      <a class="skip-link" href="#admin-main">
+        Lewati ke konten
+      </a>
+
+      <Topbar
+        health={health}
+        isRefreshingHealth={publisherStatus.isValidating}
+        onRefreshHealth={() => void publisherStatus.mutate()}
+        onJumpFailed={() => jumpToPosts('failed_any')}
+        onOpenLimits={() => setLimitsOpen(true)}
+        onLogout={() => void logout()}
+      />
 
       <main id="admin-main" class="main" tabIndex={-1}>
-        <div class="page-intro">
-          <p class="muted">Pantau kesehatan operasional Postinger. Data bersifat ringkas dan tindakan dibatasi agar aman.</p>
+        <div aria-live="polite" class="sr-only">
+          {msg || err || ''}
         </div>
-
-        <div aria-live="polite" class="sr-only">{msg || err || ''}</div>
-        {msg && <div class="alert ok" role="status">{msg}</div>}
-        {err && <div class="alert error" role="alert">{err}</div>}
+        {msg && (
+          <div class="alert ok" role="status">
+            <CheckCircleIcon size={16} />
+            <span>{msg}</span>
+          </div>
+        )}
+        {err && (
+          <div class="alert error" role="alert">
+            <AlertTriangleIcon size={16} />
+            <span>{err}</span>
+          </div>
+        )}
 
         {stats.error && (
           <div class="state-error" role="alert">
             <div>
               <strong>Gagal memuat statistik</strong>
-              <p>{(stats.error as any)?.message || 'Terjadi masalah saat mengambil ringkasan operasional.'}</p>
+              <p>
+                {stats.error instanceof Error
+                  ? stats.error.message
+                  : 'Terjadi masalah saat mengambil ringkasan operasional.'}
+              </p>
             </div>
-            <button class="btn" type="button" onClick={() => void stats.mutate()}>Coba lagi</button>
+            <button class="btn sm" type="button" onClick={() => void stats.mutate()}>
+              Coba lagi
+            </button>
           </div>
         )}
 
-        <section aria-label="Ringkasan operasional" class="stats-grid">
-          {statCards.map((card) => (
-            <div class={`stat-card ${card.tone ? `tone-${card.tone}` : ''}`} key={card.label}>
-              <div class="stat-label">{card.label}</div>
-              {stats.isLoading && !stats.data ? (
-                <div class="stat-skeleton" aria-hidden="true"></div>
-              ) : (
-                <div class="stat-value">
-                  {typeof card.value === 'number' ? card.value.toLocaleString('id-ID') : '-'}
-                </div>
-              )}
+        <section aria-label="Ringkasan operasional" class="kpi-grid">
+          <button
+            type="button"
+            class="kpi-card"
+            onClick={() => {
+              setMsg('');
+              setErr('');
+              setTab('users');
+            }}
+          >
+            <div class="kpi-head">
+              <span>Total pengguna</span>
+              <span class="kpi-icon">
+                <UsersIcon size={15} />
+              </span>
             </div>
-          ))}
+            {stats.isLoading && !stats.data ? (
+              <div class="stat-skeleton" aria-hidden="true" />
+            ) : (
+              <div class="kpi-value">
+                {typeof s.total_users === 'number' ? s.total_users.toLocaleString('id-ID') : '-'}
+              </div>
+            )}
+          </button>
+
+          <button type="button" class="kpi-card" onClick={() => jumpToPosts('scheduled')}>
+            <div class="kpi-head">
+              <span>Terjadwal</span>
+              <span class="kpi-icon">
+                <ClockIcon size={15} />
+              </span>
+            </div>
+            {stats.isLoading && !stats.data ? (
+              <div class="stat-skeleton" aria-hidden="true" />
+            ) : (
+              <div class="kpi-value">
+                {typeof s.scheduled_posts === 'number' ? s.scheduled_posts.toLocaleString('id-ID') : '-'}
+              </div>
+            )}
+          </button>
+
+          <button type="button" class="kpi-card" onClick={() => jumpToPosts('published')}>
+            <div class="kpi-head">
+              <span>Terbit</span>
+              <span class="kpi-icon">
+                <CheckCircleIcon size={15} />
+              </span>
+            </div>
+            {stats.isLoading && !stats.data ? (
+              <div class="stat-skeleton" aria-hidden="true" />
+            ) : (
+              <div class="kpi-value">
+                {typeof s.published_posts === 'number' ? s.published_posts.toLocaleString('id-ID') : '-'}
+              </div>
+            )}
+          </button>
+
+          <button
+            type="button"
+            class={`kpi-card ${failedPostsCount > 0 ? 'tone-err' : ''}`}
+            onClick={() => jumpToPosts('failed_any')}
+          >
+            <div class="kpi-head">
+              <span>Gagal / parsial</span>
+              <span class="kpi-icon">
+                <AlertTriangleIcon size={15} />
+              </span>
+            </div>
+            {stats.isLoading && !stats.data ? (
+              <div class="stat-skeleton" aria-hidden="true" />
+            ) : (
+              <div class="kpi-value">
+                {typeof s.failed_posts === 'number' ? s.failed_posts.toLocaleString('id-ID') : '-'}
+              </div>
+            )}
+          </button>
+
+          <div class="kpi-card">
+            <div class="kpi-head">
+              <span>Akun sosial</span>
+              <span class="kpi-icon">
+                <ActivityIcon size={15} />
+              </span>
+            </div>
+            {stats.isLoading && !stats.data ? (
+              <div class="stat-skeleton" aria-hidden="true" />
+            ) : (
+              <div class="kpi-value">
+                {typeof s.total_social_accounts === 'number'
+                  ? s.total_social_accounts.toLocaleString('id-ID')
+                  : '-'}
+              </div>
+            )}
+          </div>
         </section>
 
-        <PublisherHealthPanel />
-        <FreeLimitsPanel />
-
         <div class="tabs" role="tablist" aria-label="Bagian admin">
-          {([
-            ['posts', 'Postingan'],
-            ['users', 'Pengguna'],
-            ['logs', 'Log'],
-          ] as const).map(([id, label]) => (
-            <button
-              key={id}
-              id={`tab-${id}`}
-              role="tab"
-              type="button"
-              aria-selected={tab === id}
-              aria-controls={`panel-${id}`}
-              class="tab-btn"
-              onClick={() => {
-                setMsg('');
-                setErr('');
-                setTab(id);
-              }}
-            >
-              {label}
-            </button>
-          ))}
+          <button
+            id="tab-posts"
+            role="tab"
+            type="button"
+            aria-selected={tab === 'posts'}
+            aria-controls="panel-posts"
+            class="tab-btn"
+            onClick={() => {
+              setMsg('');
+              setErr('');
+              setTab('posts');
+            }}
+          >
+            <FileTextIcon size={15} />
+            <span>Postingan</span>
+            {failedPostsCount > 0 && <span class="tab-count">{failedPostsCount}</span>}
+          </button>
+
+          <button
+            id="tab-users"
+            role="tab"
+            type="button"
+            aria-selected={tab === 'users'}
+            aria-controls="panel-users"
+            class="tab-btn"
+            onClick={() => {
+              setMsg('');
+              setErr('');
+              setTab('users');
+            }}
+          >
+            <UsersIcon size={15} />
+            <span>Pengguna</span>
+          </button>
+
+          <button
+            id="tab-logs"
+            role="tab"
+            type="button"
+            aria-selected={tab === 'logs'}
+            aria-controls="panel-logs"
+            class="tab-btn"
+            onClick={() => {
+              setMsg('');
+              setErr('');
+              setTab('logs');
+            }}
+          >
+            <TerminalIcon size={15} />
+            <span>Log</span>
+          </button>
         </div>
 
-        {tab === 'posts' && <PostsTab onFeedback={handleFeedback} />}
-        {tab === 'users' && <UsersTab />}
-        {tab === 'logs' && <LogsTab />}
+        {tab === 'posts' && (
+          <PostsPanel
+            status={postStatus}
+            onStatusChange={setPostStatus}
+            platform={postPlatform}
+            onPlatformChange={setPostPlatform}
+            userId={postUserId}
+            onClearUserFilter={() => setPostUserId('')}
+            onPostsMutated={() => {
+              void stats.mutate();
+              void publisherStatus.mutate();
+            }}
+            onFeedback={(nextMsg, nextErr) => {
+              setMsg(nextMsg);
+              setErr(nextErr);
+            }}
+          />
+        )}
+
+        {tab === 'users' && <UsersPanel onInspectUserPosts={inspectUserPosts} />}
+
+        {tab === 'logs' && <LogsPanel />}
       </main>
+
+      <LimitsModal open={limitsOpen} onClose={() => setLimitsOpen(false)} />
     </div>
   );
 }
