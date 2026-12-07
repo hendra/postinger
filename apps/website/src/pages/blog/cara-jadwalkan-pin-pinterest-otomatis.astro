@@ -1,0 +1,102 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+
+const post = getBlogPost('cara-jadwalkan-pin-pinterest-otomatis')!;
+
+const toc = [
+  { id: 'kenapa-pinterest-untuk-umkm', label: 'Kenapa Pinterest efektif untuk traffic?' },
+  { id: 'syarat-pin-di-postinger', label: 'Syarat Pin & Carousel Pinterest di Postinger' },
+  { id: 'langkah-jadwalkan-pinterest', label: 'Cara menjadwalkan Pin otomatis' },
+  { id: 'strategi-evergreen-pinterest', label: 'Strategi konten evergreen UMKM & blog' },
+  { id: 'faq', label: 'FAQ' },
+];
+
+const howTo = {
+  name: 'Cara Menjadwalkan Pin dan Carousel Pinterest Otomatis di Postinger',
+  steps: [
+    { name: 'Hubungkan akun Pinterest via OAuth resmi', text: 'Masuk ke Akun Sosial di Postinger dan otorisasi akun Pinterest kamu.' },
+    { name: 'Unggah gambar, video, atau Carousel (hingga 10 item)', text: 'Pilih visual produk atau infografis, atau impor langsung dari URL.' },
+    { name: 'Pilih Board tujuan dan isi Link https://', text: 'Tentukan board yang relevan dan masukkan URL artikel atau halaman produk yang valid.' },
+    { name: 'Jadwalkan di WIB/WITA/WIT atau batch lewat CSV', text: 'Atur waktu tayang dan pantau status Terbit di antrian.' },
+  ],
+};
+
+const faqs = [
+  {
+    q: 'Apakah wajib mengisi Board dan Link tujuan saat menjadwalkan Pinterest di Postinger?',
+    a: 'Ya. Untuk memastikan Pin terorganisir dan mengarahkan traffic dengan benar, Postinger mewajibkan pemilihan Board Pinterest tujuan serta link tujuan berformat https:// yang valid.',
+  },
+  {
+    q: 'Apakah Postinger mendukung Carousel di Pinterest?',
+    a: 'Ya. Kamu bisa menjadwalkan Carousel hingga 10 item di Pinterest (dan Instagram) langsung dari composer Postinger.',
+  },
+  {
+    q: 'Berapa batas publikasi Pinterest per hari di paket Gratis?',
+    a: 'Paket Gratis mendukung hingga 3 akun Pinterest dengan batas publikasi 5 Pin per akun per hari dan jadwal bulanan tanpa batas.',
+  },
+  {
+    q: 'Bisakah gambar Pin diimpor langsung dari URL blog atau toko online?',
+    a: 'Bisa. Fitur Import URL di Postinger memungkinkan kamu menarik aset gambar/video yang valid tanpa harus mengunduh dan mengunggah ulang secara manual.',
+  },
+];
+---
+
+<BlogArticle
+  post={post}
+  toc={toc}
+  tldr="Pinterest adalah mesin pencari visual dengan umur konten jauh lebih panjang daripada feed media sosial biasa. Di Postinger, kamu bisa menjadwalkan Pin dan Carousel Pinterest (hingga 10 item), memilih Board tujuan, menyertakan link https:// ke blog atau toko online, dan mempublikasikan hingga 5 Pin/akun/hari secara gratis."
+  howTo={howTo}
+  faqs={faqs}
+  ctaTitle="Ubah visual produk jadi traffic evergreen"
+  ctaText="Jadwalkan Pin Pinterest bersamaan dengan Instagram, TikTok, Threads, Facebook, dan YouTube di Postinger."
+  ctaHref="https://app.postinger.id/signup"
+  ctaLabel="Mulai Gratis →"
+>
+  <p>Di Instagram atau TikTok, umur sebuah postingan sering meredup setelah 24–48 jam. Di <strong>Pinterest</strong>, satu Pin yang tepat sasaran bisa terus mendatangkan klik ke artikel blog, katalog WhatsApp, atau toko online berbulan-bulan setelah diterbitkan.</p>
+
+  <h2 id="kenapa-pinterest-untuk-umkm" class="blog-h2">Kenapa Pinterest Efektif untuk Blog &amp; Toko Online?</h2>
+  <p>Pengguna membuka Pinterest dengan <strong>niat mencari inspirasi dan membeli</strong>—mulai dari ide resep, dekorasi rumah, outfit, hingga kemasan produk UMKM. Setiap Pin juga bisa membawa <strong>link tujuan langsung</strong>, sesuatu yang jarang tersedia di platform video pendek.</p>
+
+  <h2 id="syarat-pin-di-postinger" class="blog-h2">Spesifikasi &amp; Syarat Pin Pinterest di Postinger</h2>
+  <table class="blog-table">
+    <thead>
+      <tr>
+        <th>Elemen</th>
+        <th>Aturan di Postinger</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Media</td>
+        <td>1 gambar/video (JPG, PNG, WebP, MP4, MOV, WebM) atau Carousel hingga 10 item</td>
+      </tr>
+      <tr>
+        <td>Board Tujuan</td>
+        <td>Wajib pilih salah satu Board dari akun Pinterest terhubung</td>
+      </tr>
+      <tr>
+        <td>Link Tujuan</td>
+        <td>Wajib URL <code>https://</code> yang valid (misal link produk atau artikel)</td>
+      </tr>
+      <tr>
+        <td>Kuota Gratis</td>
+        <td>Maks. 3 akun Pinterest, batas publikasi 5 Pin/akun/hari</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="langkah-jadwalkan-pinterest" class="blog-h2">Cara Menjadwalkan Pin Pinterest Otomatis</h2>
+  <ol class="blog-ul">
+    <li><strong>Hubungkan akun Pinterest:</strong> Lakukan login OAuth resmi dari menu <em>Akun Sosial</em>.</li>
+    <li><strong>Siapkan visual atau Carousel:</strong> Unggah gambar vertikal (rasio 2:3 sangat ideal untuk Pinterest), video singkat, atau susun hingga 10 slide Carousel.</li>
+    <li><strong>Lengkapi Board &amp; Link:</strong> Pilih Board yang spesifik (mis. "Inspirasi Kopi Susu" atau "Katalog Hampers Lebaran") dan tempelkan link halaman tujuan <code>https://</code>.</li>
+    <li><strong>Gunakan AI Caption untuk deskripsi kaya kata kunci:</strong> Manfaatkan AI Caption bawaan atau MCP untuk menulis deskripsi deskriptif agar Pin mudah ditemukan di pencarian Pinterest.</li>
+  </ol>
+
+  <h2 id="strategi-evergreen-pinterest" class="blog-h2">Strategi Konten Evergreen dengan Postinger</h2>
+  <ul class="blog-ul">
+    <li><strong>Repurpose Carousel Instagram ke Pinterest:</strong> Aset edukasi atau katalog produk yang sudah kamu buat untuk IG Carousel bisa langsung dijadwalkan ulang sebagai Pin/Carousel Pinterest.</li>
+    <li><strong>Gunakan Bulk CSV untuk katalog:</strong> Jika kamu punya 15–20 foto produk, siapkan satu file CSV dan jadwalkan semuanya sekaligus lewat fitur Bulk CSV Import Postinger.</li>
+  </ul>
+</BlogArticle>

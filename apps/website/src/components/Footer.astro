@@ -2,6 +2,7 @@
 import { CreditCard, Globe, MessageCircle, ShieldCheck, Zap } from "@lucide/astro";
 import { siFacebook, siInstagram, siX, siYoutube } from "simple-icons";
 import BrandIcon from "./BrandIcon.astro";
+const apiDocsUrl = import.meta.env.PUBLIC_API_DOCS_URL || "https://docs.postinger.id";
 const linkedInPath =
   "M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452z";
 
@@ -14,8 +15,8 @@ const socials = [
 ];
 
 const columns = [
-  { title: "Produk", links: [["Fitur", "/#fitur"], ["Harga", "/harga"], ["Demo", "/#demo"], ["Blog", "/blog"]] },
-  { title: "Perusahaan", links: [["Testimoni", "/#testimoni"], ["Cara Kerja", "/#cara-kerja"], ["Kontak", "mailto:halo@postinger.id"]] },
+  { title: "Produk", links: [["Fitur", "/#fitur"], ["AI & MCP", "/#ai-integrasi"], ["Ekosistem", "/#ekosistem"], ["Harga", "/harga"], ["Demo", "/#demo"]] },
+  { title: "Developer & Info", links: [["API Docs", apiDocsUrl], ["Cara Kerja", "/#cara-kerja"], ["Blog", "/blog"], ["Testimoni", "/#testimoni"], ["Kontak", "mailto:halo@postinger.id"]] },
 ] as const;
 
 const legal = [["FAQ", "/#faq"], ["Kebijakan Privasi", "/kebijakan-privasi"], ["Syarat & Ketentuan", "/syarat-ketentuan"], ["Penghapusan Data", "/penghapusan-data"]] as const;
@@ -27,7 +28,7 @@ const legal = [["FAQ", "/#faq"], ["Kebijakan Privasi", "/kebijakan-privasi"], ["
       <a href="/" class="flex items-center gap-1.5 text-2xl font-extrabold">
         <span class="grid h-9 w-9 place-items-center rounded-xl bg-[#7C5CFF]"><Zap class="h-5 w-5" fill="currentColor" /></span><span>Postinger<span class="text-[#FF6B6B]">.</span>id</span>
       </a>
-      <p class="mt-4 max-w-xs text-sm leading-relaxed text-white/60">Jadwalkan sekali. Posting di mana-mana. Dibuat untuk creator, UMKM, dan agensi Indonesia.</p>
+      <p class="mt-4 max-w-xs text-sm leading-relaxed text-white/60">Jadwalkan sekali, posting di 6 platform dengan bantuan AI. Dibuat untuk creator, UMKM, tim, dan developer Indonesia.</p>
       <div class="mt-5 flex gap-2">
         {socials.map(({ label, path }) => (
           <span aria-label={label} class="grid h-9 w-9 place-items-center rounded-full bg-white/10">
@@ -41,7 +42,16 @@ const legal = [["FAQ", "/#faq"], ["Kebijakan Privasi", "/kebijakan-privasi"], ["
       <nav aria-label={col.title}>
         <h3 class="text-sm font-extrabold uppercase tracking-wider text-white/50">{col.title}</h3>
         <ul class="mt-4 space-y-3 text-sm font-medium text-white/75">
-          {col.links.map(([label, href]) => <li><a href={href} class="hover:text-white">{label}</a></li>)}
+          {col.links.map(([label, href]) => (
+            <li>
+              <a
+                href={href}
+                target={href.startsWith("http") ? "_blank" : undefined}
+                rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
+                class="hover:text-white"
+              >{label}</a>
+            </li>
+          ))}
         </ul>
       </nav>
     ))}
