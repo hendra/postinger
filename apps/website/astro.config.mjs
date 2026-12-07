@@ -6,6 +6,9 @@ export default defineConfig({
   output: 'static',
   compressHTML: true,
   server: { port: 4321 },
+  redirects: {
+    '/data-deletion': '/penghapusan-data',
+  },
   vite: {
     plugins: [tailwindcss()],
     server: { strictPort: true },
