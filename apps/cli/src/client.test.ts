@@ -622,7 +622,20 @@ describe('PostingerClient convenience methods', () => {
       caption: 'Hello',
       targetAccountIds: ['11111111-1111-4111-8111-111111111111'],
     });
+    const draftRes = await client.createPost({
+      caption: 'Draft without targets',
+      status: 'draft',
+    });
+    expect(draftRes).toBeDefined();
     await client.updatePost('post-1', { caption: 'Updated' });
+    await client.submitPost('post-1');
+    await client.submitPost('post-1', { scheduledAt: '2026-12-20T12:00:00Z' });
+    await client.withdrawPost('post-1');
+    await client.approvePost('post-1');
+    await client.approvePost('post-1', { scheduledAt: '2026-12-21T12:00:00Z' });
+    await client.approvePost('post-1', { publishNow: true });
+    await client.rejectPost('post-1');
+    await client.rejectPost('post-1', { reason: 'Needs tighter hook' });
     await client.publishPost('post-1');
     await client.deletePost('post-1');
     await client.getAnalyticsOverview({ range: '30d', platform: 'tiktok', accountId: 'acc-1' });
@@ -639,7 +652,16 @@ describe('PostingerClient convenience methods', () => {
       'GET https://api.postinger.id/v1/api/posts?status=scheduled&from=2026-12-01T00%3A00%3A00Z&to=2026-12-31T00%3A00%3A00Z&limit=20&cursor=cur-3',
       'GET https://api.postinger.id/v1/api/posts/post-1',
       'POST https://api.postinger.id/v1/api/posts',
+      'POST https://api.postinger.id/v1/api/posts',
       'PATCH https://api.postinger.id/v1/api/posts/post-1',
+      'POST https://api.postinger.id/v1/api/posts/post-1/submit',
+      'POST https://api.postinger.id/v1/api/posts/post-1/submit',
+      'POST https://api.postinger.id/v1/api/posts/post-1/withdraw',
+      'POST https://api.postinger.id/v1/api/posts/post-1/approve',
+      'POST https://api.postinger.id/v1/api/posts/post-1/approve',
+      'POST https://api.postinger.id/v1/api/posts/post-1/approve',
+      'POST https://api.postinger.id/v1/api/posts/post-1/reject',
+      'POST https://api.postinger.id/v1/api/posts/post-1/reject',
       'POST https://api.postinger.id/v1/api/posts/post-1/publish',
       'DELETE https://api.postinger.id/v1/api/posts/post-1',
       'GET https://api.postinger.id/v1/api/analytics/overview?range=30d&platform=tiktok&accountId=acc-1',
@@ -652,6 +674,18 @@ describe('PostingerClient convenience methods', () => {
       contentType: 'video/mp4',
       sizeBytes: 1024,
     });
-    expect(JSON.parse(calls[9]?.body ?? '{}')).toEqual({ caption: 'Updated' });
+    expect(JSON.parse(calls[9]?.body ?? '{}')).toEqual({
+      caption: 'Draft without targets',
+      status: 'draft',
+    });
+    expect(JSON.parse(calls[10]?.body ?? '{}')).toEqual({ caption: 'Updated' });
+    expect(calls[11]?.body).toBeNull();
+    expect(JSON.parse(calls[12]?.body ?? '{}')).toEqual({ scheduledAt: '2026-12-20T12:00:00Z' });
+    expect(calls[13]?.body).toBeNull();
+    expect(calls[14]?.body).toBeNull();
+    expect(JSON.parse(calls[15]?.body ?? '{}')).toEqual({ scheduledAt: '2026-12-21T12:00:00Z' });
+    expect(JSON.parse(calls[16]?.body ?? '{}')).toEqual({ publishNow: true });
+    expect(calls[17]?.body).toBeNull();
+    expect(JSON.parse(calls[18]?.body ?? '{}')).toEqual({ reason: 'Needs tighter hook' });
   });
 });

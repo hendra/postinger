@@ -1,8 +1,11 @@
 import type {
+  ApprovePostInput,
   Platform,
   PresignUploadInput,
+  RejectPostInput,
   RestCreatePostInput,
   RestUpdatePostInput,
+  SubmitForApprovalInput,
 } from '@postinger/shared';
 import { loadCredentials, saveCredentials } from './config';
 import { EXIT_CODES, type FieldError, type ResolvedAuth } from './types';
@@ -120,8 +123,14 @@ export interface PostItem {
   user_id?: string;
   caption: string;
   media_asset_ids?: string[];
-  scheduled_at: string;
+  scheduled_at: string | null;
   status: string;
+  platform_options?: Record<string, unknown>;
+  submitted_by?: string | null;
+  submitted_at?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  rejection_reason?: string | null;
   created_at: string;
   updated_at?: string;
   post_targets?: PostTargetItem[];
@@ -129,14 +138,24 @@ export interface PostItem {
 
 export type CreatePostRequest = Omit<
   RestCreatePostInput,
-  'mediaAssetIds' | 'platformOptions' | 'publishNow'
+  'caption' | 'targetAccountIds' | 'mediaAssetIds' | 'platformOptions' | 'publishNow'
 > &
-  Partial<Pick<RestCreatePostInput, 'mediaAssetIds' | 'platformOptions' | 'publishNow'>>;
+  Partial<
+    Pick<
+      RestCreatePostInput,
+      'caption' | 'targetAccountIds' | 'mediaAssetIds' | 'platformOptions' | 'publishNow'
+    >
+  >;
 
 export interface CreatePostResponse {
   post: PostItem;
   targets: PostTargetItem[];
-  dispatch: 'scheduled' | 'immediate' | 'fallback';
+  dispatch: 'scheduled' | 'immediate' | 'fallback' | 'draft' | 'pending_approval';
+}
+
+export interface ApprovePostResponse {
+  post: PostItem;
+  dispatch: 'immediate' | 'fallback' | 'scheduled';
 }
 
 export interface PublishPostResponse {
@@ -666,6 +685,61 @@ export class PostingerClient {
     return this.request<{ post: PostItem }>('PATCH', `/v1/api/posts/${encodeURIComponent(id)}`, {
       body: input,
     });
+  }
+
+  submitPost(
+    id: string,
+    body?: SubmitForApprovalInput,
+    opts?: { idempotencyKey?: string }
+  ): Promise<{ post: PostItem }> {
+    return this.request<{ post: PostItem }>(
+      'POST',
+      `/v1/api/posts/${encodeURIComponent(id)}/submit`,
+      {
+        ...(body !== undefined ? { body } : {}),
+        idempotencyKey: opts?.idempotencyKey,
+      }
+    );
+  }
+
+  withdrawPost(id: string, opts?: { idempotencyKey?: string }): Promise<{ post: PostItem }> {
+    return this.request<{ post: PostItem }>(
+      'POST',
+      `/v1/api/posts/${encodeURIComponent(id)}/withdraw`,
+      {
+        idempotencyKey: opts?.idempotencyKey,
+      }
+    );
+  }
+
+  approvePost(
+    id: string,
+    body?: Partial<ApprovePostInput>,
+    opts?: { idempotencyKey?: string }
+  ): Promise<ApprovePostResponse> {
+    return this.request<ApprovePostResponse>(
+      'POST',
+      `/v1/api/posts/${encodeURIComponent(id)}/approve`,
+      {
+        ...(body !== undefined ? { body } : {}),
+        idempotencyKey: opts?.idempotencyKey,
+      }
+    );
+  }
+
+  rejectPost(
+    id: string,
+    body?: RejectPostInput,
+    opts?: { idempotencyKey?: string }
+  ): Promise<{ post: PostItem }> {
+    return this.request<{ post: PostItem }>(
+      'POST',
+      `/v1/api/posts/${encodeURIComponent(id)}/reject`,
+      {
+        ...(body !== undefined ? { body } : {}),
+        idempotencyKey: opts?.idempotencyKey,
+      }
+    );
   }
 
   publishPost(id: string, opts?: { idempotencyKey?: string }): Promise<PublishPostResponse> {
