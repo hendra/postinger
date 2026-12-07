@@ -1,6 +1,8 @@
 export type Stats = {
   total_users?: number;
   total_posts?: number;
+  draft_posts?: number;
+  pending_approval_posts?: number;
   scheduled_posts?: number;
   published_posts?: number;
   failed_posts?: number;
@@ -37,7 +39,7 @@ export type AdminPost = {
   id: string;
   user_id: string;
   caption: string;
-  scheduled_at: string;
+  scheduled_at: string | null;
   status: string;
   created_at: string;
   finalized_at: string | null;
@@ -80,6 +82,8 @@ export type PublisherHealth = {
 export const POST_STATUS_OPTIONS = [
   { value: '', label: 'Semua' },
   { value: 'failed_any', label: 'Gagal / parsial' },
+  { value: 'draft', label: 'Draf' },
+  { value: 'pending_approval', label: 'Menunggu persetujuan' },
   { value: 'scheduled', label: 'Terjadwal' },
   { value: 'processing', label: 'Diproses' },
   { value: 'published', label: 'Terbit' },
@@ -87,6 +91,8 @@ export const POST_STATUS_OPTIONS = [
 ] as const;
 
 export const POST_STATUS_LABELS: Record<string, string> = {
+  draft: 'Draf',
+  pending_approval: 'Menunggu persetujuan',
   scheduled: 'Terjadwal',
   processing: 'Diproses',
   published: 'Terbit',
@@ -134,7 +140,7 @@ export function shortId(value?: string | null): string {
 export function statusTone(status: string): Tone {
   if (['published', 'connected', 'sent', 'success'].includes(status)) return 'ok';
   if (['failed', 'partial_failed', 'error'].includes(status)) return 'err';
-  if (['scheduled', 'processing', 'pending', 'expired'].includes(status)) return 'warn';
+  if (['pending_approval', 'scheduled', 'processing', 'pending', 'expired'].includes(status)) return 'warn';
   return 'muted';
 }
 

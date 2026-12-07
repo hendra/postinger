@@ -68,6 +68,7 @@ export function AdminDashboard() {
 
   const s = stats.data?.stats ?? {};
   const failedPostsCount = s.failed_posts ?? 0;
+  const pendingApprovalCount = s.pending_approval_posts ?? 0;
 
   return (
     <div class="admin-shell">
@@ -138,6 +139,44 @@ export function AdminDashboard() {
             ) : (
               <div class="kpi-value">
                 {typeof s.total_users === 'number' ? s.total_users.toLocaleString('id-ID') : '-'}
+              </div>
+            )}
+          </button>
+
+          <button type="button" class="kpi-card" onClick={() => jumpToPosts('draft')}>
+            <div class="kpi-head">
+              <span>Draf</span>
+              <span class="kpi-icon">
+                <FileTextIcon size={15} />
+              </span>
+            </div>
+            {stats.isLoading && !stats.data ? (
+              <div class="stat-skeleton" aria-hidden="true" />
+            ) : (
+              <div class="kpi-value">
+                {typeof s.draft_posts === 'number' ? s.draft_posts.toLocaleString('id-ID') : '-'}
+              </div>
+            )}
+          </button>
+
+          <button
+            type="button"
+            class={`kpi-card ${pendingApprovalCount > 0 ? 'tone-warn' : ''}`}
+            onClick={() => jumpToPosts('pending_approval')}
+          >
+            <div class="kpi-head">
+              <span>Menunggu persetujuan</span>
+              <span class="kpi-icon">
+                <ClockIcon size={15} />
+              </span>
+            </div>
+            {stats.isLoading && !stats.data ? (
+              <div class="stat-skeleton" aria-hidden="true" />
+            ) : (
+              <div class="kpi-value">
+                {typeof s.pending_approval_posts === 'number'
+                  ? s.pending_approval_posts.toLocaleString('id-ID')
+                  : '-'}
               </div>
             )}
           </button>

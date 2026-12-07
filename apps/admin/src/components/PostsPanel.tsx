@@ -207,7 +207,13 @@ export function PostsPanel({
                 return (
                   <tr key={p.id}>
                     <td style="white-space:nowrap">
-                      <div>{fmt(p.scheduled_at)}</div>
+                      <div>
+                        {p.scheduled_at ? (
+                          fmt(p.scheduled_at)
+                        ) : (
+                          <span class="muted">Belum dijadwalkan</span>
+                        )}
+                      </div>
                       <div class="small">
                         ID: <span class="mono">{shortId(p.id)}</span>
                       </div>

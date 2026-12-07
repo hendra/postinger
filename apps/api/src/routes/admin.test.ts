@@ -137,6 +137,8 @@ describe('apps/api admin routes & singleton c.env', () => {
     const statsPayload = {
       total_users: 10,
       total_posts: 42,
+      draft_posts: 4,
+      pending_approval_posts: 3,
       scheduled_posts: 5,
       published_posts: 35,
       failed_posts: 2,
@@ -336,6 +338,140 @@ describe('apps/api admin routes & singleton c.env', () => {
       BASE_ENV
     );
     expect(res.status).toBe(400);
+  });
+
+  it('GET /v1/admin/posts supports status=draft with nullable scheduled_at', async () => {
+    const draftPostId = '22222222-2222-4222-8222-222222222222';
+    const draftPosts = [
+      {
+        id: draftPostId,
+        user_id: NORMAL_USER_ID,
+        caption: 'Draft post',
+        scheduled_at: null,
+        status: 'draft',
+        created_at: '2026-12-07T09:00:00Z',
+        finalized_at: null,
+        post_targets: [],
+      },
+    ];
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { role: 'admin' }, error: null });
+      if (table === 'posts') return createBuilder({ data: draftPosts, error: null });
+      return createBuilder({ data: null, error: null });
+    });
+
+    mockRpc.mockImplementation((fn: string, args: Record<string, unknown>) => {
+      if (fn === 'increment_api_rate_limit') {
+        return Promise.resolve({
+          data: [{ allowed: true, current_count: 1, remaining: 119, reset_at: new Date().toISOString() }],
+          error: null,
+        });
+      }
+      if (fn === 'admin_list_post_ids') {
+        expect(args).toEqual({
+          p_status: 'draft',
+          p_platform: null,
+          p_user_id: null,
+          p_limit: 50,
+          p_offset: 0,
+        });
+        return Promise.resolve({
+          data: [{ post_id: draftPostId, total_count: 1 }],
+          error: null,
+        });
+      }
+      return Promise.resolve({ data: null, error: null });
+    });
+
+    const res = await app.request(
+      'http://localhost/v1/admin/posts?status=draft',
+      {
+        method: 'GET',
+        headers: { Authorization: 'Bearer admin-jwt' },
+      },
+      BASE_ENV
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      posts: Array<{ id: string; status: string; scheduled_at: string | null }>;
+      total: number;
+    };
+    expect(body.total).toBe(1);
+    expect(body.posts).toHaveLength(1);
+    expect(body.posts[0]).toMatchObject({
+      id: draftPostId,
+      status: 'draft',
+      scheduled_at: null,
+    });
+  });
+
+  it('GET /v1/admin/posts supports status=pending_approval', async () => {
+    const pendingPostId = '33333333-3333-4333-8333-333333333333';
+    const pendingPosts = [
+      {
+        id: pendingPostId,
+        user_id: NORMAL_USER_ID,
+        caption: 'Pending approval post',
+        scheduled_at: null,
+        status: 'pending_approval',
+        created_at: '2026-12-07T09:30:00Z',
+        finalized_at: null,
+        post_targets: [{ id: 't2', platform: 'instagram', status: 'pending', attempts: 0, last_error: null, social_accounts: null }],
+      },
+    ];
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { role: 'admin' }, error: null });
+      if (table === 'posts') return createBuilder({ data: pendingPosts, error: null });
+      return createBuilder({ data: null, error: null });
+    });
+
+    mockRpc.mockImplementation((fn: string, args: Record<string, unknown>) => {
+      if (fn === 'increment_api_rate_limit') {
+        return Promise.resolve({
+          data: [{ allowed: true, current_count: 1, remaining: 119, reset_at: new Date().toISOString() }],
+          error: null,
+        });
+      }
+      if (fn === 'admin_list_post_ids') {
+        expect(args).toEqual({
+          p_status: 'pending_approval',
+          p_platform: null,
+          p_user_id: null,
+          p_limit: 50,
+          p_offset: 0,
+        });
+        return Promise.resolve({
+          data: [{ post_id: pendingPostId, total_count: 1 }],
+          error: null,
+        });
+      }
+      return Promise.resolve({ data: null, error: null });
+    });
+
+    const res = await app.request(
+      'http://localhost/v1/admin/posts?status=pending_approval',
+      {
+        method: 'GET',
+        headers: { Authorization: 'Bearer admin-jwt' },
+      },
+      BASE_ENV
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      posts: Array<{ id: string; status: string; scheduled_at: string | null }>;
+      total: number;
+    };
+    expect(body.total).toBe(1);
+    expect(body.posts).toHaveLength(1);
+    expect(body.posts[0]).toMatchObject({
+      id: pendingPostId,
+      status: 'pending_approval',
+      scheduled_at: null,
+    });
   });
 
   it('GET /v1/admin/users returns exact total and hasMore pagination metadata', async () => {

@@ -6,12 +6,11 @@ import {
   MESSAGES_ID,
   PHASE1_PLATFORMS,
   PLATFORM_LABELS,
+  POST_STATUSES,
 } from '@postinger/shared';
 import { authMiddleware, adminMiddleware } from '../middleware/auth';
 import { userRateLimit } from '../middleware/rate-limit';
 import type { AppEnv } from '../types';
-
-const POST_STATUSES = ['scheduled', 'processing', 'published', 'partial_failed', 'failed', 'cancelled'] as const;
 
 const adminPostsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
