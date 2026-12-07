@@ -2,7 +2,7 @@ import { MAX_BULK_CSV_ROWS } from '@postinger/shared';
 
 export const BULK_CSV_MAX_FILE_BYTES = 256 * 1024;
 
-export const BULK_IMPORT_GUIDANCE = `Unggah CSV untuk menjadwalkan banyak posting sekaligus. Maks. ${MAX_BULK_CSV_ROWS} baris, 256 KB.`;
+export const BULK_IMPORT_GUIDANCE = `Unggah CSV untuk menjadwalkan banyak posting sekaligus. Maks. ${MAX_BULK_CSV_ROWS} baris, 256 KB. Pisahkan beberapa file/tautan carousel dengan ";" atau "|" di media_filename / media_urls.`;
 
 /**
  * Counts non-empty CSV data rows, treating the first non-empty row as the header.

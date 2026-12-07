@@ -37,7 +37,7 @@ Create Options:
   --account <id>               Target social account UUID (repeatable, required)
   --caption <text>             Post caption text
   --caption-file <path>        Read post caption from a UTF-8 text file
-  --media <id>                 Media asset UUID to attach
+  --media <id>                 Media asset UUID to attach (repeatable, up to 10 for carousel)
   --schedule <iso8601>         Schedule publish timestamp (ISO-8601 with timezone offset)
   --now                        Publish immediately
   --draft                      Create as draft (omit schedule)

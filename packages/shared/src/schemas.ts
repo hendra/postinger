@@ -4,6 +4,7 @@ import {
   ALLOWED_MEDIA_MIME_TYPES,
   ALLOWED_VIDEO_MIME_TYPES,
   FREE_TIER_QUOTAS,
+  MAX_CAROUSEL_ITEMS,
   MESSAGES_ID,
   type Phase1Platform,
 } from './constants';
@@ -255,7 +256,18 @@ export type MediaMetadataInput = z.infer<typeof MediaMetadataSchema>;
  * - YouTube: video required. Image posts are NOT supported by the current
  *   YouTube videos.insert publisher path; we reject deterministically.
  */
-export function mediaRequirementError(
+export const UploadFromUrlSchema = z.object({
+  url: z
+    .string({ invalid_type_error: MESSAGES_ID.INVALID_MEDIA_URL })
+    .trim()
+    .url(MESSAGES_ID.INVALID_MEDIA_URL)
+    .max(2048, MESSAGES_ID.INVALID_MEDIA_URL)
+    .refine((u) => u.startsWith('https://'), MESSAGES_ID.INVALID_MEDIA_URL),
+});
+
+export type UploadFromUrlInput = z.infer<typeof UploadFromUrlSchema>;
+
+function singleMediaRequirementError(
   platforms: readonly Phase1Platform[],
   contentType: string | null
 ): string | null {
@@ -299,6 +311,48 @@ export function mediaRequirementError(
   return null;
 }
 
+export function mediaRequirementError(
+  platforms: readonly Phase1Platform[],
+  contentTypeOrList: string | readonly string[] | null
+): string | null {
+  const list = Array.isArray(contentTypeOrList)
+    ? contentTypeOrList
+    : contentTypeOrList === null
+      ? []
+      : [contentTypeOrList];
+
+  if (list.length === 0) return singleMediaRequirementError(platforms, null);
+  if (list.length === 1) return singleMediaRequirementError(platforms, list[0]!);
+
+  if (list.length > MAX_CAROUSEL_ITEMS) {
+    return MESSAGES_ID.CAROUSEL_TOO_MANY_ITEMS;
+  }
+
+  for (const ct of list) {
+    const isVideo = videoMimeSet.has(ct);
+    const isImage = imageMimeSet.has(ct);
+    if (!isVideo && !isImage) return MESSAGES_ID.UNSUPPORTED_MIME_TYPE;
+  }
+
+  const hasVideo = list.some((ct) => videoMimeSet.has(ct));
+  for (const platform of platforms) {
+    const carousel = PLATFORM_RULES[platform].carousel;
+    if (!carousel) {
+      return MESSAGES_ID.CAROUSEL_PLATFORM_NOT_SUPPORTED;
+    }
+    if (list.length < carousel.minItems || list.length > carousel.maxItems) {
+      if (platform === 'pinterest') return MESSAGES_ID.PINTEREST_CAROUSEL_MAX_ITEMS;
+      return MESSAGES_ID.CAROUSEL_TOO_MANY_ITEMS;
+    }
+    if (!carousel.allowVideo && hasVideo) {
+      if (platform === 'pinterest') return MESSAGES_ID.PINTEREST_CAROUSEL_IMAGE_ONLY;
+      return MESSAGES_ID.MEDIA_TYPE_MISMATCH;
+    }
+  }
+
+  return null;
+}
+
 /** Full selection rule: file validity (when present) + platform compatibility. */
 export function validateMediaSelection(
   platforms: readonly Phase1Platform[],
@@ -335,9 +389,10 @@ export const CreatePostSchema = z
     targetAccountIds: z
       .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))
       .min(1, MESSAGES_ID.TARGET_ACCOUNTS_REQUIRED),
-    mediaAssetIds: z.array(z.string().uuid(MESSAGES_ID.INVALID_INPUT)).max(1).optional().default([]),
+    mediaAssetIds: z.array(z.string().uuid(MESSAGES_ID.INVALID_INPUT)).max(MAX_CAROUSEL_ITEMS).optional().default([]),
     platformOptions: PlatformOptionsSchema.optional().default({}),
     mediaMetadata: MediaMetadataSchema.optional(),
+    mediaMetadataList: z.array(MediaMetadataSchema).max(MAX_CAROUSEL_ITEMS).optional(),
     /**
      * Explicit "publish now" intent from the composer. The post is still
      * persisted as a scheduled post; the API dispatches the existing
@@ -363,7 +418,7 @@ export const RestCreatePostSchema = z
     targetAccountIds: z
       .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))
       .min(1, MESSAGES_ID.TARGET_ACCOUNTS_REQUIRED),
-    mediaAssetIds: z.array(z.string().uuid(MESSAGES_ID.INVALID_INPUT)).max(1).optional().default([]),
+    mediaAssetIds: z.array(z.string().uuid(MESSAGES_ID.INVALID_INPUT)).max(MAX_CAROUSEL_ITEMS).optional().default([]),
     platformOptions: PlatformOptionsSchema.optional().default({}),
     publishNow: z.boolean().optional().default(false),
   })

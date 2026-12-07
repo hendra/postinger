@@ -381,4 +381,73 @@ describe('publishers', () => {
     await pinterestPublisher.publish({ ...base, platform:'pinterest', options:{ boardId:'b1', link:'https://postinger.id', altText:'pin alt' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
     expect(JSON.parse(pinCalls[0].init.body).alt_text).toBe('pin alt');
   });
+
+  it('publishes Instagram carousel with mixed image and video children', async () => {
+    useImmediateTimers();
+    const calls: Array<{ url: string; body: string }> = [];
+    let containerSeq = 0;
+    stubFetch(mock(async (url: string, init: any) => {
+      const urlStr = String(url);
+      calls.push({ url: urlStr, body: String(init?.body ?? '') });
+      if (urlStr.includes('media_publish')) return jsonRes({ id: 'ig-carousel-post' });
+      if (urlStr.endsWith('/media')) return jsonRes({ id: `c-${++containerSeq}` });
+      return jsonRes({ status_code: 'FINISHED' });
+    }));
+
+    const res = await instagramPublisher.publish({
+      ...base,
+      platform: 'instagram',
+      caption: 'Carousel IG',
+      options: {},
+      media: { url: 'https://m/1.jpg', contentType: 'image/jpeg', sizeBytes: 10 },
+      mediaItems: [
+        { url: 'https://m/1.jpg', contentType: 'image/jpeg', sizeBytes: 10 },
+        { url: 'https://m/2.mp4', contentType: 'video/mp4', sizeBytes: 20 },
+      ],
+    });
+    expect(res.externalPostId).toBe('ig-carousel-post');
+    expect(calls[0]!.body).toContain('is_carousel_item=true');
+    expect(calls[0]!.body).toContain('image_url=https%3A%2F%2Fm%2F1.jpg');
+    expect(calls[1]!.body).toContain('is_carousel_item=true');
+    expect(calls[1]!.body).toContain('media_type=VIDEO');
+    // Video child polled, then parent CAROUSEL container created, then media_publish
+    expect(calls.some((c) => c.body.includes('media_type=CAROUSEL') && c.body.includes('children=c-1%2Cc-2'))).toBe(true);
+  });
+
+  it('publishes Pinterest carousel with multiple_image_urls and rejects video in carousel', async () => {
+    const pinCalls: any[] = [];
+    stubFetch(mock(async (url: string, init: any) => {
+      pinCalls.push({ url: String(url), body: JSON.parse(String(init.body)) });
+      return jsonRes({ id: 'pin-carousel-1' }, 201);
+    }));
+
+    const res = await pinterestPublisher.publish({
+      ...base,
+      platform: 'pinterest',
+      caption: 'Carousel Pin',
+      options: { boardId: 'b1', link: 'https://postinger.id' },
+      media: { url: 'https://m/1.jpg', contentType: 'image/jpeg', sizeBytes: 10 },
+      mediaItems: [
+        { url: 'https://m/1.jpg', contentType: 'image/jpeg', sizeBytes: 10 },
+        { url: 'https://m/2.png', contentType: 'image/png', sizeBytes: 12 },
+      ],
+    });
+    expect(res.externalPostId).toBe('pin-carousel-1');
+    expect(pinCalls[0].body.media_source).toEqual({
+      source_type: 'multiple_image_urls',
+      items: [{ url: 'https://m/1.jpg' }, { url: 'https://m/2.png' }],
+    });
+
+    await expect(pinterestPublisher.publish({
+      ...base,
+      platform: 'pinterest',
+      caption: 'Bad',
+      options: { boardId: 'b1', link: 'https://postinger.id' },
+      media: { url: 'https://m/1.jpg', contentType: 'image/jpeg', sizeBytes: 10 },
+      mediaItems: [
+        { url: 'https://m/1.jpg', contentType: 'image/jpeg', sizeBytes: 10 },
+        { url: 'https://m/2.mp4', contentType: 'video/mp4', sizeBytes: 20 },
+      ],
+    })).rejects.toMatchObject({ retryable: false, code: 'unsupported_media' });
+  });
 });

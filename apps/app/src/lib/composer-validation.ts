@@ -1,9 +1,12 @@
 import {
   MESSAGES_ID,
+  mediaRequirementError,
   validateCaption,
+  validateMediaFile,
   validateMediaSelection,
   validatePlatformCaption,
   validateMediaMetadata,
+  validateMediaMetadataList,
   resolvePlatformCaption,
   type Phase1Platform,
 } from '@postinger/shared';
@@ -42,6 +45,12 @@ export interface ComposerValidationInput {
   file: { type: string; size: number } | null;
   /** Existing media asset selected from library (alternative to file). */
   existingMedia?: { contentType: string; sizeBytes: number } | null;
+  /** Multi-media carousel items (takes precedence over file/existingMedia when provided). */
+  mediaItems?: ReadonlyArray<{
+    contentType: string;
+    sizeBytes: number;
+    metadata?: { width?: number; height?: number; durationSeconds?: number } | null;
+  }>;
   youtubeTitle: string;
   tiktokPrivacy: string;
   pinterestBoardId?: string;
@@ -116,29 +125,65 @@ export function validateComposerInput(input: ComposerValidationInput): ComposerV
     }
   }
 
-  const selectedMedia = input.file
-    ? { contentType: input.file.type, sizeBytes: input.file.size }
-    : (input.existingMedia ?? null);
-  const mediaError = validateMediaSelection(input.platforms, selectedMedia);
-  if (mediaError) errors.media = mediaError;
+  if (input.mediaItems !== undefined) {
+    if (input.mediaItems.length === 0) {
+      const mediaError = mediaRequirementError(input.platforms, null);
+      if (mediaError) errors.media = mediaError;
+    } else {
+      for (const item of input.mediaItems) {
+        const fileErr = validateMediaFile({ contentType: item.contentType, sizeBytes: item.sizeBytes });
+        if (fileErr) { errors.media = fileErr; break; }
+      }
+      if (!errors.media) {
+        const reqErr = mediaRequirementError(input.platforms, input.mediaItems.map((i) => i.contentType));
+        if (reqErr) errors.media = reqErr;
+      }
+      if (!errors.media) {
+        const metaErr = validateMediaMetadataList(
+          input.platforms,
+          input.mediaItems.map((i) => ({
+            contentType: i.contentType,
+            sizeBytes: i.sizeBytes,
+            width: i.metadata?.width,
+            height: i.metadata?.height,
+            durationSeconds: i.metadata?.durationSeconds,
+          }))
+        );
+        if (metaErr) errors.media = metaErr;
+      }
+      const firstDur = input.mediaItems[0]?.metadata?.durationSeconds;
+      if (!errors.media && input.platforms.includes('tiktok') && firstDur !== undefined) {
+        const max = input.tiktokCreatorInfo?.maxVideoPostDurationSec;
+        if (typeof max === 'number' && firstDur > max) {
+          errors.media = MESSAGES_ID.TIKTOK_VIDEO_DURATION_INVALID;
+        }
+      }
+    }
+  } else {
+    const selectedMedia = input.file
+      ? { contentType: input.file.type, sizeBytes: input.file.size }
+      : (input.existingMedia ?? null);
+    const mediaError = validateMediaSelection(input.platforms, selectedMedia);
+    if (mediaError) errors.media = mediaError;
 
-  // Metadata-aware validation (dimensions/duration)
-  if (!errors.media && selectedMedia) {
-    const metaErr = validateMediaMetadata(input.platforms, {
-      contentType: selectedMedia.contentType,
-      sizeBytes: selectedMedia.sizeBytes,
-      width: input.mediaMetadata?.width,
-      height: input.mediaMetadata?.height,
-      durationSeconds: input.mediaMetadata?.durationSeconds,
-    });
-    if (metaErr) errors.media = metaErr;
-  }
+    // Metadata-aware validation (dimensions/duration)
+    if (!errors.media && selectedMedia) {
+      const metaErr = validateMediaMetadata(input.platforms, {
+        contentType: selectedMedia.contentType,
+        sizeBytes: selectedMedia.sizeBytes,
+        width: input.mediaMetadata?.width,
+        height: input.mediaMetadata?.height,
+        durationSeconds: input.mediaMetadata?.durationSeconds,
+      });
+      if (metaErr) errors.media = metaErr;
+    }
 
-  // TikTok creator max duration
-  if (!errors.media && input.platforms.includes('tiktok') && input.mediaMetadata?.durationSeconds !== undefined) {
-    const max = input.tiktokCreatorInfo?.maxVideoPostDurationSec;
-    if (typeof max === 'number' && input.mediaMetadata.durationSeconds > max) {
-      errors.media = MESSAGES_ID.TIKTOK_VIDEO_DURATION_INVALID;
+    // TikTok creator max duration
+    if (!errors.media && input.platforms.includes('tiktok') && input.mediaMetadata?.durationSeconds !== undefined) {
+      const max = input.tiktokCreatorInfo?.maxVideoPostDurationSec;
+      if (typeof max === 'number' && input.mediaMetadata.durationSeconds > max) {
+        errors.media = MESSAGES_ID.TIKTOK_VIDEO_DURATION_INVALID;
+      }
     }
   }
 

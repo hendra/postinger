@@ -629,6 +629,12 @@ export class PostingerClient {
     });
   }
 
+  importMediaFromUrl(url: string): Promise<{ asset: MediaAssetItem }> {
+    return this.request<{ asset: MediaAssetItem }>('POST', '/v1/api/media/from-url', {
+      body: { url },
+    });
+  }
+
   deleteMedia(id: string): Promise<DeleteMediaResponse> {
     return this.request<DeleteMediaResponse>(
       'DELETE',

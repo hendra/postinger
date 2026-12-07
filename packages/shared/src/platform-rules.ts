@@ -13,10 +13,18 @@ export interface MediaMetadata {
   sizeBytes: number;
 }
 
+export interface CarouselRuleSpec {
+  minItems: number;
+  maxItems: number;
+  allowVideo: boolean;
+  allowMixed: boolean;
+}
+
 export interface PlatformRuleSpec {
   captionMaxLength: number;
   /** Max hashtag count in caption text (Instagram only). */
   maxHashtags?: number;
+  carousel?: CarouselRuleSpec;
   image?: {
     allowedMimeTypes: readonly string[];
     maxBytes: number;
@@ -43,6 +51,12 @@ export const PLATFORM_RULES: Record<Phase1Platform, PlatformRuleSpec> = {
   instagram: {
     captionMaxLength: 2200,
     maxHashtags: 30,
+    carousel: {
+      minItems: 2,
+      maxItems: 10,
+      allowVideo: true,
+      allowMixed: true,
+    },
     image: {
       allowedMimeTypes: IMAGE_MIMES,
       maxBytes: 8 * 1024 * 1024,
@@ -106,6 +120,12 @@ export const PLATFORM_RULES: Record<Phase1Platform, PlatformRuleSpec> = {
   },
   pinterest: {
     captionMaxLength: 500,
+    carousel: {
+      minItems: 2,
+      maxItems: 5,
+      allowVideo: false,
+      allowMixed: false,
+    },
     image: {
       allowedMimeTypes: IMAGE_MIMES,
       maxBytes: 10 * 1024 * 1024,
@@ -279,5 +299,16 @@ export function validateMediaMetadata(
     }
   }
 
+  return null;
+}
+
+export function validateMediaMetadataList(
+  platforms: readonly Phase1Platform[],
+  items: readonly MediaMetadata[]
+): string | null {
+  for (const item of items) {
+    const err = validateMediaMetadata(platforms, item);
+    if (err) return err;
+  }
   return null;
 }

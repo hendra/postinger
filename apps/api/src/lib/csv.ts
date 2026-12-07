@@ -57,9 +57,9 @@ export function parseCsv(text: string, maxRows: number): CsvParseResult {
 }
 
 export function csvTemplate(): string {
-  const headers = ['caption','scheduled_at','timezone','target_accounts','media_filename','youtube_title','youtube_privacy','tiktok_privacy','tiktok_music_consent'];
+  const headers = ['caption','scheduled_at','timezone','target_accounts','media_filename','media_urls','youtube_title','youtube_privacy','tiktok_privacy','tiktok_music_consent'];
   const sample = [
-    'Promo kopi pagi #kopi','2026-12-20T09:00:00','Asia/Jakarta','instagram:@akun_ig','foto-kopi.jpg','','','','',
+    'Promo kopi pagi #kopi','2026-12-20T09:00:00','Asia/Jakarta','instagram:@akun_ig','foto-kopi.jpg','','','','','',
   ];
   return headers.join(',') + '\n' + sample.map((v) => `"${v.replace(/"/g,'""')}"`).join(',') + '\n';
 }

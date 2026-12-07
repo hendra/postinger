@@ -23,6 +23,7 @@ import {
 import {
   deleteWorkspaceMedia,
   getWorkspaceMedia,
+  importWorkspaceMediaFromUrl,
   listWorkspaceMedia,
   presignWorkspaceUpload,
 } from '../services/media';
@@ -331,6 +332,20 @@ apiV1Routes.post('/media/uploads', requireAgentScope('draft'), async (c) => {
     },
     201
   );
+});
+
+apiV1Routes.post('/media/from-url', requireAgentScope('draft'), async (c) => {
+  const rawBody = await c.req.json().catch(() => null);
+  const result = await importWorkspaceMediaFromUrl({
+    db: c.get('supabaseAdmin'),
+    env: c.env,
+    workspaceId: c.get('workspace').id,
+    userId: c.get('user').id,
+    input: rawBody,
+  });
+
+  if (!result.ok) return serviceErrorResponse(c, result);
+  return c.json({ asset: result.asset }, 201);
 });
 
 apiV1Routes.delete('/media/:id', requireAgentScope('draft'), async (c) => {

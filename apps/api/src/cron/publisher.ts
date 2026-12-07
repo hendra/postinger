@@ -66,10 +66,9 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
         return;
       }
 
-      // resolve media
-      let media: any = null;
-      const mediaId = (post.media_asset_ids ?? [])[0];
-      if (mediaId) {
+      // resolve media (single or carousel)
+      const mediaItems: Array<{ url: string; contentType: string; sizeBytes: number }> = [];
+      for (const mediaId of (post.media_asset_ids ?? []) as string[]) {
         const asset = assetMap.get(mediaId);
         if (asset) {
           const url = await createPresignedGetUrl({
@@ -77,9 +76,10 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
             bucket: env.TIGRIS_BUCKET, endpoint: env.TIGRIS_ENDPOINT, region: env.TIGRIS_REGION,
             objectKey: asset.object_key, contentType: asset.content_type, expiresIn: 3600,
           });
-          media = { url, contentType: asset.content_type, sizeBytes: Number(asset.size_bytes) };
+          mediaItems.push({ url, contentType: asset.content_type, sizeBytes: Number(asset.size_bytes) });
         }
       }
+      const media = mediaItems[0] ?? null;
 
       // refresh token if needed
       let accessToken = '';
@@ -139,6 +139,7 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
           caption: post.caption,
           options: row.platform_options ?? {},
           media,
+          mediaItems,
         });
         await db.from('post_targets').update({
           status: 'published', published_at: new Date().toISOString(), external_post_id: result.externalPostId,

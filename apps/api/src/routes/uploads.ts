@@ -4,7 +4,7 @@ import { deleteTigrisObject } from '../lib/tigris';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
-import { presignWorkspaceUpload } from '../services/media';
+import { importWorkspaceMediaFromUrl, presignWorkspaceUpload } from '../services/media';
 import type { AppEnv } from '../types';
 
 export const uploadRoutes = new Hono<AppEnv>();
@@ -39,6 +39,27 @@ uploadRoutes.post('/presign', userRateLimit('uploads:presign', 30, 60_000), asyn
     },
     201
   );
+});
+
+uploadRoutes.post('/from-url', userRateLimit('uploads:from-url', 30, 60_000), async (c) => {
+  const rawBody = await c.req.json().catch(() => null);
+  const user = c.get('user');
+  const workspace = c.get('workspace');
+  const supabaseUser = c.get('supabaseUser');
+
+  const result = await importWorkspaceMediaFromUrl({
+    db: supabaseUser,
+    env: c.env,
+    workspaceId: workspace.id,
+    userId: user.id,
+    input: rawBody,
+  });
+
+  if (!result.ok) {
+    return c.json({ error: result.message }, result.status as any);
+  }
+
+  return c.json({ asset: result.asset }, 201);
 });
 
 // DELETE /pending - clean up unattached uploads so the user can upload again.

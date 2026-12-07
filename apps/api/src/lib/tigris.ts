@@ -104,3 +104,24 @@ export async function createPresignedGetUrl(
   const signed = await client.sign(new Request(url, { method: 'GET' }), { aws: { signQuery: true } });
   return signed.url;
 }
+
+export async function putTigrisObject(params: {
+  endpoint?: string;
+  region?: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucket: string;
+  objectKey: string;
+  contentType: string;
+  body: ArrayBuffer | Uint8Array;
+}): Promise<void> {
+  const client = createTigrisClient(params);
+  const res = await client.fetch(buildObjectUrl(params, params.objectKey), {
+    method: 'PUT',
+    headers: { 'Content-Type': params.contentType },
+    body: params.body,
+  });
+  if (!res.ok) {
+    throw new Error(`Tigris PUT failed with status ${res.status}`);
+  }
+}

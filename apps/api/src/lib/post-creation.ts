@@ -1,4 +1,12 @@
-import { MESSAGES_ID, CreatePostSchema, mediaRequirementError, validateMediaMetadata, validatePlatformOptionsForPost, type Platform } from '@postinger/shared';
+import {
+  MESSAGES_ID,
+  CreatePostSchema,
+  mediaRequirementError,
+  validateMediaMetadataList,
+  validatePlatformOptionsForPost,
+  type MediaMetadata,
+  type Platform,
+} from '@postinger/shared';
 import { decryptToken } from './crypto';
 import { headTigrisObject } from './tigris';
 import { fetchTikTokCreatorInfo, validateTikTokCreatorConstraints } from './tiktok-creator-info';
@@ -24,6 +32,7 @@ export type CreateScheduledPostInput = {
   platformOptions?: unknown;
   publishNow?: boolean;
   mediaMetadata?: { width?: number; height?: number; durationSeconds?: number };
+  mediaMetadataList?: Array<{ width?: number; height?: number; durationSeconds?: number }>;
 };
 
 export type CreateScheduledPostResult =
@@ -108,69 +117,75 @@ export async function createScheduledPost(params: {
   }
 
   const uniqueMediaIds = [...new Set(mediaAssetIds ?? [])];
-  let mediaContentType: string | null = null;
-  let mediaObjectKey: string | null = null;
-  let mediaSizeBytes: number | null = null;
+  const resolvedAssets: Array<{ id: string; contentType: string; objectKey: string; sizeBytes: number }> = [];
 
   if (uniqueMediaIds.length > 0) {
-    const assetId = uniqueMediaIds[0]!;
-    const { data: assetRaw, error: assetError } = await db
-      .from('media_assets')
-      .select('id, user_id, object_key, content_type, size_bytes, status')
-      .eq('id', assetId)
-      .eq('workspace_id', workspaceId)
-      .maybeSingle();
-    const asset = Array.isArray(assetRaw) ? assetRaw[0] : assetRaw;
-    if (assetError) {
-      console.error('post-creation media asset lookup failed:', {
-        code: (assetError as any).code,
-        message: (assetError as any).message,
-        assetId,
+    for (const assetId of uniqueMediaIds) {
+      const { data: assetRaw, error: assetError } = await db
+        .from('media_assets')
+        .select('id, user_id, object_key, content_type, size_bytes, status')
+        .eq('id', assetId)
+        .eq('workspace_id', workspaceId)
+        .maybeSingle();
+      const asset = Array.isArray(assetRaw) ? assetRaw[0] : assetRaw;
+      if (assetError) {
+        console.error('post-creation media asset lookup failed:', {
+          code: (assetError as any).code,
+          message: (assetError as any).message,
+          assetId,
+        });
+        return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+      }
+      if (!asset) return { ok: false, status: 400, error: MESSAGES_ID.MEDIA_OWNERSHIP_INVALID, code: 'INVALID_INPUT' };
+      if ((asset as any).status !== 'pending') return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
+      resolvedAssets.push({
+        id: assetId,
+        contentType: (asset as any).content_type,
+        objectKey: (asset as any).object_key,
+        sizeBytes: Number((asset as any).size_bytes ?? 0) || 0,
       });
-      return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
     }
-    if (!asset) return { ok: false, status: 400, error: MESSAGES_ID.MEDIA_OWNERSHIP_INVALID, code: 'INVALID_INPUT' };
-    if ((asset as any).status !== 'pending') return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
-    mediaContentType = (asset as any).content_type;
-    mediaObjectKey = (asset as any).object_key;
-    mediaSizeBytes = Number((asset as any).size_bytes ?? 0) || null;
 
-    const mediaErr = mediaRequirementError(platforms, mediaContentType);
+    const mediaErr = mediaRequirementError(platforms, resolvedAssets.map((a) => a.contentType));
     if (mediaErr) return { ok: false, status: 400, error: mediaErr, code: 'INVALID_INPUT' };
 
-    if (mediaContentType) {
-      const metaErr = validateMediaMetadata(platforms, {
-        contentType: mediaContentType,
-        sizeBytes: mediaSizeBytes ?? 0,
-        width: parsed.data.mediaMetadata?.width,
-        height: parsed.data.mediaMetadata?.height,
-        durationSeconds: parsed.data.mediaMetadata?.durationSeconds,
-      });
-      if (metaErr) return { ok: false, status: 400, error: metaErr, code: 'INVALID_INPUT' };
-    }
+    const metadataItems: MediaMetadata[] = resolvedAssets.map((asset, idx) => {
+      const meta = parsed.data.mediaMetadataList?.[idx] ?? (idx === 0 ? parsed.data.mediaMetadata : undefined);
+      return {
+        contentType: asset.contentType,
+        sizeBytes: asset.sizeBytes,
+        width: meta?.width,
+        height: meta?.height,
+        durationSeconds: meta?.durationSeconds,
+      };
+    });
+    const metaErr = validateMediaMetadataList(platforms, metadataItems);
+    if (metaErr) return { ok: false, status: 400, error: metaErr, code: 'INVALID_INPUT' };
 
-    let exists: boolean | null;
-    try {
-      exists = await headTigrisObject({
-        accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
-        secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
-        bucket: env.TIGRIS_BUCKET,
-        endpoint: env.TIGRIS_ENDPOINT,
-        region: env.TIGRIS_REGION,
-        objectKey: mediaObjectKey!,
-      });
-    } catch (error) {
-      console.error('post-creation Tigris media check failed:', {
-        endpoint: env.TIGRIS_ENDPOINT,
-        region: env.TIGRIS_REGION,
-        bucket: env.TIGRIS_BUCKET,
-        objectKey: mediaObjectKey,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      exists = null;
+    for (const asset of resolvedAssets) {
+      let exists: boolean | null;
+      try {
+        exists = await headTigrisObject({
+          accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
+          secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
+          bucket: env.TIGRIS_BUCKET,
+          endpoint: env.TIGRIS_ENDPOINT,
+          region: env.TIGRIS_REGION,
+          objectKey: asset.objectKey,
+        });
+      } catch (error) {
+        console.error('post-creation Tigris media check failed:', {
+          endpoint: env.TIGRIS_ENDPOINT,
+          region: env.TIGRIS_REGION,
+          bucket: env.TIGRIS_BUCKET,
+          objectKey: asset.objectKey,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        exists = null;
+      }
+      if (exists === null) return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+      if (exists === false) return { ok: false, status: 400, error: MESSAGES_ID.MEDIA_UPLOAD_INCOMPLETE, code: 'INVALID_INPUT' };
     }
-    if (exists === null) return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
-    if (exists === false) return { ok: false, status: 400, error: MESSAGES_ID.MEDIA_UPLOAD_INCOMPLETE, code: 'INVALID_INPUT' };
   } else {
     const mediaErr = mediaRequirementError(platforms, null);
     if (mediaErr) return { ok: false, status: 400, error: mediaErr, code: 'INVALID_INPUT' };
@@ -219,17 +234,28 @@ export async function createScheduledPost(params: {
   }
 
   if (uniqueMediaIds.length > 0) {
-    const { data: attached } = await adminDb
-      .from('media_assets')
-      .update({ status: 'attached', attached_post_id: (post as any).id })
-      .eq('id', uniqueMediaIds[0])
-      .eq('workspace_id', workspaceId)
-      .eq('status', 'pending')
-      .select('id')
-      .maybeSingle();
-    if (!attached) {
-      await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
-      return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
+    const attachedIds: string[] = [];
+    for (const assetId of uniqueMediaIds) {
+      const { data: attached } = await adminDb
+        .from('media_assets')
+        .update({ status: 'attached', attached_post_id: (post as any).id })
+        .eq('id', assetId)
+        .eq('workspace_id', workspaceId)
+        .eq('status', 'pending')
+        .select('id')
+        .maybeSingle();
+      if (!attached) {
+        for (const rollbackId of attachedIds) {
+          await adminDb
+            .from('media_assets')
+            .update({ status: 'pending', attached_post_id: null })
+            .eq('id', rollbackId)
+            .eq('workspace_id', workspaceId);
+        }
+        await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
+        return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
+      }
+      attachedIds.push(assetId);
     }
   }
 

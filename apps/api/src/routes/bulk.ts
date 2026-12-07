@@ -5,10 +5,13 @@ import {
   CreatePostSchema,
   FREE_TIER_QUOTAS,
   MAX_BULK_CSV_ROWS,
+  MAX_CAROUSEL_ITEMS,
   MESSAGES_ID,
   PHASE1_PLATFORMS,
+  PLATFORM_RULES,
+  UploadFromUrlSchema,
   mediaRequirementError,
-  validateMediaMetadata,
+  validateMediaMetadataList,
   validatePlatformOptionsForPost,
   type Phase1Platform,
 } from '@postinger/shared';
@@ -20,6 +23,7 @@ import { DB_ERROR_CODES, isDbError } from '../lib/db-errors';
 import { headTigrisObject } from '../lib/tigris';
 import { csvTemplate, parseCsv } from '../lib/csv';
 import { isSupportedTimezone, localDateTimeToIso } from '../lib/timezone';
+import { importWorkspaceMediaFromUrl, isSafePublicHttpsUrl } from '../services/media';
 import type { AppEnv } from '../types';
 
 export const bulkRoutes = new Hono<AppEnv>();
@@ -48,7 +52,8 @@ type RowResult = {
     timezone: string;
     targetAccountIds: string[];
     platforms: Phase1Platform[];
-    mediaAssetId: string | null;
+    mediaAssetIds: string[];
+    mediaUrls: string[];
     platformOptions: Record<string, unknown>;
   };
 };
@@ -127,6 +132,10 @@ function resolveMedia(filename: string, media: any[]): { asset: any | null; erro
   return { asset: match, error: null };
 }
 
+function splitMultiValue(raw: string): string[] {
+  return raw.split(/[;|]/).map((s) => s.trim()).filter(Boolean);
+}
+
 async function validateRow(row: Record<string, string>, rowNumber: number, ctx: { accounts: any[]; media: any[] }): Promise<RowResult> {
   const errors: string[] = [];
   const caption = (row.caption || '').trim();
@@ -155,9 +164,25 @@ async function validateRow(row: Record<string, string>, rowNumber: number, ctx: 
   const targets = resolveTargets(targetTokens, ctx.accounts);
   errors.push(...targets.errors);
 
-  const mediaRes = resolveMedia(row.media_filename || '', ctx.media);
-  if (mediaRes.error) errors.push(mediaRes.error);
-  const mediaAsset = mediaRes.asset;
+  const filenames = splitMultiValue(row.media_filename || '');
+  const mediaAssets: any[] = [];
+  for (const fname of filenames) {
+    const res = resolveMedia(fname, ctx.media);
+    if (res.error) errors.push(res.error);
+    else if (res.asset) mediaAssets.push(res.asset);
+  }
+
+  const mediaUrls = splitMultiValue(row.media_urls || '');
+  for (const url of mediaUrls) {
+    if (!UploadFromUrlSchema.safeParse({ url }).success || !isSafePublicHttpsUrl(url)) {
+      errors.push(`${MESSAGES_ID.INVALID_MEDIA_URL} (${url})`);
+    }
+  }
+
+  const totalMediaCount = mediaAssets.length + mediaUrls.length;
+  if (totalMediaCount > MAX_CAROUSEL_ITEMS) {
+    errors.push(MESSAGES_ID.CAROUSEL_TOO_MANY_ITEMS);
+  }
 
   const platformOptions: Record<string, unknown> = {};
   if (targets.platforms.includes('youtube')) {
@@ -176,16 +201,30 @@ async function validateRow(row: Record<string, string>, rowNumber: number, ctx: 
 
   // platform/media compatibility (same as single-post)
   if (targets.platforms.length > 0) {
-    const contentType = mediaAsset ? String(mediaAsset.content_type) : null;
-    const mediaErr = mediaRequirementError(targets.platforms, contentType);
-    if (mediaErr) {
-      errors.push(mediaErr);
-    } else if (mediaAsset) {
-      const metaErr = validateMediaMetadata(targets.platforms, {
-        contentType: String(mediaAsset.content_type),
-        sizeBytes: Number(mediaAsset.size_bytes ?? 0),
-      });
-      if (metaErr) errors.push(metaErr);
+    if (mediaUrls.length === 0) {
+      const contentTypes = mediaAssets.map((a) => String(a.content_type));
+      const mediaErr = mediaRequirementError(targets.platforms, contentTypes);
+      if (mediaErr) {
+        errors.push(mediaErr);
+      } else if (mediaAssets.length > 0) {
+        const metaErr = validateMediaMetadataList(
+          targets.platforms,
+          mediaAssets.map((a) => ({ contentType: String(a.content_type), sizeBytes: Number(a.size_bytes ?? 0) }))
+        );
+        if (metaErr) errors.push(metaErr);
+      }
+    } else if (totalMediaCount > 1) {
+      for (const p of targets.platforms) {
+        const carousel = PLATFORM_RULES[p].carousel;
+        if (!carousel) {
+          errors.push(MESSAGES_ID.CAROUSEL_PLATFORM_NOT_SUPPORTED);
+          break;
+        }
+        if (totalMediaCount > carousel.maxItems) {
+          errors.push(p === 'pinterest' ? MESSAGES_ID.PINTEREST_CAROUSEL_MAX_ITEMS : MESSAGES_ID.CAROUSEL_TOO_MANY_ITEMS);
+          break;
+        }
+      }
     }
     const captionErr = validatePlatformOptionsForPost(caption, targets.platforms, platformOptions as any);
     if (captionErr) errors.push(captionErr);
@@ -197,7 +236,7 @@ async function validateRow(row: Record<string, string>, rowNumber: number, ctx: 
       caption,
       scheduledAt: scheduledAtIso,
       targetAccountIds: targets.ids,
-      mediaAssetIds: mediaAsset ? [mediaAsset.id] : [],
+      mediaAssetIds: mediaAssets.map((a) => String(a.id)),
       platformOptions,
       publishNow: false,
     });
@@ -216,7 +255,8 @@ async function validateRow(row: Record<string, string>, rowNumber: number, ctx: 
       timezone: tzRaw,
       targetAccountIds: targets.ids,
       platforms: targets.platforms,
-      mediaAssetId: mediaAsset ? String(mediaAsset.id) : null,
+      mediaAssetIds: mediaAssets.map((a) => String(a.id)),
+      mediaUrls,
       platformOptions,
     } : undefined,
   };
@@ -371,9 +411,23 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
     }
     const n = r.normalized;
     try {
-      // media existence check (same as post route)
-      if (n.mediaAssetId) {
-        const asset = resources.media.find((m: any) => m.id === n.mediaAssetId);
+      const importedAssets: any[] = [];
+      for (const url of n.mediaUrls) {
+        const imported = await importWorkspaceMediaFromUrl({
+          db: supabaseUser,
+          env,
+          workspaceId: workspace.id,
+          userId: user.id,
+          input: { url },
+          skipPendingQuota: true,
+        });
+        if (!imported.ok) throw new Error(imported.message);
+        importedAssets.push(imported.asset);
+      }
+
+      const existingAssets: any[] = [];
+      for (const assetId of n.mediaAssetIds) {
+        const asset = resources.media.find((m: any) => m.id === assetId);
         if (!asset) throw new Error(MESSAGES_ID.MEDIA_OWNERSHIP_INVALID);
         const exists = await headTigrisObject({
           accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
@@ -384,6 +438,19 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
           objectKey: asset.object_key,
         });
         if (exists !== true) throw new Error(MESSAGES_ID.MEDIA_UPLOAD_INCOMPLETE);
+        existingAssets.push(asset);
+      }
+
+      const allAssets = [...existingAssets, ...importedAssets];
+      const allMediaIds = allAssets.map((a) => String(a.id));
+      if (n.mediaUrls.length > 0 && n.platforms.length > 0) {
+        const mediaErr = mediaRequirementError(n.platforms, allAssets.map((a) => String(a.content_type)));
+        if (mediaErr) throw new Error(mediaErr);
+        const metaErr = validateMediaMetadataList(
+          n.platforms,
+          allAssets.map((a) => ({ contentType: String(a.content_type), sizeBytes: Number(a.size_bytes ?? 0) }))
+        );
+        if (metaErr) throw new Error(metaErr);
       }
 
       // insert post
@@ -393,7 +460,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
           user_id: user.id,
           workspace_id: workspace.id,
           caption: n.caption,
-          media_asset_ids: n.mediaAssetId ? [n.mediaAssetId] : [],
+          media_asset_ids: allMediaIds,
           scheduled_at: n.scheduledAtIso,
           status: 'scheduled',
         })
@@ -404,23 +471,31 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
       }
 
       // attach media atomically
-      if (n.mediaAssetId) {
+      const attachedIds: string[] = [];
+      if (allMediaIds.length > 0) {
         const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-        const { data: attached } = await supabaseAdmin
-          .from('media_assets')
-          .update({ status: 'attached', attached_post_id: (post as any).id })
-          .eq('id', n.mediaAssetId)
-          .eq('workspace_id', workspace.id)
-          .eq('status', 'pending')
-          .select('id')
-          .maybeSingle();
-        if (!attached) {
-          await supabaseUser.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspace.id);
-          throw new Error(MESSAGES_ID.MEDIA_ALREADY_ATTACHED);
+        for (const assetId of allMediaIds) {
+          const { data: attached } = await supabaseAdmin
+            .from('media_assets')
+            .update({ status: 'attached', attached_post_id: (post as any).id })
+            .eq('id', assetId)
+            .eq('workspace_id', workspace.id)
+            .eq('status', 'pending')
+            .select('id')
+            .maybeSingle();
+          if (!attached) {
+            for (const rollbackId of attachedIds) {
+              await supabaseAdmin.from('media_assets').update({ status: 'pending', attached_post_id: null }).eq('id', rollbackId).eq('workspace_id', workspace.id);
+              const rm = resources.media.find((x: any) => x.id === rollbackId);
+              if (rm) rm.status = 'pending';
+            }
+            await supabaseUser.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspace.id);
+            throw new Error(MESSAGES_ID.MEDIA_ALREADY_ATTACHED);
+          }
+          attachedIds.push(assetId);
+          const m = resources.media.find((x: any) => x.id === assetId);
+          if (m) m.status = 'attached';
         }
-        // mark as used so later rows can't reuse same pending asset
-        const m = resources.media.find((x: any) => x.id === n.mediaAssetId);
-        if (m) m.status = 'attached';
       }
 
       const targetAccounts = resources.accounts.filter((a: any) => n.targetAccountIds.includes(a.id));
@@ -435,11 +510,13 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
       }));
       const { error: targetsError } = await supabaseUser.from('post_targets').insert(targetInserts);
       if (targetsError) {
-        if (n.mediaAssetId) {
+        if (attachedIds.length > 0) {
           const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
-          await supabaseAdmin.from('media_assets').update({ status: 'pending', attached_post_id: null }).eq('id', n.mediaAssetId).eq('workspace_id', workspace.id);
-          const m = resources.media.find((x: any) => x.id === n.mediaAssetId);
-          if (m) m.status = 'pending';
+          for (const rollbackId of attachedIds) {
+            await supabaseAdmin.from('media_assets').update({ status: 'pending', attached_post_id: null }).eq('id', rollbackId).eq('workspace_id', workspace.id);
+            const m = resources.media.find((x: any) => x.id === rollbackId);
+            if (m) m.status = 'pending';
+          }
         }
         await supabaseUser.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspace.id);
         throw new Error('Gagal membuat target posting.');

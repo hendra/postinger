@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { PresignUploadSchema } from '@postinger/shared';
+import { PresignUploadSchema, UploadFromUrlSchema } from '@postinger/shared';
 import { CliError, PostingerClient, type FetchFn } from '../client';
 import { getConfigPath, resolveAuth } from '../config';
 import { printError, printResult, printTable, confirmPrompt } from '../output';
@@ -19,6 +19,7 @@ Commands:
   list              List uploaded media assets
   get <id>          Get details for a media asset
   upload <path>     Upload an image or video file via presigned URL
+  import-url <url>  Import an image or video from a public HTTPS URL
   delete <id>       Delete a pending media asset
 
 List Options:
@@ -409,6 +410,66 @@ async function handleDelete(
   return EXIT_CODES.OK;
 }
 
+async function handleImportUrl(
+  args: string[],
+  opts: GlobalOptions,
+  providedClient: PostingerClient | undefined,
+  deps: MediaCommandDeps
+): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    strict: true,
+    options: {
+      profile: { type: 'string' },
+      'api-url': { type: 'string' },
+      json: { type: 'boolean', default: false },
+      help: { type: 'boolean', short: 'h', default: false },
+    },
+  });
+
+  if (values.help) {
+    console.log(MEDIA_HELP);
+    return EXIT_CODES.OK;
+  }
+
+  const rawUrl = positionals[0];
+  if (!rawUrl || positionals.length > 1) {
+    throw new CliError('Usage: postinger media import-url <https-url>', {
+      code: 'INVALID_USAGE',
+      exitCode: EXIT_CODES.USAGE,
+    });
+  }
+
+  const parsed = UploadFromUrlSchema.safeParse({ url: rawUrl });
+  if (!parsed.success) {
+    throw new CliError(parsed.error.issues[0]?.message ?? 'Invalid HTTPS media URL.', {
+      code: 'VALIDATION_ERROR',
+      exitCode: EXIT_CODES.USAGE,
+    });
+  }
+
+  const jsonMode = opts.json || Boolean(values.json);
+  const client = await resolveClient(
+    { ...opts, json: jsonMode },
+    { profile: values.profile, apiUrl: values['api-url'] },
+    providedClient,
+    deps
+  );
+
+  const response = await client.importMediaFromUrl(parsed.data.url);
+  printResult(
+    response,
+    () => {
+      console.log(`Imported media: ${response.asset.id}`);
+      console.log(`Type:           ${response.asset.content_type}`);
+      console.log(`Size:           ${formatBytes(response.asset.size_bytes)}`);
+    },
+    jsonMode
+  );
+  return EXIT_CODES.OK;
+}
+
 export async function runMediaCommand(
   args: string[],
   opts: GlobalOptions,
@@ -437,11 +498,13 @@ export async function runMediaCommand(
         return await handleGet(rest, opts, client, deps);
       case 'upload':
         return await handleUpload(rest, opts, client, deps);
+      case 'import-url':
+        return await handleImportUrl(rest, opts, client, deps);
       case 'delete':
         return await handleDelete(rest, opts, client, deps);
       default:
         throw new CliError(
-          `Unknown media subcommand "${subcommand}". Expected: list, get, upload, or delete.`,
+          `Unknown media subcommand "${subcommand}". Expected: list, get, upload, import-url, or delete.`,
           {
             code: 'INVALID_USAGE',
             exitCode: EXIT_CODES.USAGE,

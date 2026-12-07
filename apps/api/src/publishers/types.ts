@@ -1,12 +1,19 @@
 import type { Platform } from '@postinger/shared';
 
+export interface PublishMediaItem {
+  url: string;
+  contentType: string;
+  sizeBytes: number;
+}
+
 export interface PublishInput {
   platform: Platform;
   accessToken: string;
   platformAccountId: string;
   caption: string;
   options: Record<string, unknown>;
-  media: { url: string; contentType: string; sizeBytes: number } | null;
+  media: PublishMediaItem | null;
+  mediaItems?: PublishMediaItem[];
 }
 
 export interface PublishResult { externalPostId: string; }

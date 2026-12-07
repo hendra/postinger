@@ -161,18 +161,67 @@ async function createVideoPin(input: PublishInput, mediaId: string): Promise<str
   return id;
 }
 
+async function createCarouselPin(
+  input: PublishInput,
+  items: NonNullable<PublishInput['mediaItems']>,
+): Promise<string> {
+  if (items.length < 2 || items.length > 5) {
+    throw new PublisherError('Pinterest carousel requires 2 to 5 images', { retryable: false, code: 'invalid_carousel_count' });
+  }
+  if (items.some((item) => !isImage(item.contentType))) {
+    throw new PublisherError('Pinterest carousel supports images only', { retryable: false, code: 'unsupported_media' });
+  }
+  const boardId = getBoardId(input.options);
+  const link = getLink(input.options);
+  const opts = (input.options ?? {}) as any;
+  const description = resolvePlatformCaption(input.caption, opts);
+  const body: Record<string, unknown> = {
+    board_id: boardId,
+    media_source: {
+      source_type: 'multiple_image_urls',
+      items: items.map((m) => ({ url: m.url })),
+    },
+    description,
+    link,
+    ...(typeof opts.title === 'string' && opts.title.trim() ? { title: opts.title.trim() } : {}),
+  };
+  if (typeof opts.altText === 'string' && opts.altText.trim()) body.alt_text = opts.altText.trim();
+  const res = await fetch(`${API}/pins`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${input.accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const json = await readJson(res);
+  if (!res.ok) throw classifyPinterestError(res.status, json);
+  const id = json?.id;
+  if (typeof id !== 'string' || !id) {
+    throw new PublisherError('Pinterest pin response missing id', { retryable: true, status: res.status, code: 'invalid_response' });
+  }
+  return id;
+}
+
 export const pinterestPublisher: SocialPublisher = {
   async publish(input: PublishInput): Promise<PublishResult> {
-    if (!input.media) {
+    const items = input.mediaItems && input.mediaItems.length > 0
+      ? input.mediaItems
+      : input.media
+        ? [input.media]
+        : [];
+    if (items.length === 0) {
       throw new PublisherError('Pinterest requires media', { retryable: false, code: 'missing_media' });
     }
-    if (isImage(input.media.contentType)) {
-      const externalPostId = await createImagePin(input);
+    if (items.length > 1) {
+      const externalPostId = await createCarouselPin(input, items);
       return { externalPostId };
     }
-    if (isVideo(input.media.contentType)) {
+    const single = items[0]!;
+    if (isImage(single.contentType)) {
+      const externalPostId = await createImagePin({ ...input, media: single });
+      return { externalPostId };
+    }
+    if (isVideo(single.contentType)) {
       const { mediaId, uploadUrl, uploadParameters } = await registerVideoMedia(input.accessToken);
-      await uploadVideoToPinterest(uploadUrl, uploadParameters, input.media.url);
+      await uploadVideoToPinterest(uploadUrl, uploadParameters, single.url);
       await waitForPinterestMedia(mediaId, input.accessToken);
       const externalPostId = await createVideoPin(input, mediaId);
       return { externalPostId };
