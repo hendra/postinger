@@ -915,6 +915,7 @@ export async function updateWorkspacePost(params: {
   postId: string;
   userId?: string;
   role?: WorkspaceRole;
+  authorizeStatus?: (status: string) => boolean;
   input: unknown;
 }): Promise<UpdateWorkspacePostResult> {
   const { db, env, workspaceId, postId, input } = params;
@@ -941,6 +942,10 @@ export async function updateWorkspacePost(params: {
   const isApprover = hasWorkspaceRole(actorRole, ['owner', 'admin']);
   const isAuthor = Boolean(params.userId && (existing as any).user_id === params.userId);
   const status = (existing as any).status as string;
+
+  if (params.authorizeStatus && !params.authorizeStatus(status)) {
+    return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
+  }
 
   if (status === 'draft') {
     if (!isApprover && !isAuthor) return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
@@ -1438,6 +1443,7 @@ export async function deleteOrCancelWorkspacePost(params: {
   postId: string;
   userId?: string;
   role?: WorkspaceRole;
+  authorizeStatus?: (status: string) => boolean;
 }): Promise<DeleteOrCancelWorkspacePostResult> {
   const { db, workspaceId, postId } = params;
 
@@ -1455,6 +1461,10 @@ export async function deleteOrCancelWorkspacePost(params: {
   const isApprover = hasWorkspaceRole(actorRole, ['owner', 'admin']);
   const isAuthor = Boolean(params.userId && (post as any).user_id === params.userId);
   const status = (post as any).status as string;
+
+  if (params.authorizeStatus && !params.authorizeStatus(status)) {
+    return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
+  }
 
   if (status === 'draft' || status === 'pending_approval') {
     if (!isApprover && !isAuthor) {

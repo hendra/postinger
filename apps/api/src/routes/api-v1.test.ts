@@ -33,6 +33,7 @@ const mockSyncAnalytics = mock(async () => ({
 
 type AuthTokenState = {
   scopes: string[];
+  role?: 'owner' | 'admin' | 'member';
   revokedAt?: string | null;
   expiresAt?: string | null;
 };
@@ -90,7 +91,7 @@ function setupBaseSupabase(
       });
     }
     if (table === 'workspace_members') {
-      return createBuilder({ data: { role: 'owner' }, error: null });
+      return createBuilder({ data: { role: authState.role ?? 'owner' }, error: null });
     }
     if (table === 'profiles') {
       return createBuilder({ data: { email: 'agent@postinger.id', role: 'user' }, error: null });
@@ -225,7 +226,7 @@ describe('/v1/api/* Workspace REST API', () => {
       await expectProblem(res, 403, 'FORBIDDEN');
     });
 
-    it('returns 403 problem+json when token lacks draft scope for placeholder post', async () => {
+    it('returns 403 problem+json when token lacks draft scope for draft post', async () => {
       setupBaseSupabase({ scopes: ['read', 'schedule'] });
       const res = await app.request(
         'http://localhost/v1/api/posts',
@@ -233,7 +234,7 @@ describe('/v1/api/* Workspace REST API', () => {
           method: 'POST',
           headers: apiHeaders(),
           body: JSON.stringify({
-            caption: 'Draft placeholder',
+            caption: 'Draft post',
             targetAccountIds: [ACCOUNT_ID],
           }),
         },
@@ -390,24 +391,24 @@ describe('/v1/api/* Workspace REST API', () => {
       await expectProblem(res, 404, 'NOT_FOUND');
     });
 
-    it('POST /v1/api/posts creates placeholder (~+365d) with draft scope', async () => {
+    it('POST /v1/api/posts without scheduledAt creates real status=draft post (scheduled_at: null, 0 targets allowed)', async () => {
       let insertedPost: Record<string, unknown> | null = null;
-      setupBaseSupabase({ scopes: ['draft'] }, (table) => {
-        if (table === 'social_accounts') {
-          return createBuilder({
-            data: [{ id: ACCOUNT_ID, platform: 'facebook', status: 'connected' }],
-            error: null,
-          });
-        }
+      setupBaseSupabase({ scopes: ['draft'], role: 'member' }, (table) => {
         if (table === 'posts') {
           const b = createBuilder({
             data: {
               id: POST_ID,
               user_id: USER_ID,
-              caption: 'Placeholder',
+              caption: 'Real draft',
               media_asset_ids: [],
-              scheduled_at: '2027-12-07T00:00:00.000Z',
-              status: 'scheduled',
+              scheduled_at: null,
+              status: 'draft',
+              platform_options: {},
+              submitted_by: null,
+              submitted_at: null,
+              reviewed_by: null,
+              reviewed_at: null,
+              rejection_reason: null,
             },
             error: null,
           });
@@ -417,36 +418,219 @@ describe('/v1/api/* Workspace REST API', () => {
           });
           return b;
         }
-        if (table === 'post_targets') {
-          return createBuilder({
-            data: [{ id: TARGET_ID, post_id: POST_ID, social_account_id: ACCOUNT_ID, platform: 'facebook', status: 'pending' }],
-            error: null,
-          });
-        }
         return null;
       });
 
-      const before = Date.now();
       const res = await app.request(
         'http://localhost/v1/api/posts',
         {
           method: 'POST',
           headers: apiHeaders(),
           body: JSON.stringify({
-            caption: 'Placeholder',
-            targetAccountIds: [ACCOUNT_ID],
+            caption: 'Real draft',
           }),
         },
         TEST_ENV
       );
 
       expect(res.status).toBe(201);
-      const body = (await res.json()) as { post: { id: string }; targets: unknown[]; dispatch: string };
+      const body = (await res.json()) as {
+        post: { id: string; status: string; scheduled_at: string | null };
+        targets: unknown[];
+        dispatch: string;
+      };
       expect(body.post.id).toBe(POST_ID);
-      expect(body.dispatch).toBe('scheduled');
+      expect(body.post.status).toBe('draft');
+      expect(body.post.scheduled_at).toBeNull();
+      expect(body.targets).toEqual([]);
+      expect(body.dispatch).toBe('draft');
       expect(insertedPost).not.toBeNull();
-      const scheduledMs = new Date((insertedPost as any).scheduled_at).getTime();
-      expect(scheduledMs - before).toBeGreaterThan(360 * 24 * 60 * 60 * 1000);
+      expect((insertedPost as any).status).toBe('draft');
+      expect((insertedPost as any).scheduled_at).toBeNull();
+    });
+
+    it('POST /v1/api/posts with status: "draft" allows media-only draft and rejects conflicting publishNow', async () => {
+      setupBaseSupabase({ scopes: ['draft'], role: 'member' }, (table) => {
+        if (table === 'media_assets') {
+          return createBuilder({
+            data: { id: MEDIA_ID, status: 'pending' },
+            error: null,
+          });
+        }
+        if (table === 'posts') {
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: USER_ID,
+              caption: '',
+              media_asset_ids: [MEDIA_ID],
+              scheduled_at: null,
+              status: 'draft',
+            },
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const okRes = await app.request(
+        'http://localhost/v1/api/posts',
+        {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify({
+            status: 'draft',
+            mediaAssetIds: [MEDIA_ID],
+          }),
+        },
+        TEST_ENV
+      );
+      expect(okRes.status).toBe(201);
+      const okBody = (await okRes.json()) as { post: { status: string }; dispatch: string };
+      expect(okBody.post.status).toBe('draft');
+      expect(okBody.dispatch).toBe('draft');
+
+      const conflictRes = await app.request(
+        'http://localhost/v1/api/posts',
+        {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify({
+            caption: 'Conflict',
+            status: 'draft',
+            publishNow: true,
+          }),
+        },
+        TEST_ENV
+      );
+      await expectProblem(conflictRes, 400, 'VALIDATION_ERROR');
+    });
+
+    it('POST /v1/api/posts with status: "pending_approval" creates and submits draft for member', async () => {
+      setupBaseSupabase({ scopes: ['draft'], role: 'member' }, (table, callIdx) => {
+        if (table === 'social_accounts') {
+          return createBuilder({
+            data: [{ id: ACCOUNT_ID, platform: 'facebook', status: 'connected' }],
+            error: null,
+          });
+        }
+        if (table === 'posts') {
+          if (callIdx === 1) {
+            return createBuilder({
+              data: {
+                id: POST_ID,
+                user_id: USER_ID,
+                caption: 'For approval',
+                media_asset_ids: [],
+                scheduled_at: null,
+                status: 'draft',
+                platform_options: {},
+              },
+              error: null,
+            });
+          }
+          if (callIdx === 2) {
+            return createBuilder({
+              data: {
+                id: POST_ID,
+                user_id: USER_ID,
+                caption: 'For approval',
+                media_asset_ids: [],
+                scheduled_at: null,
+                status: 'draft',
+                platform_options: {},
+              },
+              error: null,
+            });
+          }
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: USER_ID,
+              caption: 'For approval',
+              media_asset_ids: [],
+              scheduled_at: null,
+              status: 'pending_approval',
+              submitted_by: USER_ID,
+            },
+            error: null,
+          });
+        }
+        if (table === 'post_targets') {
+          return createBuilder({
+            data: [
+              {
+                id: TARGET_ID,
+                post_id: POST_ID,
+                social_account_id: ACCOUNT_ID,
+                platform: 'facebook',
+                status: 'pending',
+                platform_options: {},
+              },
+            ],
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const res = await app.request(
+        'http://localhost/v1/api/posts',
+        {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify({
+            caption: 'For approval',
+            targetAccountIds: [ACCOUNT_ID],
+            status: 'pending_approval',
+          }),
+        },
+        TEST_ENV
+      );
+      expect(res.status).toBe(201);
+      const body = (await res.json()) as {
+        post: { status: string; submitted_by: string };
+        targets: unknown[];
+        dispatch: string;
+      };
+      expect(body.post.status).toBe('pending_approval');
+      expect(body.post.submitted_by).toBe(USER_ID);
+      expect(body.targets).toHaveLength(1);
+      expect(body.dispatch).toBe('pending_approval');
+    });
+
+    it('POST /v1/api/posts with scheduledAt or publishNow returns 403 problem+json for member even with schedule/publish scopes', async () => {
+      setupBaseSupabase({ scopes: ['read', 'draft', 'schedule', 'publish'], role: 'member' });
+
+      const schedRes = await app.request(
+        'http://localhost/v1/api/posts',
+        {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify({
+            caption: 'Member schedule attempt',
+            scheduledAt: '2026-12-20T10:00:00.000Z',
+            targetAccountIds: [ACCOUNT_ID],
+          }),
+        },
+        TEST_ENV
+      );
+      await expectProblem(schedRes, 403, 'FORBIDDEN');
+
+      const pubRes = await app.request(
+        'http://localhost/v1/api/posts',
+        {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify({
+            caption: 'Member publish attempt',
+            targetAccountIds: [ACCOUNT_ID],
+            publishNow: true,
+          }),
+        },
+        TEST_ENV
+      );
+      await expectProblem(pubRes, 403, 'FORBIDDEN');
     });
 
     it('POST /v1/api/posts with publishNow: true ignores scheduledAt, uses now(), and dispatches publisher', async () => {
@@ -611,6 +795,481 @@ describe('/v1/api/* Workspace REST API', () => {
       expect(res.status).toBe(200);
       const body = (await res.json()) as { id: string; status: string };
       expect(body).toEqual({ id: POST_ID, status: 'cancelled' });
+    });
+
+    it('PATCH /v1/api/posts/:id allows member with draft scope to edit own draft, blocks other user or scheduled/pending_approval', async () => {
+      const OTHER_USER_ID = '99999999-9999-4999-8999-999999999999';
+
+      // Member edits own draft with draft scope only
+      setupBaseSupabase({ scopes: ['draft'], role: 'member' }, (table, callIdx) => {
+        if (table === 'posts') {
+          if (callIdx === 1) {
+            return createBuilder({
+              data: {
+                id: POST_ID,
+                user_id: USER_ID,
+                status: 'draft',
+                scheduled_at: null,
+                caption: 'Old draft',
+                media_asset_ids: [],
+                platform_options: {},
+              },
+              error: null,
+            });
+          }
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: USER_ID,
+              caption: 'Updated draft',
+              scheduled_at: null,
+              status: 'draft',
+              updated_at: '2026-12-07T00:00:00.000Z',
+            },
+            error: null,
+          });
+        }
+        if (table === 'post_targets') {
+          return createBuilder({ data: [], error: null });
+        }
+        return null;
+      });
+
+      const ownRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}`,
+        {
+          method: 'PATCH',
+          headers: apiHeaders(),
+          body: JSON.stringify({ caption: 'Updated draft' }),
+        },
+        TEST_ENV
+      );
+      expect(ownRes.status).toBe(200);
+      expect(((await ownRes.json()) as { post: { caption: string } }).post.caption).toBe('Updated draft');
+
+      // Member cannot edit another user's draft
+      setupBaseSupabase({ scopes: ['draft'], role: 'member' }, (table) => {
+        if (table === 'posts') {
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: OTHER_USER_ID,
+              status: 'draft',
+              scheduled_at: null,
+              caption: 'Other draft',
+              media_asset_ids: [],
+              platform_options: {},
+            },
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const otherRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}`,
+        {
+          method: 'PATCH',
+          headers: apiHeaders(),
+          body: JSON.stringify({ caption: 'Tamper' }),
+        },
+        TEST_ENV
+      );
+      await expectProblem(otherRes, 403, 'FORBIDDEN');
+
+      // Token with schedule scope only cannot edit a draft
+      setupBaseSupabase({ scopes: ['schedule'], role: 'owner' }, (table) => {
+        if (table === 'posts') {
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: USER_ID,
+              status: 'draft',
+              scheduled_at: null,
+              caption: 'Draft',
+              media_asset_ids: [],
+              platform_options: {},
+            },
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const schedOnlyDraftRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}`,
+        {
+          method: 'PATCH',
+          headers: apiHeaders(),
+          body: JSON.stringify({ caption: 'Nope' }),
+        },
+        TEST_ENV
+      );
+      await expectProblem(schedOnlyDraftRes, 403, 'FORBIDDEN');
+
+      // Member even with schedule scope cannot edit scheduled or pending_approval post
+      setupBaseSupabase({ scopes: ['draft', 'schedule'], role: 'member' }, (table) => {
+        if (table === 'posts') {
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: USER_ID,
+              status: 'pending_approval',
+              scheduled_at: null,
+              caption: 'Pending',
+              media_asset_ids: [],
+              platform_options: {},
+            },
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const memberPendingRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}`,
+        {
+          method: 'PATCH',
+          headers: apiHeaders(),
+          body: JSON.stringify({ caption: 'Edit pending' }),
+        },
+        TEST_ENV
+      );
+      await expectProblem(memberPendingRes, 403, 'FORBIDDEN');
+    });
+
+    it('DELETE /v1/api/posts/:id allows draft scope for own draft ({ id, status: "deleted" }) and blocks member on scheduled', async () => {
+      setupBaseSupabase({ scopes: ['draft'], role: 'member' }, (table, callIdx) => {
+        if (table === 'posts') {
+          if (callIdx === 1) {
+            return createBuilder({
+              data: { id: POST_ID, user_id: USER_ID, status: 'draft', finalized_at: null, media_asset_ids: [] },
+              error: null,
+            });
+          }
+          return createBuilder({ data: { id: POST_ID }, error: null });
+        }
+        return null;
+      });
+
+      const delDraftRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}`,
+        { method: 'DELETE', headers: apiHeaders() },
+        TEST_ENV
+      );
+      expect(delDraftRes.status).toBe(200);
+      expect(await delDraftRes.json()).toEqual({ id: POST_ID, status: 'deleted' });
+
+      // Member even with schedule scope cannot cancel scheduled post
+      setupBaseSupabase({ scopes: ['draft', 'schedule'], role: 'member' }, (table) => {
+        if (table === 'posts') {
+          return createBuilder({
+            data: { id: POST_ID, user_id: USER_ID, status: 'scheduled', finalized_at: null, media_asset_ids: [] },
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const memberCancelRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}`,
+        { method: 'DELETE', headers: apiHeaders() },
+        TEST_ENV
+      );
+      await expectProblem(memberCancelRes, 403, 'FORBIDDEN');
+    });
+
+    it('POST /v1/api/posts/:id/publish returns 403 problem+json for member even with publish scope', async () => {
+      setupBaseSupabase({ scopes: ['publish'], role: 'member' });
+      const res = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/publish`,
+        { method: 'POST', headers: apiHeaders() },
+        TEST_ENV
+      );
+      await expectProblem(res, 403, 'FORBIDDEN');
+    });
+
+    it('POST /v1/api/posts/:id/submit enforces draft scope, ownership, and transitions draft -> pending_approval', async () => {
+      const OTHER_USER_ID = '99999999-9999-4999-8999-999999999999';
+
+      // Missing draft scope -> 403
+      setupBaseSupabase({ scopes: ['read', 'schedule'], role: 'owner' });
+      const noScopeRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/submit`,
+        { method: 'POST', headers: apiHeaders() },
+        TEST_ENV
+      );
+      await expectProblem(noScopeRes, 403, 'FORBIDDEN');
+
+      // Member cannot submit another user's draft -> 403
+      setupBaseSupabase({ scopes: ['draft'], role: 'member' }, (table) => {
+        if (table === 'posts') {
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: OTHER_USER_ID,
+              status: 'draft',
+              caption: 'Other',
+              scheduled_at: null,
+              media_asset_ids: [],
+              platform_options: {},
+            },
+            error: null,
+          });
+        }
+        return null;
+      });
+      const otherRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/submit`,
+        { method: 'POST', headers: apiHeaders() },
+        TEST_ENV
+      );
+      await expectProblem(otherRes, 403, 'FORBIDDEN');
+
+      // Member submits own complete draft -> 200
+      setupBaseSupabase({ scopes: ['draft'], role: 'member' }, (table, callIdx) => {
+        if (table === 'posts') {
+          if (callIdx === 1) {
+            return createBuilder({
+              data: {
+                id: POST_ID,
+                user_id: USER_ID,
+                status: 'draft',
+                caption: 'Ready draft',
+                scheduled_at: null,
+                media_asset_ids: [],
+                platform_options: {},
+              },
+              error: null,
+            });
+          }
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: USER_ID,
+              status: 'pending_approval',
+              caption: 'Ready draft',
+              submitted_by: USER_ID,
+              rejection_reason: null,
+            },
+            error: null,
+          });
+        }
+        if (table === 'post_targets') {
+          return createBuilder({
+            data: [
+              {
+                id: TARGET_ID,
+                social_account_id: ACCOUNT_ID,
+                platform: 'facebook',
+                platform_options: {},
+              },
+            ],
+            error: null,
+          });
+        }
+        if (table === 'social_accounts') {
+          return createBuilder({
+            data: [{ id: ACCOUNT_ID, platform: 'facebook', status: 'connected' }],
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const okRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/submit`,
+        { method: 'POST', headers: apiHeaders() },
+        TEST_ENV
+      );
+      expect(okRes.status).toBe(200);
+      const okBody = (await okRes.json()) as { post: { status: string; submitted_by: string } };
+      expect(okBody.post.status).toBe('pending_approval');
+      expect(okBody.post.submitted_by).toBe(USER_ID);
+    });
+
+    it('POST /v1/api/posts/:id/withdraw enforces draft scope, ownership, and transitions pending_approval -> draft', async () => {
+      const OTHER_USER_ID = '99999999-9999-4999-8999-999999999999';
+
+      // Missing draft scope -> 403
+      setupBaseSupabase({ scopes: ['read', 'schedule'], role: 'owner' });
+      const noScopeRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/withdraw`,
+        { method: 'POST', headers: apiHeaders() },
+        TEST_ENV
+      );
+      await expectProblem(noScopeRes, 403, 'FORBIDDEN');
+
+      // Member cannot withdraw another user's pending_approval -> 403
+      setupBaseSupabase({ scopes: ['draft'], role: 'member' }, (table) => {
+        if (table === 'posts') {
+          return createBuilder({
+            data: { id: POST_ID, user_id: OTHER_USER_ID, status: 'pending_approval' },
+            error: null,
+          });
+        }
+        return null;
+      });
+      const otherRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/withdraw`,
+        { method: 'POST', headers: apiHeaders() },
+        TEST_ENV
+      );
+      await expectProblem(otherRes, 403, 'FORBIDDEN');
+
+      // Member withdraws own post -> 200
+      setupBaseSupabase({ scopes: ['draft'], role: 'member' }, (table, callIdx) => {
+        if (table === 'posts') {
+          if (callIdx === 1) {
+            return createBuilder({
+              data: { id: POST_ID, user_id: USER_ID, status: 'pending_approval' },
+              error: null,
+            });
+          }
+          return createBuilder({
+            data: { id: POST_ID, user_id: USER_ID, status: 'draft', submitted_by: null },
+            error: null,
+          });
+        }
+        return null;
+      });
+      const okRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/withdraw`,
+        { method: 'POST', headers: apiHeaders() },
+        TEST_ENV
+      );
+      expect(okRes.status).toBe(200);
+      expect(((await okRes.json()) as { post: { status: string } }).post.status).toBe('draft');
+    });
+
+    it('POST /v1/api/posts/:id/approve enforces schedule|publish scope + owner/admin role and supports publishNow', async () => {
+      // Missing schedule/publish scope -> 403
+      setupBaseSupabase({ scopes: ['read', 'draft'], role: 'owner' });
+      const noScopeRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/approve`,
+        { method: 'POST', headers: apiHeaders(), body: JSON.stringify({ publishNow: true }) },
+        TEST_ENV
+      );
+      await expectProblem(noScopeRes, 403, 'FORBIDDEN');
+
+      // Member with schedule & publish scopes -> 403
+      setupBaseSupabase({ scopes: ['read', 'draft', 'schedule', 'publish'], role: 'member' });
+      const memberRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/approve`,
+        { method: 'POST', headers: apiHeaders(), body: JSON.stringify({ publishNow: true }) },
+        TEST_ENV
+      );
+      await expectProblem(memberRes, 403, 'FORBIDDEN');
+
+      // Admin with publish scope approves with publishNow: true -> 200
+      setupBaseSupabase({ scopes: ['publish'], role: 'admin' }, (table, callIdx) => {
+        if (table === 'posts') {
+          if (callIdx === 1) {
+            return createBuilder({
+              data: {
+                id: POST_ID,
+                user_id: USER_ID,
+                status: 'pending_approval',
+                caption: 'Approve me',
+                scheduled_at: null,
+                media_asset_ids: [],
+                platform_options: {},
+              },
+              error: null,
+            });
+          }
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: USER_ID,
+              status: 'scheduled',
+              caption: 'Approve me',
+              reviewed_by: USER_ID,
+            },
+            error: null,
+          });
+        }
+        if (table === 'post_targets') {
+          return createBuilder({
+            data: [
+              {
+                id: TARGET_ID,
+                social_account_id: ACCOUNT_ID,
+                platform: 'facebook',
+                platform_options: {},
+              },
+            ],
+            error: null,
+          });
+        }
+        if (table === 'social_accounts') {
+          return createBuilder({
+            data: [{ id: ACCOUNT_ID, platform: 'facebook', status: 'connected' }],
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const { ctx } = fakeExecutionCtx();
+      const okRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/approve`,
+        { method: 'POST', headers: apiHeaders(), body: JSON.stringify({ publishNow: true }) },
+        TEST_ENV,
+        ctx
+      );
+      expect(okRes.status).toBe(200);
+      const okBody = (await okRes.json()) as { post: { status: string }; dispatch: string };
+      expect(okBody.post.status).toBe('scheduled');
+      expect(okBody.dispatch).toBe('immediate');
+    });
+
+    it('POST /v1/api/posts/:id/reject enforces schedule scope + owner/admin role and records rejection_reason', async () => {
+      // Missing schedule scope (only publish/draft) -> 403
+      setupBaseSupabase({ scopes: ['read', 'draft', 'publish'], role: 'owner' });
+      const noScopeRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/reject`,
+        { method: 'POST', headers: apiHeaders(), body: JSON.stringify({ reason: 'Fix typo' }) },
+        TEST_ENV
+      );
+      await expectProblem(noScopeRes, 403, 'FORBIDDEN');
+
+      // Member with schedule scope -> 403
+      setupBaseSupabase({ scopes: ['schedule'], role: 'member' });
+      const memberRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/reject`,
+        { method: 'POST', headers: apiHeaders(), body: JSON.stringify({ reason: 'Fix typo' }) },
+        TEST_ENV
+      );
+      await expectProblem(memberRes, 403, 'FORBIDDEN');
+
+      // Owner with schedule scope rejects -> 200
+      setupBaseSupabase({ scopes: ['schedule'], role: 'owner' }, (table, callIdx) => {
+        if (table === 'posts') {
+          if (callIdx === 1) {
+            return createBuilder({ data: { id: POST_ID, status: 'pending_approval' }, error: null });
+          }
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              status: 'draft',
+              rejection_reason: 'Fix typo',
+              reviewed_by: USER_ID,
+            },
+            error: null,
+          });
+        }
+        return null;
+      });
+      const okRes = await app.request(
+        `http://localhost/v1/api/posts/${POST_ID}/reject`,
+        { method: 'POST', headers: apiHeaders(), body: JSON.stringify({ reason: 'Fix typo' }) },
+        TEST_ENV
+      );
+      expect(okRes.status).toBe(200);
+      const okBody = (await okRes.json()) as { post: { status: string; rejection_reason: string } };
+      expect(okBody.post.status).toBe('draft');
+      expect(okBody.post.rejection_reason).toBe('Fix typo');
     });
   });
 

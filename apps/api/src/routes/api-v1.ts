@@ -9,8 +9,13 @@ import {
 import { runScheduledPublisher } from '../cron/publisher';
 import { dispatchInBackground } from '../lib/background';
 import { paginatedJson, parsePaginationParams } from '../lib/pagination';
-import { createScheduledPost } from '../lib/post-creation';
+import {
+  createDraftPost,
+  createScheduledPost,
+  validatePublishablePost,
+} from '../lib/post-creation';
 import { problemResponse, type ProblemCode } from '../lib/problem-details';
+import { hasWorkspaceRole } from '../lib/workspace';
 import { agentTokenAuthMiddleware, requireAgentScope } from '../middleware/agent-token-auth';
 import { idempotencyMiddleware } from '../middleware/idempotency';
 import { keyRateLimitMiddleware } from '../middleware/key-rate-limit';
@@ -28,15 +33,17 @@ import {
   presignWorkspaceUpload,
 } from '../services/media';
 import {
-  cancelWorkspacePost,
+  approveWorkspacePost,
+  deleteOrCancelWorkspacePost,
   getWorkspacePost,
   listWorkspacePosts,
   publishWorkspacePostNow,
+  rejectWorkspacePost,
+  submitWorkspacePost,
   updateWorkspacePost,
+  withdrawWorkspacePost,
 } from '../services/posts';
 import type { AgentTokenScope, AppEnv } from '../types';
-
-const PLACEHOLDER_OFFSET_MS = 365 * 24 * 60 * 60 * 1000;
 
 const PROBLEM_TITLES: Record<ProblemCode, string> = {
   VALIDATION_ERROR: 'Validation Error',
@@ -110,6 +117,37 @@ function parseUuidParam(
   return { ok: true, value: parsed.data };
 }
 
+function forbiddenProblem(c: Context<AppEnv>, detail: string = MESSAGES_ID.FORBIDDEN): Response {
+  return problemResponse(c, {
+    status: 403,
+    code: 'FORBIDDEN',
+    title: PROBLEM_TITLES.FORBIDDEN,
+    detail,
+  });
+}
+
+async function parseOptionalJsonBody(
+  c: Context<AppEnv>
+): Promise<{ ok: true; data: unknown } | { ok: false; response: Response }> {
+  const rawText = await c.req.text();
+  if (rawText.trim().length === 0) {
+    return { ok: true, data: {} };
+  }
+  try {
+    return { ok: true, data: JSON.parse(rawText) };
+  } catch {
+    return {
+      ok: false,
+      response: problemResponse(c, {
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        title: PROBLEM_TITLES.VALIDATION_ERROR,
+        detail: MESSAGES_ID.INVALID_INPUT,
+      }),
+    };
+  }
+}
+
 export const apiV1Routes = new Hono<AppEnv>();
 
 apiV1Routes.use('*', agentTokenAuthMiddleware);
@@ -163,35 +201,142 @@ apiV1Routes.post('/posts', async (c) => {
     mediaAssetIds,
     platformOptions,
     publishNow,
+    status,
   } = parsed.data;
 
-  const requiredScope: AgentTokenScope = publishNow
-    ? 'publish'
-    : requestedScheduledAt
-      ? 'schedule'
-      : 'draft';
+  const isDraft =
+    status === 'draft' || (status === undefined && !publishNow && !requestedScheduledAt);
+  const isPendingApproval = status === 'pending_approval';
 
-  const token = c.get('agentToken');
-  if (!token || !token.scopes.includes(requiredScope)) {
+  if ((isDraft || isPendingApproval) && publishNow) {
     return problemResponse(c, {
-      status: 403,
-      code: 'FORBIDDEN',
-      title: PROBLEM_TITLES.FORBIDDEN,
-      detail: MESSAGES_ID.FORBIDDEN,
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      title: PROBLEM_TITLES.VALIDATION_ERROR,
+      detail: MESSAGES_ID.INVALID_INPUT,
     });
   }
 
-  const scheduledAt = publishNow
-    ? new Date().toISOString()
-    : requestedScheduledAt ?? new Date(Date.now() + PLACEHOLDER_OFFSET_MS).toISOString();
+  const requiredScope: AgentTokenScope =
+    isDraft || isPendingApproval ? 'draft' : publishNow ? 'publish' : 'schedule';
+
+  const token = c.get('agentToken');
+  if (!token || !token.scopes.includes(requiredScope)) {
+    return forbiddenProblem(c);
+  }
 
   const supabaseAdmin = c.get('supabaseAdmin');
+  const workspace = c.get('workspace');
+  const user = c.get('user');
+
+  if (isDraft) {
+    const created = await createDraftPost({
+      db: supabaseAdmin,
+      adminDb: supabaseAdmin,
+      env: c.env,
+      workspaceId: workspace.id,
+      userId: user.id,
+      input: {
+        caption,
+        scheduledAt: requestedScheduledAt ?? null,
+        targetAccountIds,
+        mediaAssetIds,
+        platformOptions,
+      },
+    });
+    if (!created.ok) {
+      return serviceErrorResponse(c, {
+        status: created.status,
+        code: statusToProblemCode(created.status),
+        message: created.error,
+      });
+    }
+    return c.json({ post: created.post, targets: created.targets ?? [], dispatch: 'draft' }, 201);
+  }
+
+  if (isPendingApproval) {
+    const validation = await validatePublishablePost({
+      db: supabaseAdmin,
+      adminDb: supabaseAdmin,
+      env: c.env,
+      workspaceId: workspace.id,
+      caption,
+      targetAccountIds,
+      mediaAssetIds,
+      platformOptions,
+      allowExtraPlatformOptions: false,
+      validatePlatformOptionsSchema: true,
+    });
+    if (!validation.ok) {
+      return serviceErrorResponse(c, {
+        status: validation.status,
+        code: statusToProblemCode(validation.status),
+        message: validation.error,
+      });
+    }
+
+    const created = await createDraftPost({
+      db: supabaseAdmin,
+      adminDb: supabaseAdmin,
+      env: c.env,
+      workspaceId: workspace.id,
+      userId: user.id,
+      input: {
+        caption,
+        scheduledAt: requestedScheduledAt ?? null,
+        targetAccountIds,
+        mediaAssetIds,
+        platformOptions,
+      },
+    });
+    if (!created.ok) {
+      return serviceErrorResponse(c, {
+        status: created.status,
+        code: statusToProblemCode(created.status),
+        message: created.error,
+      });
+    }
+
+    const submitted = await submitWorkspacePost({
+      db: supabaseAdmin,
+      adminDb: supabaseAdmin,
+      env: c.env,
+      workspaceId: workspace.id,
+      postId: created.post.id,
+      userId: user.id,
+      role: workspace.role,
+      input: { scheduledAt: requestedScheduledAt ?? null },
+    });
+    if (!submitted.ok) {
+      await deleteOrCancelWorkspacePost({
+        db: supabaseAdmin,
+        adminDb: supabaseAdmin,
+        workspaceId: workspace.id,
+        postId: created.post.id,
+        userId: user.id,
+        role: workspace.role,
+      });
+      return serviceErrorResponse(c, submitted);
+    }
+
+    return c.json(
+      { post: submitted.post, targets: created.targets ?? [], dispatch: 'pending_approval' },
+      201
+    );
+  }
+
+  if (!hasWorkspaceRole(workspace.role, ['owner', 'admin'])) {
+    return forbiddenProblem(c, MESSAGES_ID.APPROVAL_REQUIRED);
+  }
+
+  const scheduledAt = publishNow ? new Date().toISOString() : requestedScheduledAt!;
+
   const created = await createScheduledPost({
     db: supabaseAdmin,
     adminDb: supabaseAdmin,
     env: c.env,
-    workspaceId: c.get('workspace').id,
-    userId: c.get('user').id,
+    workspaceId: workspace.id,
+    userId: user.id,
     input: {
       caption,
       scheduledAt,
@@ -224,7 +369,14 @@ apiV1Routes.post('/posts', async (c) => {
   return c.json({ post: created.post, targets: created.targets ?? [], dispatch }, 201);
 });
 
-apiV1Routes.patch('/posts/:id', requireAgentScope('schedule'), async (c) => {
+apiV1Routes.patch('/posts/:id', async (c) => {
+  const token = c.get('agentToken');
+  const hasDraft = Boolean(token?.scopes.includes('draft'));
+  const hasSchedule = Boolean(token?.scopes.includes('schedule'));
+  if (!hasDraft && !hasSchedule) {
+    return forbiddenProblem(c);
+  }
+
   const id = parseUuidParam(c);
   if (!id.ok) return id.response;
 
@@ -234,11 +386,105 @@ apiV1Routes.patch('/posts/:id', requireAgentScope('schedule'), async (c) => {
     return zodValidationProblem(c, parsed.error);
   }
 
+  const supabaseAdmin = c.get('supabaseAdmin');
   const result = await updateWorkspacePost({
+    db: supabaseAdmin,
+    adminDb: supabaseAdmin,
+    env: c.env,
+    workspaceId: c.get('workspace').id,
+    postId: id.value,
+    userId: c.get('user').id,
+    role: c.get('workspace').role,
+    authorizeStatus: (status) => (status === 'draft' ? hasDraft : hasSchedule),
+    input: parsed.data,
+  });
+
+  if (!result.ok) return serviceErrorResponse(c, result);
+  return c.json({ post: result.post }, 200);
+});
+
+apiV1Routes.post('/posts/:id/submit', requireAgentScope('draft'), async (c) => {
+  const id = parseUuidParam(c);
+  if (!id.ok) return id.response;
+
+  const parsedBody = await parseOptionalJsonBody(c);
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const result = await submitWorkspacePost({
+    db: supabaseAdmin,
+    adminDb: supabaseAdmin,
+    env: c.env,
+    workspaceId: c.get('workspace').id,
+    postId: id.value,
+    userId: c.get('user').id,
+    role: c.get('workspace').role,
+    input: parsedBody.data,
+  });
+
+  if (!result.ok) return serviceErrorResponse(c, result);
+  return c.json({ post: result.post }, 200);
+});
+
+apiV1Routes.post('/posts/:id/withdraw', requireAgentScope('draft'), async (c) => {
+  const id = parseUuidParam(c);
+  if (!id.ok) return id.response;
+
+  const result = await withdrawWorkspacePost({
     db: c.get('supabaseAdmin'),
     workspaceId: c.get('workspace').id,
     postId: id.value,
-    input: parsed.data,
+    userId: c.get('user').id,
+    role: c.get('workspace').role,
+  });
+
+  if (!result.ok) return serviceErrorResponse(c, result);
+  return c.json({ post: result.post }, 200);
+});
+
+apiV1Routes.post('/posts/:id/approve', async (c) => {
+  const token = c.get('agentToken');
+  if (!token || (!token.scopes.includes('schedule') && !token.scopes.includes('publish'))) {
+    return forbiddenProblem(c);
+  }
+
+  const id = parseUuidParam(c);
+  if (!id.ok) return id.response;
+
+  const parsedBody = await parseOptionalJsonBody(c);
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const result = await approveWorkspacePost({
+    db: supabaseAdmin,
+    adminDb: supabaseAdmin,
+    env: c.env,
+    workspaceId: c.get('workspace').id,
+    postId: id.value,
+    userId: c.get('user').id,
+    role: c.get('workspace').role,
+    input: parsedBody.data,
+    getExecutionCtx: () => c.executionCtx,
+  });
+
+  if (!result.ok) return serviceErrorResponse(c, result);
+  return c.json({ post: result.post, dispatch: result.dispatch }, 200);
+});
+
+apiV1Routes.post('/posts/:id/reject', requireAgentScope('schedule'), async (c) => {
+  const id = parseUuidParam(c);
+  if (!id.ok) return id.response;
+
+  const parsedBody = await parseOptionalJsonBody(c);
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const result = await rejectWorkspacePost({
+    db: c.get('supabaseAdmin'),
+    workspaceId: c.get('workspace').id,
+    postId: id.value,
+    userId: c.get('user').id,
+    role: c.get('workspace').role,
+    input: parsedBody.data,
   });
 
   if (!result.ok) return serviceErrorResponse(c, result);
@@ -254,6 +500,7 @@ apiV1Routes.post('/posts/:id/publish', requireAgentScope('publish'), async (c) =
     env: c.env,
     workspaceId: c.get('workspace').id,
     postId: id.value,
+    role: c.get('workspace').role,
     getExecutionCtx: () => c.executionCtx,
   });
 
@@ -261,18 +508,35 @@ apiV1Routes.post('/posts/:id/publish', requireAgentScope('publish'), async (c) =
   return c.json({ post: result.post, dispatch: result.dispatch }, 202);
 });
 
-apiV1Routes.delete('/posts/:id', requireAgentScope('schedule'), async (c) => {
+apiV1Routes.delete('/posts/:id', async (c) => {
+  const token = c.get('agentToken');
+  const hasDraft = Boolean(token?.scopes.includes('draft'));
+  const hasSchedule = Boolean(token?.scopes.includes('schedule'));
+  if (!hasDraft && !hasSchedule) {
+    return forbiddenProblem(c);
+  }
+
   const id = parseUuidParam(c);
   if (!id.ok) return id.response;
 
-  const result = await cancelWorkspacePost({
-    db: c.get('supabaseAdmin'),
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const result = await deleteOrCancelWorkspacePost({
+    db: supabaseAdmin,
+    adminDb: supabaseAdmin,
     workspaceId: c.get('workspace').id,
     postId: id.value,
+    userId: c.get('user').id,
+    role: c.get('workspace').role,
+    authorizeStatus: (status) =>
+      status === 'draft'
+        ? hasDraft
+        : status === 'pending_approval'
+          ? hasDraft || hasSchedule
+          : hasSchedule,
   });
 
   if (!result.ok) return serviceErrorResponse(c, result);
-  return c.json({ id: result.id, status: 'cancelled' }, 200);
+  return c.json({ id: result.id, status: result.action }, 200);
 });
 
 apiV1Routes.get('/media', requireAgentScope('read'), async (c) => {
