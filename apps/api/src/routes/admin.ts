@@ -208,28 +208,40 @@ adminRoutes.patch('/workspaces/:id/plan', async (c) => {
   }
 
   const { plan, plan_status, plan_expires_at, trial_ends_at } = parsed.data;
-  const nowIso = new Date().toISOString();
+  const now = new Date();
+  const nowIso = now.toISOString();
 
   const updatePayload: {
     plan: (typeof PLAN_IDS)[number];
     plan_status: (typeof PLAN_STATUSES)[number];
     plan_expires_at?: string | null;
+    trial_started_at?: string | null;
     trial_ends_at?: string | null;
     updated_at: string;
   } = {
     plan,
-    plan_status: plan_status ?? 'active',
+    plan_status: plan === 'free' ? 'active' : (plan_status ?? 'active'),
     updated_at: nowIso,
   };
 
   if (plan === 'free') {
-    updatePayload.trial_ends_at = trial_ends_at !== undefined ? trial_ends_at : null;
-    updatePayload.plan_expires_at = plan_expires_at !== undefined ? plan_expires_at : null;
+    updatePayload.plan_status = 'active';
+    updatePayload.trial_ends_at = null;
+    updatePayload.plan_expires_at = null;
   } else {
     if (plan_expires_at !== undefined) {
       updatePayload.plan_expires_at = plan_expires_at;
     }
-    if (trial_ends_at !== undefined) {
+    if (
+      updatePayload.plan_status === 'trialing' &&
+      (trial_ends_at === undefined || trial_ends_at === null)
+    ) {
+      const trialDays = PLAN_DEFINITIONS[plan].trialDays;
+      updatePayload.trial_started_at = nowIso;
+      updatePayload.trial_ends_at = new Date(
+        now.getTime() + trialDays * 24 * 60 * 60 * 1000
+      ).toISOString();
+    } else if (trial_ends_at !== undefined) {
       updatePayload.trial_ends_at = trial_ends_at;
     }
   }

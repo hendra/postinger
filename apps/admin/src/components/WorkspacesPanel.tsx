@@ -83,12 +83,27 @@ export function WorkspacesPanel({ onFeedback }: WorkspacesPanelProps) {
     setEditTrialEndsAt(toLocalDateTimeInput(ws.trial_ends_at));
   }
 
+  function defaultTrialEndsLocal(plan: PlanId): string {
+    const trialDays = PLAN_DEFINITIONS[plan].trialDays;
+    if (trialDays <= 0) return '';
+    return toLocalDateTimeInput(new Date(Date.now() + trialDays * 86_400_000).toISOString());
+  }
+
   function handlePlanSelect(nextPlan: PlanId) {
     setEditPlan(nextPlan);
     if (nextPlan === 'free') {
       setEditStatus('active');
       setEditExpiresAt('');
       setEditTrialEndsAt('');
+    } else if (editStatus === 'trialing' && !editTrialEndsAt) {
+      setEditTrialEndsAt(defaultTrialEndsLocal(nextPlan));
+    }
+  }
+
+  function handleStatusSelect(nextStatus: PlanStatus) {
+    setEditStatus(nextStatus);
+    if (nextStatus === 'trialing' && editPlan !== 'free' && !editTrialEndsAt) {
+      setEditTrialEndsAt(defaultTrialEndsLocal(editPlan));
     }
   }
 
@@ -443,7 +458,7 @@ export function WorkspacesPanel({ onFeedback }: WorkspacesPanelProps) {
                   value={editStatus}
                   disabled={editPlan === 'free'}
                   onChange={(e) =>
-                    setEditStatus((e.target as HTMLSelectElement).value as PlanStatus)
+                    handleStatusSelect((e.target as HTMLSelectElement).value as PlanStatus)
                   }
                 >
                   {ADMIN_PLAN_STATUS_OPTIONS.map((st) => (
@@ -472,7 +487,9 @@ export function WorkspacesPanel({ onFeedback }: WorkspacesPanelProps) {
 
                   {(editStatus === 'trialing' || editTrialEndsAt) && (
                     <label class="field">
-                      <span class="field-label">Akhir uji coba (opsional)</span>
+                      <span class="field-label">
+                        {editStatus === 'trialing' ? 'Akhir uji coba' : 'Akhir uji coba (opsional)'}
+                      </span>
                       <input
                         type="datetime-local"
                         value={editTrialEndsAt}

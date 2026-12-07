@@ -99,6 +99,6 @@ describe('admin-helpers', () => {
     expect(planBadgeTone('pro', true)).toBe('err');
     expect(toLocalDateTimeInput(null)).toBe('');
     expect(fromLocalDateTimeInput('   ')).toBeNull();
-    expect(fromLocalDateTimeInput('2026-12-31T23:59')).toMatch(/^2026-12-31T.*Z$/);
+    expect(fromLocalDateTimeInput('2026-12-31T23:59')).toBe(new Date('2026-12-31T23:59').toISOString());
   });
 });

@@ -853,7 +853,12 @@ describe('apps/api admin routes & singleton c.env', () => {
           Authorization: 'Bearer admin-jwt',
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ plan: 'free' }),
+        body: JSON.stringify({
+          plan: 'free',
+          plan_status: 'expired',
+          trial_ends_at: '2027-01-01T00:00:00Z',
+          plan_expires_at: '2027-02-01T00:00:00Z',
+        }),
       },
       BASE_ENV
     );
@@ -867,6 +872,82 @@ describe('apps/api admin routes & singleton c.env', () => {
         plan_expires_at: null,
       })
     );
+  });
+
+  it('PATCH /v1/admin/workspaces/:id/plan defaults trial_ends_at to +14 days and sets trial_started_at when trialing without trial_ends_at', async () => {
+    const wsId = '44444444-4444-4444-8444-444444444444';
+    const trialStartMs = Date.now();
+    const expectedMinEndMs = trialStartMs + PLAN_DEFINITIONS.standard.trialDays * 24 * 60 * 60 * 1000 - 5_000;
+    const expectedMaxEndMs = trialStartMs + PLAN_DEFINITIONS.standard.trialDays * 24 * 60 * 60 * 1000 + 60_000;
+    const trialingRow = {
+      id: wsId,
+      name: 'Trial Studio',
+      slug: 'trial-studio',
+      owner_user_id: NORMAL_USER_ID,
+      is_personal: false,
+      plan: 'standard',
+      plan_status: 'trialing',
+      trial_started_at: new Date(trialStartMs).toISOString(),
+      trial_ends_at: new Date(trialStartMs + 14 * 86_400_000).toISOString(),
+      plan_expires_at: null,
+      trial_used_plans: [],
+      created_at: '2026-12-01T00:00:00Z',
+      updated_at: new Date(trialStartMs).toISOString(),
+      profiles: { id: NORMAL_USER_ID, email: 'owner@example.com', full_name: 'Owner' },
+    };
+    const trialBuilder = createBuilder({ data: trialingRow, error: null });
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { role: 'admin' }, error: null });
+      if (table === 'workspaces') return trialBuilder;
+      return createBuilder({ data: null, error: null });
+    });
+    mockRpc.mockResolvedValue({
+      data: [{ allowed: true, current_count: 1, remaining: 119, reset_at: new Date().toISOString() }],
+      error: null,
+    });
+
+    const res = await app.request(
+      `http://localhost/v1/admin/workspaces/${wsId}/plan`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: 'Bearer admin-jwt',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          plan: 'standard',
+          plan_status: 'trialing',
+          trial_ends_at: null,
+        }),
+      },
+      BASE_ENV
+    );
+
+    expect(res.status).toBe(200);
+    const updateCalls = (trialBuilder.update as ReturnType<typeof mock>).mock.calls;
+    expect(updateCalls).toHaveLength(1);
+    const updateArg = updateCalls[0][0] as {
+      plan: string;
+      plan_status: string;
+      trial_started_at: string;
+      trial_ends_at: string;
+    };
+    expect(updateArg.plan).toBe('standard');
+    expect(updateArg.plan_status).toBe('trialing');
+    expect(Date.parse(updateArg.trial_started_at)).not.toBeNaN();
+    const endMs = Date.parse(updateArg.trial_ends_at);
+    expect(endMs).toBeGreaterThanOrEqual(expectedMinEndMs);
+    expect(endMs).toBeLessThanOrEqual(expectedMaxEndMs);
+
+    const body = (await res.json()) as {
+      workspace: { effective_plan: string; effective_status: string; is_expired: boolean };
+    };
+    expect(body.workspace).toMatchObject({
+      effective_plan: 'standard',
+      effective_status: 'trialing',
+      is_expired: false,
+    });
   });
 
   it('PATCH /v1/admin/workspaces/:id/plan validates UUID/body (400), admin role (403), and missing workspace (404)', async () => {
