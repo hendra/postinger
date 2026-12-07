@@ -366,6 +366,77 @@ apiV1Routes.get('/accounts', requireAgentScope('read'), async (c) => {
   return paginatedJson(c, result.accounts, page.limit, result.nextCursor);
 });
 
+apiV1Routes.get('/whoami', requireAgentScope('read'), async (c) => {
+  const workspace = c.get('workspace');
+  const user = c.get('user');
+  const agentToken = c.get('agentToken');
+  if (!agentToken) {
+    return serviceErrorResponse(c, {
+      status: 401,
+      code: 'UNAUTHORIZED',
+      message: MESSAGES_ID.UNAUTHORIZED,
+    });
+  }
+
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const authType = agentToken.authType ?? 'static';
+  let label: string | null = null;
+
+  try {
+    if (authType === 'oauth') {
+      const { data, error } = await supabaseAdmin
+        .from('mcp_oauth_grants')
+        .select('id, mcp_oauth_clients(client_name)')
+        .eq('id', agentToken.id)
+        .maybeSingle();
+
+      if (!error && data) {
+        const clientRel = (data as unknown as {
+          mcp_oauth_clients?:
+            | { client_name?: string | null }
+            | { client_name?: string | null }[]
+            | null;
+        }).mcp_oauth_clients;
+        const client = Array.isArray(clientRel) ? clientRel[0] : clientRel;
+        label = client?.client_name ?? null;
+      }
+    } else {
+      const { data, error } = await supabaseAdmin
+        .from('workspace_agent_tokens')
+        .select('name')
+        .eq('id', agentToken.id)
+        .maybeSingle();
+
+      if (!error && data) {
+        label = data.name ?? null;
+      }
+    }
+  } catch {
+    label = null;
+  }
+
+  return c.json(
+    {
+      workspace: {
+        id: workspace.id,
+        name: workspace.name,
+        role: workspace.role,
+      },
+      user: {
+        id: user.id,
+        email: user.email,
+      },
+      auth: {
+        type: authType,
+        tokenId: agentToken.id,
+        label,
+        scopes: agentToken.scopes,
+      },
+    },
+    200
+  );
+});
+
 apiV1Routes.get('/analytics/overview', requireAgentScope('read'), async (c) => {
   const result = await getWorkspaceAnalyticsOverview({
     db: c.get('supabaseAdmin'),
