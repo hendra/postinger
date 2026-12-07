@@ -18,7 +18,7 @@ export default defineConfig({
       default_title: 'Postinger',
     },
     commands: {
-      'toggle-composer': {
+      _execute_action: {
         suggested_key: {
           default: 'Alt+Shift+P',
         },

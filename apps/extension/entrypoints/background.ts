@@ -116,17 +116,18 @@ async function registerContextMenus(): Promise<void> {
 }
 
 async function openPopupFallback(tabId?: number): Promise<void> {
+  const setPopupDetails =
+    tabId !== undefined ? { tabId, popup: 'popup.html' } : { popup: 'popup.html' };
+  const resetPopupDetails = tabId !== undefined ? { tabId, popup: '' } : { popup: '' };
+
   try {
-    await browser.action.setPopup(
-      tabId !== undefined ? { tabId, popup: 'popup.html' } : { popup: 'popup.html' }
-    );
+    await browser.action.setPopup(setPopupDetails);
     await browser.action.openPopup();
-    if (tabId !== undefined) {
-      await browser.action.setPopup({ tabId, popup: '' });
-    }
     return;
   } catch {
     // Fallback to a dedicated popup window when action.openPopup() is unavailable.
+  } finally {
+    await browser.action.setPopup(resetPopupDetails).catch(() => {});
   }
 
   await browser.windows.create({
@@ -358,18 +359,6 @@ export default defineBackground(() => {
 
   browser.action.onClicked.addListener((tab) => {
     void openComposerForTab(tab, { source: 'toolbar' });
-  });
-
-  browser.commands.onCommand.addListener((command) => {
-    if (command !== 'toggle-composer') {
-      return;
-    }
-    void browser.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-      if (tab) {
-        return openComposerForTab(tab, { source: 'shortcut' });
-      }
-      return openPopupFallback();
-    });
   });
 
   browser.contextMenus.onClicked.addListener((info, tab) => {
