@@ -1,13 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 import {
   buildPostsQuery,
+  buildWorkspacesQuery,
   derivePublisherHealth,
   fmt,
+  fromLocalDateTimeInput,
   logSummary,
+  planBadgeTone,
   POST_STATUS_OPTIONS,
   redactSensitive,
   statusLabel,
   statusTone,
+  toLocalDateTimeInput,
 } from './admin-helpers';
 
 describe('admin-helpers', () => {
@@ -82,5 +86,19 @@ describe('admin-helpers', () => {
       ['Platform', 'YouTube'],
       ['Percobaan', '2'],
     ]);
+  });
+
+  test('buildWorkspacesQuery, planBadgeTone, and datetime helpers handle filters and empty inputs', () => {
+    expect(buildWorkspacesQuery({})).toBe('/v1/admin/workspaces?limit=50');
+    expect(
+      buildWorkspacesQuery({ q: '  alpha ', plan: 'pro', limit: 20, offset: 40 }),
+    ).toBe('/v1/admin/workspaces?limit=20&offset=40&q=alpha&plan=pro');
+    expect(planBadgeTone('pro', false)).toBe('ok');
+    expect(planBadgeTone('standard', false)).toBe('warn');
+    expect(planBadgeTone('free', false)).toBe('muted');
+    expect(planBadgeTone('pro', true)).toBe('err');
+    expect(toLocalDateTimeInput(null)).toBe('');
+    expect(fromLocalDateTimeInput('   ')).toBeNull();
+    expect(fromLocalDateTimeInput('2026-12-31T23:59')).toMatch(/^2026-12-31T.*Z$/);
   });
 });

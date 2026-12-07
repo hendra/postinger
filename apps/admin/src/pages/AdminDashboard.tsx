@@ -6,6 +6,7 @@ import {
   CheckCircleIcon,
   ClockIcon,
   FileTextIcon,
+  LayersIcon,
   TerminalIcon,
   UsersIcon,
 } from '../components/Icons';
@@ -14,6 +15,7 @@ import { LogsPanel } from '../components/LogsPanel';
 import { PostsPanel } from '../components/PostsPanel';
 import { Topbar } from '../components/Topbar';
 import { UsersPanel } from '../components/UsersPanel';
+import { WorkspacesPanel } from '../components/WorkspacesPanel';
 import {
   derivePublisherHealth,
   type PublisherStatusResponse,
@@ -22,7 +24,7 @@ import {
 import { api } from '../lib/api';
 import { supabase } from '../lib/supabase';
 
-type AdminTab = 'posts' | 'users' | 'logs';
+type AdminTab = 'posts' | 'users' | 'workspaces' | 'logs';
 
 export function AdminDashboard() {
   const [tab, setTab] = useState<AdminTab>('posts');
@@ -289,6 +291,23 @@ export function AdminDashboard() {
           </button>
 
           <button
+            id="tab-workspaces"
+            role="tab"
+            type="button"
+            aria-selected={tab === 'workspaces'}
+            aria-controls="panel-workspaces"
+            class="tab-btn"
+            onClick={() => {
+              setMsg('');
+              setErr('');
+              setTab('workspaces');
+            }}
+          >
+            <LayersIcon size={15} />
+            <span>Workspace &amp; Langganan</span>
+          </button>
+
+          <button
             id="tab-logs"
             role="tab"
             type="button"
@@ -326,6 +345,15 @@ export function AdminDashboard() {
         )}
 
         {tab === 'users' && <UsersPanel onInspectUserPosts={inspectUserPosts} />}
+
+        {tab === 'workspaces' && (
+          <WorkspacesPanel
+            onFeedback={(nextMsg, nextErr) => {
+              setMsg(nextMsg);
+              setErr(nextErr);
+            }}
+          />
+        )}
 
         {tab === 'logs' && <LogsPanel />}
       </main>

@@ -5,6 +5,7 @@ import {
   FREE_TIER_QUOTAS,
   MESSAGES_ID,
   PHASE1_PLATFORMS,
+  PLAN_DEFINITIONS,
   PLATFORM_LABELS,
 } from '@postinger/shared';
 import worker, { app } from '../index';
@@ -183,6 +184,7 @@ describe('apps/api admin routes & singleton c.env', () => {
         maxAccountsPerPlatform: number;
         dailyPublishLimits: Record<string, number>;
         maxScheduledPostsPerMonth: number | null;
+        plans: typeof PLAN_DEFINITIONS;
       };
     };
 
@@ -192,6 +194,7 @@ describe('apps/api admin routes & singleton c.env', () => {
     expect(body.limits.maxAccountsPerPlatform).toBe(FREE_TIER_QUOTAS.maxAccountsPerPlatform);
     expect(body.limits.dailyPublishLimits).toEqual(DAILY_PUBLISH_LIMITS);
     expect(body.limits.maxScheduledPostsPerMonth).toBe(FREE_TIER_QUOTAS.maxScheduledPostsPerMonth);
+    expect(body.limits.plans).toEqual(PLAN_DEFINITIONS);
     // Only authMiddleware creates supabaseAdmin once per request
     expect(mockCreateSupabaseAdmin).toHaveBeenCalledTimes(1);
   });
@@ -620,5 +623,318 @@ describe('apps/api admin routes & singleton c.env', () => {
     );
     expect(resBAllowed.status).toBe(200);
     expect(resBAllowed.headers.get('Access-Control-Allow-Origin')).toBe('https://prod-app.example.com');
+  });
+
+  it('GET /v1/admin/workspaces returns workspaces with owner info, effective plan, and pagination metadata', async () => {
+    const ws1Id = '44444444-4444-4444-8444-444444444444';
+    const ws2Id = '55555555-5555-4555-8555-555555555555';
+    const workspaceRows = [
+      {
+        id: ws1Id,
+        name: 'Agency Alpha',
+        slug: 'agency-alpha',
+        owner_user_id: NORMAL_USER_ID,
+        is_personal: false,
+        plan: 'pro',
+        plan_status: 'active',
+        trial_started_at: null,
+        trial_ends_at: null,
+        plan_expires_at: '2027-01-01T00:00:00Z',
+        trial_used_plans: ['standard'],
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-02T00:00:00Z',
+        profiles: { id: NORMAL_USER_ID, email: 'owner@example.com', full_name: 'Owner Alpha' },
+      },
+      {
+        id: ws2Id,
+        name: 'Expired Trial Studio',
+        slug: 'expired-trial',
+        owner_user_id: ADMIN_USER_ID,
+        is_personal: true,
+        plan: 'standard',
+        plan_status: 'trialing',
+        trial_started_at: '2026-10-01T00:00:00Z',
+        trial_ends_at: '2026-10-15T00:00:00Z',
+        plan_expires_at: null,
+        trial_used_plans: ['standard'],
+        created_at: '2026-10-01T00:00:00Z',
+        updated_at: '2026-10-01T00:00:00Z',
+        profiles: { id: ADMIN_USER_ID, email: 'admin@postinger.id', full_name: 'Admin' },
+      },
+    ];
+
+    const workspacesBuilder = createBuilder({ data: workspaceRows, error: null, count: 5 });
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { role: 'admin' }, error: null });
+      if (table === 'workspaces') return workspacesBuilder;
+      return createBuilder({ data: null, error: null });
+    });
+    mockRpc.mockResolvedValue({
+      data: [{ allowed: true, current_count: 1, remaining: 119, reset_at: new Date().toISOString() }],
+      error: null,
+    });
+
+    const res = await app.request(
+      'http://localhost/v1/admin/workspaces?q=alpha&plan=pro&limit=2&offset=0',
+      {
+        method: 'GET',
+        headers: { Authorization: 'Bearer admin-jwt' },
+      },
+      BASE_ENV
+    );
+
+    expect(res.status).toBe(200);
+    expect(workspacesBuilder.eq).toHaveBeenCalledWith('plan', 'pro');
+    expect(workspacesBuilder.or).toHaveBeenCalledWith('name.ilike.%alpha%,slug.ilike.%alpha%');
+    const body = (await res.json()) as {
+      workspaces: Array<{
+        id: string;
+        name: string;
+        owner_user_id: string;
+        owner: { id: string; email: string | null; full_name: string | null } | null;
+        plan: string;
+        plan_status: string;
+        effective_plan: string;
+        effective_status: string;
+        is_expired: boolean;
+        trial_ends_at: string | null;
+        plan_expires_at: string | null;
+      }>;
+      total: number;
+      limit: number;
+      offset: number;
+      hasMore: boolean;
+    };
+    expect(body.total).toBe(5);
+    expect(body.limit).toBe(2);
+    expect(body.offset).toBe(0);
+    expect(body.hasMore).toBe(true);
+    expect(body.workspaces).toHaveLength(2);
+    expect(body.workspaces[0]).toMatchObject({
+      id: ws1Id,
+      name: 'Agency Alpha',
+      owner_user_id: NORMAL_USER_ID,
+      owner: { id: NORMAL_USER_ID, email: 'owner@example.com', full_name: 'Owner Alpha' },
+      plan: 'pro',
+      plan_status: 'active',
+      effective_plan: 'pro',
+      effective_status: 'active',
+      is_expired: false,
+      plan_expires_at: '2027-01-01T00:00:00Z',
+    });
+    expect(body.workspaces[1]).toMatchObject({
+      id: ws2Id,
+      plan: 'standard',
+      plan_status: 'trialing',
+      effective_plan: 'free',
+      effective_status: 'expired',
+      is_expired: true,
+      trial_ends_at: '2026-10-15T00:00:00Z',
+    });
+  });
+
+  it('GET /v1/admin/workspaces returns 400 on invalid plan filter and 403 for non-admin', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { role: 'admin' }, error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    mockRpc.mockResolvedValue({
+      data: [{ allowed: true, current_count: 1, remaining: 119, reset_at: new Date().toISOString() }],
+      error: null,
+    });
+
+    const badFilterRes = await app.request(
+      'http://localhost/v1/admin/workspaces?plan=enterprise',
+      {
+        method: 'GET',
+        headers: { Authorization: 'Bearer admin-jwt' },
+      },
+      BASE_ENV
+    );
+    expect(badFilterRes.status).toBe(400);
+
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: NORMAL_USER_ID, email: 'user@postinger.id' } },
+      error: null,
+    });
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { role: 'user' }, error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const nonAdminRes = await app.request(
+      'http://localhost/v1/admin/workspaces',
+      {
+        method: 'GET',
+        headers: { Authorization: 'Bearer user-jwt' },
+      },
+      BASE_ENV
+    );
+    expect(nonAdminRes.status).toBe(403);
+  });
+
+  it('PATCH /v1/admin/workspaces/:id/plan updates plan with default status and normalizes free plan', async () => {
+    const wsId = '44444444-4444-4444-8444-444444444444';
+    const proRow = {
+      id: wsId,
+      name: 'Agency Alpha',
+      slug: 'agency-alpha',
+      owner_user_id: NORMAL_USER_ID,
+      is_personal: false,
+      plan: 'pro',
+      plan_status: 'active',
+      trial_started_at: null,
+      trial_ends_at: null,
+      plan_expires_at: '2027-06-01T00:00:00Z',
+      trial_used_plans: [],
+      created_at: '2026-12-01T00:00:00Z',
+      updated_at: '2026-12-07T12:00:00Z',
+      profiles: { id: NORMAL_USER_ID, email: 'owner@example.com', full_name: 'Owner Alpha' },
+    };
+    const proBuilder = createBuilder({ data: proRow, error: null });
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { role: 'admin' }, error: null });
+      if (table === 'workspaces') return proBuilder;
+      return createBuilder({ data: null, error: null });
+    });
+    mockRpc.mockResolvedValue({
+      data: [{ allowed: true, current_count: 1, remaining: 119, reset_at: new Date().toISOString() }],
+      error: null,
+    });
+
+    const proRes = await app.request(
+      `http://localhost/v1/admin/workspaces/${wsId}/plan`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: 'Bearer admin-jwt',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          plan: 'pro',
+          plan_expires_at: '2027-06-01T00:00:00Z',
+        }),
+      },
+      BASE_ENV
+    );
+
+    expect(proRes.status).toBe(200);
+    expect(proBuilder.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        plan: 'pro',
+        plan_status: 'active',
+        plan_expires_at: '2027-06-01T00:00:00Z',
+      })
+    );
+    const proBody = (await proRes.json()) as { workspace: { plan: string; effective_plan: string } };
+    expect(proBody.workspace.plan).toBe('pro');
+    expect(proBody.workspace.effective_plan).toBe('pro');
+
+    // Downgrading to free clears trial_ends_at and plan_expires_at and defaults plan_status to active
+    const freeRow = {
+      ...proRow,
+      plan: 'free',
+      plan_status: 'active',
+      trial_ends_at: null,
+      plan_expires_at: null,
+    };
+    const freeBuilder = createBuilder({ data: freeRow, error: null });
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { role: 'admin' }, error: null });
+      if (table === 'workspaces') return freeBuilder;
+      return createBuilder({ data: null, error: null });
+    });
+
+    const freeRes = await app.request(
+      `http://localhost/v1/admin/workspaces/${wsId}/plan`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: 'Bearer admin-jwt',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ plan: 'free' }),
+      },
+      BASE_ENV
+    );
+
+    expect(freeRes.status).toBe(200);
+    expect(freeBuilder.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        plan: 'free',
+        plan_status: 'active',
+        trial_ends_at: null,
+        plan_expires_at: null,
+      })
+    );
+  });
+
+  it('PATCH /v1/admin/workspaces/:id/plan validates UUID/body (400), admin role (403), and missing workspace (404)', async () => {
+    const wsId = '44444444-4444-4444-8444-444444444444';
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { role: 'admin' }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: null, error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    mockRpc.mockResolvedValue({
+      data: [{ allowed: true, current_count: 1, remaining: 119, reset_at: new Date().toISOString() }],
+      error: null,
+    });
+
+    // Invalid plan -> 400
+    const badPlanRes = await app.request(
+      `http://localhost/v1/admin/workspaces/${wsId}/plan`,
+      {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer admin-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: 'enterprise' }),
+      },
+      BASE_ENV
+    );
+    expect(badPlanRes.status).toBe(400);
+
+    // Invalid UUID -> 400
+    const badIdRes = await app.request(
+      'http://localhost/v1/admin/workspaces/not-a-uuid/plan',
+      {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer admin-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: 'pro' }),
+      },
+      BASE_ENV
+    );
+    expect(badIdRes.status).toBe(400);
+
+    // Missing workspace -> 404
+    const notFoundRes = await app.request(
+      `http://localhost/v1/admin/workspaces/${wsId}/plan`,
+      {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer admin-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: 'standard' }),
+      },
+      BASE_ENV
+    );
+    expect(notFoundRes.status).toBe(404);
+
+    // Non-admin -> 403
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: NORMAL_USER_ID, email: 'user@postinger.id' } },
+      error: null,
+    });
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { role: 'user' }, error: null });
+      return createBuilder({ data: null, error: null });
+    });
+    const forbiddenRes = await app.request(
+      `http://localhost/v1/admin/workspaces/${wsId}/plan`,
+      {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer user-jwt', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: 'pro' }),
+      },
+      BASE_ENV
+    );
+    expect(forbiddenRes.status).toBe(403);
   });
 });
