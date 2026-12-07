@@ -1,0 +1,57 @@
+---
+import { ArrowUpRight } from "@lucide/astro";
+import { ecosystemApps } from "../data/site";
+
+const apiDocsUrl = import.meta.env.PUBLIC_API_DOCS_URL || "https://docs.postinger.id";
+---
+
+<section id="ekosistem" class="bg-[#F7F5FF] py-16 lg:py-24">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div class="max-w-2xl">
+        <span class="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-[#5B3DF5]">EKOSISTEM &amp; INSTALASI</span>
+        <h2 class="mt-4 font-display text-[clamp(2rem,5vw,3.2rem)] font-extrabold leading-[1.05] tracking-tight">
+          Bekerja dari HP, browser, <span class="text-[#7C5CFF]">hingga terminal.</span>
+        </h2>
+        <p class="mt-4 text-[16px] leading-relaxed text-[#5B5B72]">
+          Mulai dari web app &amp; PWA yang sudah aktif sekarang. Ekstensi Chrome, Firefox, dan CLI sedang disiapkan untuk rilis publik.
+        </p>
+      </div>
+
+      <a
+        href={apiDocsUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#D9D1FF] bg-white px-5 py-3 text-sm font-bold text-[#0B0B1A] transition hover:border-[#7C5CFF] hover:text-[#7C5CFF]"
+      >
+        Dokumentasi API &amp; CLI <ArrowUpRight class="h-4 w-4" />
+      </a>
+    </div>
+
+    <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      {ecosystemApps.map((app) => {
+        const Icon = app.icon;
+        const isLive = app.status === "Tersedia sekarang";
+        return (
+          <article class="card-hover flex flex-col rounded-[24px] border border-[#E7E3FF] bg-white p-6">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-lg" style={`background:${app.accent}`}>
+                <Icon class="h-6 w-6" />
+              </div>
+              <span class={`rounded-full px-3 py-1 text-[11px] font-extrabold ${isLive ? "bg-[#EAF9D2] text-[#356300]" : "bg-[#F7F5FF] text-[#5B3DF5]"}`}>
+                {app.status}
+              </span>
+            </div>
+
+            <h3 class="mt-5 font-display text-xl font-bold">{app.name}</h3>
+            <p class="mt-2 flex-1 text-[14px] leading-relaxed text-[#5B5B72]">{app.desc}</p>
+
+            <div class="mt-5 rounded-xl bg-[#F7F5FF] px-3 py-2.5 text-[12px] font-semibold leading-snug text-[#3B3B55]">
+              {app.note}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  </div>
+</section>

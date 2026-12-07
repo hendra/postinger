@@ -1,0 +1,104 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+
+const post = getBlogPost('cara-jadwalkan-postingan-threads')!;
+
+const toc = [
+  { id: 'kenapa-threads-penting', label: 'Kenapa Threads wajib masuk kalender konten?' },
+  { id: 'format-dan-batas-threads', label: 'Format media & batas publikasi Threads' },
+  { id: 'cara-jadwalkan-threads', label: 'Cara menjadwalkan Threads di Postinger' },
+  { id: 'ide-konten-threads', label: 'Ide konten Threads untuk kreator & UMKM' },
+  { id: 'faq', label: 'FAQ' },
+];
+
+const howTo = {
+  name: 'Cara Menjadwalkan Postingan Threads Otomatis di Postinger',
+  steps: [
+    { name: 'Hubungkan akun Threads lewat OAuth resmi', text: 'Masuk ke menu Akun Sosial di Postinger dan sambungkan akun Threads kamu.' },
+    { name: 'Tulis postingan atau generate pakai AI Caption', text: 'Buat teks diskusi, insight singkat, atau sertakan foto/video (JPG, PNG, WebP, MP4, MOV, WebM).' },
+    { name: 'Pilih waktu tayang WIB, WITA, atau WIT', text: 'Atur tanggal dan jam tayang sesuai kebiasaan audiens Indonesia.' },
+    { name: 'Simpan jadwal atau kirim ke Approval Tim', text: 'Pantau status Terjadwal dan Terbit langsung dari antrian dashboard.' },
+  ],
+};
+
+const faqs = [
+  {
+    q: 'Apakah Postinger mendukung penjadwalan posting teks saja di Threads?',
+    a: 'Ya. Kamu bisa menjadwalkan posting teks murni maupun posting dengan 1 gambar atau video (JPG, PNG, WebP, MP4, MOV, WebM) di Threads.',
+  },
+  {
+    q: 'Berapa batas posting Threads per hari di paket Gratis Postinger?',
+    a: 'Batas publikasi harian untuk Threads di paket Gratis adalah 5 posting per akun per hari, dengan jadwal bulanan tanpa batas kuota.',
+  },
+  {
+    q: 'Bisakah saya membuat caption Threads pakai AI?',
+    a: 'Bisa. Kamu bisa memakai AI Caption bawaan di composer Postinger atau meminta Claude/ChatGPT/Cursor lewat MCP untuk membuat draft Threads sekaligus menjadwalkannya.',
+  },
+  {
+    q: 'Apakah penjadwalan Threads lewat Postinger aman?',
+    a: 'Aman. Koneksi akun menggunakan OAuth resmi dengan token terenkripsi dan bisa dicabut kapan saja dari dashboard.',
+  },
+];
+---
+
+<BlogArticle
+  post={post}
+  toc={toc}
+  tldr="Sekarang kamu bisa menjadwalkan postingan Threads (teks, foto, atau video) secara otomatis lewat Postinger menggunakan koneksi OAuth resmi. Paket Gratis mendukung hingga 3 akun Threads dengan batas publikasi 5 posting per akun per hari, lengkap dengan AI Caption dan zona waktu WIB/WITA/WIT."
+  howTo={howTo}
+  faqs={faqs}
+  ctaTitle="Jadwalkan Threads bareng Instagram & TikTok"
+  ctaText="Kelola Threads, Instagram, Facebook, TikTok, YouTube, dan Pinterest dari satu kalender gratis."
+  ctaHref="https://app.postinger.id/signup"
+  ctaLabel="Mulai Gratis →"
+>
+  <p>Threads berkembang cepat sebagai ruang percakapan harian yang dekat dengan audiens Instagram. Masalahnya, kreator dan pemilik UMKM sering kehabisan waktu jika harus membuka aplikasi setiap beberapa jam hanya untuk memposting pemikiran singkat atau promo harian.</p>
+
+  <h2 id="kenapa-threads-penting" class="blog-h2">Kenapa Threads Wajib Masuk Kalender Konten?</h2>
+  <p>Berbeda dengan Reels atau TikTok yang butuh produksi video, Threads unggul di <strong>kecepatan dan kedekatan percakapan</strong>. Satu opini singkat, cerita di balik layar produk, atau pertanyaan terbuka bisa memicu balasan tinggi dan mengarahkan audiens ke profil Instagram atau katalog kamu.</p>
+
+  <h2 id="format-dan-batas-threads" class="blog-h2">Format Media &amp; Batas Publikasi Threads di Postinger</h2>
+  <table class="blog-table">
+    <thead>
+      <tr>
+        <th>Aspek</th>
+        <th>Detail di Postinger (Gratis MVP)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Format Konten</td>
+        <td>Teks, 1 gambar (JPG/PNG/WebP), atau 1 video (MP4/MOV/WebM)</td>
+      </tr>
+      <tr>
+        <td>Maksimal Akun</td>
+        <td>Hingga 3 akun Threads per workspace</td>
+      </tr>
+      <tr>
+        <td>Batas Publikasi Harian</td>
+        <td>5 posting per akun per hari</td>
+      </tr>
+      <tr>
+        <td>Zona Waktu</td>
+        <td>WIB (Jakarta), WITA (Makassar), WIT (Jayapura)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="cara-jadwalkan-threads" class="blog-h2">Cara Menjadwalkan Threads di Postinger</h2>
+  <ol class="blog-ul">
+    <li><strong>Hubungkan akun Threads:</strong> Buka menu <em>Akun Sosial</em> di dashboard dan selesaikan otorisasi OAuth resmi.</li>
+    <li><strong>Tulis atau pakai AI Caption:</strong> Masuk ke <em>Composer</em>, ketik teks atau gunakan AI Caption (pilih gaya <em>Santai</em> atau <em>Informatif</em> agar terasa natural untuk Threads).</li>
+    <li><strong>Tambahkan media bila perlu:</strong> Unggah gambar/video atau impor dari URL jika ingin menyertakan visual.</li>
+    <li><strong>Pilih jadwal &amp; pantau antrian:</strong> Tentukan jam tayang atau kirim ke <em>Pending Approval</em> jika dikerjakan bersama tim.</li>
+  </ol>
+
+  <h2 id="ide-konten-threads" class="blog-h2">4 Ide Konten Threads untuk Kreator &amp; UMKM</h2>
+  <ul class="blog-ul">
+    <li><strong>Micro-story harian:</strong> Ceritakan proses packing order pagi ini atau kendala kecil yang berhasil diselesaikan.</li>
+    <li><strong>Pertanyaan dua pilihan:</strong> "Tim kopi susu gula aren atau Americano pagi ini?"—efektif memancing komentar cepat.</li>
+    <li><strong>Teaser konten panjang:</strong> Ringkas poin utama video YouTube atau Carousel Instagram menjadi 2–3 kalimat pemantik.</li>
+    <li><strong>Promo terbatas:</strong> Umumkan flash sale atau restock produk dengan nada percakapan yang tidak kaku.</li>
+  </ul>
+</BlogArticle>

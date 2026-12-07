@@ -1,0 +1,108 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+
+const post = getBlogPost('workflow-draft-approval-konten-tim-agensi')!;
+
+const toc = [
+  { id: 'masalah-tanpa-approval', label: 'Masalah klasik tim tanpa alur approval' },
+  { id: 'status-draft-hingga-terbit', label: 'Siklus Draft → Pending Approval → Scheduled' },
+  { id: 'alur-kerja-tim-agensi', label: 'Pembagian peran di workspace tim' },
+  { id: 'approval-lintas-surface', label: 'Approval dari Web, CLI, hingga MCP AI' },
+  { id: 'faq', label: 'FAQ' },
+];
+
+const howTo = {
+  name: 'Cara Menjalankan Workflow Draft dan Approval Konten di Postinger',
+  steps: [
+    { name: 'Buat posting sebagai Draft', text: 'Content writer atau AI menyiapkan caption, media, dan target akun lalu menyimpannya sebagai Draft.' },
+    { name: 'Ajukan untuk Approval Tim', text: 'Saat materi sudah siap direview, kirim posting ke status Pending Approval.' },
+    { name: 'Reviewer menyetujui atau menolak dengan catatan', text: 'Admin atau editor meninjau konten lalu memilih Approve untuk menjadwalkan atau Reject untuk revisi.' },
+    { name: 'Tayang otomatis sesuai jadwal', text: 'Posting yang disetujui otomatis masuk antrian jadwal di WIB, WITA, atau WIT.' },
+  ],
+};
+
+const faqs = [
+  {
+    q: 'Apa bedanya status Draft dan Pending Approval di Postinger?',
+    a: 'Draft adalah konsep awal yang masih bebas diedit pembuatnya dan belum masuk antrian publikasi. Pending Approval berarti posting sudah diajukan untuk ditinjau oleh reviewer/admin sebelum boleh dijadwalkan tayang.',
+  },
+  {
+    q: 'Apakah baris dari Bulk CSV juga bisa masuk sebagai Draft atau Pending Approval?',
+    a: 'Ya. Fitur Bulk CSV Import di Postinger mendukung baris berstatus draft maupun pending_approval sehingga tim bisa mengunggah rencana konten mingguan untuk direview dulu.',
+  },
+  {
+    q: 'Bisakah AI melalui MCP membuat draft dan mengajukan approval tanpa langsung memposting?',
+    a: 'Bisa. Tool create_draft dan submit_post_for_approval di MCP Postinger memang dirancang agar AI menyiapkan materi dan mengirimkannya ke antrian review manusia.',
+  },
+  {
+    q: 'Apakah status approval ini tersedia di luar web dashboard?',
+    a: 'Ya. Alur draft dan team approval didukung konsisten di web app, ekstensi browser (Chrome/Firefox yang segera dirilis), CLI, REST API, dan MCP.',
+  },
+];
+---
+
+<BlogArticle
+  post={post}
+  toc={toc}
+  tldr="Dengan alur Draft dan Team Approval di Postinger, tim media sosial, agensi, dan UMKM bisa memisahkan proses pembuatan konten dari persetujuan tayang. Konten bergerak rapi dari Draft → Pending Approval → Scheduled → Published—baik lewat web dashboard, Bulk CSV, maupun AI agent via MCP."
+  howTo={howTo}
+  faqs={faqs}
+  ctaTitle="Rapikan review konten tim tanpa chat panjang di WhatsApp"
+  ctaText="Gunakan status Draft dan Pending Approval gratis di Postinger untuk menjaga kualitas sebelum tayang."
+  ctaHref="https://app.postinger.id/signup"
+  ctaLabel="Mulai Gratis →"
+>
+  <p>Mengirim file gambar dan caption lewat grup WhatsApp atau Google Docs lalu menyalinnya manual ke dashboard sering berakhir dengan salah tanggal, typo di promo, atau konten yang tayang sebelum disetujui pemilik brand.</p>
+
+  <h2 id="masalah-tanpa-approval" class="blog-h2">Masalah Klasik Tim Tanpa Sistem Approval Terpusat</h2>
+  <ul class="blog-ul">
+    <li><strong>Versi file membingungkan:</strong> "Pakai caption revisi 3 ya, bukan yang tadi pagi."</li>
+    <li><strong>Risiko salah tayang:</strong> Konten promo yang belum disetujui ikut terjebak di antrian publikasi.</li>
+    <li><strong>Sulit melacak status:</strong> Pemilik usaha atau lead agensi tidak tahu mana posting yang masih mentah, mana yang menunggu persetujuan, dan mana yang sudah terjadwal.</li>
+  </ul>
+
+  <h2 id="status-draft-hingga-terbit" class="blog-h2">Siklus Status Konten di Postinger</h2>
+  <table class="blog-table">
+    <thead>
+      <tr>
+        <th>Status</th>
+        <th>Artinya</th>
+        <th>Aksi Berikutnya</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Draft</strong></td>
+        <td>Konsep awal (bisa dibuat manual, via CSV, atau oleh AI)</td>
+        <td>Edit caption/media, atau kirim ke <em>Pending Approval</em></td>
+      </tr>
+      <tr>
+        <td><strong>Pending Approval</strong></td>
+        <td>Siap ditinjau oleh reviewer / admin workspace</td>
+        <td><em>Approve</em> (lanjut terjadwal) atau <em>Reject</em> / tarik kembali ke draft</td>
+      </tr>
+      <tr>
+        <td><strong>Scheduled</strong></td>
+        <td>Sudah disetujui dan menunggu jam tayang (WIB/WITA/WIT)</td>
+        <td>Diproses otomatis oleh worker saat waktu tiba</td>
+      </tr>
+      <tr>
+        <td><strong>Published / Failed</strong></td>
+        <td>Hasil eksekusi per platform tujuan</td>
+        <td>Lihat detail status atau sinkronkan analitik</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="alur-kerja-tim-agensi" class="blog-h2">Pembagian Peran yang Nyaman untuk Agensi &amp; UMKM</h2>
+  <p>Dalam satu workspace, penulis konten atau desainer dapat fokus mengisi kalender sebagai <strong>Draft</strong>—termasuk memakai AI Caption untuk mempercepat penulisan awal—lalu menekan ajukan approval sekaligus. Lead tim atau pemilik brand cukup membuka daftar <strong>Pending Approval</strong> sekali sehari untuk menyetujui konten satu minggu ke depan.</p>
+
+  <h2 id="approval-lintas-surface" class="blog-h2">Konsisten di Web App, CSV, REST API, hingga MCP AI</h2>
+  <p>Keunggulan workflow approval di Postinger adalah konsistensinya di seluruh ekosistem:</p>
+  <ul class="blog-ul">
+    <li><strong>Dashboard &amp; PWA:</strong> Review visual dan persetujuan langsung dari laptop atau HP.</li>
+    <li><strong>Bulk CSV Import:</strong> Unggah hingga 20 baris konten sekaligus dengan status <code>draft</code> atau <code>pending_approval</code>.</li>
+    <li><strong>MCP &amp; REST API:</strong> Biarkan Claude, ChatGPT, Cursor, Hermes, atau n8n menyusun materi dan mengirimnya ke antrian approval—manusia tetap memegang tombol persetujuan akhir.</li>
+  </ul>
+</BlogArticle>

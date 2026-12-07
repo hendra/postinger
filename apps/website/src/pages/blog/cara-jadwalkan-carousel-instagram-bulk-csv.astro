@@ -1,0 +1,108 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+
+const post = getBlogPost('cara-jadwalkan-carousel-instagram-bulk-csv')!;
+
+const toc = [
+  { id: 'carousel-10-item', label: 'Jadwalkan Carousel hingga 10 item (IG & Pinterest)' },
+  { id: 'import-media-url', label: 'Import media dari URL tanpa download ulang' },
+  { id: 'bulk-csv-20-baris', label: 'Bulk upload hingga 20 jadwal lewat CSV' },
+  { id: 'batas-ukuran-format', label: 'Format & batas ukuran media' },
+  { id: 'faq', label: 'FAQ' },
+];
+
+const howTo = {
+  name: 'Cara Menjadwalkan Carousel Instagram & Bulk Upload CSV di Postinger',
+  steps: [
+    { name: 'Pilih Carousel atau Bulk CSV di dashboard', text: 'Untuk posting multi-slide gunakan Composer; untuk banyak jadwal sekaligus buka menu Bulk Import.' },
+    { name: 'Unggah hingga 10 item atau impor dari URL', text: 'Susun urutan slide Carousel Instagram/Pinterest atau tempel URL gambar/video yang valid.' },
+    { name: 'Atau siapkan file CSV maksimal 20 baris', text: 'Isi kolom caption, jadwal waktu, target akun, dan status (scheduled, draft, atau pending_approval).' },
+    { name: 'Validasi & simpan ke antrian', text: 'Postinger memvalidasi format sebelum masuk antrian publikasi.' },
+  ],
+};
+
+const faqs = [
+  {
+    q: 'Berapa maksimal slide Carousel yang bisa dijadwalkan di Postinger?',
+    a: 'Kamu bisa menjadwalkan Carousel hingga 10 item untuk Instagram dan Pinterest dalam satu posting.',
+  },
+  {
+    q: 'Berapa banyak baris jadwal yang bisa diimpor sekaligus lewat CSV?',
+    a: 'Menu Bulk CSV Import di Postinger mendukung hingga 20 baris posting dalam sekali unggah, termasuk baris berstatus draft dan pending_approval.',
+  },
+  {
+    q: 'Apakah saya harus mengunduh gambar ke laptop dulu sebelum upload?',
+    a: 'Tidak selalu. Dengan fitur Import URL Media, kamu bisa langsung mengimpor aset gambar atau video dari URL yang valid langsung ke Media Library atau Composer.',
+  },
+  {
+    q: 'Apa saja format dan batas ukuran file di paket Gratis?',
+    a: 'Format yang didukung adalah JPG, PNG, WebP (maks. 10 MB per gambar) serta MP4, MOV, WebM (maks. 50 MB per video).',
+  },
+];
+---
+
+<BlogArticle
+  post={post}
+  toc={toc}
+  tldr="Postinger kini mendukung penjadwalan Carousel hingga 10 item untuk Instagram dan Pinterest, impor media langsung dari URL, serta Bulk CSV Import hingga 20 baris posting sekaligus (termasuk status Draft dan Pending Approval). Semua divalidasi otomatis sebelum masuk antrian tayang."
+  howTo={howTo}
+  faqs={faqs}
+  ctaTitle="Batch konten seminggu dalam hitungan menit"
+  ctaText="Coba Carousel 10 item, Import URL, dan Bulk CSV Import gratis di Postinger."
+  ctaHref="https://app.postinger.id/signup"
+  ctaLabel="Mulai Gratis →"
+>
+  <p>Konten edukasi berbentuk <strong>Carousel Instagram</strong> dan <strong>Carousel Pinterest</strong> terbukti sering menghasilkan <em>save</em> dan <em>share</em> tinggi. Namun mengunggah banyak slide satu per satu—apalagi ketika kamu menyiapkan jadwal satu atau dua minggu sekaligus—bisa memakan banyak waktu.</p>
+
+  <h2 id="carousel-10-item" class="blog-h2">1. Jadwalkan Carousel Hingga 10 Item (Instagram &amp; Pinterest)</h2>
+  <p>Di Composer Postinger, kamu tidak lagi terbatas pada satu media saja. Untuk Instagram dan Pinterest, kamu bisa menyusun <strong>hingga 10 item dalam satu Carousel</strong>, mengatur urutan slide, dan menjadwalkannya di jam tayang WIB, WITA, atau WIT.</p>
+  <ul class="blog-ul">
+    <li><strong>Cocok untuk edukasi bertahap:</strong> Slide 1 sebagai hook visual, slide 2–8 berisi langkah praktis, slide terakhir berisi ajakan simpan/bagikan.</li>
+    <li><strong>Cocok untuk katalog UMKM:</strong> Tampilkan varian warna, detail bahan, hingga daftar harga dalam satu postingan rapi.</li>
+  </ul>
+
+  <h2 id="import-media-url" class="blog-h2">2. Import Media dari URL Tanpa Download-Upload Ulang</h2>
+  <p>Jika aset visual tim tersimpan di server aset, CMS, atau hasil ekspor tool desain yang memiliki URL langsung, gunakan fitur <strong>Import URL</strong>. Postinger akan memvalidasi tipe dan ukuran file secara aman di sisi server sebelum menyimpannya ke Media Library kamu.</p>
+
+  <h2 id="bulk-csv-20-baris" class="blog-h2">3. Bulk Upload Hingga 20 Jadwal Sekaligus via CSV</h2>
+  <p>Untuk content batching mingguan, halaman <strong>Bulk Import</strong> memungkinkan kamu mengunggah file CSV berisi hingga <strong>20 baris posting</strong> dalam satu kali proses. Menariknya, setiap baris bisa langsung diberi status:</p>
+  <ul class="blog-ul">
+    <li><code>scheduled</code> — langsung masuk antrian jadwal di waktu yang ditentukan.</li>
+    <li><code>draft</code> — disimpan sebagai konsep untuk dilengkapi media atau dicek lagi.</li>
+    <li><code>pending_approval</code> — langsung masuk antrian review editor atau klien.</li>
+  </ul>
+
+  <h2 id="batas-ukuran-format" class="blog-h2">Ringkasan Format &amp; Batas Media (Paket Gratis)</h2>
+  <table class="blog-table">
+    <thead>
+      <tr>
+        <th>Jenis</th>
+        <th>Format Didukung</th>
+        <th>Batas</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Gambar</td>
+        <td>JPG, PNG, WebP</td>
+        <td>Maks. 10 MB per file</td>
+      </tr>
+      <tr>
+        <td>Video</td>
+        <td>MP4, MOV, WebM</td>
+        <td>Maks. 50 MB per file</td>
+      </tr>
+      <tr>
+        <td>Carousel</td>
+        <td>Instagram &amp; Pinterest</td>
+        <td>Maks. 10 item per posting</td>
+      </tr>
+      <tr>
+        <td>Bulk CSV</td>
+        <td>File CSV tervalidasi</td>
+        <td>Maks. 20 baris per impor</td>
+      </tr>
+    </tbody>
+  </table>
+</BlogArticle>

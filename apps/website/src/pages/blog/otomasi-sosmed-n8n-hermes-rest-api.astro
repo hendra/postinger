@@ -1,0 +1,114 @@
+---
+import BlogArticle from '../../components/BlogArticle.astro';
+import { getBlogPost } from '../../data/blog';
+
+const post = getBlogPost('otomasi-sosmed-n8n-hermes-rest-api')!;
+const apiDocsUrl = import.meta.env.PUBLIC_API_DOCS_URL || 'https://docs.postinger.id';
+
+const toc = [
+  { id: 'kapan-pakai-rest-api-n8n', label: 'Kapan pakai n8n, Hermes, atau REST API?' },
+  { id: 'fitur-keamanan-api', label: 'Fitur keandalan Workspace REST API' },
+  { id: 'contoh-workflow-n8n', label: '3 ide workflow n8n & Hermes' },
+  { id: 'endpoint-utama', label: 'Ringkasan endpoint utama /v1/api/*' },
+  { id: 'cli-dan-mcp', label: 'Kapan memilih CLI atau MCP?' },
+  { id: 'faq', label: 'FAQ' },
+];
+
+const howTo = {
+  name: 'Cara Mengotomasi Jadwal Posting dengan n8n dan REST API Postinger',
+  steps: [
+    { name: 'Siapkan kredensial dari Dokumentasi API', text: 'Buka Dokumentasi API Postinger untuk melihat skema autentikasi dan daftar endpoint /v1/api/*.' },
+    { name: 'Tambahkan HTTP Request Node di n8n atau Hermes', text: 'Arahkan request ke endpoint pembuatan draft atau penjadwalan dengan header Idempotency-Key.' },
+    { name: 'Gunakan status Draft atau Pending Approval untuk kontrol', text: 'Kirim konten otomatis sebagai draft atau ajukan approval agar tim tetap meninjau sebelum tayang.' },
+    { name: 'Pantau status publikasi per target', text: 'Gunakan endpoint status atau dashboard Postinger untuk memantau hasil di 6 platform.' },
+  ],
+};
+
+const faqs = [
+  {
+    q: 'Apakah n8n bisa menjadwalkan posting ke 6 platform sekaligus lewat Postinger?',
+    a: 'Ya. Melalui Workspace REST API (/v1/api/*), satu payload dari n8n atau Hermes dapat membuat draft, mengajukan approval, atau menjadwalkan konten ke akun YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest yang terhubung.',
+  },
+  {
+    q: 'Apa fungsi Idempotency-Key di REST API Postinger?',
+    a: 'Idempotency-Key (berlaku 24 jam) mencegah posting ganda apabila workflow n8n atau jaringan melakukan retry otomatis pada request yang sama.',
+  },
+  {
+    q: 'Apakah ada dokumentasi API resmi yang bisa langsung dibaca developer?',
+    a: 'Ada. Dokumentasi lengkap tersedia di docs.postinger.id dan ditautkan langsung dari header serta footer website Postinger.',
+  },
+  {
+    q: 'Bagaimana jika tim ingin otomasi dari terminal tanpa menulis node n8n?',
+    a: 'Postinger juga menyiapkan @postinger/cli dengan login OAuth 2.1 PKCE untuk mengelola akun, upload media, draft, approval, dan jadwal posting dari terminal.',
+  },
+];
+---
+
+<BlogArticle
+  post={post}
+  toc={toc}
+  tldr="Dengan Workspace REST API Postinger (/v1/api/*), tim dan developer bisa menghubungkan n8n, Hermes, atau script internal untuk mengotomasi pembuatan draft, team approval, import media URL, hingga penjadwalan ke 6 platform. API dilengkapi Idempotency-Key 24 jam, cursor pagination, dan standar error RFC 9457 (problem+json)."
+  howTo={howTo}
+  faqs={faqs}
+  ctaTitle="Bangun otomasi konten yang aman dan bebas duplikat"
+  ctaText="Pelajari endpoint lengkap di docs.postinger.id dan uji langsung dengan akun Gratis Postinger."
+  ctaHref={apiDocsUrl}
+  ctaLabel="Buka API Docs →"
+>
+  <p>Untuk agensi, toko online dengan katalog aktif, atau developer yang menjalankan AI agent seperti <strong>Hermes</strong> dan workflow engine seperti <strong>n8n</strong>, menjadwalkan konten satu per satu di dashboard bisa terasa lambat. Postinger menyediakan <strong>Workspace REST API</strong> di bawah path <code>/v1/api/*</code> agar sistem eksternal kamu bisa berkomunikasi langsung dengan pipeline publikasi resmi.</p>
+
+  <h2 id="kapan-pakai-rest-api-n8n" class="blog-h2">Kapan Pakai n8n, Hermes, atau REST API?</h2>
+  <ul class="blog-ul">
+    <li><strong>n8n:</strong> Ideal saat pemicunya adalah event dari aplikasi lain—misalnya artikel blog baru terbit di RSS/CMS, baris baru ditambahkan di Google Sheets/Notion, atau produk baru masuk ke katalog toko.</li>
+    <li><strong>Hermes &amp; AI Agent:</strong> Ideal saat agent perlu menyusun riset harian, merangkum berita industri, membuat caption, lalu mengirimnya sebagai <code>draft</code> atau <code>pending_approval</code> ke Postinger.</li>
+    <li><strong>Custom Script / Backend:</strong> Cocok untuk tim engineering yang ingin mengintegrasikan penjadwalan 6 platform langsung ke dashboard internal perusahaan.</li>
+  </ul>
+
+  <h2 id="fitur-keamanan-api" class="blog-h2">Standar Keandalan Workspace REST API Postinger</h2>
+  <p>Workflow otomasi sering gagal atau membuat posting ganda ketika koneksi putus di tengah jalan. Karena itu <code>/v1/api/*</code> dibangun dengan standar produksi:</p>
+  <ul class="blog-ul">
+    <li><strong>24-Hour Idempotency Key:</strong> Kirim header idempotency agar retry dari n8n tidak pernah membuat dua posting kembar.</li>
+    <li><strong>RFC 9457 <code>problem+json</code>:</strong> Respons error konsisten dan terstruktur sehingga mudah ditangani di node percabangan error n8n.</li>
+    <li><strong>Cursor Pagination &amp; Rate Limiting:</strong> Penarikan daftar posting dan analitik skala besar tetap ringan dan stabil.</li>
+    <li><strong>Validasi Aturan Platform Otomatis:</strong> API memvalidasi tipe media, batas ukuran, serta opsi wajib per platform (seperti judul YouTube, privasi TikTok, atau board &amp; link Pinterest) sebelum masuk antrian.</li>
+  </ul>
+
+  <h2 id="contoh-workflow-n8n" class="blog-h2">3 Ide Workflow n8n &amp; Hermes yang Paling Praktis</h2>
+  <table class="blog-table">
+    <thead>
+      <tr>
+        <th>Pemicu (Trigger)</th>
+        <th>Proses AI / Transformasi</th>
+        <th>Aksi di Postinger API</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Artikel blog baru (RSS / Webhook)</td>
+        <td>Ringkas jadi thread + pin visual</td>
+        <td>Buat draft untuk Threads &amp; Pinterest dengan link tujuan artikel</td>
+      </tr>
+      <tr>
+        <td>Status "Siap Tayang" di Notion / Airtable</td>
+        <td>Validasi media URL &amp; jam WIB</td>
+        <td>Impor media URL lalu kirim ke <code>pending_approval</code></td>
+      </tr>
+      <tr>
+        <td>Riset tren harian oleh Hermes Agent</td>
+        <td>Susun 3 ide konten harian</td>
+        <td>Simpan sebagai <code>draft</code> untuk direview kreator pagi hari</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 id="endpoint-utama" class="blog-h2">Ringkasan Kemampuan Endpoint <code>/v1/api/*</code></h2>
+  <p>Dokumentasi lengkap skema request dan respons tersedia di <a href={apiDocsUrl} target="_blank" rel="noopener noreferrer">docs.postinger.id</a>. Secara garis besar, kamu dapat mengelola:</p>
+  <ul class="blog-ul">
+    <li><strong>Identitas &amp; Akun:</strong> Cek info workspace (<code>/v1/api/whoami</code>) dan daftar akun sosial media terhubung.</li>
+    <li><strong>Posts &amp; Approval:</strong> Buat draft, ajukan approval, setujui/tolak, jadwalkan, atau terbitkan sekarang.</li>
+    <li><strong>Media &amp; Analitik:</strong> Upload atau impor media dan tarik data analitik performa posting.</li>
+  </ul>
+
+  <h2 id="cli-dan-mcp" class="blog-h2">Pilih REST API, MCP, atau CLI?</h2>
+  <p>Jika kamu membangun automasi berbasis webhook dan database, gunakan <strong>Workspace REST API</strong> di n8n. Jika kamu berinteraksi lewat chat AI seperti Claude, ChatGPT, atau Cursor, gunakan <a href="/blog/cara-hubungkan-claude-chatgpt-cursor-mcp-sosmed">integrasi MCP OAuth 2.1</a>. Sementara bagi developer yang lebih suka bekerja dari terminal, Postinger juga menyiapkan <code>@postinger/cli</code> (status rilis publik segera diumumkan di website).</p>
+</BlogArticle>
