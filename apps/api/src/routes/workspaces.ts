@@ -6,11 +6,35 @@ import { generateAgentToken, hashAgentToken, normalizeScopes } from '../lib/agen
 import { recordWorkspaceAudit } from '../lib/audit';
 import {
   WorkspaceNotFoundError,
+  countActiveApiKeys,
+  countActiveWorkspaceMembers,
+  countWorkspaceSeats,
   getWorkspaceUsageSummary,
   normalizeTrialUsedPlans,
   resolveWorkspacePlanFields,
+  type PlanDbClient,
 } from '../lib/plans';
 import type { AppEnv } from '../types';
+
+async function loadWorkspacePlanLimits(
+  supabaseAdmin: PlanDbClient,
+  workspaceId: string,
+  now: Date = new Date()
+) {
+  const { data: ws, error } = await supabaseAdmin
+    .from('workspaces')
+    .select('id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans')
+    .eq('id', workspaceId)
+    .maybeSingle();
+  if (error) {
+    return { ok: false as const, status: 500 as const, error: MESSAGES_ID.INTERNAL_ERROR };
+  }
+  if (!ws) {
+    return { ok: false as const, status: 404 as const, error: 'Workspace tidak ditemukan.' };
+  }
+  const { plan } = resolveWorkspacePlanFields(ws, now);
+  return { ok: true as const, limits: getPlanDefinition(plan) };
+}
 
 export const workspaceRoutes = new Hono<AppEnv>();
 
@@ -46,6 +70,28 @@ workspaceRoutes.post('/', async (c) => {
   const body = await c.req.json().catch(() => null);
   const parsed = z.object({ name: z.string().trim().min(1).max(80) }).safeParse(body);
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
+
+  const { data: ownedWorkspaces, error: ownedError } = await supabaseAdmin
+    .from('workspaces')
+    .select('id, plan, plan_status, trial_ends_at, plan_expires_at')
+    .eq('owner_user_id', user.id);
+  if (ownedError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  const ownedList = Array.isArray(ownedWorkspaces) ? ownedWorkspaces : [];
+  if (ownedList.length >= 1) {
+    const now = new Date();
+    const canCreateAdditional = ownedList.some((wsRow: any) => {
+      const effective = resolveEffectivePlan(wsRow, now);
+      const limits = getPlanDefinition(effective.planId);
+      return (
+        limits.maxOwnedWorkspaces === null &&
+        (effective.effectiveStatus === 'active' || effective.effectiveStatus === 'trialing')
+      );
+    });
+    if (!canCreateAdditional) {
+      return c.json({ error: MESSAGES_ID.QUOTA_WORKSPACES_EXCEEDED }, 403);
+    }
+  }
+
   const name = parsed.data.name;
   const slug = `ws-${crypto.randomUUID().slice(0, 8)}`;
   const { data: ws, error } = await supabaseAdmin
@@ -108,6 +154,21 @@ workspaceRoutes.post('/:id/invitations', async (c) => {
   const body = await c.req.json().catch(() => null);
   const parsed = z.object({ email: z.string().trim().email(), role: z.enum(['admin','member']).default('member') }).safeParse(body);
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
+
+  const now = new Date();
+  const planResult = await loadWorkspacePlanLimits(supabaseAdmin, workspaceId, now);
+  if (!planResult.ok) return c.json({ error: planResult.error }, planResult.status);
+  let seats: Awaited<ReturnType<typeof countWorkspaceSeats>>;
+  try {
+    seats = await countWorkspaceSeats(supabaseAdmin, workspaceId, now);
+  } catch {
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
+  if (seats.total >= planResult.limits.maxUsers) {
+    const status = planResult.limits.maxUsers === 1 ? 403 : 409;
+    return c.json({ error: MESSAGES_ID.QUOTA_USERS_EXCEEDED }, status);
+  }
+
   const rawToken = crypto.randomUUID() + crypto.randomUUID();
   const tokenHash = await hashAgentToken(rawToken); // reuse sha256 helper
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -154,6 +215,21 @@ workspaceRoutes.post('/invitations/accept', async (c) => {
   if (String(row.email).toLowerCase() !== String(user.email).toLowerCase()) {
     return c.json({ error: MESSAGES_ID.FORBIDDEN }, 403);
   }
+
+  const now = new Date();
+  const planResult = await loadWorkspacePlanLimits(supabaseAdmin, row.workspace_id, now);
+  if (!planResult.ok) return c.json({ error: planResult.error }, planResult.status);
+  let members: Awaited<ReturnType<typeof countActiveWorkspaceMembers>>;
+  try {
+    members = await countActiveWorkspaceMembers(supabaseAdmin, row.workspace_id);
+  } catch {
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
+  const alreadyActiveMember = members.userIds.includes(user.id);
+  if (!alreadyActiveMember && members.count >= planResult.limits.maxUsers) {
+    return c.json({ error: MESSAGES_ID.QUOTA_USERS_EXCEEDED }, 409);
+  }
+
   const { error: mErr } = await supabaseAdmin.from('workspace_members').upsert({ workspace_id: row.workspace_id, user_id: user.id, role: row.role, status: 'active', updated_at: new Date().toISOString() }, { onConflict: 'workspace_id,user_id' });
   if (mErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   await supabaseAdmin.from('workspace_invitations').update({ status: 'accepted', accepted_by: user.id, accepted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', row.id);
@@ -205,6 +281,20 @@ workspaceRoutes.post('/:id/agent-tokens', async (c) => {
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
   const scopes = normalizeScopes(parsed.data.scopes);
   if (!scopes) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+
+  const now = new Date();
+  const planResult = await loadWorkspacePlanLimits(supabaseAdmin, workspaceId, now);
+  if (!planResult.ok) return c.json({ error: planResult.error }, planResult.status);
+  let activeApiKeys: number;
+  try {
+    activeApiKeys = await countActiveApiKeys(supabaseAdmin, workspaceId, now);
+  } catch {
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
+  if (activeApiKeys >= planResult.limits.maxApiKeys) {
+    return c.json({ error: MESSAGES_ID.QUOTA_API_KEYS_EXCEEDED }, 409);
+  }
+
   const { raw, prefix } = generateAgentToken();
   const tokenHash = await hashAgentToken(raw);
   const { data, error } = await supabaseAdmin.from('workspace_agent_tokens').insert({

@@ -180,6 +180,92 @@ function countQueryResult(
 }
 
 /**
+ * Counts active members in a workspace and returns both the count and user IDs when rows are available.
+ */
+export async function countActiveWorkspaceMembers(
+  db: PlanDbClient,
+  workspaceId: string
+): Promise<{ count: number; userIds: string[] }> {
+  const res = await db
+    .from('workspace_members')
+    .select('user_id', { count: 'exact' })
+    .eq('workspace_id', workspaceId)
+    .eq('status', 'active');
+  if (res.error) throw res.error;
+  const userIds = Array.isArray(res.data)
+    ? res.data.map((row: any) => row?.user_id).filter((id: unknown): id is string => typeof id === 'string')
+    : [];
+  return {
+    count: countQueryResult(res),
+    userIds,
+  };
+}
+
+/**
+ * Counts non-expired pending invitations in a workspace.
+ */
+export async function countPendingWorkspaceInvites(
+  db: PlanDbClient,
+  workspaceId: string,
+  now: Date = new Date()
+): Promise<number> {
+  const res = await db
+    .from('workspace_invitations')
+    .select('id, status, expires_at', { count: 'exact' })
+    .eq('workspace_id', workspaceId)
+    .eq('status', 'pending');
+  if (res.error) throw res.error;
+  const nowMs = now.getTime();
+  return countQueryResult(
+    res,
+    (row) =>
+      (row?.status === undefined || row?.status === 'pending') &&
+      (!row?.expires_at || Date.parse(row.expires_at) > nowMs)
+  );
+}
+
+/**
+ * Counts occupied team seats in a workspace (active members + non-expired pending invitations).
+ */
+export async function countWorkspaceSeats(
+  db: PlanDbClient,
+  workspaceId: string,
+  now: Date = new Date()
+): Promise<{ activeMembers: number; pendingInvites: number; total: number; activeUserIds: string[] }> {
+  const [members, pendingInvites] = await Promise.all([
+    countActiveWorkspaceMembers(db, workspaceId),
+    countPendingWorkspaceInvites(db, workspaceId, now),
+  ]);
+  return {
+    activeMembers: members.count,
+    pendingInvites,
+    total: members.count + pendingInvites,
+    activeUserIds: members.userIds,
+  };
+}
+
+/**
+ * Counts non-revoked, non-expired workspace agent API keys.
+ */
+export async function countActiveApiKeys(
+  db: PlanDbClient,
+  workspaceId: string,
+  now: Date = new Date()
+): Promise<number> {
+  const res = await db
+    .from('workspace_agent_tokens')
+    .select('id, expires_at, revoked_at', { count: 'exact' })
+    .eq('workspace_id', workspaceId)
+    .is('revoked_at', null);
+  if (res.error) throw res.error;
+  const nowMs = now.getTime();
+  return countQueryResult(
+    res,
+    (row) => !row?.revoked_at && (!row?.expires_at || Date.parse(row.expires_at) > nowMs)
+  );
+}
+
+/**
  * Fetches current plan status, limits, and resource usage for a workspace.
  */
 export async function getWorkspaceUsageSummary(
@@ -216,19 +302,9 @@ export async function getWorkspaceUsageSummary(
   const todayDate = formatDateInTimezone(now, effectiveTimezone);
   const { monthKey, monthStart } = getUtcMonthWindow(now);
   const rateKey = `ws:${workspaceId}:month:${monthKey}`;
-  const nowMs = now.getTime();
 
-  const [membersRes, invitesRes, accountsRes, dailyRes, tokensRes, monthlyRes] = await Promise.all([
-    db
-      .from('workspace_members')
-      .select('user_id', { count: 'exact' })
-      .eq('workspace_id', workspaceId)
-      .eq('status', 'active'),
-    db
-      .from('workspace_invitations')
-      .select('id, status, expires_at', { count: 'exact' })
-      .eq('workspace_id', workspaceId)
-      .eq('status', 'pending'),
+  const [seats, accountsRes, dailyRes, apiKeys, monthlyRes] = await Promise.all([
+    countWorkspaceSeats(db, workspaceId, now),
     db
       .from('social_accounts')
       .select('id, status', { count: 'exact' })
@@ -240,11 +316,7 @@ export async function getWorkspaceUsageSummary(
       .eq('workspace_id', workspaceId)
       .eq('usage_date', todayDate)
       .maybeSingle(),
-    db
-      .from('workspace_agent_tokens')
-      .select('id, expires_at, revoked_at', { count: 'exact' })
-      .eq('workspace_id', workspaceId)
-      .is('revoked_at', null),
+    countActiveApiKeys(db, workspaceId, now),
     db
       .from('api_rate_limits')
       .select('request_count')
@@ -253,21 +325,11 @@ export async function getWorkspaceUsageSummary(
       .maybeSingle(),
   ]);
 
-  if (membersRes.error) throw membersRes.error;
-  if (invitesRes.error) throw invitesRes.error;
   if (accountsRes.error) throw accountsRes.error;
   if (dailyRes.error) throw dailyRes.error;
-  if (tokensRes.error) throw tokensRes.error;
   if (monthlyRes.error) throw monthlyRes.error;
 
-  const activeMembers = countQueryResult(membersRes);
-  const pendingInvites = countQueryResult(
-    invitesRes,
-    (row) =>
-      (row?.status === undefined || row?.status === 'pending') &&
-      (!row?.expires_at || Date.parse(row.expires_at) > nowMs)
-  );
-  const users = activeMembers + pendingInvites;
+  const users = seats.total;
 
   const socialAccounts = countQueryResult(
     accountsRes,
@@ -275,11 +337,6 @@ export async function getWorkspaceUsageSummary(
   );
 
   const postsToday = Number((dailyRes.data as any)?.post_count ?? 0);
-
-  const apiKeys = countQueryResult(
-    tokensRes,
-    (row) => !row?.revoked_at && (!row?.expires_at || Date.parse(row.expires_at) > nowMs)
-  );
 
   const apiRequestsThisMonth = Number((monthlyRes.data as any)?.request_count ?? 0);
 
