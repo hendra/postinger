@@ -1,6 +1,8 @@
 import {
   MESSAGES_ID,
+  CreateDraftSchema,
   CreatePostSchema,
+  PlatformOptionsSchema,
   mediaRequirementError,
   validateMediaMetadataList,
   validatePlatformOptionsForPost,
@@ -11,17 +13,23 @@ import { decryptToken } from './crypto';
 import { headTigrisObject } from './tigris';
 import { fetchTikTokCreatorInfo, validateTikTokCreatorConstraints } from './tiktok-creator-info';
 
-type DbClient = {
+export type DbClient = {
   from: (table: string) => any;
 };
 
-type TigrisEnv = {
+export type TigrisEnv = {
   TIGRIS_ACCESS_KEY_ID: string;
   TIGRIS_SECRET_ACCESS_KEY: string;
   TIGRIS_BUCKET: string;
   TIGRIS_ENDPOINT?: string;
   TIGRIS_REGION?: string;
   TOKEN_ENCRYPTION_KEY?: string;
+};
+
+export type MediaMetadataItemInput = {
+  width?: number;
+  height?: number;
+  durationSeconds?: number;
 };
 
 export type CreateScheduledPostInput = {
@@ -31,46 +39,169 @@ export type CreateScheduledPostInput = {
   mediaAssetIds?: string[];
   platformOptions?: unknown;
   publishNow?: boolean;
-  mediaMetadata?: { width?: number; height?: number; durationSeconds?: number };
-  mediaMetadataList?: Array<{ width?: number; height?: number; durationSeconds?: number }>;
+  mediaMetadata?: MediaMetadataItemInput;
+  mediaMetadataList?: MediaMetadataItemInput[];
 };
 
-export type CreateScheduledPostResult =
+export type CreateDraftPostInput = {
+  caption?: string;
+  scheduledAt?: string | null;
+  targetAccountIds?: string[];
+  mediaAssetIds?: string[];
+  platformOptions?: unknown;
+  mediaMetadata?: MediaMetadataItemInput;
+  mediaMetadataList?: MediaMetadataItemInput[];
+};
+
+export type PostCreationResult =
   | { ok: true; post: any; targets: any[] }
   | { ok: false; status: number; error: string; code?: string };
 
-export async function createScheduledPost(params: {
+export type CreateScheduledPostResult = PostCreationResult;
+export type CreateDraftPostResult = PostCreationResult;
+
+export type ValidatePublishablePostResult =
+  | {
+      ok: true;
+      accounts: any[];
+      platforms: Platform[];
+      uniqueMediaIds: string[];
+    }
+  | { ok: false; status: number; error: string; code?: string };
+
+const POST_RETURNING_FIELDS =
+  'id, user_id, caption, media_asset_ids, scheduled_at, status, platform_options, submitted_by, submitted_at, reviewed_by, reviewed_at, rejection_reason, created_at, updated_at';
+
+export async function validatePendingMediaAssets(params: {
   db: DbClient;
+  workspaceId: string;
+  assetIds: string[];
+}): Promise<{ ok: true } | { ok: false; status: number; error: string; code?: string }> {
+  const { db, workspaceId, assetIds } = params;
+  for (const assetId of assetIds) {
+    const { data: assetRaw, error: assetError } = await db
+      .from('media_assets')
+      .select('id, status')
+      .eq('id', assetId)
+      .eq('workspace_id', workspaceId)
+      .maybeSingle();
+    const asset = Array.isArray(assetRaw) ? assetRaw[0] : assetRaw;
+    if (assetError) {
+      return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+    }
+    if (!asset) {
+      return { ok: false, status: 400, error: MESSAGES_ID.MEDIA_OWNERSHIP_INVALID, code: 'INVALID_INPUT' };
+    }
+    if ((asset as any).status !== 'pending') {
+      return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
+    }
+  }
+  return { ok: true };
+}
+
+export async function rollbackAttachedMediaAssets(params: {
   adminDb: DbClient;
+  workspaceId: string;
+  assetIds: string[];
+}): Promise<void> {
+  const { adminDb, workspaceId, assetIds } = params;
+  for (const rollbackId of assetIds) {
+    await adminDb
+      .from('media_assets')
+      .update({ status: 'pending', attached_post_id: null })
+      .eq('id', rollbackId)
+      .eq('workspace_id', workspaceId);
+  }
+}
+
+export async function attachMediaAssets(params: {
+  adminDb: DbClient;
+  workspaceId: string;
+  postId: string;
+  assetIds: string[];
+}): Promise<{ ok: true; attachedIds: string[] } | { ok: false }> {
+  const { adminDb, workspaceId, postId, assetIds } = params;
+  const attachedIds: string[] = [];
+  for (const assetId of assetIds) {
+    const { data: attached } = await adminDb
+      .from('media_assets')
+      .update({ status: 'attached', attached_post_id: postId })
+      .eq('id', assetId)
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'pending')
+      .select('id')
+      .maybeSingle();
+    if (!attached) {
+      await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedIds });
+      return { ok: false };
+    }
+    attachedIds.push(assetId);
+  }
+  return { ok: true, attachedIds };
+}
+
+/**
+ * Shared strict validation for posts entering publishable states
+ * (`createScheduledPost`, `submitWorkspacePost`, `approveWorkspacePost`).
+ */
+export async function validatePublishablePost(params: {
+  db: DbClient;
+  adminDb?: DbClient;
   env: TigrisEnv;
   workspaceId: string;
-  userId: string;
-  input: CreateScheduledPostInput;
-}): Promise<CreateScheduledPostResult> {
-  const { db, adminDb, env, workspaceId, userId, input } = params;
-  const parsed = CreatePostSchema.safeParse({
-    caption: input.caption,
-    scheduledAt: input.scheduledAt,
-    targetAccountIds: input.targetAccountIds,
-    mediaAssetIds: input.mediaAssetIds ?? [],
-    platformOptions: input.platformOptions,
-    publishNow: input.publishNow ?? false,
-    mediaMetadata: input.mediaMetadata,
-  });
-  if (!parsed.success) {
-    return { ok: false, status: 400, error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT, code: 'INVALID_INPUT' };
-  }
-
+  caption: string;
+  targetAccountIds: string[];
+  mediaAssetIds?: string[];
+  platformOptions?: unknown;
+  mediaMetadata?: MediaMetadataItemInput;
+  mediaMetadataList?: MediaMetadataItemInput[];
+  existingPostId?: string;
+  existingMediaIds?: string[];
+  allowExtraPlatformOptions?: boolean;
+  validatePlatformOptionsSchema?: boolean;
+}): Promise<ValidatePublishablePostResult> {
   const {
+    db,
+    adminDb,
+    env,
+    workspaceId,
     caption,
-    scheduledAt,
     targetAccountIds,
     mediaAssetIds,
     platformOptions,
-  } = parsed.data;
+    mediaMetadata,
+    mediaMetadataList,
+    existingPostId,
+    existingMediaIds,
+    allowExtraPlatformOptions = false,
+    validatePlatformOptionsSchema = false,
+  } = params;
+
+  if (!caption.trim()) {
+    return { ok: false, status: 400, error: MESSAGES_ID.CAPTION_REQUIRED, code: 'INVALID_INPUT' };
+  }
 
   const uniqueTargetIds = [...new Set(targetAccountIds)];
-  const { data: accounts, error: accError } = await db
+  if (uniqueTargetIds.length === 0) {
+    return { ok: false, status: 400, error: MESSAGES_ID.TARGET_ACCOUNTS_REQUIRED, code: 'INVALID_INPUT' };
+  }
+
+  let normalizedOptions: Record<string, unknown> = (platformOptions ?? {}) as Record<string, unknown>;
+  if (validatePlatformOptionsSchema) {
+    const parsedOpts = PlatformOptionsSchema.safeParse(normalizedOptions);
+    if (!parsedOpts.success) {
+      return {
+        ok: false,
+        status: 400,
+        error: parsedOpts.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT,
+        code: 'INVALID_INPUT',
+      };
+    }
+    normalizedOptions = parsedOpts.data as Record<string, unknown>;
+  }
+
+  const accountClient = adminDb ?? db;
+  const { data: accounts, error: accError } = await accountClient
     .from('social_accounts')
     .select('id, platform, status, encrypted_access_token')
     .eq('workspace_id', workspaceId)
@@ -81,49 +212,61 @@ export async function createScheduledPost(params: {
     return { ok: false, status: 400, error: MESSAGES_ID.INVALID_INPUT, code: 'INVALID_INPUT' };
   }
   for (const a of accounts as any[]) {
-    if (a.status !== 'connected') return { ok: false, status: 400, error: MESSAGES_ID.INVALID_INPUT, code: 'INVALID_INPUT' };
+    if (a.status !== 'connected') {
+      return { ok: false, status: 400, error: MESSAGES_ID.INVALID_INPUT, code: 'INVALID_INPUT' };
+    }
   }
 
   const platforms = (accounts as any[]).map((a) => a.platform as Platform);
 
-  const optKeys = Object.keys((platformOptions ?? {}) as Record<string, unknown>);
-  for (const k of optKeys) {
-    if (!platforms.includes(k as Platform)) {
-      return { ok: false, status: 400, error: MESSAGES_ID.INVALID_INPUT, code: 'INVALID_INPUT' };
+  if (!allowExtraPlatformOptions) {
+    const optKeys = Object.keys(normalizedOptions);
+    for (const k of optKeys) {
+      if (!platforms.includes(k as Platform)) {
+        return { ok: false, status: 400, error: MESSAGES_ID.INVALID_INPUT, code: 'INVALID_INPUT' };
+      }
     }
   }
-  if (platforms.includes('youtube') && !(platformOptions as any)?.youtube?.title) {
+
+  if (platforms.includes('youtube') && !(normalizedOptions as any)?.youtube?.title) {
     return { ok: false, status: 400, error: MESSAGES_ID.PLATFORM_OPTIONS_REQUIRED, code: 'INVALID_INPUT' };
   }
-  if (platforms.includes('tiktok') && !(platformOptions as any)?.tiktok?.privacyLevel) {
+  if (platforms.includes('tiktok') && !(normalizedOptions as any)?.tiktok?.privacyLevel) {
     return { ok: false, status: 400, error: MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED, code: 'INVALID_INPUT' };
   }
   if (platforms.includes('pinterest')) {
-    const p = (platformOptions as any)?.pinterest;
-    if (!p?.boardId?.trim()) return { ok: false, status: 400, error: MESSAGES_ID.PINTEREST_BOARD_REQUIRED, code: 'INVALID_INPUT' };
+    const p = (normalizedOptions as any)?.pinterest;
+    if (!p?.boardId?.trim()) {
+      return { ok: false, status: 400, error: MESSAGES_ID.PINTEREST_BOARD_REQUIRED, code: 'INVALID_INPUT' };
+    }
     const link = p?.link?.trim() ?? '';
-    if (!link) return { ok: false, status: 400, error: MESSAGES_ID.PINTEREST_LINK_REQUIRED, code: 'INVALID_INPUT' };
+    if (!link) {
+      return { ok: false, status: 400, error: MESSAGES_ID.PINTEREST_LINK_REQUIRED, code: 'INVALID_INPUT' };
+    }
     try {
       const u = new URL(link);
-      if (u.protocol !== 'https:') return { ok: false, status: 400, error: MESSAGES_ID.PINTEREST_LINK_INVALID, code: 'INVALID_INPUT' };
+      if (u.protocol !== 'https:') {
+        return { ok: false, status: 400, error: MESSAGES_ID.PINTEREST_LINK_INVALID, code: 'INVALID_INPUT' };
+      }
     } catch {
       return { ok: false, status: 400, error: MESSAGES_ID.PINTEREST_LINK_INVALID, code: 'INVALID_INPUT' };
     }
   }
 
-  const captionErr = validatePlatformOptionsForPost(caption, platforms, (platformOptions ?? {}) as any);
+  const captionErr = validatePlatformOptionsForPost(caption, platforms, normalizedOptions as any);
   if (captionErr) {
     return { ok: false, status: 400, error: captionErr, code: 'INVALID_INPUT' };
   }
 
   const uniqueMediaIds = [...new Set(mediaAssetIds ?? [])];
+  const existingMediaSet = new Set(existingMediaIds ?? []);
   const resolvedAssets: Array<{ id: string; contentType: string; objectKey: string; sizeBytes: number }> = [];
 
   if (uniqueMediaIds.length > 0) {
     for (const assetId of uniqueMediaIds) {
       const { data: assetRaw, error: assetError } = await db
         .from('media_assets')
-        .select('id, user_id, object_key, content_type, size_bytes, status')
+        .select('id, user_id, object_key, content_type, size_bytes, status, attached_post_id')
         .eq('id', assetId)
         .eq('workspace_id', workspaceId)
         .maybeSingle();
@@ -136,8 +279,18 @@ export async function createScheduledPost(params: {
         });
         return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
       }
-      if (!asset) return { ok: false, status: 400, error: MESSAGES_ID.MEDIA_OWNERSHIP_INVALID, code: 'INVALID_INPUT' };
-      if ((asset as any).status !== 'pending') return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
+      if (!asset) {
+        return { ok: false, status: 400, error: MESSAGES_ID.MEDIA_OWNERSHIP_INVALID, code: 'INVALID_INPUT' };
+      }
+      const isPending = (asset as any).status === 'pending';
+      const isOwnedByExistingPost =
+        Boolean(existingPostId) &&
+        (asset as any).status === 'attached' &&
+        ((asset as any).attached_post_id === existingPostId ||
+          (!(asset as any).attached_post_id && existingMediaSet.has(assetId)));
+      if (!isPending && !isOwnedByExistingPost) {
+        return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
+      }
       resolvedAssets.push({
         id: assetId,
         contentType: (asset as any).content_type,
@@ -150,7 +303,7 @@ export async function createScheduledPost(params: {
     if (mediaErr) return { ok: false, status: 400, error: mediaErr, code: 'INVALID_INPUT' };
 
     const metadataItems: MediaMetadata[] = resolvedAssets.map((asset, idx) => {
-      const meta = parsed.data.mediaMetadataList?.[idx] ?? (idx === 0 ? parsed.data.mediaMetadata : undefined);
+      const meta = mediaMetadataList?.[idx] ?? (idx === 0 ? mediaMetadata : undefined);
       return {
         contentType: asset.contentType,
         sizeBytes: asset.sizeBytes,
@@ -184,7 +337,9 @@ export async function createScheduledPost(params: {
         exists = null;
       }
       if (exists === null) return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
-      if (exists === false) return { ok: false, status: 400, error: MESSAGES_ID.MEDIA_UPLOAD_INCOMPLETE, code: 'INVALID_INPUT' };
+      if (exists === false) {
+        return { ok: false, status: 400, error: MESSAGES_ID.MEDIA_UPLOAD_INCOMPLETE, code: 'INVALID_INPUT' };
+      }
     }
   } else {
     const mediaErr = mediaRequirementError(platforms, null);
@@ -192,24 +347,238 @@ export async function createScheduledPost(params: {
   }
 
   if (platforms.includes('tiktok')) {
-    const ttOpts = ((platformOptions as any)?.tiktok ?? {}) as { privacyLevel?: string; disableComment?: boolean; disableDuet?: boolean; disableStitch?: boolean };
+    const ttOpts = ((normalizedOptions as any)?.tiktok ?? {}) as {
+      privacyLevel?: string;
+      disableComment?: boolean;
+      disableDuet?: boolean;
+      disableStitch?: boolean;
+    };
     const tokenKey = env.TOKEN_ENCRYPTION_KEY;
     if (!tokenKey) return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
     const tiktokAccounts = (accounts as any[]).filter((a) => a.platform === 'tiktok');
     for (const account of tiktokAccounts) {
-      if (!account.encrypted_access_token) return { ok: false, status: 400, error: MESSAGES_ID.OAUTH_FAILED, code: 'INVALID_INPUT' };
+      if (!account.encrypted_access_token) {
+        return { ok: false, status: 400, error: MESSAGES_ID.OAUTH_FAILED, code: 'INVALID_INPUT' };
+      }
       let creator;
       try {
         const token = await decryptToken(account.encrypted_access_token, tokenKey);
         creator = await fetchTikTokCreatorInfo(token);
       } catch {
         // Fail closed: creator capability query is required at this trust boundary.
-        return { ok: false, status: 502, error: MESSAGES_ID.OAUTH_FAILED, code: 'TIKTOK_CREATOR_INFO_UNAVAILABLE' };
+        return {
+          ok: false,
+          status: 502,
+          error: MESSAGES_ID.OAUTH_FAILED,
+          code: 'TIKTOK_CREATOR_INFO_UNAVAILABLE',
+        };
       }
-      const constraintErr = validateTikTokCreatorConstraints(ttOpts, creator, parsed.data.mediaMetadata?.durationSeconds);
+      const constraintErr = validateTikTokCreatorConstraints(
+        ttOpts,
+        creator,
+        mediaMetadata?.durationSeconds ?? mediaMetadataList?.[0]?.durationSeconds
+      );
       if (constraintErr) return { ok: false, status: 400, error: constraintErr, code: 'INVALID_INPUT' };
     }
   }
+
+  return {
+    ok: true,
+    accounts: accounts as any[],
+    platforms,
+    uniqueMediaIds,
+  };
+}
+
+export async function createDraftPost(params: {
+  db: DbClient;
+  adminDb?: DbClient;
+  env?: TigrisEnv;
+  workspaceId: string;
+  userId: string;
+  input: CreateDraftPostInput;
+}): Promise<CreateDraftPostResult> {
+  const { db, workspaceId, userId, input } = params;
+  const adminDb = params.adminDb ?? db;
+
+  const parsed = CreateDraftSchema.safeParse({
+    caption: input.caption,
+    scheduledAt: input.scheduledAt,
+    targetAccountIds: input.targetAccountIds,
+    mediaAssetIds: input.mediaAssetIds,
+    platformOptions: input.platformOptions,
+    mediaMetadata: input.mediaMetadata,
+    mediaMetadataList: input.mediaMetadataList,
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      status: 400,
+      error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT,
+      code: 'INVALID_INPUT',
+    };
+  }
+
+  const {
+    caption,
+    scheduledAt,
+    targetAccountIds,
+    mediaAssetIds,
+    platformOptions,
+  } = parsed.data;
+
+  const uniqueTargetIds = [...new Set(targetAccountIds)];
+  let accounts: any[] = [];
+  if (uniqueTargetIds.length > 0) {
+    const { data: accRows, error: accError } = await db
+      .from('social_accounts')
+      .select('id, platform, status')
+      .eq('workspace_id', workspaceId)
+      .in('id', uniqueTargetIds);
+
+    if (accError) return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+    if (!accRows || accRows.length !== uniqueTargetIds.length) {
+      return { ok: false, status: 400, error: MESSAGES_ID.INVALID_INPUT, code: 'INVALID_INPUT' };
+    }
+    for (const a of accRows as any[]) {
+      if (a.status === 'revoked' || a.status === 'pending') {
+        return { ok: false, status: 400, error: MESSAGES_ID.INVALID_INPUT, code: 'INVALID_INPUT' };
+      }
+    }
+    accounts = accRows as any[];
+  }
+
+  const uniqueMediaIds = [...new Set(mediaAssetIds ?? [])];
+  if (uniqueMediaIds.length > 0) {
+    const mediaCheck = await validatePendingMediaAssets({
+      db,
+      workspaceId,
+      assetIds: uniqueMediaIds,
+    });
+    if (!mediaCheck.ok) return mediaCheck;
+  }
+
+  const { data: post, error: postError } = await db
+    .from('posts')
+    .insert({
+      user_id: userId,
+      workspace_id: workspaceId,
+      caption,
+      media_asset_ids: uniqueMediaIds,
+      scheduled_at: scheduledAt ?? null,
+      status: 'draft',
+      platform_options: platformOptions ?? {},
+    })
+    .select(POST_RETURNING_FIELDS)
+    .single();
+
+  if (postError || !post) {
+    console.error('post-creation draft insert failed:', {
+      code: (postError as any)?.code,
+      message: (postError as any)?.message,
+      hasMedia: uniqueMediaIds.length > 0,
+    });
+    return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+  }
+
+  let attachedIds: string[] = [];
+  if (uniqueMediaIds.length > 0) {
+    const attachRes = await attachMediaAssets({
+      adminDb,
+      workspaceId,
+      postId: (post as any).id,
+      assetIds: uniqueMediaIds,
+    });
+    if (!attachRes.ok) {
+      await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
+      return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
+    }
+    attachedIds = attachRes.attachedIds;
+  }
+
+  let targets: any[] = [];
+  if (accounts.length > 0) {
+    const targetInserts = accounts.map((acc) => ({
+      post_id: (post as any).id,
+      user_id: userId,
+      workspace_id: workspaceId,
+      social_account_id: acc.id,
+      platform: acc.platform,
+      status: 'pending' as const,
+      platform_options: (platformOptions as any)?.[acc.platform] ?? {},
+    }));
+
+    const { data: insertedTargets, error: targetsError } = await db
+      .from('post_targets')
+      .insert(targetInserts)
+      .select('id, post_id, social_account_id, platform, status, platform_options, created_at');
+
+    if (targetsError) {
+      console.error('post-creation draft target insert failed:', {
+        code: (targetsError as any).code,
+        message: (targetsError as any).message,
+        postId: (post as any).id,
+      });
+      await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedIds });
+      await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
+      return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+    }
+    targets = insertedTargets ?? [];
+  }
+
+  return { ok: true, post, targets };
+}
+
+export async function createScheduledPost(params: {
+  db: DbClient;
+  adminDb: DbClient;
+  env: TigrisEnv;
+  workspaceId: string;
+  userId: string;
+  input: CreateScheduledPostInput;
+}): Promise<CreateScheduledPostResult> {
+  const { db, adminDb, env, workspaceId, userId, input } = params;
+  const parsed = CreatePostSchema.safeParse({
+    caption: input.caption,
+    scheduledAt: input.scheduledAt,
+    targetAccountIds: input.targetAccountIds,
+    mediaAssetIds: input.mediaAssetIds ?? [],
+    platformOptions: input.platformOptions,
+    publishNow: input.publishNow ?? false,
+    mediaMetadata: input.mediaMetadata,
+    mediaMetadataList: input.mediaMetadataList,
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      status: 400,
+      error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT,
+      code: 'INVALID_INPUT',
+    };
+  }
+
+  const {
+    caption,
+    scheduledAt,
+    targetAccountIds,
+    mediaAssetIds,
+    platformOptions,
+  } = parsed.data;
+
+  const validated = await validatePublishablePost({
+    db,
+    env,
+    workspaceId,
+    caption,
+    targetAccountIds,
+    mediaAssetIds,
+    platformOptions,
+    mediaMetadata: parsed.data.mediaMetadata,
+    mediaMetadataList: parsed.data.mediaMetadataList,
+  });
+  if (!validated.ok) return validated;
+
+  const { accounts, uniqueMediaIds } = validated;
 
   const { data: post, error: postError } = await db
     .from('posts')
@@ -220,8 +589,9 @@ export async function createScheduledPost(params: {
       media_asset_ids: uniqueMediaIds,
       scheduled_at: scheduledAt,
       status: 'scheduled',
+      platform_options: platformOptions ?? {},
     })
-    .select('id, user_id, caption, media_asset_ids, scheduled_at, status, created_at, updated_at')
+    .select(POST_RETURNING_FIELDS)
     .single();
 
   if (postError || !post) {
@@ -233,33 +603,22 @@ export async function createScheduledPost(params: {
     return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
   }
 
+  let attachedIds: string[] = [];
   if (uniqueMediaIds.length > 0) {
-    const attachedIds: string[] = [];
-    for (const assetId of uniqueMediaIds) {
-      const { data: attached } = await adminDb
-        .from('media_assets')
-        .update({ status: 'attached', attached_post_id: (post as any).id })
-        .eq('id', assetId)
-        .eq('workspace_id', workspaceId)
-        .eq('status', 'pending')
-        .select('id')
-        .maybeSingle();
-      if (!attached) {
-        for (const rollbackId of attachedIds) {
-          await adminDb
-            .from('media_assets')
-            .update({ status: 'pending', attached_post_id: null })
-            .eq('id', rollbackId)
-            .eq('workspace_id', workspaceId);
-        }
-        await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
-        return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
-      }
-      attachedIds.push(assetId);
+    const attachRes = await attachMediaAssets({
+      adminDb,
+      workspaceId,
+      postId: (post as any).id,
+      assetIds: uniqueMediaIds,
+    });
+    if (!attachRes.ok) {
+      await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
+      return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
     }
+    attachedIds = attachRes.attachedIds;
   }
 
-  const targetInserts = (accounts as any[]).map((acc) => ({
+  const targetInserts = accounts.map((acc) => ({
     post_id: (post as any).id,
     user_id: userId,
     workspace_id: workspaceId,
@@ -280,9 +639,7 @@ export async function createScheduledPost(params: {
       message: (targetsError as any).message,
       postId: (post as any).id,
     });
-    if (uniqueMediaIds.length > 0) {
-      await adminDb.from('media_assets').update({ status: 'pending', attached_post_id: null }).eq('id', uniqueMediaIds[0]).eq('workspace_id', workspaceId);
-    }
+    await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedIds });
     await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
     return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
   }

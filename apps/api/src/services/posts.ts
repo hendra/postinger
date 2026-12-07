@@ -1,20 +1,31 @@
 import { z } from 'zod';
 import {
+  ApprovePostSchema,
   MESSAGES_ID,
-  MediaMetadataSchema,
-  PlatformOptionsSchema,
+  POST_STATUSES,
+  RejectPostSchema,
+  SubmitForApprovalSchema,
+  UpdateDraftSchema,
   validateMediaMetadata,
   validatePlatformOptionsForPost,
   type Platform,
+  type UpdateDraftInput,
 } from '@postinger/shared';
 import { createSupabaseAdmin } from '@postinger/db';
 import { dispatchInBackground } from '../lib/background';
 import { decryptToken } from '../lib/crypto';
 import { decodeCursor, encodeCursor } from '../lib/pagination';
+import {
+  attachMediaAssets,
+  rollbackAttachedMediaAssets,
+  validatePendingMediaAssets,
+  validatePublishablePost,
+} from '../lib/post-creation';
 import type { ProblemCode } from '../lib/problem-details';
 import { fetchTikTokCreatorInfo, validateTikTokCreatorConstraints } from '../lib/tiktok-creator-info';
+import { hasWorkspaceRole } from '../lib/workspace';
 import { runScheduledPublisher } from '../cron/publisher';
-import type { Env } from '../types';
+import type { Env, WorkspaceRole } from '../types';
 
 type DbClient = {
   from: (table: string) => any;
@@ -29,36 +40,249 @@ export type PostServiceError = {
 
 const DEFAULT_PAGE_LIMIT = 20;
 const MAX_PAGE_LIMIT = 50;
-const VALID_POST_STATUSES = new Set([
-  'scheduled',
-  'processing',
-  'published',
-  'partial_failed',
-  'failed',
-  'cancelled',
-]);
+const VALID_POST_STATUSES = new Set<string>(POST_STATUSES);
 
-const PostCursorSchema = z.object({
+const ScheduledPostCursorSchema = z.object({
   scheduled_at: z.string().datetime({ offset: true }),
+  id: z.string().uuid(),
+});
+
+const UpdatedPostCursorSchema = z.object({
+  updated_at: z.string().datetime({ offset: true }),
   id: z.string().uuid(),
 });
 
 const IsoDateTimeSchema = z.string().datetime({ offset: true });
 
-const UpdatePostSchema = z.object({
-  caption: z.string().max(2200).optional(),
-  scheduledAt: z
-    .string()
-    .datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT })
-    .optional(),
-  platformOptions: PlatformOptionsSchema.optional(),
-  mediaMetadata: MediaMetadataSchema.optional(),
-});
-
-const POST_SELECT = `id, user_id, caption, media_asset_ids, scheduled_at, status, locked_at, created_at, updated_at,
-  post_targets (id, post_id, social_account_id, platform, status, attempts, next_retry_at, external_post_id, last_error, published_at,
+const POST_SELECT = `id, user_id, caption, media_asset_ids, scheduled_at, status, platform_options, submitted_by, submitted_at, reviewed_by, reviewed_at, rejection_reason, locked_at, created_at, updated_at,
+  post_targets (id, post_id, social_account_id, platform, status, attempts, next_retry_at, external_post_id, last_error, published_at, platform_options,
     post_target_analytics (views, impressions, reach, likes, comments, shares, saves, sync_status, fetched_at),
     social_accounts (id, platform, platform_account_id, account_name, avatar_url, status))`;
+
+const POST_MUTATION_SELECT =
+  'id, user_id, caption, media_asset_ids, scheduled_at, status, platform_options, submitted_by, submitted_at, reviewed_by, reviewed_at, rejection_reason, created_at, updated_at';
+
+function serviceErr(status: number, code: ProblemCode, message: string): PostServiceError {
+  return { ok: false, status, code, message };
+}
+
+function statusToProblemCode(status: number): ProblemCode {
+  if (status === 400) return 'VALIDATION_ERROR';
+  if (status === 401) return 'UNAUTHORIZED';
+  if (status === 403) return 'FORBIDDEN';
+  if (status === 404) return 'NOT_FOUND';
+  if (status === 409) return 'INVALID_STATE';
+  if (status === 429) return 'RATE_LIMIT_EXCEEDED';
+  return 'INTERNAL_ERROR';
+}
+
+function resolveAdminDb(params: { db: DbClient; adminDb?: DbClient; env?: Env }): DbClient {
+  if (params.adminDb) return params.adminDb;
+  if (params.env?.SUPABASE_URL && params.env?.SUPABASE_SERVICE_ROLE_KEY) {
+    return createSupabaseAdmin(params.env.SUPABASE_URL, params.env.SUPABASE_SERVICE_ROLE_KEY);
+  }
+  return params.db;
+}
+
+function buildEffectivePlatformOptions(
+  postPlatformOptions: unknown,
+  targetList: Array<{ platform: Platform; platform_options?: unknown }>,
+  platforms: Platform[]
+): Record<string, unknown> {
+  const postOpts =
+    postPlatformOptions && typeof postPlatformOptions === 'object'
+      ? (postPlatformOptions as Record<string, unknown>)
+      : {};
+  const merged: Record<string, unknown> = {};
+
+  for (const platform of platforms) {
+    const fromPost = postOpts[platform];
+    const targetOpts = Object.assign(
+      {},
+      ...targetList
+        .filter((t) => t.platform === platform)
+        .map((t) => (t.platform_options && typeof t.platform_options === 'object' ? t.platform_options : {}))
+    );
+    const hasPostOpts =
+      fromPost && typeof fromPost === 'object' && Object.keys(fromPost as Record<string, unknown>).length > 0;
+    const hasTargetOpts = Object.keys(targetOpts).length > 0;
+    if (hasPostOpts || hasTargetOpts) {
+      merged[platform] = {
+        ...(hasPostOpts ? (fromPost as Record<string, unknown>) : {}),
+        ...targetOpts,
+      };
+    }
+  }
+
+  return merged;
+}
+
+function mergePatchedPlatformOptions(
+  postPlatformOptions: unknown,
+  targetList: Array<{ platform: Platform; platform_options?: unknown }>,
+  patchPlatformOptions?: Record<string, unknown>
+): Record<string, any> {
+  const existingPostOpts =
+    postPlatformOptions && typeof postPlatformOptions === 'object'
+      ? (postPlatformOptions as Record<string, any>)
+      : {};
+  const merged: Record<string, any> = { ...existingPostOpts };
+
+  for (const t of targetList) {
+    if (t.platform_options && typeof t.platform_options === 'object' && Object.keys(t.platform_options).length > 0) {
+      merged[t.platform] = {
+        ...(merged[t.platform] ?? {}),
+        ...(t.platform_options as Record<string, unknown>),
+      };
+    }
+  }
+  if (patchPlatformOptions) {
+    for (const [plat, patchOpts] of Object.entries(patchPlatformOptions)) {
+      if (patchOpts && typeof patchOpts === 'object') {
+        merged[plat] = {
+          ...(merged[plat] ?? {}),
+          ...(patchOpts as Record<string, unknown>),
+        };
+      }
+    }
+  }
+
+  return merged;
+}
+
+async function syncTargetPlatformOptionsIfNeeded(params: {
+  db: DbClient;
+  workspaceId: string;
+  postId: string;
+  targetList: Array<{ id?: string; platform: Platform; platform_options?: unknown }>;
+  effectivePlatformOptions: Record<string, unknown>;
+}): Promise<void> {
+  const { db, workspaceId, postId, targetList, effectivePlatformOptions } = params;
+  for (const t of targetList) {
+    const nextOpts = (effectivePlatformOptions[t.platform] ?? {}) as Record<string, unknown>;
+    const currentOpts =
+      t.platform_options && typeof t.platform_options === 'object'
+        ? (t.platform_options as Record<string, unknown>)
+        : {};
+    if (JSON.stringify(currentOpts) !== JSON.stringify(nextOpts) && t.id) {
+      await db
+        .from('post_targets')
+        .update({ platform_options: nextOpts, updated_at: new Date().toISOString() })
+        .eq('id', t.id)
+        .eq('post_id', postId)
+        .eq('workspace_id', workspaceId);
+    }
+  }
+}
+
+async function releaseUnreferencedMediaAssets(params: {
+  db: DbClient;
+  adminDb?: DbClient;
+  workspaceId: string;
+  postId: string;
+  candidateMediaIds: string[];
+}): Promise<void> {
+  const { db, adminDb, workspaceId, postId, candidateMediaIds } = params;
+  const uniqueIds = [...new Set(candidateMediaIds.filter(Boolean))];
+  if (uniqueIds.length === 0) return;
+
+  const client = adminDb ?? db;
+  const filterExpr = uniqueIds.map((id) => `media_asset_ids.cs.{${id}}`).join(',');
+  const { data: otherPosts, error: refError } = await client
+    .from('posts')
+    .select('id, media_asset_ids')
+    .eq('workspace_id', workspaceId)
+    .neq('id', postId)
+    .or(filterExpr);
+
+  if (refError) {
+    console.error('releaseUnreferencedMediaAssets reference check failed:', refError);
+    return;
+  }
+
+  const stillReferenced = new Set<string>();
+  for (const other of (otherPosts ?? []) as Array<{ id?: string; media_asset_ids?: string[] }>) {
+    if (other.id === postId) continue;
+    for (const id of other.media_asset_ids ?? []) {
+      stillReferenced.add(id);
+    }
+  }
+
+  const toRevert = uniqueIds.filter((id) => !stillReferenced.has(id));
+  if (toRevert.length === 0) return;
+
+  const { error: revertError } = await client
+    .from('media_assets')
+    .update({ status: 'pending', attached_post_id: null })
+    .in('id', toRevert)
+    .eq('workspace_id', workspaceId)
+    .eq('status', 'attached');
+
+  if (revertError) {
+    console.error('releaseUnreferencedMediaAssets revert failed:', revertError);
+  }
+}
+
+/**
+ * Shared validation + target option sync used by `submitWorkspacePost` and `approveWorkspacePost`.
+ */
+async function revalidateExistingPostForPublish(params: {
+  db: DbClient;
+  adminDb: DbClient;
+  env: Env;
+  workspaceId: string;
+  post: any;
+}): Promise<{ ok: true } | PostServiceError> {
+  const { db, adminDb, env, workspaceId, post } = params;
+  const { data: targets, error: targetsError } = await db
+    .from('post_targets')
+    .select('id, social_account_id, platform, platform_options')
+    .eq('post_id', post.id)
+    .eq('workspace_id', workspaceId);
+
+  if (targetsError) {
+    return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  }
+
+  const targetList = (targets ?? []) as any[];
+  const targetAccountIds = targetList.map((t) => t.social_account_id as string).filter(Boolean);
+  const platforms = targetList.map((t) => t.platform as Platform);
+  const mediaAssetIds: string[] = Array.isArray(post.media_asset_ids) ? post.media_asset_ids : [];
+  const effectivePlatformOptions = buildEffectivePlatformOptions(
+    post.platform_options,
+    targetList,
+    platforms
+  );
+
+  const validation = await validatePublishablePost({
+    db,
+    adminDb,
+    env,
+    workspaceId,
+    caption: String(post.caption ?? ''),
+    targetAccountIds,
+    mediaAssetIds,
+    platformOptions: effectivePlatformOptions,
+    existingPostId: post.id,
+    existingMediaIds: mediaAssetIds,
+    allowExtraPlatformOptions: false,
+    validatePlatformOptionsSchema: true,
+  });
+
+  if (!validation.ok) {
+    return serviceErr(validation.status, statusToProblemCode(validation.status), validation.error);
+  }
+
+  await syncTargetPlatformOptionsIfNeeded({
+    db,
+    workspaceId,
+    postId: post.id,
+    targetList,
+    effectivePlatformOptions,
+  });
+
+  return { ok: true };
+}
 
 export type ListWorkspacePostsResult =
   | { ok: true; items: any[]; nextCursor: string | null }
@@ -80,77 +304,95 @@ export async function listWorkspacePosts(params: {
     ? Math.min(Math.max(1, Math.trunc(rawLimit)), MAX_PAGE_LIMIT)
     : DEFAULT_PAGE_LIMIT;
 
-  const cursorParam = params.cursor ?? null;
-  const cursor = cursorParam ? decodeCursor(cursorParam, PostCursorSchema) : null;
-  if (cursorParam && !cursor) {
-    return {
-      ok: false,
-      status: 400,
-      code: 'VALIDATION_ERROR',
-      message: MESSAGES_ID.INVALID_INPUT,
-    };
-  }
-
   const fromParam = params.from ?? null;
   const toParam = params.to ?? null;
   const from = fromParam ? (IsoDateTimeSchema.safeParse(fromParam).success ? fromParam : null) : null;
   const to = toParam ? (IsoDateTimeSchema.safeParse(toParam).success ? toParam : null) : null;
-  if ((fromParam && !from) || (toParam && !to)) {
-    return {
-      ok: false,
-      status: 400,
-      code: 'VALIDATION_ERROR',
-      message: MESSAGES_ID.INVALID_INPUT,
-    };
+  if ((fromParam && !from) || (toParam && !to) || (from && to && from > to)) {
+    return serviceErr(400, 'VALIDATION_ERROR', MESSAGES_ID.INVALID_INPUT);
   }
-  if (from && to && from > to) {
-    return {
-      ok: false,
-      status: 400,
-      code: 'VALIDATION_ERROR',
-      message: MESSAGES_ID.INVALID_INPUT,
-    };
+
+  const statusFilter = params.status ?? null;
+  let statuses: string[] = [];
+  if (statusFilter) {
+    statuses = [
+      ...new Set(
+        statusFilter
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      ),
+    ];
+    if (
+      statuses.length === 0 ||
+      statuses.length > VALID_POST_STATUSES.size ||
+      statuses.some((s) => !VALID_POST_STATUSES.has(s))
+    ) {
+      return serviceErr(400, 'VALIDATION_ERROR', MESSAGES_ID.INVALID_INPUT);
+    }
   }
 
   const useRange = Boolean(from || to);
   const shouldPaginate = !useRange || paginateRange;
+  const isDraftOnly =
+    !useRange &&
+    statuses.length > 0 &&
+    statuses.every((s) => s === 'draft' || s === 'pending_approval');
+
+  const cursorParam = params.cursor ?? null;
+  const cursor = cursorParam
+    ? useRange
+      ? decodeCursor(cursorParam, ScheduledPostCursorSchema)
+      : isDraftOnly
+        ? decodeCursor(cursorParam, UpdatedPostCursorSchema)
+        : (decodeCursor(cursorParam, ScheduledPostCursorSchema) ??
+          decodeCursor(cursorParam, UpdatedPostCursorSchema))
+    : null;
+  if (cursorParam && !cursor) {
+    return serviceErr(400, 'VALIDATION_ERROR', MESSAGES_ID.INVALID_INPUT);
+  }
 
   let query = db
     .from('posts')
     .select(POST_SELECT)
-    .eq('workspace_id', workspaceId)
-    .order('scheduled_at', { ascending: useRange })
-    .order('id', { ascending: useRange })
-    .limit(shouldPaginate ? limit + 1 : 200);
+    .eq('workspace_id', workspaceId);
+
+  if (useRange) {
+    query = query.order('scheduled_at', { ascending: true }).order('id', { ascending: true });
+  } else if (isDraftOnly) {
+    query = query.order('updated_at', { ascending: false }).order('id', { ascending: false });
+  } else {
+    query = query
+      .order('scheduled_at', { ascending: false, nullsFirst: false })
+      .order('updated_at', { ascending: false })
+      .order('id', { ascending: false });
+  }
+
+  query = query.limit(shouldPaginate ? limit + 1 : 200);
 
   if (from) query = query.gte('scheduled_at', from);
   if (to) query = query.lt('scheduled_at', to);
   if (shouldPaginate && cursor) {
-    query = query.or(
-      useRange
-        ? `scheduled_at.gt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.gt.${cursor.id})`
-        : `scheduled_at.lt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.lt.${cursor.id})`
-    );
+    if (useRange && 'scheduled_at' in cursor) {
+      query = query.or(
+        `scheduled_at.gt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.gt.${cursor.id})`
+      );
+    } else if (isDraftOnly && 'updated_at' in cursor) {
+      query = query.or(
+        `updated_at.lt.${cursor.updated_at},and(updated_at.eq.${cursor.updated_at},id.lt.${cursor.id})`
+      );
+    } else if ('scheduled_at' in cursor) {
+      query = query.or(
+        `scheduled_at.lt.${cursor.scheduled_at},and(scheduled_at.eq.${cursor.scheduled_at},id.lt.${cursor.id}),scheduled_at.is.null`
+      );
+    } else if ('updated_at' in cursor) {
+      query = query.or(
+        `and(scheduled_at.is.null,updated_at.lt.${cursor.updated_at}),and(scheduled_at.is.null,updated_at.eq.${cursor.updated_at},id.lt.${cursor.id})`
+      );
+    }
   }
 
-  const statusFilter = params.status ?? null;
-  if (statusFilter) {
-    const statuses = statusFilter
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (
-      statuses.length === 0 ||
-      statuses.length > 6 ||
-      statuses.some((s) => !VALID_POST_STATUSES.has(s))
-    ) {
-      return {
-        ok: false,
-        status: 400,
-        code: 'VALIDATION_ERROR',
-        message: MESSAGES_ID.INVALID_INPUT,
-      };
-    }
+  if (statuses.length > 0) {
     query =
       statuses.length === 1
         ? query.eq('status', statuses[0] as any)
@@ -160,12 +402,7 @@ export async function listWorkspacePosts(params: {
   const { data, error } = await query;
   if (error) {
     console.error('listWorkspacePosts query failed:', error);
-    return {
-      ok: false,
-      status: 500,
-      code: 'INTERNAL_ERROR',
-      message: MESSAGES_ID.INTERNAL_ERROR,
-    };
+    return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
   }
 
   const rows = data ?? [];
@@ -176,10 +413,27 @@ export async function listWorkspacePosts(params: {
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
   const last = items[items.length - 1] as any;
-  const nextCursor =
-    hasMore && last?.scheduled_at && last?.id
-      ? encodeCursor({ scheduled_at: last.scheduled_at, id: last.id })
-      : null;
+  let nextCursor: string | null = null;
+
+  if (hasMore && last?.id) {
+    if (useRange) {
+      if (last.scheduled_at) {
+        nextCursor = encodeCursor({ scheduled_at: last.scheduled_at, id: last.id });
+      }
+    } else if (isDraftOnly) {
+      const sortTs = last.updated_at ?? last.created_at;
+      if (sortTs) {
+        nextCursor = encodeCursor({ updated_at: sortTs, id: last.id });
+      }
+    } else if (last.scheduled_at) {
+      nextCursor = encodeCursor({ scheduled_at: last.scheduled_at, id: last.id });
+    } else {
+      const sortTs = last.updated_at ?? last.created_at;
+      if (sortTs) {
+        nextCursor = encodeCursor({ updated_at: sortTs, id: last.id });
+      }
+    }
+  }
 
   return { ok: true, items, nextCursor };
 }
@@ -201,171 +455,144 @@ export async function getWorkspacePost(params: {
     .eq('workspace_id', workspaceId)
     .maybeSingle();
 
-  if (error) {
-    return {
-      ok: false,
-      status: 500,
-      code: 'INTERNAL_ERROR',
-      message: MESSAGES_ID.INTERNAL_ERROR,
-    };
-  }
-  if (!data) {
-    return {
-      ok: false,
-      status: 404,
-      code: 'NOT_FOUND',
-      message: 'Post not found.',
-    };
-  }
+  if (error) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!data) return serviceErr(404, 'NOT_FOUND', 'Post not found.');
 
   return { ok: true, post: data };
 }
 
-export type UpdateWorkspacePostResult =
-  | { ok: true; post: any }
-  | PostServiceError;
+async function resolvePatchTargetAccounts(params: {
+  adminDb: DbClient;
+  workspaceId: string;
+  status: string;
+  targetAccountIds: string[];
+}): Promise<{ ok: true; accounts: any[]; platforms: Platform[] } | PostServiceError> {
+  const { adminDb, workspaceId, status, targetAccountIds } = params;
+  const uniqueTargetIds = [...new Set(targetAccountIds)];
 
-export async function updateWorkspacePost(params: {
+  if (status !== 'draft' && uniqueTargetIds.length === 0) {
+    return serviceErr(400, 'VALIDATION_ERROR', MESSAGES_ID.TARGET_ACCOUNTS_REQUIRED);
+  }
+  if (uniqueTargetIds.length === 0) {
+    return { ok: true, accounts: [], platforms: [] };
+  }
+
+  const { data: accRows, error: accErr } = await adminDb
+    .from('social_accounts')
+    .select('id, platform, status, encrypted_access_token')
+    .eq('workspace_id', workspaceId)
+    .in('id', uniqueTargetIds);
+
+  if (accErr) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!accRows || accRows.length !== uniqueTargetIds.length) {
+    return serviceErr(400, 'VALIDATION_ERROR', MESSAGES_ID.INVALID_INPUT);
+  }
+
+  for (const a of accRows as any[]) {
+    const invalidForStatus =
+      status === 'draft'
+        ? a.status === 'revoked' || a.status === 'pending'
+        : a.status !== 'connected';
+    if (invalidForStatus) {
+      return serviceErr(400, 'VALIDATION_ERROR', MESSAGES_ID.INVALID_INPUT);
+    }
+  }
+
+  const accounts = accRows as any[];
+  return {
+    ok: true,
+    accounts,
+    platforms: accounts.map((a) => a.platform as Platform),
+  };
+}
+
+async function validateNonDraftPatch(params: {
   db: DbClient;
-  adminDb?: DbClient;
+  adminDb: DbClient;
   env?: Env;
   workspaceId: string;
   postId: string;
-  input: unknown;
-}): Promise<UpdateWorkspacePostResult> {
-  const { db, env, workspaceId, postId, input } = params;
-  const parsed = UpdatePostSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      status: 400,
-      code: 'VALIDATION_ERROR',
-      message: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT,
-    };
-  }
+  parsedData: UpdateDraftInput;
+  nextCaption: string;
+  nextMediaIds: string[];
+  existingMediaIds: string[];
+  platforms: Platform[];
+  targetList: any[];
+  nextAccounts: any[] | null;
+  mergedPlatformOptions: Record<string, any>;
+}): Promise<{ ok: true } | PostServiceError> {
+  const {
+    db,
+    adminDb,
+    env,
+    workspaceId,
+    postId,
+    parsedData,
+    nextCaption,
+    nextMediaIds,
+    existingMediaIds,
+    platforms,
+    targetList,
+    nextAccounts,
+    mergedPlatformOptions,
+  } = params;
 
-  const { data: existing, error: findError } = await db
-    .from('posts')
-    .select('id, status, scheduled_at, caption, media_asset_ids')
-    .eq('id', postId)
-    .eq('workspace_id', workspaceId)
-    .maybeSingle();
-
-  if (findError) {
-    return {
-      ok: false,
-      status: 500,
-      code: 'INTERNAL_ERROR',
-      message: MESSAGES_ID.INTERNAL_ERROR,
-    };
-  }
-  if (!existing) {
-    return {
-      ok: false,
-      status: 404,
-      code: 'NOT_FOUND',
-      message: MESSAGES_ID.INVALID_INPUT,
-    };
-  }
-  if (existing.status !== 'scheduled') {
-    return {
-      ok: false,
-      status: 409,
-      code: 'INVALID_STATE',
-      message: MESSAGES_ID.INVALID_INPUT,
-    };
-  }
-
-  const { data: targets, error: targetsError } = await db
-    .from('post_targets')
-    .select('id, social_account_id, platform, platform_options')
-    .eq('post_id', postId)
-    .eq('workspace_id', workspaceId);
-  if (targetsError) {
-    return {
-      ok: false,
-      status: 500,
-      code: 'INTERNAL_ERROR',
-      message: MESSAGES_ID.INTERNAL_ERROR,
-    };
-  }
-
-  const targetList = (targets ?? []) as any[];
-  const platforms = targetList.map((t) => t.platform as Platform);
-
-  if (parsed.data.platformOptions) {
-    for (const key of Object.keys(parsed.data.platformOptions as Record<string, unknown>)) {
-      if (!platforms.includes(key as Platform)) {
-        return {
-          ok: false,
-          status: 400,
-          code: 'VALIDATION_ERROR',
-          message: MESSAGES_ID.INVALID_INPUT,
-        };
-      }
-    }
-  }
-
-  // Merge platform options: per-target existing options overridden by patch payload per platform.
-  const mergedPlatformOptions: Record<string, any> = {};
-  for (const t of targetList) {
-    mergedPlatformOptions[t.platform] = {
-      ...(t.platform_options ?? {}),
-      ...(((parsed.data.platformOptions as any) ?? {})[t.platform] ?? {}),
-    };
-  }
-
-  const nextCaption = parsed.data.caption ?? (existing as any).caption ?? '';
   const captionErr = validatePlatformOptionsForPost(nextCaption, platforms, mergedPlatformOptions as any);
   if (captionErr) {
-    return {
-      ok: false,
-      status: 400,
-      code: 'VALIDATION_ERROR',
-      message: captionErr,
-    };
+    return serviceErr(400, 'VALIDATION_ERROR', captionErr);
   }
 
-  if (parsed.data.mediaMetadata) {
-    const mediaIds = Array.isArray((existing as any).media_asset_ids) ? (existing as any).media_asset_ids : [];
-    if (mediaIds.length > 0) {
-      const { data: assetRaw } = await db
-        .from('media_assets')
-        .select('content_type, size_bytes')
-        .eq('id', mediaIds[0])
-        .eq('workspace_id', workspaceId)
-        .maybeSingle();
-      const asset = Array.isArray(assetRaw) ? assetRaw[0] : assetRaw;
-      if (asset) {
-        const metaErr = validateMediaMetadata(platforms, {
-          contentType: (asset as any).content_type,
-          sizeBytes: Number((asset as any).size_bytes ?? 0),
-          width: parsed.data.mediaMetadata.width,
-          height: parsed.data.mediaMetadata.height,
-          durationSeconds: parsed.data.mediaMetadata.durationSeconds,
-        });
-        if (metaErr) {
-          return {
-            ok: false,
-            status: 400,
-            code: 'VALIDATION_ERROR',
-            message: metaErr,
-          };
-        }
-      }
+  if (parsedData.targetAccountIds !== undefined || parsedData.mediaAssetIds !== undefined) {
+    if (!env) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+    const targetIdsForValidation = nextAccounts
+      ? nextAccounts.map((a) => a.id as string)
+      : targetList.map((t) => t.social_account_id as string);
+    const effectiveOptions = buildEffectivePlatformOptions(mergedPlatformOptions, [], platforms);
+    const validation = await validatePublishablePost({
+      db,
+      adminDb,
+      env,
+      workspaceId,
+      caption: nextCaption,
+      targetAccountIds: targetIdsForValidation,
+      mediaAssetIds: nextMediaIds,
+      platformOptions: effectiveOptions,
+      mediaMetadata: parsedData.mediaMetadata,
+      mediaMetadataList: parsedData.mediaMetadataList,
+      existingPostId: postId,
+      existingMediaIds,
+      allowExtraPlatformOptions: false,
+    });
+    if (!validation.ok) {
+      return serviceErr(validation.status, statusToProblemCode(validation.status), validation.error);
+    }
+    return { ok: true };
+  }
+
+  if (parsedData.mediaMetadata && nextMediaIds.length > 0) {
+    const { data: assetRaw } = await db
+      .from('media_assets')
+      .select('content_type, size_bytes')
+      .eq('id', nextMediaIds[0])
+      .eq('workspace_id', workspaceId)
+      .maybeSingle();
+    const asset = Array.isArray(assetRaw) ? assetRaw[0] : assetRaw;
+    if (asset) {
+      const metaErr = validateMediaMetadata(platforms, {
+        contentType: (asset as any).content_type,
+        sizeBytes: Number((asset as any).size_bytes ?? 0),
+        width: parsedData.mediaMetadata.width,
+        height: parsedData.mediaMetadata.height,
+        durationSeconds: parsedData.mediaMetadata.durationSeconds,
+      });
+      if (metaErr) return serviceErr(400, 'VALIDATION_ERROR', metaErr);
     }
   }
 
-  if (platforms.includes('tiktok') && (parsed.data.platformOptions?.tiktok || parsed.data.mediaMetadata)) {
+  if (platforms.includes('tiktok') && (parsedData.platformOptions?.tiktok || parsedData.mediaMetadata)) {
     const tokenKey = env?.TOKEN_ENCRYPTION_KEY;
-    if (!tokenKey) {
-      return {
-        ok: false,
-        status: 500,
-        code: 'INTERNAL_ERROR',
-        message: MESSAGES_ID.INTERNAL_ERROR,
-      };
-    }
+    if (!tokenKey) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+
     const tiktokTargetIds = [
       ...new Set(
         targetList
@@ -374,94 +601,165 @@ export async function updateWorkspacePost(params: {
       ),
     ];
     if (tiktokTargetIds.length > 0) {
-      const adminDb =
-        params.adminDb ??
-        (env ? createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY) : db);
       const { data: ttAccounts, error: ttAccErr } = await adminDb
         .from('social_accounts')
         .select('id, encrypted_access_token')
         .eq('workspace_id', workspaceId)
         .in('id', tiktokTargetIds);
-      if (ttAccErr) {
-        return {
-          ok: false,
-          status: 500,
-          code: 'INTERNAL_ERROR',
-          message: MESSAGES_ID.INTERNAL_ERROR,
-        };
-      }
+      if (ttAccErr) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+
       for (const account of (ttAccounts ?? []) as any[]) {
         if (!account.encrypted_access_token) {
-          return {
-            ok: false,
-            status: 400,
-            code: 'VALIDATION_ERROR',
-            message: MESSAGES_ID.OAUTH_FAILED,
-          };
+          return serviceErr(400, 'VALIDATION_ERROR', MESSAGES_ID.OAUTH_FAILED);
         }
         let creator;
         try {
           const token = await decryptToken(account.encrypted_access_token, tokenKey);
           creator = await fetchTikTokCreatorInfo(token);
         } catch {
-          return {
-            ok: false,
-            status: 502,
-            code: 'INTERNAL_ERROR',
-            message: MESSAGES_ID.OAUTH_FAILED,
-          };
+          return serviceErr(502, 'INTERNAL_ERROR', MESSAGES_ID.OAUTH_FAILED);
         }
         const constraintErr = validateTikTokCreatorConstraints(
           mergedPlatformOptions.tiktok ?? {},
           creator,
-          parsed.data.mediaMetadata?.durationSeconds
+          parsedData.mediaMetadata?.durationSeconds
         );
-        if (constraintErr) {
-          return {
-            ok: false,
-            status: 400,
-            code: 'VALIDATION_ERROR',
-            message: constraintErr,
-          };
-        }
+        if (constraintErr) return serviceErr(400, 'VALIDATION_ERROR', constraintErr);
       }
     }
   }
 
-  const originalPost = {
-    caption: (existing as any).caption as string,
-    scheduled_at: (existing as any).scheduled_at as string,
-  };
+  return { ok: true };
+}
 
-  const update: { caption?: string; scheduled_at?: string; updated_at: string } = {
-    updated_at: new Date().toISOString(),
-  };
-  if (parsed.data.caption !== undefined) update.caption = parsed.data.caption;
-  if (parsed.data.scheduledAt !== undefined) update.scheduled_at = parsed.data.scheduledAt;
+async function syncPatchTargets(params: {
+  db: DbClient;
+  workspaceId: string;
+  postId: string;
+  targetUserId?: string;
+  targetList: any[];
+  nextAccounts: any[] | null;
+  patchPlatformOptions?: Record<string, unknown>;
+  mergedPlatformOptions: Record<string, any>;
+}): Promise<{ ok: true } | PostServiceError> {
+  const {
+    db,
+    workspaceId,
+    postId,
+    targetUserId,
+    targetList,
+    nextAccounts,
+    patchPlatformOptions,
+    mergedPlatformOptions,
+  } = params;
 
-  const { data, error } = await db
-    .from('posts')
-    .update(update)
-    .eq('id', postId)
-    .eq('workspace_id', workspaceId)
-    .select('id, caption, scheduled_at, status, updated_at')
-    .single();
+  if (nextAccounts !== null) {
+    const nextAccountIdSet = new Set(nextAccounts.map((a) => a.id as string));
+    const removedTargets = targetList.filter((t) => !nextAccountIdSet.has(t.social_account_id));
+    const keptTargets = targetList.filter((t) => nextAccountIdSet.has(t.social_account_id));
+    const existingTargetAccSet = new Set(targetList.map((t) => t.social_account_id as string));
+    const addedAccounts = nextAccounts.filter((a) => !existingTargetAccSet.has(a.id as string));
 
-  if (error || !data) {
-    return {
-      ok: false,
-      status: 500,
-      code: 'INTERNAL_ERROR',
-      message: MESSAGES_ID.INTERNAL_ERROR,
+    let insertedTargetIds: string[] = [];
+    if (addedAccounts.length > 0) {
+      const inserts = addedAccounts.map((acc) => ({
+        post_id: postId,
+        user_id: targetUserId,
+        workspace_id: workspaceId,
+        social_account_id: acc.id,
+        platform: acc.platform,
+        status: 'pending' as const,
+        platform_options: mergedPlatformOptions[acc.platform] ?? {},
+      }));
+      const { data: insertedRows, error: insErr } = await db
+        .from('post_targets')
+        .insert(inserts)
+        .select('id');
+      if (insErr) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+      insertedTargetIds = ((insertedRows ?? []) as Array<{ id?: string }>)
+        .map((r) => r.id)
+        .filter((id): id is string => Boolean(id));
+    }
+
+    const rollbackAddedTargets = async () => {
+      if (insertedTargetIds.length > 0) {
+        await db
+          .from('post_targets')
+          .delete()
+          .eq('post_id', postId)
+          .eq('workspace_id', workspaceId)
+          .in('id', insertedTargetIds);
+      }
     };
+
+    if (removedTargets.length > 0) {
+      const removedIds = removedTargets.map((t) => t.id).filter(Boolean);
+      let delQuery = db
+        .from('post_targets')
+        .delete()
+        .eq('post_id', postId)
+        .eq('workspace_id', workspaceId);
+      if (removedIds.length > 0) delQuery = delQuery.in('id', removedIds);
+      const { error: delErr } = await delQuery;
+      if (delErr) {
+        await rollbackAddedTargets();
+        return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+      }
+    }
+
+    if (patchPlatformOptions !== undefined && keptTargets.length > 0) {
+      const updatedKept: Array<{ id?: string; platform: Platform; originalOptions: Record<string, unknown> }> = [];
+      for (const t of keptTargets) {
+        const patchOpts = (patchPlatformOptions as Record<string, any>)[t.platform];
+        if (patchOpts && typeof patchOpts === 'object') {
+          const originalOptions = (t.platform_options ?? {}) as Record<string, unknown>;
+          const merged = { ...originalOptions, ...patchOpts };
+          let q = db
+            .from('post_targets')
+            .update({ platform_options: merged })
+            .eq('post_id', postId)
+            .eq('workspace_id', workspaceId);
+          q = t.id ? q.eq('id', t.id) : q.eq('platform', t.platform);
+          const { error: updErr } = await q;
+          if (updErr) {
+            for (const prev of updatedKept) {
+              let rbQ = db
+                .from('post_targets')
+                .update({ platform_options: prev.originalOptions })
+                .eq('post_id', postId)
+                .eq('workspace_id', workspaceId);
+              rbQ = prev.id ? rbQ.eq('id', prev.id) : rbQ.eq('platform', prev.platform);
+              await rbQ;
+            }
+            if (removedTargets.length > 0) {
+              await db.from('post_targets').insert(
+                removedTargets.map((rt) => ({
+                  post_id: postId,
+                  user_id: targetUserId,
+                  workspace_id: workspaceId,
+                  social_account_id: rt.social_account_id,
+                  platform: rt.platform,
+                  status: 'pending' as const,
+                  platform_options: rt.platform_options ?? {},
+                }))
+              );
+            }
+            await rollbackAddedTargets();
+            return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+          }
+          updatedKept.push({ id: t.id, platform: t.platform, originalOptions });
+        }
+      }
+    }
+
+    return { ok: true };
   }
 
-  // If platform options were patched, update per-target options.
-  // No transaction/RPC available: use narrow compensating rollback on failure.
-  if (parsed.data.platformOptions) {
+  if (patchPlatformOptions) {
+    // No transaction/RPC available: use narrow compensating rollback on failure.
     const updatedTargets: Array<{ id?: string; platform: Platform; originalOptions: Record<string, unknown> }> = [];
     for (const t of targetList) {
-      const patchOpts = ((parsed.data.platformOptions as any) ?? {})[t.platform];
+      const patchOpts = (patchPlatformOptions as Record<string, any>)[t.platform];
       if (patchOpts && typeof patchOpts === 'object') {
         const originalOptions = (t.platform_options ?? {}) as Record<string, unknown>;
         const merged = { ...originalOptions, ...patchOpts };
@@ -479,7 +777,6 @@ export async function updateWorkspacePost(params: {
             code: (targetUpdateError as any).code,
             message: (targetUpdateError as any).message,
           });
-          // Compensating rollback: restore already-updated targets and post row.
           for (const prev of updatedTargets) {
             let rbQuery = db
               .from('post_targets')
@@ -487,80 +784,583 @@ export async function updateWorkspacePost(params: {
               .eq('post_id', postId)
               .eq('workspace_id', workspaceId);
             rbQuery = prev.id ? rbQuery.eq('id', prev.id) : rbQuery.eq('platform', prev.platform);
-            const { error: rbTargetErr } = await rbQuery;
-            if (rbTargetErr) {
-              console.error('posts.patch rollback target failed:', {
-                postId,
-                platform: prev.platform,
-                code: (rbTargetErr as any).code,
-                message: (rbTargetErr as any).message,
-              });
-            }
+            await rbQuery;
           }
-          const { error: rbPostErr } = await db
-            .from('posts')
-            .update({
-              caption: originalPost.caption,
-              scheduled_at: originalPost.scheduled_at,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', postId)
-            .eq('workspace_id', workspaceId);
-          if (rbPostErr) {
-            console.error('posts.patch rollback post failed:', {
-              postId,
-              code: (rbPostErr as any).code,
-              message: (rbPostErr as any).message,
-            });
-          }
-          return {
-            ok: false,
-            status: 500,
-            code: 'INTERNAL_ERROR',
-            message: MESSAGES_ID.INTERNAL_ERROR,
-          };
+          return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
         }
         updatedTargets.push({ id: t.id, platform: t.platform, originalOptions });
       }
     }
   }
 
-  return { ok: true, post: data };
+  return { ok: true };
 }
 
-export type CancelWorkspacePostResult =
-  | { ok: true; id: string }
+export type UpdateWorkspacePostResult =
+  | { ok: true; post: any }
   | PostServiceError;
 
-export async function cancelWorkspacePost(params: {
+export async function updateWorkspacePost(params: {
   db: DbClient;
+  adminDb?: DbClient;
+  env?: Env;
   workspaceId: string;
   postId: string;
-}): Promise<CancelWorkspacePostResult> {
-  const { db, workspaceId, postId } = params;
+  userId?: string;
+  role?: WorkspaceRole;
+  input: unknown;
+}): Promise<UpdateWorkspacePostResult> {
+  const { db, env, workspaceId, postId, input } = params;
+  const parsed = UpdateDraftSchema.safeParse(input);
+  if (!parsed.success) {
+    return serviceErr(
+      400,
+      'VALIDATION_ERROR',
+      parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT
+    );
+  }
 
-  const { data: post, error: findError } = await db
+  const { data: existing, error: findError } = await db
     .from('posts')
-    .select('id, status, finalized_at')
+    .select('id, user_id, status, scheduled_at, caption, media_asset_ids, platform_options')
     .eq('id', postId)
     .eq('workspace_id', workspaceId)
     .maybeSingle();
 
-  if (findError) {
-    return {
-      ok: false,
-      status: 500,
-      code: 'INTERNAL_ERROR',
-      message: MESSAGES_ID.INTERNAL_ERROR,
-    };
+  if (findError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!existing) return serviceErr(404, 'NOT_FOUND', MESSAGES_ID.INVALID_INPUT);
+
+  const actorRole: WorkspaceRole = params.role ?? 'owner';
+  const isApprover = hasWorkspaceRole(actorRole, ['owner', 'admin']);
+  const isAuthor = Boolean(params.userId && (existing as any).user_id === params.userId);
+  const status = (existing as any).status as string;
+
+  if (status === 'draft') {
+    if (!isApprover && !isAuthor) return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
+  } else if (status === 'pending_approval' || status === 'scheduled') {
+    if (!isApprover) return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
+  } else {
+    if (!isApprover && !isAuthor) return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
+    return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
   }
-  if (!post) {
-    return {
-      ok: false,
-      status: 404,
-      code: 'NOT_FOUND',
-      message: MESSAGES_ID.INVALID_INPUT,
+
+  if (status === 'scheduled' && parsed.data.scheduledAt === null) {
+    return serviceErr(400, 'VALIDATION_ERROR', MESSAGES_ID.INVALID_SCHEDULED_AT);
+  }
+
+  const { data: targets, error: targetsError } = await db
+    .from('post_targets')
+    .select('id, social_account_id, platform, platform_options')
+    .eq('post_id', postId)
+    .eq('workspace_id', workspaceId);
+  if (targetsError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+
+  const targetList = (targets ?? []) as any[];
+  const existingMediaIds: string[] = Array.isArray((existing as any).media_asset_ids)
+    ? (existing as any).media_asset_ids
+    : [];
+  const nextMediaIds =
+    parsed.data.mediaAssetIds !== undefined
+      ? [...new Set(parsed.data.mediaAssetIds)]
+      : existingMediaIds;
+  const nextCaption = parsed.data.caption ?? (existing as any).caption ?? '';
+
+  if (status === 'draft') {
+    if (nextCaption.trim().length === 0 && nextMediaIds.length === 0) {
+      return serviceErr(400, 'VALIDATION_ERROR', MESSAGES_ID.DRAFT_EMPTY);
+    }
+  } else if (nextCaption.trim().length === 0) {
+    return serviceErr(400, 'VALIDATION_ERROR', MESSAGES_ID.CAPTION_REQUIRED);
+  }
+
+  const adminDb = resolveAdminDb({ db, adminDb: params.adminDb, env });
+
+  let nextAccounts: any[] | null = null;
+  let platforms: Platform[] = targetList.map((t) => t.platform as Platform);
+  if (parsed.data.targetAccountIds !== undefined) {
+    const targetRes = await resolvePatchTargetAccounts({
+      adminDb,
+      workspaceId,
+      status,
+      targetAccountIds: parsed.data.targetAccountIds,
+    });
+    if (!targetRes.ok) return targetRes;
+    nextAccounts = targetRes.accounts;
+    platforms = targetRes.platforms;
+  }
+
+  const addedMediaIds = nextMediaIds.filter((id) => !existingMediaIds.includes(id));
+  const removedMediaIds = existingMediaIds.filter((id) => !nextMediaIds.includes(id));
+  if (addedMediaIds.length > 0) {
+    const mediaCheck = await validatePendingMediaAssets({
+      db,
+      workspaceId,
+      assetIds: addedMediaIds,
+    });
+    if (!mediaCheck.ok) {
+      return serviceErr(mediaCheck.status, statusToProblemCode(mediaCheck.status), mediaCheck.error);
+    }
+  }
+
+  if (status !== 'draft' && parsed.data.platformOptions) {
+    for (const key of Object.keys(parsed.data.platformOptions as Record<string, unknown>)) {
+      if (!platforms.includes(key as Platform)) {
+        return serviceErr(400, 'VALIDATION_ERROR', MESSAGES_ID.INVALID_INPUT);
+      }
+    }
+  }
+
+  const mergedPlatformOptions = mergePatchedPlatformOptions(
+    (existing as any).platform_options,
+    targetList,
+    parsed.data.platformOptions as Record<string, unknown> | undefined
+  );
+
+  if (status !== 'draft') {
+    const patchCheck = await validateNonDraftPatch({
+      db,
+      adminDb,
+      env,
+      workspaceId,
+      postId,
+      parsedData: parsed.data,
+      nextCaption,
+      nextMediaIds,
+      existingMediaIds,
+      platforms,
+      targetList,
+      nextAccounts,
+      mergedPlatformOptions,
+    });
+    if (!patchCheck.ok) return patchCheck;
+  }
+
+  let attachedNewIds: string[] = [];
+  if (addedMediaIds.length > 0) {
+    const attachRes = await attachMediaAssets({
+      adminDb,
+      workspaceId,
+      postId,
+      assetIds: addedMediaIds,
+    });
+    if (!attachRes.ok) {
+      return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.MEDIA_ALREADY_ATTACHED);
+    }
+    attachedNewIds = attachRes.attachedIds;
+  }
+
+  const originalPost = {
+    caption: (existing as any).caption as string,
+    scheduled_at: (existing as any).scheduled_at as string | null,
+    media_asset_ids: existingMediaIds,
+    platform_options: (existing as any).platform_options ?? {},
+  };
+
+  const update: {
+    caption?: string;
+    scheduled_at?: string | null;
+    media_asset_ids?: string[];
+    platform_options?: Record<string, unknown>;
+    updated_at: string;
+  } = {
+    updated_at: new Date().toISOString(),
+  };
+  if (parsed.data.caption !== undefined) update.caption = parsed.data.caption;
+  if (parsed.data.scheduledAt !== undefined) update.scheduled_at = parsed.data.scheduledAt;
+  if (parsed.data.mediaAssetIds !== undefined) update.media_asset_ids = nextMediaIds;
+  if (parsed.data.platformOptions !== undefined) update.platform_options = mergedPlatformOptions;
+
+  const { data, error } = await db
+    .from('posts')
+    .update(update)
+    .eq('id', postId)
+    .eq('workspace_id', workspaceId)
+    .select(POST_MUTATION_SELECT)
+    .single();
+
+  if (error || !data) {
+    await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedNewIds });
+    return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  }
+
+  const targetSync = await syncPatchTargets({
+    db,
+    workspaceId,
+    postId,
+    targetUserId: (existing as any).user_id ?? params.userId,
+    targetList,
+    nextAccounts,
+    patchPlatformOptions: parsed.data.platformOptions as Record<string, unknown> | undefined,
+    mergedPlatformOptions,
+  });
+
+  if (!targetSync.ok) {
+    const rbPayload: Record<string, unknown> = {
+      caption: originalPost.caption,
+      scheduled_at: originalPost.scheduled_at,
+      updated_at: new Date().toISOString(),
     };
+    if (parsed.data.mediaAssetIds !== undefined) rbPayload.media_asset_ids = originalPost.media_asset_ids;
+    if (parsed.data.platformOptions !== undefined) rbPayload.platform_options = originalPost.platform_options;
+    await db.from('posts').update(rbPayload).eq('id', postId).eq('workspace_id', workspaceId);
+    await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedNewIds });
+    return targetSync;
+  }
+
+  if (removedMediaIds.length > 0) {
+    await releaseUnreferencedMediaAssets({
+      db,
+      adminDb,
+      workspaceId,
+      postId,
+      candidateMediaIds: removedMediaIds,
+    });
+  }
+
+  return { ok: true, post: data };
+}
+
+export type SubmitWorkspacePostResult =
+  | { ok: true; post: any }
+  | PostServiceError;
+
+export async function submitWorkspacePost(params: {
+  db: DbClient;
+  adminDb?: DbClient;
+  env: Env;
+  workspaceId: string;
+  postId: string;
+  userId: string;
+  role: WorkspaceRole;
+  input?: unknown;
+}): Promise<SubmitWorkspacePostResult> {
+  const { db, env, workspaceId, postId, userId, role } = params;
+  const parsed = SubmitForApprovalSchema.safeParse(params.input ?? {});
+  if (!parsed.success) {
+    return serviceErr(
+      400,
+      'VALIDATION_ERROR',
+      parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT
+    );
+  }
+
+  const { data: post, error: findError } = await db
+    .from('posts')
+    .select('id, user_id, status, caption, scheduled_at, media_asset_ids, platform_options')
+    .eq('id', postId)
+    .eq('workspace_id', workspaceId)
+    .maybeSingle();
+
+  if (findError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!post) return serviceErr(404, 'NOT_FOUND', MESSAGES_ID.INVALID_INPUT);
+
+  const isApprover = hasWorkspaceRole(role, ['owner', 'admin']);
+  const isAuthor = (post as any).user_id === userId;
+  if (!isApprover && !isAuthor) {
+    return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
+  }
+  if ((post as any).status !== 'draft') {
+    return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
+  }
+
+  const adminDb = resolveAdminDb({ db, adminDb: params.adminDb, env });
+  const check = await revalidateExistingPostForPublish({ db, adminDb, env, workspaceId, post });
+  if (!check.ok) return check;
+
+  const nextScheduledAt =
+    parsed.data.scheduledAt !== undefined ? parsed.data.scheduledAt : ((post as any).scheduled_at ?? null);
+  const now = new Date().toISOString();
+
+  const { data: updated, error: updateError } = await db
+    .from('posts')
+    .update({
+      status: 'pending_approval',
+      scheduled_at: nextScheduledAt,
+      submitted_by: userId,
+      submitted_at: now,
+      rejection_reason: null,
+      updated_at: now,
+    })
+    .eq('id', postId)
+    .eq('workspace_id', workspaceId)
+    .eq('status', 'draft')
+    .select(POST_MUTATION_SELECT)
+    .maybeSingle();
+
+  if (updateError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!updated) return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
+
+  return { ok: true, post: updated };
+}
+
+export type WithdrawWorkspacePostResult =
+  | { ok: true; post: any }
+  | PostServiceError;
+
+export async function withdrawWorkspacePost(params: {
+  db: DbClient;
+  workspaceId: string;
+  postId: string;
+  userId: string;
+  role: WorkspaceRole;
+}): Promise<WithdrawWorkspacePostResult> {
+  const { db, workspaceId, postId, userId, role } = params;
+
+  const { data: post, error: findError } = await db
+    .from('posts')
+    .select('id, user_id, status')
+    .eq('id', postId)
+    .eq('workspace_id', workspaceId)
+    .maybeSingle();
+
+  if (findError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!post) return serviceErr(404, 'NOT_FOUND', MESSAGES_ID.INVALID_INPUT);
+
+  const isApprover = hasWorkspaceRole(role, ['owner', 'admin']);
+  const isAuthor = (post as any).user_id === userId;
+  if (!isApprover && !isAuthor) {
+    return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
+  }
+  if ((post as any).status !== 'pending_approval') {
+    return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
+  }
+
+  const now = new Date().toISOString();
+  const { data: updated, error: updateError } = await db
+    .from('posts')
+    .update({
+      status: 'draft',
+      submitted_by: null,
+      submitted_at: null,
+      updated_at: now,
+    })
+    .eq('id', postId)
+    .eq('workspace_id', workspaceId)
+    .eq('status', 'pending_approval')
+    .select(POST_MUTATION_SELECT)
+    .maybeSingle();
+
+  if (updateError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!updated) return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
+
+  return { ok: true, post: updated };
+}
+
+export type ApproveWorkspacePostResult =
+  | { ok: true; post: any; dispatch: 'scheduled' | 'immediate' | 'fallback' }
+  | PostServiceError;
+
+export async function approveWorkspacePost(params: {
+  db: DbClient;
+  adminDb?: DbClient;
+  env: Env;
+  workspaceId: string;
+  postId: string;
+  userId: string;
+  role: WorkspaceRole;
+  input?: unknown;
+  getExecutionCtx?: () => { waitUntil: (promise: Promise<unknown>) => void } | undefined;
+}): Promise<ApproveWorkspacePostResult> {
+  const { db, env, workspaceId, postId, userId, role } = params;
+
+  if (!hasWorkspaceRole(role, ['owner', 'admin'])) {
+    return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
+  }
+
+  const parsed = ApprovePostSchema.safeParse(params.input ?? {});
+  if (!parsed.success) {
+    return serviceErr(
+      400,
+      'VALIDATION_ERROR',
+      parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT
+    );
+  }
+
+  const { data: post, error: findError } = await db
+    .from('posts')
+    .select('id, user_id, status, caption, scheduled_at, media_asset_ids, platform_options')
+    .eq('id', postId)
+    .eq('workspace_id', workspaceId)
+    .maybeSingle();
+
+  if (findError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!post) return serviceErr(404, 'NOT_FOUND', MESSAGES_ID.INVALID_INPUT);
+  if ((post as any).status !== 'pending_approval') {
+    return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
+  }
+
+  let targetScheduledAt: string;
+  if (parsed.data.publishNow) {
+    targetScheduledAt = new Date().toISOString();
+  } else {
+    const candidate = parsed.data.scheduledAt ?? (post as any).scheduled_at ?? null;
+    const scheduledMs = candidate ? Date.parse(candidate) : Number.NaN;
+    if (!candidate || !Number.isFinite(scheduledMs) || scheduledMs <= Date.now()) {
+      return serviceErr(400, 'VALIDATION_ERROR', MESSAGES_ID.INVALID_SCHEDULED_AT);
+    }
+    targetScheduledAt = candidate;
+  }
+
+  const adminDb = resolveAdminDb({ db, adminDb: params.adminDb, env });
+  const check = await revalidateExistingPostForPublish({ db, adminDb, env, workspaceId, post });
+  if (!check.ok) return check;
+
+  const now = new Date().toISOString();
+  const { data: updated, error: updateError } = await db
+    .from('posts')
+    .update({
+      status: 'scheduled',
+      scheduled_at: targetScheduledAt,
+      reviewed_by: userId,
+      reviewed_at: now,
+      rejection_reason: null,
+      updated_at: now,
+    })
+    .eq('id', postId)
+    .eq('workspace_id', workspaceId)
+    .eq('status', 'pending_approval')
+    .select(POST_MUTATION_SELECT)
+    .maybeSingle();
+
+  if (updateError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!updated) return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
+
+  let dispatch: 'scheduled' | 'immediate' | 'fallback' = 'scheduled';
+  if (parsed.data.publishNow) {
+    dispatch = dispatchInBackground(
+      params.getExecutionCtx ?? (() => undefined),
+      () => runScheduledPublisher(env)
+    )
+      ? 'immediate'
+      : 'fallback';
+  }
+
+  return { ok: true, post: updated, dispatch };
+}
+
+export type RejectWorkspacePostResult =
+  | { ok: true; post: any }
+  | PostServiceError;
+
+export async function rejectWorkspacePost(params: {
+  db: DbClient;
+  workspaceId: string;
+  postId: string;
+  userId: string;
+  role: WorkspaceRole;
+  input?: unknown;
+}): Promise<RejectWorkspacePostResult> {
+  const { db, workspaceId, postId, userId, role } = params;
+
+  if (!hasWorkspaceRole(role, ['owner', 'admin'])) {
+    return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
+  }
+
+  const parsed = RejectPostSchema.safeParse(params.input ?? {});
+  if (!parsed.success) {
+    return serviceErr(
+      400,
+      'VALIDATION_ERROR',
+      parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT
+    );
+  }
+
+  const { data: post, error: findError } = await db
+    .from('posts')
+    .select('id, status')
+    .eq('id', postId)
+    .eq('workspace_id', workspaceId)
+    .maybeSingle();
+
+  if (findError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!post) return serviceErr(404, 'NOT_FOUND', MESSAGES_ID.INVALID_INPUT);
+  if ((post as any).status !== 'pending_approval') {
+    return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
+  }
+
+  const now = new Date().toISOString();
+  const { data: updated, error: updateError } = await db
+    .from('posts')
+    .update({
+      status: 'draft',
+      reviewed_by: userId,
+      reviewed_at: now,
+      rejection_reason: parsed.data.reason ?? null,
+      updated_at: now,
+    })
+    .eq('id', postId)
+    .eq('workspace_id', workspaceId)
+    .eq('status', 'pending_approval')
+    .select(POST_MUTATION_SELECT)
+    .maybeSingle();
+
+  if (updateError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!updated) return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
+
+  return { ok: true, post: updated };
+}
+
+export type DeleteOrCancelWorkspacePostResult =
+  | { ok: true; id: string; action: 'deleted' | 'cancelled' }
+  | PostServiceError;
+
+export type CancelWorkspacePostResult = DeleteOrCancelWorkspacePostResult;
+
+export async function deleteOrCancelWorkspacePost(params: {
+  db: DbClient;
+  adminDb?: DbClient;
+  workspaceId: string;
+  postId: string;
+  userId?: string;
+  role?: WorkspaceRole;
+}): Promise<DeleteOrCancelWorkspacePostResult> {
+  const { db, workspaceId, postId } = params;
+
+  const { data: post, error: findError } = await db
+    .from('posts')
+    .select('id, user_id, status, finalized_at, media_asset_ids')
+    .eq('id', postId)
+    .eq('workspace_id', workspaceId)
+    .maybeSingle();
+
+  if (findError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!post) return serviceErr(404, 'NOT_FOUND', MESSAGES_ID.INVALID_INPUT);
+
+  const actorRole: WorkspaceRole = params.role ?? 'owner';
+  const isApprover = hasWorkspaceRole(actorRole, ['owner', 'admin']);
+  const isAuthor = Boolean(params.userId && (post as any).user_id === params.userId);
+  const status = (post as any).status as string;
+
+  if (status === 'draft' || status === 'pending_approval') {
+    if (!isApprover && !isAuthor) {
+      return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
+    }
+
+    const mediaIds: string[] = Array.isArray((post as any).media_asset_ids)
+      ? (post as any).media_asset_ids
+      : [];
+
+    const { error: deleteErr } = await db
+      .from('posts')
+      .delete()
+      .eq('id', postId)
+      .eq('workspace_id', workspaceId);
+
+    if (deleteErr) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+
+    await releaseUnreferencedMediaAssets({
+      db,
+      adminDb: params.adminDb,
+      workspaceId,
+      postId,
+      candidateMediaIds: mediaIds,
+    });
+
+    return { ok: true, id: postId, action: 'deleted' };
+  }
+
+  if (!isApprover) {
+    return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
   }
 
   const { data: targets } = await db
@@ -572,29 +1372,11 @@ export async function cancelWorkspacePost(params: {
   const targetList = (targets ?? []) as Array<{ id: string; status: string }>;
   const hasInFlight = targetList.some((t) => t.status === 'processing');
 
-  if (post.status === 'published') {
-    return {
-      ok: false,
-      status: 409,
-      code: 'INVALID_STATE',
-      message: MESSAGES_ID.POST_NOT_CANCELLABLE,
-    };
+  if (status === 'published' || status === 'cancelled') {
+    return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.POST_NOT_CANCELLABLE);
   }
-  if (post.status === 'processing' && hasInFlight) {
-    return {
-      ok: false,
-      status: 409,
-      code: 'INVALID_STATE',
-      message: MESSAGES_ID.POST_IN_PROGRESS,
-    };
-  }
-  if (post.status === 'cancelled') {
-    return {
-      ok: false,
-      status: 409,
-      code: 'INVALID_STATE',
-      message: MESSAGES_ID.POST_NOT_CANCELLABLE,
-    };
+  if (status === 'processing' && hasInFlight) {
+    return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.POST_IN_PROGRESS);
   }
 
   const now = new Date().toISOString();
@@ -602,20 +1384,13 @@ export async function cancelWorkspacePost(params: {
     .from('posts')
     .update({
       status: 'cancelled',
-      finalized_at: post.finalized_at ?? now,
+      finalized_at: (post as any).finalized_at ?? now,
       updated_at: now,
     })
     .eq('id', postId)
     .eq('workspace_id', workspaceId);
 
-  if (postErr) {
-    return {
-      ok: false,
-      status: 500,
-      code: 'INTERNAL_ERROR',
-      message: MESSAGES_ID.INTERNAL_ERROR,
-    };
-  }
+  if (postErr) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
 
   // Cancel non-published targets only
   const nonPublished = targetList
@@ -628,8 +1403,10 @@ export async function cancelWorkspacePost(params: {
       .in('id', nonPublished);
   }
 
-  return { ok: true, id: postId };
+  return { ok: true, id: postId, action: 'cancelled' };
 }
+
+export const cancelWorkspacePost = deleteOrCancelWorkspacePost;
 
 export type PublishWorkspacePostNowResult =
   | { ok: true; post: any; dispatch: 'immediate' | 'fallback' }
@@ -640,9 +1417,14 @@ export async function publishWorkspacePostNow(params: {
   env: Env;
   workspaceId: string;
   postId: string;
+  role?: WorkspaceRole;
   getExecutionCtx: () => { waitUntil: (promise: Promise<unknown>) => void } | undefined;
 }): Promise<PublishWorkspacePostNowResult> {
   const { db, env, workspaceId, postId, getExecutionCtx } = params;
+
+  if (!hasWorkspaceRole(params.role ?? 'owner', ['owner', 'admin'])) {
+    return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
+  }
 
   const { data: existing, error: findError } = await db
     .from('posts')
@@ -651,29 +1433,10 @@ export async function publishWorkspacePostNow(params: {
     .eq('workspace_id', workspaceId)
     .maybeSingle();
 
-  if (findError) {
-    return {
-      ok: false,
-      status: 500,
-      code: 'INTERNAL_ERROR',
-      message: MESSAGES_ID.INTERNAL_ERROR,
-    };
-  }
-  if (!existing) {
-    return {
-      ok: false,
-      status: 404,
-      code: 'NOT_FOUND',
-      message: MESSAGES_ID.INVALID_INPUT,
-    };
-  }
+  if (findError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!existing) return serviceErr(404, 'NOT_FOUND', MESSAGES_ID.INVALID_INPUT);
   if (existing.status !== 'scheduled') {
-    return {
-      ok: false,
-      status: 409,
-      code: 'INVALID_STATE',
-      message: 'Only scheduled posts can be published immediately.',
-    };
+    return serviceErr(409, 'INVALID_STATE', 'Only scheduled posts can be published immediately.');
   }
 
   const now = new Date().toISOString();
@@ -686,21 +1449,9 @@ export async function publishWorkspacePostNow(params: {
     .select('id, caption, scheduled_at, status, updated_at')
     .maybeSingle();
 
-  if (updateError) {
-    return {
-      ok: false,
-      status: 500,
-      code: 'INTERNAL_ERROR',
-      message: MESSAGES_ID.INTERNAL_ERROR,
-    };
-  }
+  if (updateError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
   if (!updated) {
-    return {
-      ok: false,
-      status: 409,
-      code: 'INVALID_STATE',
-      message: 'Only scheduled posts can be published immediately.',
-    };
+    return serviceErr(409, 'INVALID_STATE', 'Only scheduled posts can be published immediately.');
   }
 
   const dispatch: 'immediate' | 'fallback' = dispatchInBackground(
