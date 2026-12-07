@@ -2,6 +2,15 @@ export const PHASE1_PLATFORMS = ['youtube', 'instagram', 'facebook', 'tiktok', '
 
 export type Phase1Platform = (typeof PHASE1_PLATFORMS)[number];
 
+export const PLATFORM_LABELS: Record<Phase1Platform, string> = {
+  youtube: 'YouTube',
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  tiktok: 'TikTok',
+  threads: 'Threads',
+  pinterest: 'Pinterest',
+} as const;
+
 export const MAX_BULK_CSV_ROWS = 20;
 export const ANALYTICS_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
 

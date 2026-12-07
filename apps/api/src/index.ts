@@ -33,15 +33,22 @@ const ALLOWED_ORIGINS = new Set([
   'https://admin.postinger.id',
 ]);
 
-function createApp(env: Env): Hono<AppEnv> {
+function createApp(): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
+  const requestLogger = logger();
 
-  app.use('*', logger());
+  app.use('*', async (c, next) => {
+    if (c.req.path === '/v1/health') {
+      return next();
+    }
+    return requestLogger(c, next);
+  });
 
   const globalCorsMiddleware = cors({
     origin: (origin, c) => {
       if (!origin) return '*';
       if (ALLOWED_ORIGINS.has(origin)) return origin;
+      const env = (c.env ?? {}) as Partial<Env>;
       if (
         origin === env.FRONTEND_SITE_URL ||
         origin === env.FRONTEND_APP_URL ||
@@ -67,9 +74,9 @@ function createApp(env: Env): Hono<AppEnv> {
   });
 
   const mcpCorsMiddleware = cors({
-    origin: (origin) => {
+    origin: (origin, c) => {
       if (!origin) return '*';
-      const decision = validateMcpOrigin(origin, env);
+      const decision = validateMcpOrigin(origin, (c.env ?? {}) as Env);
       return decision.ok ? origin : '';
     },
     allowHeaders: ['Content-Type', 'Authorization', 'Mcp-Session-Id', 'MCP-Protocol-Version', 'Last-Event-ID'],
@@ -101,7 +108,7 @@ function createApp(env: Env): Hono<AppEnv> {
       return globalCorsMiddleware(c, next);
     }
 
-    const originDecision = validateMcpOrigin(c.req.header('Origin'), env);
+    const originDecision = validateMcpOrigin(c.req.header('Origin'), c.env);
     if (!originDecision.ok) {
       return c.json({ error: originDecision.error }, 403);
     }
@@ -204,41 +211,11 @@ function createApp(env: Env): Hono<AppEnv> {
   return app;
 }
 
-// Create a default app instance for tests
-// In production, use the default export which creates app per-request
-let _envForTest: Env | undefined;
-export const app = createApp({
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: '',
-  SUPABASE_SERVICE_ROLE_KEY: '',
-  TOKEN_ENCRYPTION_KEY: '',
-  TIGRIS_ACCESS_KEY_ID: '',
-  TIGRIS_SECRET_ACCESS_KEY: '',
-  TIGRIS_BUCKET: '',
-  MEDIA_PUBLIC_BASE_URL: '',
-  BREVO_API_KEY: '',
-  BREVO_SENDER_EMAIL: '',
-  BREVO_SENDER_NAME: '',
-  GOOGLE_CLIENT_ID: '',
-  GOOGLE_CLIENT_SECRET: '',
-  META_APP_ID: '',
-  META_APP_SECRET: '',
-  META_INSTAGRAM_LOGIN_CONFIG_ID: '',
-  TIKTOK_CLIENT_KEY: '',
-  TIKTOK_CLIENT_SECRET: '',
-  THREADS_APP_ID: '',
-  THREADS_APP_SECRET: '',
-  PINTEREST_APP_ID: '',
-  PINTEREST_APP_SECRET: '',
-  SLACK_BOT_TOKEN: '',
-  SLACK_CHANNEL_ID: '',
-  SUPABASE_SIGNUP_WEBHOOK_SECRET: '',
-});
+export const app = createApp();
 
 // Default export for Cloudflare Workers
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const app = createApp(env);
+  fetch(request: Request, env: Env, ctx: ExecutionContext): Response | Promise<Response> {
     return app.fetch(request, env, ctx);
   },
 

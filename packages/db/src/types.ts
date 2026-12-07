@@ -27,6 +27,20 @@ export interface AdminStats {
   emails_sent_30d: number;
 }
 
+export interface AdminPublisherHealth {
+  pending_due_targets: number;
+  stale_processing_targets: number;
+  failed_targets: number;
+  published_24h: number;
+  failed_24h: number;
+  failed_by_platform: Partial<Record<Platform, number>>;
+}
+
+export interface AdminPostIdRow {
+  post_id: string | null;
+  total_count: number;
+}
+
 export interface FinalizePostResult {
   status: PostStatus;
   terminal: boolean;
@@ -798,6 +812,20 @@ export interface Database {
       get_admin_stats: {
         Args: Record<string, never>;
         Returns: AdminStats;
+      };
+      get_admin_publisher_health: {
+        Args: Record<string, never>;
+        Returns: AdminPublisherHealth;
+      };
+      admin_list_post_ids: {
+        Args: {
+          p_status?: string | null;
+          p_platform?: string | null;
+          p_user_id?: string | null;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: AdminPostIdRow[];
       };
       increment_api_rate_limit: {
         Args: { p_rate_key: string; p_limit: number; p_window_seconds: number };
