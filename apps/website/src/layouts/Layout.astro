@@ -7,6 +7,7 @@ interface Props {
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   image?: string;
   canonical?: string;
+  includeLandingScript?: boolean;
 }
 
 const {
@@ -15,6 +16,7 @@ const {
   jsonLd,
   image = "/og-image.jpg",
   canonical: canonicalProp,
+  includeLandingScript = false,
 } = Astro.props;
 
 const site = Astro.site?.toString().replace(/\/$/, "") || import.meta.env.PUBLIC_SITE_URL || "https://postinger.id";
@@ -49,16 +51,34 @@ const pageJsonLd = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      rel="stylesheet"
+      rel="preload"
+      as="style"
       href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap"
     />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap"
+      />
+    </noscript>
     {pageJsonLd.map((item) => <script type="application/ld+json" set:html={JSON.stringify(item)} />)}
   </head>
   <body>
     <slot />
 
     <script>
-      import "../scripts/main.ts";
+      import "../scripts/shell.ts";
     </script>
+    {includeLandingScript && (
+      <script>
+        import "../scripts/landing.ts";
+      </script>
+    )}
   </body>
 </html>
