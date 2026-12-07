@@ -6,6 +6,7 @@ describe('dashboard icon set', () => {
     expect(ICON_NAMES).toEqual(expect.arrayContaining([
       'home', 'calendar', 'analytics', 'composer', 'media', 'accounts', 'settings',
       'logout', 'plus', 'menu', 'close', 'check',
+      'upload', 'clock', 'alert', 'chevron-left', 'chevron-right', 'external-link', 'sparkles',
     ]));
   });
 });

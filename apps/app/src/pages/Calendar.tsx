@@ -3,6 +3,7 @@ import useSWR from 'swr';
 import { Link } from 'wouter-preact';
 import { Layout } from '../components/Layout';
 import { Icon } from '../components/Icon';
+import { SocialIcon } from '../components/SocialIcon';
 import {
   PostActionButtons,
   PostActionModals,
@@ -170,17 +171,17 @@ export function Calendar() {
       <div class="card cal-toolbar">
         <div class="cal-toolbar-inner">
           <div class="cal-nav">
-            <button class="btn" type="button" onClick={() => move(-1)} aria-label={view === 'week' ? 'Minggu sebelumnya' : 'Bulan sebelumnya'}>←</button>
+            <button class="btn" type="button" onClick={() => move(-1)} aria-label={view === 'week' ? 'Minggu sebelumnya' : 'Bulan sebelumnya'}><Icon name="chevron-left" size={16} /></button>
             <button class="btn" type="button" onClick={() => setAnchor(today)}>Hari ini</button>
-            <button class="btn" type="button" onClick={() => move(1)} aria-label={view === 'week' ? 'Minggu berikutnya' : 'Bulan berikutnya'}>→</button>
+            <button class="btn" type="button" onClick={() => move(1)} aria-label={view === 'week' ? 'Minggu berikutnya' : 'Bulan berikutnya'}><Icon name="chevron-right" size={16} /></button>
           </div>
           <div class="cal-title-wrap">
             <h2 class="cal-title">{title}</h2>
             <p class="small muted">Zona waktu {tzLabel}</p>
           </div>
-          <div class="cal-view-switch" role="group" aria-label="Tampilan kalender">
-            <button class={`btn${view === 'month' ? ' primary' : ''}`} type="button" aria-pressed={view === 'month'} onClick={() => setView('month')}>Bulan</button>
-            <button class={`btn${view === 'week' ? ' primary' : ''}`} type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>Minggu</button>
+          <div class="segmented" role="group" aria-label="Tampilan kalender">
+            <button class={`seg${view === 'month' ? ' active' : ''}`} type="button" aria-pressed={view === 'month'} onClick={() => setView('month')}>Bulan</button>
+            <button class={`seg${view === 'week' ? ' active' : ''}`} type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>Minggu</button>
           </div>
         </div>
       </div>
@@ -207,7 +208,8 @@ export function Calendar() {
                     <div class="cal-items">
                       {dayPosts.map((p) => {
                         const st = POST_STATUS[p.status] || { label: p.status, tone: 'muted' as const };
-                        const plats = [...new Set((p.post_targets || []).map((t) => platformLabel(t.platform)))].join(', ');
+                        const uniqPlatforms = [...new Set((p.post_targets || []).map((t) => t.platform))];
+                        const plats = uniqPlatforms.map((pl) => platformLabel(pl)).join(', ');
                         const timeLabel = p.scheduled_at ? formatDateTime(p.scheduled_at, tz).split(' ').slice(-1)[0] : '-';
                         return (
                           <button
@@ -217,7 +219,16 @@ export function Calendar() {
                             onClick={() => setSelectedId(p.id)}
                             title={captionPreview(p.caption, 80).text}
                           >
-                            <span class="cal-item-time">{timeLabel}</span>
+                            <span class="row" style="justify-content:space-between;gap:4px">
+                              <span class="cal-item-time">{timeLabel}</span>
+                              {uniqPlatforms.length > 0 ? (
+                                <span class="row" style="gap:3px;flex-wrap:nowrap">
+                                  {uniqPlatforms.slice(0, 3).map((pl) => (
+                                    <SocialIcon key={pl} platform={pl} size={11} />
+                                  ))}
+                                </span>
+                              ) : null}
+                            </span>
                             <span class="cal-item-label">{st.label}{plats ? ` · ${plats}` : ''}</span>
                           </button>
                         );
@@ -237,8 +248,10 @@ export function Calendar() {
               <p class="small muted">Klik item di kalender atau daftar draf untuk melihat detail.</p>
             </div>
             {!selected ? (
-              <div class="cal-empty-detail">
-                <p class="muted">Belum ada postingan dipilih.</p>
+              <div class="empty-panel">
+                <span class="empty-panel-icon"><Icon name="calendar" size={18} /></span>
+                <strong>Belum ada postingan dipilih</strong>
+                <p>Pilih item di kalender atau daftar draf untuk melihat detail dan aksinya.</p>
               </div>
             ) : (
               <div class="stack" style="gap:10px">
@@ -258,7 +271,11 @@ export function Calendar() {
                     <div class="stack" style="gap:6px">
                       {(selected.post_targets || []).map((t) => (
                         <div key={t.id} class="small">
-                          <strong>{targetDisplayName(t)}</strong> — {TARGET_STATUS[t.status]?.label || t.status}
+                          <span class="row" style="gap:6px">
+                            <SocialIcon platform={t.platform} size={14} />
+                            <strong>{targetDisplayName(t)}</strong>
+                            <span>— {TARGET_STATUS[t.status]?.label || t.status}</span>
+                          </span>
                           {analyticsMetricPills(t) ? <div class="metric-pills">{analyticsMetricPills(t)}</div> : null}
                           {t.last_error ? <div style="color:#b91c1c;margin-top:2px">{t.last_error}</div> : null}
                         </div>
@@ -318,7 +335,11 @@ export function Calendar() {
             {draftsLoading ? (
               <p class="small muted">Memuat draf...</p>
             ) : unscheduledItems.length === 0 ? (
-              <p class="small muted">Tidak ada draf atau pengajuan tanpa jadwal.</p>
+              <div class="empty-panel">
+                <span class="empty-panel-icon"><Icon name="composer" size={18} /></span>
+                <strong>Belum ada draf</strong>
+                <p>Tidak ada draf atau pengajuan tanpa jadwal.</p>
+              </div>
             ) : (
               <div class="cal-unscheduled-list">
                 {unscheduledItems.map((p) => {
@@ -336,9 +357,14 @@ export function Calendar() {
                       >
                         <div class="row" style="justify-content:space-between;gap:6px">
                           <span class={`badge ${st.tone}`}>{st.label}</span>
-                          {p.rejection_reason ? (
-                            <span class="badge err">Ditolak</span>
-                          ) : null}
+                          <span class="row" style="gap:4px">
+                            {[...new Set((p.post_targets || []).map((t) => t.platform))].slice(0, 4).map((pl) => (
+                              <SocialIcon key={pl} platform={pl} size={12} />
+                            ))}
+                            {p.rejection_reason ? (
+                              <span class="badge err">Ditolak</span>
+                            ) : null}
+                          </span>
                         </div>
                         <div class="cal-unscheduled-caption">{captionPreview(p.caption, 90).text}</div>
                         <div class="small muted">

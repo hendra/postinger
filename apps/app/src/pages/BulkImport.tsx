@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { Link } from 'wouter-preact';
 import { Layout } from '../components/Layout';
+import { Icon } from '../components/Icon';
 import { api } from '../lib/api';
 import {
   BULK_CSV_MAX_FILE_BYTES,
@@ -167,7 +168,21 @@ export function BulkImport() {
       {dryRun && (
         <div class="card stack" style="margin-bottom:16px">
           <h2>2. Hasil dry-run</h2>
-          <p class="small muted">Total: {dryRun.summary.total} · Valid: {dryRun.summary.valid} · Bermasalah: {dryRun.summary.invalid}. Dry-run tidak membuat posting atau upload.</p>
+          <div class="kpi-grid kpi-grid-3">
+            <div class="kpi-card">
+              <div class="kpi-top"><span class="kpi-label">Total Baris</span></div>
+              <strong class="kpi-value">{dryRun.summary.total}</strong>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-top"><span class="kpi-label">Valid</span><span class="kpi-icon ok"><Icon name="check" size={15} /></span></div>
+              <strong class="kpi-value">{dryRun.summary.valid}</strong>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-top"><span class="kpi-label">Bermasalah</span><span class={`kpi-icon ${dryRun.summary.invalid > 0 ? 'err' : 'muted'}`}><Icon name="alert" size={15} /></span></div>
+              <strong class="kpi-value">{dryRun.summary.invalid}</strong>
+            </div>
+          </div>
+          <p class="small muted">Dry-run tidak membuat posting atau upload.</p>
           <div style="overflow:auto">
             <table class="simple-table">
               <thead><tr><th>Baris</th><th>Status Post</th><th>Jadwal</th><th>Hasil</th><th>Error</th></tr></thead>

@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import useSWR from 'swr';
+import { Link } from 'wouter-preact';
 import { Layout } from '../components/Layout';
 import { Icon } from '../components/Icon';
 import { api } from '../lib/api';
@@ -46,7 +47,14 @@ export function Media() {
       {error && <div class="alert error" style="margin-bottom:16px">{(error as any)?.message || 'Gagal memuat media.'}</div>}
 
       {isLoading ? <div class="card"><p class="muted">Memuat media...</p></div> : items.length === 0 ? (
-        <div class="card"><p class="muted">Belum ada media.</p></div>
+        <div class="card">
+          <div class="empty-panel">
+            <span class="empty-panel-icon"><Icon name="media" size={18} /></span>
+            <strong>Belum ada media</strong>
+            <p>Unggah gambar atau video saat membuat postingan di Composer.</p>
+            <Link href="/composer" class="btn primary">Buat postingan</Link>
+          </div>
+        </div>
       ) : (
         <div class="media-grid">
           {items.map((m) => {
@@ -61,11 +69,13 @@ export function Media() {
                    <div class="media-fallback">{isImage ? 'Gambar' : isVideo ? 'Video' : 'Media'}</div>}
                 </div>
                 <div class="media-meta">
-                  <div style="font-weight:700">{isImage ? 'Gambar' : isVideo ? 'Video' : 'File'} <span class="small muted">({m.content_type || 'unknown'})</span></div>
-                  <div class="small muted">{fmtBytes(m.size_bytes)} · {new Date(m.created_at).toLocaleString('id-ID')}</div>
-                  <div class="small" style="margin-top:4px">
-                    Status: <strong>{attached ? 'Sudah dipakai' : m.status === 'pending' ? 'Belum dipakai' : m.status}</strong>
+                  <div class="row" style="justify-content:space-between;gap:8px">
+                    <span style="font-weight:700">{isImage ? 'Gambar' : isVideo ? 'Video' : 'File'}</span>
+                    <span class={`badge ${attached ? 'ok' : m.status === 'pending' ? 'muted' : 'warn'}`}>
+                      {attached ? 'Sudah dipakai' : m.status === 'pending' ? 'Belum dipakai' : m.status}
+                    </span>
                   </div>
+                  <div class="small muted">{fmtBytes(m.size_bytes)} · {new Date(m.created_at).toLocaleString('id-ID')}</div>
                   <div class="small muted" style="word-break:break-all;margin-top:4px">{m.object_key.split('/').pop()}</div>
                 </div>
                 <div class="row" style="margin-top:10px">
