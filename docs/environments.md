@@ -9,6 +9,7 @@ Three environments: **development** (local), **staging** (Cloudflare `workers.de
 | Website | `http://localhost:4321` | `https://postinger-website.nicholash3ndra.workers.dev` | `https://postinger.id` / `https://www.postinger.id` |
 | App | `http://localhost:5173` | `https://postinger-app.nicholash3ndra.workers.dev` | `https://app.postinger.id` |
 | Admin | `http://localhost:5174` | `https://postinger-admin.nicholash3ndra.workers.dev` | `https://admin.postinger.id` |
+| API Docs | `http://localhost:4323` | `https://postinger-api-docs.nicholash3ndra.workers.dev` | `https://docs.postinger.id` |
 | API | `http://localhost:8789` | `https://postinger-api.nicholash3ndra.workers.dev` | `https://api.postinger.id` |
 
 Worker names: top-level config is `postinger-*-development`, `--env staging` targets the existing `postinger-*` workers, `--env production` targets `postinger-*-production` with the `postinger.id` custom domains.
@@ -38,7 +39,7 @@ bun run deploy:staging    -w @postinger/api
 bun run deploy:production -w @postinger/api
 bun run deploy:staging    -w @postinger/app
 bun run deploy:production -w @postinger/app
-# same for @postinger/admin and @postinger/website
+# same for @postinger/admin, @postinger/website, and @postinger/api-docs
 ```
 
 `bun run build` / `bun run deploy` default to **production**.

@@ -2,6 +2,10 @@ name = "postinger-api-docs-development"
 compatibility_date = "2025-01-01"
 workers_dev = true
 
+# Public URLs are baked in at build time. Use the matching Astro mode:
+#   development : astro dev (loads .env.development)
+#   staging     : astro build --mode staging
+#   production  : astro build --mode production
 [assets]
 directory = "./dist"
 not_found_handling = "single-page-application"
@@ -12,6 +16,7 @@ name = "postinger-api-docs"
 [env.production]
 name = "postinger-api-docs-production"
 workers_dev = false
+routes = [{ pattern = "docs.postinger.id", custom_domain = true }]
 
 [observability]
 enabled = true
