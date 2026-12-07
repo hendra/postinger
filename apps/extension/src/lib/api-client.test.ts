@@ -210,4 +210,266 @@ describe('ExtensionApiClient', () => {
     await expect(client.listWorkspaces()).rejects.toBeInstanceOf(ApiError);
     await expect(client.listWorkspaces()).rejects.toMatchObject({ status: 401 });
   });
+
+  it('calls getMe, listPosts with status filter, listMedia, and getPost', async () => {
+    const calls: Array<{ url: string; method: string; headers: Headers }> = [];
+    const client = createApiClient({
+      baseUrl: 'https://api.postinger.id',
+      getAccessToken: async () => 'jwt-123',
+      getWorkspaceId: async () => 'ws-team',
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        calls.push({ url, method: init?.method ?? 'GET', headers: new Headers(init?.headers) });
+        if (url.endsWith('/v1/me')) {
+          return new Response(
+            JSON.stringify({
+              profile: { id: 'user-1', email: 'member@postinger.id' },
+              workspace: { id: 'ws-team', name: 'Team WS', role: 'member' },
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.includes('/v1/posts?')) {
+          return new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: 'draft-1',
+                  user_id: 'user-1',
+                  caption: 'Draft idea',
+                  scheduled_at: null,
+                  status: 'draft',
+                  rejection_reason: 'Add hashtags',
+                  media_asset_ids: [],
+                  post_targets: [],
+                },
+              ],
+              nextCursor: 'cur-2',
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.endsWith('/v1/posts/draft-1')) {
+          return new Response(
+            JSON.stringify({
+              post: {
+                id: 'draft-1',
+                caption: 'Draft idea',
+                scheduled_at: null,
+                status: 'draft',
+              },
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.endsWith('/v1/media')) {
+          return new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: 'media-1',
+                  object_key: 'uploads/u/a.jpg',
+                  content_type: 'image/jpeg',
+                  size_bytes: 1234,
+                  status: 'attached',
+                  previewUrl: 'https://cdn.test/signed-a.jpg',
+                },
+              ],
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response(JSON.stringify({}), { status: 200 });
+      },
+    });
+
+    const me = await client.getMe();
+    expect(me.profile.id).toBe('user-1');
+    expect(me.workspace).toEqual({ id: 'ws-team', name: 'Team WS', role: 'member' });
+
+    const draftsPage = await client.listPosts({
+      status: 'draft,pending_approval',
+      limit: 50,
+      cursor: 'cur-1',
+    });
+    expect(draftsPage.items[0]).toMatchObject({
+      id: 'draft-1',
+      scheduled_at: null,
+      status: 'draft',
+      rejection_reason: 'Add hashtags',
+    });
+    expect(draftsPage.nextCursor).toBe('cur-2');
+
+    const post = await client.getPost('draft-1');
+    expect(post.id).toBe('draft-1');
+
+    const media = await client.listMedia();
+    expect(media[0]?.previewUrl).toBe('https://cdn.test/signed-a.jpg');
+
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      'GET https://api.postinger.id/v1/me',
+      'GET https://api.postinger.id/v1/posts?status=draft%2Cpending_approval&limit=50&cursor=cur-1',
+      'GET https://api.postinger.id/v1/posts/draft-1',
+      'GET https://api.postinger.id/v1/media',
+    ]);
+    expect(calls[0]?.headers.get('X-Workspace-Id')).toBe('ws-team');
+  });
+
+  it('supports draft creation, editing, submit, withdraw, approve, reject, and delete', async () => {
+    const calls: Array<{ url: string; method: string; body?: Record<string, unknown> }> = [];
+    const client = createApiClient({
+      baseUrl: 'https://api.postinger.id',
+      getAccessToken: async () => 'jwt-123',
+      getWorkspaceId: async () => 'ws-456',
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        const body =
+          typeof init?.body === 'string'
+            ? (JSON.parse(init.body) as Record<string, unknown>)
+            : undefined;
+        calls.push({ url, method: init?.method ?? 'GET', body });
+
+        if (url.endsWith('/v1/posts') && init?.method === 'POST') {
+          return new Response(
+            JSON.stringify({
+              post: { id: 'p-draft', caption: 'Rough idea', scheduled_at: null, status: 'draft' },
+              targets: [],
+              dispatch: 'draft',
+            }),
+            { status: 201 }
+          );
+        }
+        if (url.endsWith('/v1/posts/p-draft/approve')) {
+          return new Response(
+            JSON.stringify({
+              post: {
+                id: 'p-draft',
+                caption: 'Updated idea',
+                scheduled_at: '2026-12-09T09:00:00.000Z',
+                status: 'scheduled',
+              },
+              dispatch: 'scheduled',
+            }),
+            { status: 200 }
+          );
+        }
+        if (init?.method === 'DELETE') {
+          return new Response(
+            JSON.stringify({ ok: true, id: 'p-draft', action: 'deleted' }),
+            { status: 200 }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            post: {
+              id: 'p-draft',
+              caption: 'Updated idea',
+              scheduled_at: null,
+              status: 'pending_approval',
+            },
+          }),
+          { status: 200 }
+        );
+      },
+    });
+
+    const draftRes = await client.createDraft({
+      caption: 'Rough idea',
+      targetAccountIds: [],
+      mediaAssetIds: [],
+      platformOptions: {},
+    });
+    expect(draftRes.dispatch).toBe('draft');
+    expect(draftRes.post.scheduled_at).toBeNull();
+
+    await client.updatePost('p-draft', {
+      caption: 'Updated idea',
+      targetAccountIds: ['00000000-0000-0000-0000-000000000001'],
+    });
+    await client.submitPost('p-draft', { scheduledAt: null });
+    await client.withdrawPost('p-draft');
+    const approved = await client.approvePost('p-draft', {
+      scheduledAt: '2026-12-09T09:00:00.000Z',
+    });
+    expect(approved.dispatch).toBe('scheduled');
+    await client.rejectPost('p-draft', { reason: 'Add CTA' });
+    const deleted = await client.deletePost('p-draft');
+    expect(deleted).toEqual({ ok: true, id: 'p-draft', action: 'deleted' });
+
+    expect(calls).toEqual([
+      {
+        method: 'POST',
+        url: 'https://api.postinger.id/v1/posts',
+        body: {
+          caption: 'Rough idea',
+          targetAccountIds: [],
+          mediaAssetIds: [],
+          platformOptions: {},
+          status: 'draft',
+          saveAsDraft: true,
+        },
+      },
+      {
+        method: 'PATCH',
+        url: 'https://api.postinger.id/v1/posts/p-draft',
+        body: {
+          caption: 'Updated idea',
+          targetAccountIds: ['00000000-0000-0000-0000-000000000001'],
+        },
+      },
+      {
+        method: 'POST',
+        url: 'https://api.postinger.id/v1/posts/p-draft/submit',
+        body: { scheduledAt: null },
+      },
+      {
+        method: 'POST',
+        url: 'https://api.postinger.id/v1/posts/p-draft/withdraw',
+        body: {},
+      },
+      {
+        method: 'POST',
+        url: 'https://api.postinger.id/v1/posts/p-draft/approve',
+        body: { scheduledAt: '2026-12-09T09:00:00.000Z' },
+      },
+      {
+        method: 'POST',
+        url: 'https://api.postinger.id/v1/posts/p-draft/reject',
+        body: { reason: 'Add CTA' },
+      },
+      {
+        method: 'DELETE',
+        url: 'https://api.postinger.id/v1/posts/p-draft',
+        body: undefined,
+      },
+    ]);
+  });
+
+  it('propagates 403 ApiError when a member tries to schedule directly', async () => {
+    const client = createApiClient({
+      baseUrl: 'https://api.postinger.id',
+      getAccessToken: async () => 'jwt-member',
+      getWorkspaceId: async () => 'ws-team',
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            error: 'Anggota tim harus mengajukan postingan untuk persetujuan sebelum dijadwalkan atau dipublikasikan.',
+          }),
+          { status: 403 }
+        ),
+    });
+
+    await expect(
+      client.createPost({
+        caption: 'Direct publish attempt',
+        scheduledAt: '2026-12-09T09:00:00.000Z',
+        targetAccountIds: ['00000000-0000-0000-0000-000000000001'],
+        mediaAssetIds: [],
+        platformOptions: {},
+        publishNow: false,
+      })
+    ).rejects.toMatchObject({
+      status: 403,
+    });
+  });
 });

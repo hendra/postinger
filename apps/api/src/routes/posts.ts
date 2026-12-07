@@ -1,16 +1,30 @@
 import { Hono } from 'hono';
-import { createScheduledPost } from '../lib/post-creation';
-import { authMiddleware } from '../middleware/auth';
-import { workspaceMiddleware } from '../lib/workspace';
-import { userRateLimit } from '../middleware/rate-limit';
-import { MESSAGES_ID, CreatePostSchema } from '@postinger/shared';
+import { z } from 'zod';
+import {
+  CreateDraftSchema,
+  CreatePostSchema,
+  MESSAGES_ID,
+} from '@postinger/shared';
 import { createSupabaseAdmin } from '@postinger/db';
 import { dispatchInBackground } from '../lib/background';
+import {
+  createDraftPost,
+  createScheduledPost,
+  validatePublishablePost,
+} from '../lib/post-creation';
+import { hasWorkspaceRole, workspaceMiddleware } from '../lib/workspace';
+import { authMiddleware } from '../middleware/auth';
+import { userRateLimit } from '../middleware/rate-limit';
 import { runScheduledPublisher } from '../cron/publisher';
 import {
-  cancelWorkspacePost,
+  approveWorkspacePost,
+  deleteOrCancelWorkspacePost,
+  getWorkspacePost,
   listWorkspacePosts,
+  rejectWorkspacePost,
+  submitWorkspacePost,
   updateWorkspacePost,
+  withdrawWorkspacePost,
 } from '../services/posts';
 import type { AppEnv } from '../types';
 
@@ -18,6 +32,35 @@ export const postRoutes = new Hono<AppEnv>();
 
 postRoutes.use('*', authMiddleware);
 postRoutes.use('*', workspaceMiddleware);
+
+const UuidParamSchema = z.string().uuid();
+
+function parsePostIdParam(postId: string): string | null {
+  const parsed = UuidParamSchema.safeParse(postId.trim());
+  return parsed.success ? parsed.data : null;
+}
+
+const PostCreateIntentSchema = z.object({
+  saveAsDraft: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).optional(),
+  status: z
+    .enum(['draft', 'pending_approval', 'scheduled'], { message: MESSAGES_ID.INVALID_INPUT })
+    .optional(),
+  publishNow: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).optional(),
+});
+
+async function parseOptionalJsonBody(c: {
+  req: { text: () => Promise<string> };
+}): Promise<{ ok: true; data: unknown } | { ok: false }> {
+  const rawText = await c.req.text();
+  if (rawText.trim().length === 0) {
+    return { ok: true, data: {} };
+  }
+  try {
+    return { ok: true, data: JSON.parse(rawText) };
+  } catch {
+    return { ok: false };
+  }
+}
 
 postRoutes.get('/', async (c) => {
   const workspace = c.get('workspace');
@@ -39,17 +82,151 @@ postRoutes.get('/', async (c) => {
   return c.json({ items: result.items, nextCursor: result.nextCursor }, 200);
 });
 
+postRoutes.get('/:id', async (c) => {
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+  const workspace = c.get('workspace');
+  const supabaseUser = c.get('supabaseUser');
+  const result = await getWorkspacePost({
+    db: supabaseUser,
+    workspaceId: workspace.id,
+    postId,
+  });
+
+  if (!result.ok) {
+    return c.json({ error: result.message }, result.status as any);
+  }
+  return c.json({ post: result.post }, 200);
+});
+
 postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
   const rawBody = await c.req.json().catch(() => null);
-  const parsed = CreatePostSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
+  if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+
+  const intentParsed = PostCreateIntentSchema.safeParse(rawBody);
+  if (!intentParsed.success) {
+    return c.json(
+      { error: intentParsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT },
+      400
+    );
+  }
+
+  const { saveAsDraft, status, publishNow: requestedPublishNow } = intentParsed.data;
+  const wantsDraft = saveAsDraft === true || status === 'draft';
+  const wantsPendingApproval = status === 'pending_approval';
+
+  if (saveAsDraft === true && (status === 'scheduled' || status === 'pending_approval')) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+  if ((wantsDraft || wantsPendingApproval) && requestedPublishNow === true) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
   }
 
   const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
   const env = c.env;
+  const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+
+  if (wantsDraft) {
+    const parsedDraft = CreateDraftSchema.safeParse(rawBody);
+    if (!parsedDraft.success) {
+      return c.json(
+        { error: parsedDraft.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT },
+        400
+      );
+    }
+
+    const created = await createDraftPost({
+      db: supabaseUser,
+      adminDb: supabaseAdmin,
+      env,
+      workspaceId: workspace.id,
+      userId: user.id,
+      input: parsedDraft.data,
+    });
+    if (!created.ok) return c.json({ error: created.error }, created.status as any);
+    return c.json({ post: created.post, targets: created.targets ?? [], dispatch: 'draft' }, 201);
+  }
+
+  if (wantsPendingApproval) {
+    const parsedDraft = CreateDraftSchema.safeParse(rawBody);
+    if (!parsedDraft.success) {
+      return c.json(
+        { error: parsedDraft.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT },
+        400
+      );
+    }
+
+    const validation = await validatePublishablePost({
+      db: supabaseUser,
+      adminDb: supabaseAdmin,
+      env,
+      workspaceId: workspace.id,
+      caption: parsedDraft.data.caption,
+      targetAccountIds: parsedDraft.data.targetAccountIds,
+      mediaAssetIds: parsedDraft.data.mediaAssetIds,
+      platformOptions: parsedDraft.data.platformOptions,
+      mediaMetadata: parsedDraft.data.mediaMetadata,
+      mediaMetadataList: parsedDraft.data.mediaMetadataList,
+      allowExtraPlatformOptions: false,
+      validatePlatformOptionsSchema: true,
+    });
+    if (!validation.ok) {
+      return c.json({ error: validation.error }, validation.status as any);
+    }
+
+    const created = await createDraftPost({
+      db: supabaseUser,
+      adminDb: supabaseAdmin,
+      env,
+      workspaceId: workspace.id,
+      userId: user.id,
+      input: parsedDraft.data,
+    });
+    if (!created.ok) return c.json({ error: created.error }, created.status as any);
+
+    const submitted = await submitWorkspacePost({
+      db: supabaseUser,
+      adminDb: supabaseAdmin,
+      env,
+      workspaceId: workspace.id,
+      postId: created.post.id,
+      userId: user.id,
+      role: workspace.role,
+      input: { scheduledAt: parsedDraft.data.scheduledAt ?? null },
+    });
+    if (!submitted.ok) {
+      await deleteOrCancelWorkspacePost({
+        db: supabaseUser,
+        adminDb: supabaseAdmin,
+        workspaceId: workspace.id,
+        postId: created.post.id,
+        userId: user.id,
+        role: workspace.role,
+      });
+      return c.json({ error: submitted.message }, submitted.status as any);
+    }
+
+    return c.json(
+      { post: submitted.post, targets: created.targets ?? [], dispatch: 'pending_approval' },
+      201
+    );
+  }
+
+  if (!hasWorkspaceRole(workspace.role, ['owner', 'admin'])) {
+    return c.json({ error: MESSAGES_ID.APPROVAL_REQUIRED }, 403);
+  }
+
+  const parsed = CreatePostSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+
   const {
     caption,
     scheduledAt: requestedScheduledAt,
@@ -67,8 +244,6 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
   // cron pass cannot publish the same target twice.
   const scheduledAt = publishNow ? new Date().toISOString() : requestedScheduledAt;
 
-
-  const supabaseAdmin = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
   const created = await createScheduledPost({
     db: supabaseUser,
     adminDb: supabaseAdmin,
@@ -105,8 +280,12 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
 });
 
 postRoutes.patch('/:id', async (c) => {
-  const postId = c.req.param('id');
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
   const rawBody = await c.req.json().catch(() => null);
+  const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
   const result = await updateWorkspacePost({
@@ -115,6 +294,8 @@ postRoutes.patch('/:id', async (c) => {
     env: c.env,
     workspaceId: workspace.id,
     postId,
+    userId: user.id,
+    role: workspace.role,
     input: rawBody,
   });
 
@@ -124,19 +305,137 @@ postRoutes.patch('/:id', async (c) => {
   return c.json({ post: result.post });
 });
 
-postRoutes.delete('/:id', async (c) => {
-  const postId = c.req.param('id');
+postRoutes.post('/:id/submit', async (c) => {
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+  const parsedBody = await parseOptionalJsonBody(c);
+  if (!parsedBody.ok) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+
+  const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
-
-  const result = await cancelWorkspacePost({
+  const result = await submitWorkspacePost({
     db: supabaseUser,
+    adminDb: createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY),
+    env: c.env,
     workspaceId: workspace.id,
     postId,
+    userId: user.id,
+    role: workspace.role,
+    input: parsedBody.data,
   });
 
   if (!result.ok) {
     return c.json({ error: result.message }, result.status as any);
   }
-  return c.json({ ok: true });
+  return c.json({ post: result.post }, 200);
+});
+
+postRoutes.post('/:id/withdraw', async (c) => {
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+  const user = c.get('user');
+  const workspace = c.get('workspace');
+  const supabaseUser = c.get('supabaseUser');
+  const result = await withdrawWorkspacePost({
+    db: supabaseUser,
+    workspaceId: workspace.id,
+    postId,
+    userId: user.id,
+    role: workspace.role,
+  });
+
+  if (!result.ok) {
+    return c.json({ error: result.message }, result.status as any);
+  }
+  return c.json({ post: result.post }, 200);
+});
+
+postRoutes.post('/:id/approve', async (c) => {
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+  const parsedBody = await parseOptionalJsonBody(c);
+  if (!parsedBody.ok) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+
+  const user = c.get('user');
+  const workspace = c.get('workspace');
+  const supabaseUser = c.get('supabaseUser');
+  const result = await approveWorkspacePost({
+    db: supabaseUser,
+    adminDb: createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY),
+    env: c.env,
+    workspaceId: workspace.id,
+    postId,
+    userId: user.id,
+    role: workspace.role,
+    input: parsedBody.data,
+    getExecutionCtx: () => c.executionCtx,
+  });
+
+  if (!result.ok) {
+    return c.json({ error: result.message }, result.status as any);
+  }
+  return c.json({ post: result.post, dispatch: result.dispatch }, 200);
+});
+
+postRoutes.post('/:id/reject', async (c) => {
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+  const parsedBody = await parseOptionalJsonBody(c);
+  if (!parsedBody.ok) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+
+  const user = c.get('user');
+  const workspace = c.get('workspace');
+  const supabaseUser = c.get('supabaseUser');
+  const result = await rejectWorkspacePost({
+    db: supabaseUser,
+    workspaceId: workspace.id,
+    postId,
+    userId: user.id,
+    role: workspace.role,
+    input: parsedBody.data,
+  });
+
+  if (!result.ok) {
+    return c.json({ error: result.message }, result.status as any);
+  }
+  return c.json({ post: result.post }, 200);
+});
+
+postRoutes.delete('/:id', async (c) => {
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  }
+  const user = c.get('user');
+  const workspace = c.get('workspace');
+  const supabaseUser = c.get('supabaseUser');
+
+  const result = await deleteOrCancelWorkspacePost({
+    db: supabaseUser,
+    adminDb: createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY),
+    workspaceId: workspace.id,
+    postId,
+    userId: user.id,
+    role: workspace.role,
+  });
+
+  if (!result.ok) {
+    return c.json({ error: result.message }, result.status as any);
+  }
+  return c.json({ ok: true, id: result.id, action: result.action });
 });

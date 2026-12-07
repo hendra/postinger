@@ -378,6 +378,13 @@ export function validatePlatformOptionsForPost(
   return null;
 }
 
+export const REJECTION_REASON_MAX_LENGTH = 500;
+export const REJECTION_REASON_TOO_LONG_MESSAGE = `Alasan penolakan maksimal ${REJECTION_REASON_MAX_LENGTH} karakter.`;
+
+function hasUniqueIds(ids: readonly string[]): boolean {
+  return new Set(ids).size === ids.length;
+}
+
 export const CreatePostSchema = z
   .object({
     caption: z
@@ -400,48 +407,237 @@ export const CreatePostSchema = z
      */
     publishNow: z.boolean().optional().default(false),
   })
-  .refine((data) => new Set(data.targetAccountIds).size === data.targetAccountIds.length, {
+  .refine((data) => hasUniqueIds(data.targetAccountIds), {
     path: ['targetAccountIds'],
     message: MESSAGES_ID.INVALID_INPUT,
   });
 
 export type CreatePostInput = z.infer<typeof CreatePostSchema>;
 
+export const CreateDraftSchema = z
+  .object({
+    caption: z
+      .string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+      .trim()
+      .max(CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE)
+      .optional()
+      .default(''),
+    scheduledAt: z
+      .string()
+      .datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT })
+      .nullable()
+      .optional(),
+    targetAccountIds: z
+      .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))
+      .optional()
+      .default([]),
+    mediaAssetIds: z
+      .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))
+      .max(MAX_CAROUSEL_ITEMS, MESSAGES_ID.CAROUSEL_TOO_MANY_ITEMS)
+      .optional()
+      .default([]),
+    platformOptions: PlatformOptionsSchema.optional().default({}),
+    mediaMetadata: MediaMetadataSchema.optional(),
+    mediaMetadataList: z.array(MediaMetadataSchema).max(MAX_CAROUSEL_ITEMS).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!hasUniqueIds(data.targetAccountIds)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['targetAccountIds'],
+        message: MESSAGES_ID.INVALID_INPUT,
+      });
+    }
+    if (data.caption.length === 0 && data.mediaAssetIds.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['caption'],
+        message: MESSAGES_ID.DRAFT_EMPTY,
+      });
+    }
+  });
+
+export type CreateDraftInput = z.infer<typeof CreateDraftSchema>;
+
+export const UpdateDraftSchema = z
+  .object({
+    caption: z
+      .string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+      .trim()
+      .max(CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE)
+      .optional(),
+    scheduledAt: z
+      .string()
+      .datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT })
+      .nullable()
+      .optional(),
+    targetAccountIds: z
+      .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))
+      .optional(),
+    mediaAssetIds: z
+      .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))
+      .max(MAX_CAROUSEL_ITEMS, MESSAGES_ID.CAROUSEL_TOO_MANY_ITEMS)
+      .optional(),
+    platformOptions: PlatformOptionsSchema.optional(),
+    mediaMetadata: MediaMetadataSchema.optional(),
+    mediaMetadataList: z.array(MediaMetadataSchema).max(MAX_CAROUSEL_ITEMS).optional(),
+  })
+  .superRefine((data, ctx) => {
+    const hasAnyField =
+      data.caption !== undefined ||
+      data.scheduledAt !== undefined ||
+      data.targetAccountIds !== undefined ||
+      data.mediaAssetIds !== undefined ||
+      data.platformOptions !== undefined ||
+      data.mediaMetadata !== undefined ||
+      data.mediaMetadataList !== undefined;
+
+    if (!hasAnyField) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: MESSAGES_ID.INVALID_INPUT,
+      });
+      return;
+    }
+
+    if (data.targetAccountIds && !hasUniqueIds(data.targetAccountIds)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['targetAccountIds'],
+        message: MESSAGES_ID.INVALID_INPUT,
+      });
+    }
+
+    if (
+      data.caption !== undefined &&
+      data.caption.length === 0 &&
+      data.mediaAssetIds !== undefined &&
+      data.mediaAssetIds.length === 0
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['caption'],
+        message: MESSAGES_ID.DRAFT_EMPTY,
+      });
+    }
+  });
+
+export type UpdateDraftInput = z.infer<typeof UpdateDraftSchema>;
+
+export const SubmitForApprovalSchema = z.object({
+  scheduledAt: z
+    .string()
+    .datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT })
+    .nullable()
+    .optional(),
+});
+
+export type SubmitForApprovalInput = z.infer<typeof SubmitForApprovalSchema>;
+
+export const ApprovePostSchema = z
+  .object({
+    scheduledAt: z
+      .string()
+      .datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT })
+      .optional(),
+    publishNow: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).optional().default(false),
+  })
+  .refine((data) => !(data.publishNow && data.scheduledAt !== undefined), {
+    path: ['scheduledAt'],
+    message: MESSAGES_ID.INVALID_INPUT,
+  });
+
+export type ApprovePostInput = z.infer<typeof ApprovePostSchema>;
+
+export const RejectPostSchema = z.object({
+  reason: z
+    .string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT })
+    .trim()
+    .max(REJECTION_REASON_MAX_LENGTH, REJECTION_REASON_TOO_LONG_MESSAGE)
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : undefined)),
+});
+
+export type RejectPostInput = z.infer<typeof RejectPostSchema>;
+
 export const RestCreatePostSchema = z
   .object({
     caption: z
-      .string()
+      .string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT })
       .trim()
-      .min(1, MESSAGES_ID.CAPTION_REQUIRED)
-      .max(CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE),
-    scheduledAt: z.string().datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT }).optional(),
+      .max(CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE)
+      .optional()
+      .default(''),
+    scheduledAt: z
+      .string()
+      .datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT })
+      .nullable()
+      .optional(),
     targetAccountIds: z
       .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))
-      .min(1, MESSAGES_ID.TARGET_ACCOUNTS_REQUIRED),
-    mediaAssetIds: z.array(z.string().uuid(MESSAGES_ID.INVALID_INPUT)).max(MAX_CAROUSEL_ITEMS).optional().default([]),
+      .optional()
+      .default([]),
+    mediaAssetIds: z
+      .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))
+      .max(MAX_CAROUSEL_ITEMS, MESSAGES_ID.CAROUSEL_TOO_MANY_ITEMS)
+      .optional()
+      .default([]),
     platformOptions: PlatformOptionsSchema.optional().default({}),
-    publishNow: z.boolean().optional().default(false),
+    publishNow: z.boolean({ invalid_type_error: MESSAGES_ID.INVALID_INPUT }).optional().default(false),
+    status: z.enum(['draft', 'pending_approval', 'scheduled']).optional(),
   })
-  .refine((data) => new Set(data.targetAccountIds).size === data.targetAccountIds.length, {
-    path: ['targetAccountIds'],
-    message: MESSAGES_ID.INVALID_INPUT,
+  .superRefine((data, ctx) => {
+    if (!hasUniqueIds(data.targetAccountIds)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['targetAccountIds'],
+        message: MESSAGES_ID.INVALID_INPUT,
+      });
+    }
+
+    const isDraft =
+      data.status === 'draft' ||
+      (data.status === undefined && !data.publishNow && !data.scheduledAt);
+
+    if (isDraft) {
+      if (data.caption.length === 0 && data.mediaAssetIds.length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['caption'],
+          message: MESSAGES_ID.DRAFT_EMPTY,
+        });
+      }
+      return;
+    }
+
+    if (data.caption.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['caption'],
+        message: MESSAGES_ID.CAPTION_REQUIRED,
+      });
+    }
+
+    if (data.targetAccountIds.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['targetAccountIds'],
+        message: MESSAGES_ID.TARGET_ACCOUNTS_REQUIRED,
+      });
+    }
+
+    if (data.status === 'scheduled' && !data.scheduledAt && !data.publishNow) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['scheduledAt'],
+        message: MESSAGES_ID.INVALID_SCHEDULED_AT,
+      });
+    }
   });
 
 export type RestCreatePostInput = z.infer<typeof RestCreatePostSchema>;
 
-export const RestUpdatePostSchema = z
-  .object({
-    caption: z
-      .string()
-      .trim()
-      .min(1, MESSAGES_ID.CAPTION_REQUIRED)
-      .max(CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE)
-      .optional(),
-    scheduledAt: z.string().datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT }).optional(),
-  })
-  .refine((data) => data.caption !== undefined || data.scheduledAt !== undefined, {
-    message: MESSAGES_ID.INVALID_INPUT,
-  });
+export const RestUpdatePostSchema = UpdateDraftSchema;
 
 export type RestUpdatePostInput = z.infer<typeof RestUpdatePostSchema>;
 

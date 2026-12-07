@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:te
 import * as dbModule from '@postinger/db';
 import * as tigrisModule from '../lib/tigris';
 import * as cryptoModule from '../lib/crypto';
+import * as publisherModule from '../cron/publisher';
 import * as rateLimitModule from '../lib/rate-limit';
 import * as tiktokCreatorModule from '../lib/tiktok-creator-info';
 import { FREE_TIER_QUOTAS, MESSAGES_ID } from '@postinger/shared';
@@ -214,29 +215,31 @@ describe('posts task5', () => {
   });
 
   it('DELETE processing with in-flight target returns 409', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
-      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'processing', finalized_at: null }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: pid, status: 'processing', finalized_at: null }, error: null });
       if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', status: 'processing' }], error: null });
       return createBuilder({ data: null, error: null });
     });
-    const res = await app.request('http://localhost/v1/posts/p1', { method:'DELETE', headers: { Authorization: 'Bearer jwt' } }, TEST_ENV);
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, { method:'DELETE', headers: { Authorization: 'Bearer jwt' } }, TEST_ENV);
     expect(res.status).toBe(409);
     expect((await res.json() as any).error).toBe(MESSAGES_ID.POST_IN_PROGRESS);
   });
 
   it('DELETE published returns 409 POST_NOT_CANCELLABLE', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
-      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'published', finalized_at: 'x' }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: pid, status: 'published', finalized_at: 'x' }, error: null });
       if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', status: 'published' }], error: null });
       return createBuilder({ data: null, error: null });
     });
-    const res = await app.request('http://localhost/v1/posts/p1', { method:'DELETE', headers: { Authorization: 'Bearer jwt' } }, TEST_ENV);
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, { method:'DELETE', headers: { Authorization: 'Bearer jwt' } }, TEST_ENV);
     expect(res.status).toBe(409);
     expect((await res.json() as any).error).toBe(MESSAGES_ID.POST_NOT_CANCELLABLE);
   });
@@ -272,16 +275,17 @@ describe('posts task5', () => {
   });
 
   it('PATCH rejects platformOptions for platforms not targeted by the post', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
-      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
       if (table === 'post_targets') return createBuilder({ data: [{ platform: 'facebook', platform_options: {} }], error: null });
       return createBuilder({ data: null, error: null });
     });
 
-    const res = await app.request('http://localhost/v1/posts/p1', {
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, {
       method: 'PATCH',
       headers: auth,
       body: JSON.stringify({ platformOptions: { youtube: { title: 'T', privacyStatus: 'private', selfDeclaredMadeForKids: false } } }),
@@ -291,16 +295,17 @@ describe('posts task5', () => {
   });
 
   it('PATCH fails closed when target discovery query errors', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
-      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
       if (table === 'post_targets') return createBuilder({ data: null, error: { code: 'db_err', message: 'select failed' } });
       return createBuilder({ data: null, error: null });
     });
 
-    const res = await app.request('http://localhost/v1/posts/p1', {
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, {
       method: 'PATCH',
       headers: auth,
       body: JSON.stringify({ caption: 'new' }),
@@ -310,16 +315,17 @@ describe('posts task5', () => {
   });
 
   it('PATCH surfaces target-option persistence failures (no false success)', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     let postTargetsCall = 0;
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'posts') {
-        const b: any = createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+        const b: any = createBuilder({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
         // update().eq()...select().single() returns updated post
-        b.single = mock().mockResolvedValue({ data: { id: 'p1', caption: 'new', scheduled_at: '2026-12-15T10:00:00Z', status: 'scheduled', updated_at: '2026-12-15T10:00:00Z' }, error: null });
-        b.maybeSingle = mock().mockResolvedValue({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+        b.single = mock().mockResolvedValue({ data: { id: pid, caption: 'new', scheduled_at: '2026-12-15T10:00:00Z', status: 'scheduled', updated_at: '2026-12-15T10:00:00Z' }, error: null });
+        b.maybeSingle = mock().mockResolvedValue({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
         return b;
       }
       if (table === 'post_targets') {
@@ -335,7 +341,7 @@ describe('posts task5', () => {
       return createBuilder({ data: null, error: null });
     });
 
-    const res = await app.request('http://localhost/v1/posts/p1', {
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, {
       method: 'PATCH',
       headers: auth,
       body: JSON.stringify({ caption: 'new', platformOptions: { facebook: { captionOverride: 'fb' } } }),
@@ -345,6 +351,7 @@ describe('posts task5', () => {
   });
 
   it('PATCH rolls back post and earlier targets when a later target update fails', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     let postTargetsCall = 0;
     const targetUpdates: any[] = [];
     const postUpdates: any[] = [];
@@ -353,10 +360,10 @@ describe('posts task5', () => {
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'posts') {
-        const b: any = createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+        const b: any = createBuilder({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
         b.update = mock((payload: any) => { postUpdates.push(payload); return b; });
-        b.maybeSingle = mock().mockResolvedValue({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
-        b.single = mock().mockResolvedValue({ data: { id: 'p1', caption: 'new', scheduled_at: '2026-12-15T10:00:00Z', status: 'scheduled', updated_at: '2026-12-15T10:00:00Z' }, error: null });
+        b.maybeSingle = mock().mockResolvedValue({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+        b.single = mock().mockResolvedValue({ data: { id: pid, caption: 'new', scheduled_at: '2026-12-15T10:00:00Z', status: 'scheduled', updated_at: '2026-12-15T10:00:00Z' }, error: null });
         return b;
       }
       if (table === 'post_targets') {
@@ -379,7 +386,7 @@ describe('posts task5', () => {
       return createBuilder({ data: null, error: null });
     });
 
-    const res = await app.request('http://localhost/v1/posts/p1', {
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, {
       method: 'PATCH',
       headers: auth,
       body: JSON.stringify({ caption: 'new', platformOptions: { facebook: { captionOverride: 'fb-new' }, instagram: { altText: 'ig-new' } } }),
@@ -417,6 +424,7 @@ describe('posts task5', () => {
   });
 
   it('PATCH rejects TikTok platformOptions violating creator constraints', async () => {
+    const pid = '44444444-4444-4444-8444-444444444444';
     spyOn(cryptoModule, 'decryptToken').mockResolvedValue('tt-token');
     spyOn(tiktokCreatorModule, 'fetchTikTokCreatorInfo').mockResolvedValue({
       creatorNickname: 'creator',
@@ -431,13 +439,13 @@ describe('posts task5', () => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
-      if (table === 'posts') return createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
+      if (table === 'posts') return createBuilder({ data: { id: pid, status: 'scheduled', caption: 'old', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [] }, error: null });
       if (table === 'post_targets') return createBuilder({ data: [{ id: 't1', social_account_id: ACC, platform: 'tiktok', platform_options: { privacyLevel: 'PUBLIC_TO_EVERYONE', disableComment: true, musicConsent: true } }], error: null });
       if (table === 'social_accounts') return createBuilder({ data: [{ id: ACC, encrypted_access_token: 'enc' }], error: null });
       return createBuilder({ data: null, error: null });
     });
 
-    const res = await app.request('http://localhost/v1/posts/p1', {
+    const res = await app.request(`http://localhost/v1/posts/${pid}`, {
       method: 'PATCH',
       headers: auth,
       body: JSON.stringify({
@@ -449,5 +457,654 @@ describe('posts task5', () => {
 
     expect(res.status).toBe(400);
     expect((await res.json() as any).error).toBe(MESSAGES_ID.TIKTOK_PRIVACY_REQUIRED);
+  });
+});
+
+const OTHER_USER_ID = '99999999-9999-4999-8999-999999999999';
+const WORKSPACE_ID = 'ws-test';
+const POST_1_ID = '44444444-4444-4444-8444-444444444444';
+const MEDIA_1_ID = '33333333-3333-4333-8333-333333333333';
+
+function createRouteInMemoryDb(options: {
+  actorUserId?: string;
+  actorRole?: 'owner' | 'admin' | 'member';
+  posts?: any[];
+  postTargets?: any[];
+  socialAccounts?: any[];
+  mediaAssets?: any[];
+}) {
+  const actorUserId = options.actorUserId ?? USER_ID;
+  const actorRole = options.actorRole ?? 'owner';
+  let seq = 1;
+  const state = {
+    posts: (options.posts ?? []).map((p) => ({ ...p })),
+    postTargets: (options.postTargets ?? []).map((t) => ({ ...t })),
+    socialAccounts: (options.socialAccounts ?? []).map((a) => ({ ...a })),
+    mediaAssets: (options.mediaAssets ?? []).map((m) => ({ ...m })),
+  };
+
+  function getRows(table: string): any[] {
+    if (table === 'posts') return state.posts;
+    if (table === 'post_targets') return state.postTargets;
+    if (table === 'social_accounts') return state.socialAccounts;
+    if (table === 'media_assets') return state.mediaAssets;
+    if (table === 'profiles') return [{ id: actorUserId, role: 'user' }];
+    if (table === 'workspace_members') {
+      return [
+        {
+          role: actorRole,
+          user_id: actorUserId,
+          workspace_id: WORKSPACE_ID,
+          status: 'active',
+          workspaces: {
+            id: WORKSPACE_ID,
+            name: 'Team WS',
+            is_personal: false,
+            created_at: '2026-01-01T00:00:00Z',
+          },
+        },
+      ];
+    }
+    if (table === 'workspaces') {
+      return [{ id: WORKSPACE_ID, name: 'Team WS', is_personal: false }];
+    }
+    return [];
+  }
+
+  function applyFilters(rows: any[], filters: Array<(r: any) => boolean>): any[] {
+    return rows.filter((r) => filters.every((fn) => fn(r)));
+  }
+
+  function makeQuery(table: string) {
+    let op: 'select' | 'insert' | 'update' | 'delete' = 'select';
+    let payload: any = null;
+    let isSingle = false;
+    let isMaybeSingle = false;
+    const filters: Array<(r: any) => boolean> = [];
+
+    const builder: any = {
+      select: () => builder,
+      insert: (v: any) => {
+        op = 'insert';
+        payload = v;
+        return builder;
+      },
+      update: (v: any) => {
+        op = 'update';
+        payload = v;
+        return builder;
+      },
+      delete: () => {
+        op = 'delete';
+        return builder;
+      },
+      eq: (col: string, val: any) => {
+        if (col === 'workspaces.id') return builder;
+        filters.push((r) => r[col] === val);
+        return builder;
+      },
+      neq: (col: string, val: any) => {
+        filters.push((r) => r[col] !== val);
+        return builder;
+      },
+      in: (col: string, vals: any[]) => {
+        filters.push((r) => vals.includes(r[col]));
+        return builder;
+      },
+      or: (expr: string) => {
+        const matches = [...expr.matchAll(/media_asset_ids\.cs\.\{([^}]+)\}/g)].map((m) => m[1]);
+        if (matches.length > 0) {
+          filters.push((r) => Array.isArray(r.media_asset_ids) && matches.some((id) => r.media_asset_ids.includes(id)));
+        }
+        return builder;
+      },
+      order: () => builder,
+      limit: () => builder,
+      single: () => {
+        isSingle = true;
+        return builder;
+      },
+      maybeSingle: () => {
+        isMaybeSingle = true;
+        return builder;
+      },
+      then: (resolve: (res: any) => any) => Promise.resolve(execute()).then(resolve),
+    };
+
+    function execute() {
+      const tableRows = getRows(table);
+
+      if (op === 'insert') {
+        const items = Array.isArray(payload) ? payload : [payload];
+        const inserted = items.map((item) => {
+          const row = {
+            id: item.id ?? `00000000-0000-4000-8000-${String(seq++).padStart(12, '0')}`,
+            created_at: '2026-12-07T00:00:00.000Z',
+            updated_at: '2026-12-07T00:00:00.000Z',
+            ...item,
+          };
+          tableRows.push(row);
+          return { ...row };
+        });
+        const data = isSingle || !Array.isArray(payload) ? inserted[0] : inserted;
+        return { data, error: null };
+      }
+
+      if (op === 'update') {
+        const matched = applyFilters(tableRows, filters);
+        if (matched.length === 0) {
+          if (isSingle) return { data: null, error: { code: 'PGRST116' } };
+          if (isMaybeSingle) return { data: null, error: null };
+          return { data: [], error: null };
+        }
+        for (const row of matched) {
+          Object.assign(row, payload);
+        }
+        const data = isSingle || isMaybeSingle ? { ...matched[0] } : matched.map((r) => ({ ...r }));
+        return { data, error: null };
+      }
+
+      if (op === 'delete') {
+        const matched = applyFilters(tableRows, filters);
+        const matchedSet = new Set(matched);
+        const kept = tableRows.filter((r) => !matchedSet.has(r));
+        tableRows.length = 0;
+        tableRows.push(...kept);
+        if (table === 'posts' && matched.length > 0) {
+          const deletedIds = new Set(matched.map((r) => r.id));
+          state.postTargets = state.postTargets.filter((t) => !deletedIds.has(t.post_id));
+        }
+        const data = isSingle || isMaybeSingle ? (matched[0] ? { ...matched[0] } : null) : matched.map((r) => ({ ...r }));
+        return { data, error: null };
+      }
+
+      const matched = applyFilters(tableRows, filters).map((r) => ({ ...r }));
+      if (isSingle || isMaybeSingle) {
+        return { data: matched[0] ?? null, error: null };
+      }
+      return { data: matched, error: null, count: matched.length };
+    }
+
+    return builder;
+  }
+
+  return {
+    state,
+    from: (table: string) => makeQuery(table),
+  };
+}
+
+describe('posts draft & approval routes', () => {
+  const mockRunPublisher = mock(async () => ({
+    claimed: 1,
+    published: 1,
+    failed: 0,
+    deferred: 0,
+    cleaned: 0,
+  }));
+
+  beforeEach(() => {
+    mockGetUser.mockReset();
+    mockFrom.mockReset();
+    mockRunPublisher.mockClear();
+    spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
+    spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
+    spyOn(tigrisModule, 'headTigrisObject').mockImplementation(async () => true);
+    spyOn(rateLimitModule, 'checkRateLimit').mockImplementation((_key, limit) => ({ ok: true, remaining: limit, resetAt: Date.now() + 60_000 }));
+    spyOn(publisherModule, 'runScheduledPublisher').mockImplementation((...args: any[]) => (mockRunPublisher as any)(...args));
+    mockGetUser.mockResolvedValue({ data: { user: { id: USER_ID, email: 'u@test.id' } }, error: null });
+  });
+
+  afterEach(() => {
+    mock.restore();
+  });
+
+  function useDb(db: ReturnType<typeof createRouteInMemoryDb>) {
+    mockFrom.mockImplementation((table: string) => db.from(table));
+  }
+
+  it('POST /v1/posts with saveAsDraft: true creates draft without targets or schedule for member and owner', async () => {
+    for (const role of ['member', 'owner'] as const) {
+      const db = createRouteInMemoryDb({ actorRole: role });
+      useDb(db);
+
+      const res = await app.request(
+        'http://localhost/v1/posts',
+        {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({ caption: `Draft by ${role}`, saveAsDraft: true }),
+        },
+        TEST_ENV
+      );
+
+      expect(res.status).toBe(201);
+      const body = (await res.json()) as { post: any; targets: any[]; dispatch: string };
+      expect(body.post.status).toBe('draft');
+      expect(body.post.scheduled_at).toBeNull();
+      expect(body.targets).toHaveLength(0);
+      expect(body.dispatch).toBe('draft');
+    }
+  });
+
+  it('POST /v1/posts with status: "draft" allows media-only draft for member and rejects empty draft', async () => {
+    const db = createRouteInMemoryDb({
+      actorRole: 'member',
+      mediaAssets: [
+        {
+          id: MEDIA_1_ID,
+          workspace_id: WORKSPACE_ID,
+          user_id: USER_ID,
+          object_key: 'img.jpg',
+          content_type: 'image/jpeg',
+          size_bytes: 1024,
+          status: 'pending',
+          attached_post_id: null,
+        },
+      ],
+    });
+    useDb(db);
+
+    const okRes = await app.request(
+      'http://localhost/v1/posts',
+      {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ status: 'draft', mediaAssetIds: [MEDIA_1_ID] }),
+      },
+      TEST_ENV
+    );
+    expect(okRes.status).toBe(201);
+    const okBody = (await okRes.json()) as { post: any };
+    expect(okBody.post.status).toBe('draft');
+    expect(db.state.mediaAssets[0].status).toBe('attached');
+
+    const emptyRes = await app.request(
+      'http://localhost/v1/posts',
+      {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ status: 'draft', caption: '   ', mediaAssetIds: [] }),
+      },
+      TEST_ENV
+    );
+    expect(emptyRes.status).toBe(400);
+    expect(((await emptyRes.json()) as any).error).toBe(MESSAGES_ID.DRAFT_EMPTY);
+
+    const conflictRes = await app.request(
+      'http://localhost/v1/posts',
+      {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ caption: 'x', saveAsDraft: true, publishNow: true }),
+      },
+      TEST_ENV
+    );
+    expect(conflictRes.status).toBe(400);
+  });
+
+  it('POST /v1/posts with status: "pending_approval" creates and submits for member and cleans up on validation failure', async () => {
+    const db = createRouteInMemoryDb({
+      actorRole: 'member',
+      socialAccounts: [{ id: ACC, workspace_id: WORKSPACE_ID, platform: 'facebook', status: 'connected' }],
+    });
+    useDb(db);
+
+    const okRes = await app.request(
+      'http://localhost/v1/posts',
+      {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({
+          caption: 'Ready for review',
+          targetAccountIds: [ACC],
+          status: 'pending_approval',
+        }),
+      },
+      TEST_ENV
+    );
+    expect(okRes.status).toBe(201);
+    const okBody = (await okRes.json()) as { post: any; targets: any[]; dispatch: string };
+    expect(okBody.post.status).toBe('pending_approval');
+    expect(okBody.post.submitted_by).toBe(USER_ID);
+    expect(okBody.targets).toHaveLength(1);
+    expect(okBody.dispatch).toBe('pending_approval');
+
+    const failRes = await app.request(
+      'http://localhost/v1/posts',
+      {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({
+          caption: 'Missing targets',
+          targetAccountIds: [],
+          status: 'pending_approval',
+        }),
+      },
+      TEST_ENV
+    );
+    expect(failRes.status).toBe(400);
+    expect(db.state.posts).toHaveLength(1);
+  });
+
+  it('POST /v1/posts rejects member trying to schedule or publishNow with 403, allows owner and admin', async () => {
+    const memberDb = createRouteInMemoryDb({
+      actorRole: 'member',
+      socialAccounts: [{ id: ACC, workspace_id: WORKSPACE_ID, platform: 'facebook', status: 'connected' }],
+    });
+    useDb(memberDb);
+
+    const memberScheduleRes = await app.request(
+      'http://localhost/v1/posts',
+      {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({
+          caption: 'Scheduled by member',
+          scheduledAt: '2026-12-15T10:00:00Z',
+          targetAccountIds: [ACC],
+        }),
+      },
+      TEST_ENV
+    );
+    expect(memberScheduleRes.status).toBe(403);
+    expect(((await memberScheduleRes.json()) as any).error).toBe(MESSAGES_ID.APPROVAL_REQUIRED);
+
+    const memberPublishNowRes = await app.request(
+      'http://localhost/v1/posts',
+      {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({
+          caption: 'Publish now by member',
+          scheduledAt: '2026-12-15T10:00:00Z',
+          targetAccountIds: [ACC],
+          publishNow: true,
+        }),
+      },
+      TEST_ENV
+    );
+    expect(memberPublishNowRes.status).toBe(403);
+    expect(((await memberPublishNowRes.json()) as any).error).toBe(MESSAGES_ID.APPROVAL_REQUIRED);
+    expect(memberDb.state.posts).toHaveLength(0);
+
+    for (const role of ['owner', 'admin'] as const) {
+      const approverDb = createRouteInMemoryDb({
+        actorRole: role,
+        socialAccounts: [{ id: ACC, workspace_id: WORKSPACE_ID, platform: 'facebook', status: 'connected' }],
+      });
+      useDb(approverDb);
+
+      const res = await app.request(
+        'http://localhost/v1/posts',
+        {
+          method: 'POST',
+          headers: auth,
+          body: JSON.stringify({
+            caption: `Scheduled by ${role}`,
+            scheduledAt: '2026-12-15T10:00:00Z',
+            targetAccountIds: [ACC],
+          }),
+        },
+        TEST_ENV
+      );
+      expect(res.status).toBe(201);
+      expect(((await res.json()) as any).post.status).toBe('scheduled');
+    }
+  });
+
+  it('PATCH /v1/posts/:id enforces ownership and role rules across draft, pending_approval, and scheduled', async () => {
+    const db = createRouteInMemoryDb({
+      actorRole: 'member',
+      posts: [
+        { id: POST_1_ID, workspace_id: WORKSPACE_ID, user_id: USER_ID, status: 'draft', caption: 'own', scheduled_at: null, media_asset_ids: [], platform_options: {} },
+        { id: '44444444-4444-4444-8444-444444444445', workspace_id: WORKSPACE_ID, user_id: OTHER_USER_ID, status: 'draft', caption: 'other', scheduled_at: null, media_asset_ids: [], platform_options: {} },
+        { id: '44444444-4444-4444-8444-444444444446', workspace_id: WORKSPACE_ID, user_id: USER_ID, status: 'pending_approval', caption: 'pending', scheduled_at: null, media_asset_ids: [], platform_options: {} },
+      ],
+    });
+    useDb(db);
+
+    const ownRes = await app.request(
+      `http://localhost/v1/posts/${POST_1_ID}`,
+      { method: 'PATCH', headers: auth, body: JSON.stringify({ caption: 'updated own' }) },
+      TEST_ENV
+    );
+    expect(ownRes.status).toBe(200);
+    expect(((await ownRes.json()) as any).post.caption).toBe('updated own');
+
+    const otherRes = await app.request(
+      'http://localhost/v1/posts/44444444-4444-4444-8444-444444444445',
+      { method: 'PATCH', headers: auth, body: JSON.stringify({ caption: 'tamper' }) },
+      TEST_ENV
+    );
+    expect(otherRes.status).toBe(403);
+
+    const pendingRes = await app.request(
+      'http://localhost/v1/posts/44444444-4444-4444-8444-444444444446',
+      { method: 'PATCH', headers: auth, body: JSON.stringify({ caption: 'edit pending' }) },
+      TEST_ENV
+    );
+    expect(pendingRes.status).toBe(403);
+  });
+
+  it('POST /v1/posts/:id/submit and /withdraw enforce ownership, validation, and transitions', async () => {
+    const db = createRouteInMemoryDb({
+      actorRole: 'member',
+      socialAccounts: [{ id: ACC, workspace_id: WORKSPACE_ID, platform: 'facebook', status: 'connected' }],
+      posts: [
+        { id: POST_1_ID, workspace_id: WORKSPACE_ID, user_id: USER_ID, status: 'draft', caption: 'ready', scheduled_at: null, media_asset_ids: [], platform_options: {}, rejection_reason: 'Fix typo' },
+        { id: '44444444-4444-4444-8444-444444444445', workspace_id: WORKSPACE_ID, user_id: OTHER_USER_ID, status: 'draft', caption: 'other', scheduled_at: null, media_asset_ids: [], platform_options: {} },
+      ],
+      postTargets: [
+        { id: 't1', post_id: POST_1_ID, workspace_id: WORKSPACE_ID, social_account_id: ACC, platform: 'facebook', status: 'pending', platform_options: {} },
+      ],
+    });
+    useDb(db);
+
+    const otherSubmit = await app.request(
+      'http://localhost/v1/posts/44444444-4444-4444-8444-444444444445/submit',
+      { method: 'POST', headers: { Authorization: 'Bearer jwt' } },
+      TEST_ENV
+    );
+    expect(otherSubmit.status).toBe(403);
+
+    const submitRes = await app.request(
+      `http://localhost/v1/posts/${POST_1_ID}/submit`,
+      { method: 'POST', headers: { Authorization: 'Bearer jwt' } },
+      TEST_ENV
+    );
+    expect(submitRes.status).toBe(200);
+    const submitBody = (await submitRes.json()) as { post: any };
+    expect(submitBody.post.status).toBe('pending_approval');
+    expect(submitBody.post.rejection_reason).toBeNull();
+
+    const withdrawRes = await app.request(
+      `http://localhost/v1/posts/${POST_1_ID}/withdraw`,
+      { method: 'POST', headers: { Authorization: 'Bearer jwt' } },
+      TEST_ENV
+    );
+    expect(withdrawRes.status).toBe(200);
+    expect(((await withdrawRes.json()) as any).post.status).toBe('draft');
+  });
+
+  it('POST /v1/posts/:id/approve and /reject enforce approver roles and dispatch immediate publish', async () => {
+    const memberDb = createRouteInMemoryDb({
+      actorRole: 'member',
+      posts: [{ id: POST_1_ID, workspace_id: WORKSPACE_ID, user_id: USER_ID, status: 'pending_approval', caption: 'c', scheduled_at: '2030-01-01T10:00:00Z', media_asset_ids: [], platform_options: {} }],
+    });
+    useDb(memberDb);
+
+    expect((await app.request(`http://localhost/v1/posts/${POST_1_ID}/approve`, { method: 'POST', headers: auth, body: '{}' }, TEST_ENV)).status).toBe(403);
+    expect((await app.request(`http://localhost/v1/posts/${POST_1_ID}/reject`, { method: 'POST', headers: auth, body: JSON.stringify({ reason: 'no' }) }, TEST_ENV)).status).toBe(403);
+
+    const adminDb = createRouteInMemoryDb({
+      actorRole: 'admin',
+      socialAccounts: [{ id: ACC, workspace_id: WORKSPACE_ID, platform: 'facebook', status: 'connected' }],
+      posts: [
+        { id: POST_1_ID, workspace_id: WORKSPACE_ID, user_id: OTHER_USER_ID, status: 'pending_approval', caption: 'c', scheduled_at: null, media_asset_ids: [], platform_options: {} },
+        { id: '44444444-4444-4444-8444-444444444445', workspace_id: WORKSPACE_ID, user_id: OTHER_USER_ID, status: 'pending_approval', caption: 'c2', scheduled_at: null, media_asset_ids: [], platform_options: {} },
+      ],
+      postTargets: [
+        { id: 't1', post_id: POST_1_ID, workspace_id: WORKSPACE_ID, social_account_id: ACC, platform: 'facebook', status: 'pending', platform_options: {} },
+        { id: 't2', post_id: '44444444-4444-4444-8444-444444444445', workspace_id: WORKSPACE_ID, social_account_id: ACC, platform: 'facebook', status: 'pending', platform_options: {} },
+      ],
+    });
+    useDb(adminDb);
+
+    const badJsonRes = await app.request(
+      `http://localhost/v1/posts/${POST_1_ID}/approve`,
+      { method: 'POST', headers: auth, body: '{bad' },
+      TEST_ENV
+    );
+    expect(badJsonRes.status).toBe(400);
+
+    const waitUntil = mock<(p: Promise<unknown>) => void>();
+    const ctx = { waitUntil, passThroughOnException: mock() } as unknown as ExecutionContext;
+    const approveNowRes = await app.request(
+      `http://localhost/v1/posts/${POST_1_ID}/approve`,
+      { method: 'POST', headers: auth, body: JSON.stringify({ publishNow: true }) },
+      TEST_ENV,
+      ctx
+    );
+    expect(approveNowRes.status).toBe(200);
+    const approveNowBody = (await approveNowRes.json()) as { post: any; dispatch: string };
+    expect(approveNowBody.post.status).toBe('scheduled');
+    expect(approveNowBody.dispatch).toBe('immediate');
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    expect(mockRunPublisher).toHaveBeenCalledTimes(1);
+
+    const rejectRes = await app.request(
+      'http://localhost/v1/posts/44444444-4444-4444-8444-444444444445/reject',
+      { method: 'POST', headers: auth, body: JSON.stringify({ reason: 'Add hashtag' }) },
+      TEST_ENV
+    );
+    expect(rejectRes.status).toBe(200);
+    const rejectBody = (await rejectRes.json()) as { post: any };
+    expect(rejectBody.post.status).toBe('draft');
+    expect(rejectBody.post.rejection_reason).toBe('Add hashtag');
+    expect(rejectBody.post.reviewed_by).toBe(USER_ID);
+  });
+
+  it('DELETE /v1/posts/:id enforces ownership and role rules and detaches unreferenced media', async () => {
+    const memberDb = createRouteInMemoryDb({
+      actorRole: 'member',
+      posts: [
+        { id: POST_1_ID, workspace_id: WORKSPACE_ID, user_id: USER_ID, status: 'draft', media_asset_ids: [MEDIA_1_ID], finalized_at: null },
+        { id: '44444444-4444-4444-8444-444444444445', workspace_id: WORKSPACE_ID, user_id: OTHER_USER_ID, status: 'draft', media_asset_ids: [], finalized_at: null },
+        { id: '44444444-4444-4444-8444-444444444446', workspace_id: WORKSPACE_ID, user_id: USER_ID, status: 'scheduled', media_asset_ids: [], finalized_at: null },
+      ],
+      mediaAssets: [
+        { id: MEDIA_1_ID, workspace_id: WORKSPACE_ID, status: 'attached', attached_post_id: POST_1_ID },
+      ],
+    });
+    useDb(memberDb);
+
+    expect((await app.request('http://localhost/v1/posts/44444444-4444-4444-8444-444444444445', { method: 'DELETE', headers: { Authorization: 'Bearer jwt' } }, TEST_ENV)).status).toBe(403);
+    expect((await app.request('http://localhost/v1/posts/44444444-4444-4444-8444-444444444446', { method: 'DELETE', headers: { Authorization: 'Bearer jwt' } }, TEST_ENV)).status).toBe(403);
+
+    const deleteOwnRes = await app.request(
+      `http://localhost/v1/posts/${POST_1_ID}`,
+      { method: 'DELETE', headers: { Authorization: 'Bearer jwt' } },
+      TEST_ENV
+    );
+    expect(deleteOwnRes.status).toBe(200);
+    const deleteBody = (await deleteOwnRes.json()) as { ok: boolean; action?: string };
+    expect(deleteBody.ok).toBe(true);
+    expect(deleteBody.action).toBe('deleted');
+    expect(memberDb.state.mediaAssets[0].status).toBe('pending');
+    expect(memberDb.state.mediaAssets[0].attached_post_id).toBeNull();
+  });
+
+  it('GET /v1/posts/:id returns a workspace post, 404 when missing, and 400 for invalid UUID', async () => {
+    const db = createRouteInMemoryDb({
+      actorRole: 'member',
+      posts: [
+        {
+          id: POST_1_ID,
+          workspace_id: WORKSPACE_ID,
+          user_id: USER_ID,
+          status: 'draft',
+          caption: 'Rejected draft',
+          scheduled_at: null,
+          media_asset_ids: [],
+          platform_options: { youtube: { title: 'Video Draft' } },
+          rejection_reason: 'Tambahkan CTA',
+        },
+        {
+          id: '44444444-4444-4444-8444-444444444499',
+          workspace_id: 'ws-other',
+          user_id: OTHER_USER_ID,
+          status: 'draft',
+          caption: 'Other workspace post',
+          scheduled_at: null,
+          media_asset_ids: [],
+          platform_options: {},
+        },
+      ],
+    });
+    useDb(db);
+
+    const okRes = await app.request(
+      `http://localhost/v1/posts/${POST_1_ID}`,
+      { method: 'GET', headers: { Authorization: 'Bearer jwt' } },
+      TEST_ENV
+    );
+    expect(okRes.status).toBe(200);
+    const okBody = (await okRes.json()) as { post: any };
+    expect(okBody.post.id).toBe(POST_1_ID);
+    expect(okBody.post.status).toBe('draft');
+    expect(okBody.post.scheduled_at).toBeNull();
+    expect(okBody.post.rejection_reason).toBe('Tambahkan CTA');
+    expect(okBody.post.platform_options).toEqual({ youtube: { title: 'Video Draft' } });
+
+    const notFoundRes = await app.request(
+      'http://localhost/v1/posts/44444444-4444-4444-8444-444444444499',
+      { method: 'GET', headers: { Authorization: 'Bearer jwt' } },
+      TEST_ENV
+    );
+    expect(notFoundRes.status).toBe(404);
+
+    const invalidRes = await app.request(
+      'http://localhost/v1/posts/not-a-uuid',
+      { method: 'GET', headers: { Authorization: 'Bearer jwt' } },
+      TEST_ENV
+    );
+    expect(invalidRes.status).toBe(400);
+  });
+
+  it('rejects non-UUID postId with 400 INVALID_INPUT before querying posts across mutation endpoints', async () => {
+    const db = createRouteInMemoryDb({ actorRole: 'owner' });
+    const queriedTables: string[] = [];
+    mockFrom.mockImplementation((table: string) => {
+      queriedTables.push(table);
+      return (db.from as any)(table);
+    });
+
+    const endpoints: Array<{ method: string; path: string; body?: string }> = [
+      { method: 'PATCH', path: '/v1/posts/not-a-uuid', body: JSON.stringify({ caption: 'x' }) },
+      { method: 'POST', path: '/v1/posts/not-a-uuid/submit', body: JSON.stringify({}) },
+      { method: 'POST', path: '/v1/posts/not-a-uuid/withdraw' },
+      { method: 'POST', path: '/v1/posts/not-a-uuid/approve', body: JSON.stringify({ publishNow: true }) },
+      { method: 'POST', path: '/v1/posts/not-a-uuid/reject', body: JSON.stringify({ reason: 'no' }) },
+      { method: 'DELETE', path: '/v1/posts/not-a-uuid' },
+    ];
+
+    for (const ep of endpoints) {
+      const res = await app.request(
+        `http://localhost${ep.path}`,
+        {
+          method: ep.method,
+          headers: ep.body
+            ? { Authorization: 'Bearer jwt', 'Content-Type': 'application/json' }
+            : { Authorization: 'Bearer jwt' },
+          body: ep.body,
+        },
+        TEST_ENV
+      );
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as any).error).toBe(MESSAGES_ID.INVALID_INPUT);
+    }
+
+    expect(queriedTables).not.toContain('posts');
   });
 });

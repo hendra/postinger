@@ -730,4 +730,355 @@ describe('posts command', () => {
       io.restore();
     }
   });
+
+  it('posts create --draft allows omitting --account and --media and prints "-" for null scheduled_at', async () => {
+    const { fetchFn, requests } = createFetchRecorder((_req, index) =>
+      jsonResponse(
+        {
+          post: {
+            id: POST_UUID_1,
+            caption: index === 0 ? 'Idea in progress' : '',
+            media_asset_ids: index === 0 ? [] : [MEDIA_UUID_1],
+            scheduled_at: null,
+            status: 'draft',
+            created_at: '2026-12-07T00:00:00Z',
+          },
+          targets: [],
+          dispatch: 'draft',
+        },
+        201
+      )
+    );
+    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+
+    const io = captureConsole();
+    try {
+      const code1 = await runPostsCommand(['create', '--draft', '--caption', 'Idea in progress'], {}, client);
+      expect(code1).toBe(EXIT_CODES.OK);
+
+      const sent1 = JSON.parse(requests[0]!.bodyText ?? '{}');
+      expect(sent1.caption).toBe('Idea in progress');
+      expect(sent1.targetAccountIds).toEqual([]);
+      expect(sent1.mediaAssetIds).toEqual([]);
+      expect(sent1.publishNow).toBe(false);
+      expect(sent1.status).toBe('draft');
+      expect(sent1.scheduledAt).toBeUndefined();
+
+      const stdout1 = io.logs.join('\n');
+      expect(stdout1).toContain('Status:       draft');
+      expect(stdout1).toContain('Dispatch:     draft');
+      expect(stdout1).toContain('Scheduled At: -');
+      expect(stdout1).not.toContain('Scheduled At: null');
+
+      const code2 = await runPostsCommand(['create', '--draft', '--media', MEDIA_UUID_1], {}, client);
+      expect(code2).toBe(EXIT_CODES.OK);
+      const sent2 = JSON.parse(requests[1]!.bodyText ?? '{}');
+      expect(sent2.caption).toBe('');
+      expect(sent2.mediaAssetIds).toEqual([MEDIA_UUID_1]);
+      expect(sent2.targetAccountIds).toEqual([]);
+      expect(sent2.status).toBe('draft');
+    } finally {
+      io.restore();
+    }
+  });
+
+  it('posts list --status draft,pending_approval renders "-" when scheduled_at is null', async () => {
+    const payload = {
+      data: [
+        {
+          id: POST_UUID_1,
+          caption: 'Draft waiting for media',
+          scheduled_at: null,
+          status: 'draft',
+          created_at: '2026-12-07T00:00:00Z',
+          post_targets: [],
+        },
+        {
+          id: '55555555-5555-4555-8555-555555555555',
+          caption: 'Needs manager sign-off',
+          scheduled_at: null,
+          status: 'pending_approval',
+          created_at: '2026-12-07T01:00:00Z',
+          post_targets: [
+            {
+              id: 't_1',
+              post_id: '55555555-5555-4555-8555-555555555555',
+              social_account_id: ACCOUNT_UUID_1,
+              platform: 'instagram',
+              status: 'scheduled',
+            },
+          ],
+        },
+      ],
+      pagination: {
+        limit: 20,
+        nextCursor: null,
+        hasMore: false,
+      },
+    };
+
+    const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
+    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+
+    const io = captureConsole();
+    try {
+      const exitCode = await runPostsCommand(
+        ['list', '--status', 'draft,pending_approval'],
+        {},
+        client
+      );
+      expect(exitCode).toBe(EXIT_CODES.OK);
+      const parsedUrl = new URL(requests[0]!.url);
+      expect(parsedUrl.searchParams.get('status')).toBe('draft,pending_approval');
+
+      const stdout = io.logs.join('\n');
+      expect(stdout).toContain('draft');
+      expect(stdout).toContain('pending_approval');
+      expect(stdout).not.toContain('null');
+    } finally {
+      io.restore();
+    }
+  });
+
+  it('posts get and posts update handle nullable scheduled_at and review metadata', async () => {
+    const { fetchFn } = createFetchRecorder((req) => {
+      if (req.method === 'GET') {
+        return jsonResponse({
+          post: {
+            id: POST_UUID_1,
+            caption: 'Rejected draft',
+            scheduled_at: null,
+            status: 'draft',
+            submitted_at: '2026-12-07T09:00:00Z',
+            reviewed_at: '2026-12-07T10:00:00Z',
+            rejection_reason: 'Please add product link',
+            created_at: '2026-12-07T08:00:00Z',
+          },
+        });
+      }
+      return jsonResponse({
+        post: {
+          id: POST_UUID_1,
+          caption: 'Revised draft',
+          scheduled_at: null,
+          status: 'draft',
+          created_at: '2026-12-07T08:00:00Z',
+        },
+      });
+    });
+    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+
+    const io = captureConsole();
+    try {
+      const getCode = await runPostsCommand(['get', POST_UUID_1], {}, client);
+      expect(getCode).toBe(EXIT_CODES.OK);
+      const getOut = io.logs.join('\n');
+      expect(getOut).toContain('Scheduled At: -');
+      expect(getOut).toContain('Submitted At: 2026-12-07T09:00:00Z');
+      expect(getOut).toContain('Reviewed At:  2026-12-07T10:00:00Z');
+      expect(getOut).toContain('Rejection:    Please add product link');
+      expect(getOut).not.toContain('Scheduled At: null');
+
+      io.logs.length = 0;
+      const updateCode = await runPostsCommand(
+        ['update', POST_UUID_1, '--caption', 'Revised draft'],
+        {},
+        client
+      );
+      expect(updateCode).toBe(EXIT_CODES.OK);
+      const updateOut = io.logs.join('\n');
+      expect(updateOut).toContain('Scheduled At: -');
+      expect(updateOut).not.toContain('Scheduled At: null');
+    } finally {
+      io.restore();
+    }
+  });
+
+  it('posts submit <id> and posts withdraw <id> call expected endpoints', async () => {
+    const { fetchFn, requests } = createFetchRecorder((req) => {
+      if (req.url.endsWith('/submit')) {
+        return jsonResponse({
+          post: {
+            id: POST_UUID_1,
+            caption: 'Ready for review',
+            scheduled_at: '2026-12-20T10:00:00Z',
+            status: 'pending_approval',
+            submitted_at: '2026-12-07T12:00:00Z',
+            created_at: '2026-12-07T00:00:00Z',
+          },
+        });
+      }
+      return jsonResponse({
+        post: {
+          id: POST_UUID_1,
+          caption: 'Ready for review',
+          scheduled_at: null,
+          status: 'draft',
+          created_at: '2026-12-07T00:00:00Z',
+        },
+      });
+    });
+    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+
+    const io = captureConsole();
+    try {
+      const submitCode = await runPostsCommand(['submit', POST_UUID_1], {}, client);
+      expect(submitCode).toBe(EXIT_CODES.OK);
+      expect(requests[0]!.method).toBe('POST');
+      expect(new URL(requests[0]!.url).pathname).toBe(`/v1/api/posts/${POST_UUID_1}/submit`);
+      expect(requests[0]!.headers.get('Idempotency-Key')).toBeTruthy();
+      expect(io.logs.join('\n')).toContain('pending_approval');
+
+      io.logs.length = 0;
+      const submitSchedCode = await runPostsCommand(
+        ['submit', POST_UUID_1, '--schedule', '2026-12-20T10:00:00Z'],
+        {},
+        client
+      );
+      expect(submitSchedCode).toBe(EXIT_CODES.OK);
+      expect(JSON.parse(requests[1]!.bodyText ?? '{}')).toEqual({
+        scheduledAt: '2026-12-20T10:00:00Z',
+      });
+
+      io.logs.length = 0;
+      const withdrawCode = await runPostsCommand(['withdraw', POST_UUID_1], {}, client);
+      expect(withdrawCode).toBe(EXIT_CODES.OK);
+      expect(requests[2]!.method).toBe('POST');
+      expect(new URL(requests[2]!.url).pathname).toBe(`/v1/api/posts/${POST_UUID_1}/withdraw`);
+      expect(io.logs.join('\n')).toContain('draft');
+      expect(io.logs.join('\n')).toContain('Scheduled At:  -');
+
+      const invalidSubmitCode = await runPostsCommand(
+        ['submit', POST_UUID_1, '--schedule', 'invalid-iso'],
+        {},
+        client
+      );
+      expect(invalidSubmitCode).toBe(EXIT_CODES.USAGE);
+      expect(requests).toHaveLength(3);
+    } finally {
+      io.restore();
+    }
+  });
+
+  it('posts approve <id> supports default, --schedule, --now, and rejects invalid combinations locally', async () => {
+    const { fetchFn, requests } = createFetchRecorder((_req, index) =>
+      jsonResponse({
+        post: {
+          id: POST_UUID_1,
+          caption: 'Approved post',
+          scheduled_at: '2026-12-22T09:00:00Z',
+          status: 'scheduled',
+          created_at: '2026-12-07T00:00:00Z',
+        },
+        dispatch: index === 2 ? 'immediate' : 'scheduled',
+      })
+    );
+    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+
+    const io = captureConsole();
+    try {
+      const codeDefault = await runPostsCommand(['approve', POST_UUID_1], {}, client);
+      expect(codeDefault).toBe(EXIT_CODES.OK);
+      expect(requests[0]!.method).toBe('POST');
+      expect(new URL(requests[0]!.url).pathname).toBe(`/v1/api/posts/${POST_UUID_1}/approve`);
+      expect(requests[0]!.bodyText).toBeNull();
+      expect(io.logs.join('\n')).toContain('scheduled');
+
+      const codeSchedule = await runPostsCommand(
+        ['approve', POST_UUID_1, '--schedule', '2026-12-22T09:00:00Z'],
+        {},
+        client
+      );
+      expect(codeSchedule).toBe(EXIT_CODES.OK);
+      expect(JSON.parse(requests[1]!.bodyText ?? '{}')).toEqual({
+        scheduledAt: '2026-12-22T09:00:00Z',
+      });
+
+      const codeNow = await runPostsCommand(['approve', POST_UUID_1, '--now'], {}, client);
+      expect(codeNow).toBe(EXIT_CODES.OK);
+      expect(JSON.parse(requests[2]!.bodyText ?? '{}')).toEqual({
+        publishNow: true,
+      });
+
+      const badMutual = await runPostsCommand(
+        ['approve', POST_UUID_1, '--now', '--schedule', '2026-12-22T09:00:00Z'],
+        {},
+        client
+      );
+      expect(badMutual).toBe(EXIT_CODES.USAGE);
+
+      const badDate = await runPostsCommand(
+        ['approve', POST_UUID_1, '--schedule', 'not-a-date'],
+        {},
+        client
+      );
+      expect(badDate).toBe(EXIT_CODES.USAGE);
+      expect(requests).toHaveLength(3);
+    } finally {
+      io.restore();
+    }
+  });
+
+  it('posts reject <id> supports optional --reason and validates max length locally', async () => {
+    const { fetchFn, requests } = createFetchRecorder((_req, index) =>
+      jsonResponse({
+        post: {
+          id: POST_UUID_1,
+          caption: 'Needs work',
+          scheduled_at: null,
+          status: 'draft',
+          rejection_reason: index === 1 ? 'Missing brand disclaimer' : null,
+          created_at: '2026-12-07T00:00:00Z',
+        },
+      })
+    );
+    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+
+    const io = captureConsole();
+    try {
+      const codeNoReason = await runPostsCommand(['reject', POST_UUID_1], {}, client);
+      expect(codeNoReason).toBe(EXIT_CODES.OK);
+      expect(requests[0]!.method).toBe('POST');
+      expect(new URL(requests[0]!.url).pathname).toBe(`/v1/api/posts/${POST_UUID_1}/reject`);
+      expect(requests[0]!.bodyText).toBeNull();
+
+      io.logs.length = 0;
+      const codeWithReason = await runPostsCommand(
+        ['reject', POST_UUID_1, '--reason', 'Missing brand disclaimer'],
+        {},
+        client
+      );
+      expect(codeWithReason).toBe(EXIT_CODES.OK);
+      expect(JSON.parse(requests[1]!.bodyText ?? '{}')).toEqual({
+        reason: 'Missing brand disclaimer',
+      });
+      expect(io.logs.join('\n')).toContain('Missing brand disclaimer');
+
+      const codeTooLong = await runPostsCommand(
+        ['reject', POST_UUID_1, '--reason', 'x'.repeat(501)],
+        {},
+        client
+      );
+      expect(codeTooLong).toBe(EXIT_CODES.USAGE);
+      expect(requests).toHaveLength(2);
+    } finally {
+      io.restore();
+    }
+  });
+
+  it('posts --help documents draft and approval commands', async () => {
+    const io = captureConsole();
+    try {
+      const exitCode = await runPostsCommand(['--help'], {});
+      expect(exitCode).toBe(EXIT_CODES.OK);
+      const help = io.logs.join('\n');
+      expect(help).toContain('submit <id>');
+      expect(help).toContain('withdraw <id>');
+      expect(help).toContain('approve <id>');
+      expect(help).toContain('reject <id>');
+      expect(help).toContain('pending_approval');
+    } finally {
+      io.restore();
+    }
+  });
 });

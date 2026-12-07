@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { CAPTION_MAX_LENGTH, DEFAULT_TIMEZONE, TEMPLATE_HASHTAGS_MAX_LENGTH, TEMPLATE_TITLE_MAX_LENGTH, TIMEZONES, TIMEZONE_IDS, type TimezoneId } from '@postinger/shared';
 import { Layout } from '../components/Layout';
 import { Icon } from '../components/Icon';
 import { api } from '../lib/api';
-import type { CaptionTemplate, Profile } from '../lib/types';
+import type { CaptionTemplate, MeResponse, Profile } from '../lib/types';
 
 type TemplateDraft = { title: string; caption: string; hashtags: string };
 type AiTemplateDraft = { title: string; caption: string; hashtags: string[] };
@@ -347,6 +347,8 @@ export function Settings() {
 }
 
 function WorkspaceSection() {
+  const { mutate: mutateCache } = useSWRConfig();
+  const { data: meData } = useSWR('/v1/me', (p) => api<MeResponse>(p));
   const { data, error, isLoading, mutate } = useSWR('/v1/workspaces', (p) => api<{ workspaces: import('../lib/types').Workspace[] }>(p));
   const [name, setName] = useState('');
   const [msg, setMsg] = useState('');
@@ -357,7 +359,8 @@ function WorkspaceSection() {
   const [inviteToken, setInviteToken] = useState('');
   const [selectedId, setSelectedId] = useState<string>('');
   const workspaces = data?.workspaces ?? [];
-  const active = workspaces.find((w) => w.id === selectedId) ?? workspaces[0];
+  const activeWorkspaceId = meData?.workspace?.id;
+  const active = workspaces.find((w) => w.id === (selectedId || activeWorkspaceId)) ?? workspaces[0];
   const canManage = active?.role === 'owner' || active?.role === 'admin';
 
   const membersKey = active?.id ? `/v1/workspaces/${active.id}/members` : null;
@@ -365,7 +368,11 @@ function WorkspaceSection() {
   const { data: membersData, mutate: mutateMembers } = useSWR(membersKey, (p) => api<{ members: import('../lib/types').WorkspaceMember[] }>(p));
   const { data: invitesData, mutate: mutateInvites } = useSWR(invitesKey, (p) => api<{ invitations: import('../lib/types').WorkspaceInvitation[] }>(p));
 
-  useEffect(() => { if (!selectedId && workspaces[0]) setSelectedId(workspaces[0].id); }, [workspaces.length]);
+  useEffect(() => {
+    if (selectedId) return;
+    const preferred = activeWorkspaceId ?? workspaces[0]?.id;
+    if (preferred) setSelectedId(preferred);
+  }, [activeWorkspaceId, workspaces.length, selectedId]);
 
   async function createWorkspace(e: Event) {
     e.preventDefault(); setMsg(''); setErr(''); setInviteToken('');
@@ -377,7 +384,12 @@ function WorkspaceSection() {
   }
   async function switchWorkspace(id: string) {
     setMsg(''); setErr(''); setBusy(true);
-    try { await api(`/v1/workspaces/${id}/activate`, { method:'POST' }); setSelectedId(id); setMsg('Workspace aktif diganti.'); await mutate(); }
+    try {
+      await api(`/v1/workspaces/${id}/activate`, { method:'POST' });
+      setSelectedId(id);
+      setMsg('Workspace aktif diganti.');
+      await mutateCache((key) => typeof key === 'string' && key.startsWith('/v1/'));
+    }
     catch (e:any) { setErr(e.message || 'Gagal mengganti workspace.'); }
     finally { setBusy(false); }
   }

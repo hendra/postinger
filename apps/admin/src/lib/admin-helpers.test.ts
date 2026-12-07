@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import {
   buildPostsQuery,
   derivePublisherHealth,
+  fmt,
   logSummary,
+  POST_STATUS_OPTIONS,
   redactSensitive,
   statusLabel,
   statusTone,
@@ -59,7 +61,14 @@ describe('admin-helpers', () => {
   test('statusTone, statusLabel, and logSummary map known values', () => {
     expect(statusTone('published')).toBe('ok');
     expect(statusTone('partial_failed')).toBe('err');
+    expect(statusTone('draft')).toBe('muted');
+    expect(statusTone('pending_approval')).toBe('warn');
     expect(statusLabel('failed', 'post')).toBe('Gagal');
+    expect(statusLabel('draft', 'post')).toBe('Draf');
+    expect(statusLabel('pending_approval', 'post')).toBe('Menunggu persetujuan');
+    expect(fmt(null)).toBe('-');
+    expect(POST_STATUS_OPTIONS.some((o) => o.value === 'draft')).toBe(true);
+    expect(POST_STATUS_OPTIONS.some((o) => o.value === 'pending_approval')).toBe(true);
     expect(
       logSummary({
         id: 'log-1',

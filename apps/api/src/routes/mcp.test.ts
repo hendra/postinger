@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import * as dbModule from '@postinger/db';
+import { MESSAGES_ID } from '@postinger/shared';
+import * as publisherModule from '../cron/publisher';
 import { app } from '../index';
-import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
+import { ACCOUNT_ID, TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 
 const mockGetUser = mock();
 const mockFrom = mock();
@@ -85,15 +87,37 @@ describe('MCP server', () => {
     const listed = await mcpCall({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { 'MCP-Protocol-Version': '2025-06-18' } });
     const listBody = await listed.json() as any;
     const names = listBody.result.tools.map((t: any) => t.name);
-    expect(names).toEqual(expect.arrayContaining(['list_social_accounts','list_posts','get_content_calendar','get_post_analytics','generate_caption','create_scheduled_post_placeholder','create_draft','schedule_post','media_import_url']));
-    expect(names).toHaveLength(9);
+    expect(names).toEqual(expect.arrayContaining([
+      'list_social_accounts',
+      'list_posts',
+      'get_content_calendar',
+      'get_post_analytics',
+      'generate_caption',
+      'create_scheduled_post_placeholder',
+      'create_draft',
+      'schedule_post',
+      'media_import_url',
+      'submit_post_for_approval',
+      'withdraw_post_approval',
+      'approve_post',
+      'reject_post',
+    ]));
+    expect(names).toHaveLength(13);
     const draft = listBody.result.tools.find((t: any) => t.name === 'create_draft');
     const placeholder = listBody.result.tools.find((t: any) => t.name === 'create_scheduled_post_placeholder');
-    expect(draft.description).toContain('[DEPRECATED');
-    expect(draft.inputSchema).toEqual(placeholder.inputSchema);
-    expect(draft.annotations).toEqual(placeholder.annotations);
+    const listPostsTool = listBody.result.tools.find((t: any) => t.name === 'list_posts');
+    expect(draft.description).not.toContain('[DEPRECATED');
+    expect(draft.inputSchema.required ?? []).toEqual([]);
+    expect(draft.inputSchema.properties.targetAccountIds).toBeDefined();
+    expect(draft.inputSchema.properties.scheduledAt).toBeDefined();
+    expect(draft.inputSchema.properties.mediaAssetIds).toBeDefined();
+    expect(draft.inputSchema.properties.platformOptions).toBeDefined();
     expect(draft.inputSchema.additionalProperties).toBe(false);
-    expect(listBody.result.tools.find((t:any)=>t.name==='list_posts').inputSchema.properties.limit.type).toBe('integer');
+    expect(placeholder.inputSchema.required).toEqual(['caption', 'targetAccountIds']);
+    expect(placeholder.inputSchema.properties.targetAccountIds.minItems).toBe(1);
+    expect(listPostsTool.inputSchema.properties.status.description).toContain('draft');
+    expect(listPostsTool.inputSchema.properties.status.description).toContain('pending_approval');
+    expect(listPostsTool.inputSchema.properties.limit.type).toBe('integer');
     expect(listBody.result.tools.find((t:any)=>t.name==='get_content_calendar').inputSchema.properties.limit.type).toBe('integer');
   });
 
@@ -590,6 +614,578 @@ describe('MCP server', () => {
       expect(staticThenCalled).toBe(true);
       expect(staticWaitUntilPromises.length).toBe(1);
       await Promise.all(staticWaitUntilPromises);
+    });
+  });
+
+  describe('Draft and approval MCP tools', () => {
+    const POST_ID = '33333333-3333-4333-8333-333333333333';
+    const OTHER_USER_ID = '44444444-4444-4444-8444-444444444444';
+    const FUTURE_ISO = new Date(Date.now() + 7200_000).toISOString();
+
+    function fakeExecutionCtx() {
+      const waitUntil = mock<(promise: Promise<unknown>) => void>();
+      return {
+        ctx: { waitUntil, passThroughOnException: mock() } as unknown as ExecutionContext,
+        waitUntil,
+      };
+    }
+
+    function setupMcpRoleMocks(
+      opts: { scopes: string[]; role?: 'owner' | 'admin' | 'member'; userId?: string },
+      onTable?: (table: string, callIdx: number) => any
+    ) {
+      const counts: Record<string, number> = {};
+      mockFrom.mockImplementation((table: string) => {
+        counts[table] = (counts[table] ?? 0) + 1;
+        const custom = onTable?.(table, counts[table]);
+        if (custom) return custom;
+        if (table === 'workspace_agent_tokens') {
+          const b: any = createBuilder({ data: null, error: null });
+          b.maybeSingle = mock().mockResolvedValue({
+            data: {
+              id: TOKEN_ID,
+              workspace_id: WS_ID,
+              created_by: opts.userId ?? USER_ID,
+              scopes: opts.scopes,
+              expires_at: null,
+              revoked_at: null,
+            },
+            error: null,
+          });
+          b.update = mock(() => b);
+          b.eq = mock(() => b);
+          b.then = (resolve: any) => Promise.resolve({ data: null, error: null }).then(resolve);
+          return b;
+        }
+        if (table === 'workspace_members') return createBuilder({ data: { role: opts.role ?? 'owner' }, error: null });
+        if (table === 'profiles') return createBuilder({ data: { email: 'u@test.id', role: 'user' }, error: null });
+        if (table === 'workspaces') return createBuilder({ data: { id: WS_ID, name: 'Personal' }, error: null });
+        if (table === 'workspace_audit_logs') return createBuilder({ data: null, error: null });
+        return createBuilder({ data: null, error: null });
+      });
+    }
+
+    async function callTool(name: string, args: Record<string, unknown>, executionCtx?: ExecutionContext) {
+      const req = new Request('http://localhost/v1/mcp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://app.postinger.id',
+          Authorization: `Bearer ${RAW_TOKEN}`,
+          'MCP-Protocol-Version': '2025-06-18',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 99,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        }),
+      });
+      return app.fetch(req, TEST_ENV, executionCtx);
+    }
+
+    it('list_posts accepts draft and pending_approval statuses', async () => {
+      setupMcpRoleMocks({ scopes: ['read'], role: 'member' }, (table) => {
+        if (table === 'posts') {
+          return createBuilder({
+            data: [
+              { id: POST_ID, caption: 'Draft idea', scheduled_at: null, status: 'draft', post_targets: [] },
+            ],
+            error: null,
+          });
+        }
+        return null;
+      });
+      const res = await callTool('list_posts', { status: 'draft,pending_approval' });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBeFalsy();
+      expect(body.result.structuredContent.items).toHaveLength(1);
+      expect(body.result.structuredContent.items[0].status).toBe('draft');
+    });
+
+    it('create_draft creates a real draft post without targetAccountIds or scheduledAt (even for member)', async () => {
+      let insertedPost: Record<string, unknown> | null = null;
+      setupMcpRoleMocks({ scopes: ['draft'], role: 'member' }, (table) => {
+        if (table === 'posts') {
+          const b: any = createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: USER_ID,
+              caption: 'Rough idea',
+              media_asset_ids: [],
+              scheduled_at: null,
+              status: 'draft',
+              platform_options: {},
+              created_at: '2026-12-07T00:00:00Z',
+              updated_at: '2026-12-07T00:00:00Z',
+            },
+            error: null,
+          });
+          b.insert = mock((payload: Record<string, unknown>) => {
+            insertedPost = payload;
+            return b;
+          });
+          return b;
+        }
+        return null;
+      });
+
+      const res = await callTool('create_draft', { caption: 'Rough idea' });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBeFalsy();
+      expect(body.result.structuredContent.post.status).toBe('draft');
+      expect(body.result.structuredContent.post.scheduled_at).toBeNull();
+      expect(body.result.structuredContent.targets).toEqual([]);
+      expect(body.result.structuredContent.deprecated).toBeUndefined();
+      expect(insertedPost).toMatchObject({
+        caption: 'Rough idea',
+        status: 'draft',
+        scheduled_at: null,
+      });
+    });
+
+    it('create_draft rejects completely empty draft with isError', async () => {
+      setupMcpRoleMocks({ scopes: ['draft'], role: 'member' });
+      const res = await callTool('create_draft', { caption: '   ' });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBe(true);
+    });
+
+    it('create_scheduled_post_placeholder rejects member role with JSON-RPC error', async () => {
+      setupMcpRoleMocks({ scopes: ['draft'], role: 'member' });
+      const res = await callTool('create_scheduled_post_placeholder', {
+        caption: 'Placeholder',
+        targetAccountIds: [ACCOUNT_ID],
+      });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toBe(MESSAGES_ID.APPROVAL_REQUIRED);
+    });
+
+    it('create_scheduled_post_placeholder still works for owner', async () => {
+      setupMcpRoleMocks({ scopes: ['draft'], role: 'owner' }, (table) => {
+        if (table === 'social_accounts') {
+          return createBuilder({
+            data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected', encrypted_access_token: 'enc' }],
+            error: null,
+          });
+        }
+        if (table === 'posts') {
+          return createBuilder({
+            data: { id: POST_ID, caption: 'Placeholder', status: 'scheduled', scheduled_at: FUTURE_ISO },
+            error: null,
+          });
+        }
+        if (table === 'post_targets') {
+          return createBuilder({
+            data: [{ id: 'tgt-1', post_id: POST_ID, social_account_id: ACCOUNT_ID, platform: 'threads', status: 'pending' }],
+            error: null,
+          });
+        }
+        return null;
+      });
+      const res = await callTool('create_scheduled_post_placeholder', {
+        caption: 'Placeholder',
+        targetAccountIds: [ACCOUNT_ID],
+      });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBeFalsy();
+      expect(body.result.structuredContent.post.status).toBe('scheduled');
+    });
+
+    it('schedule_post rejects member role with JSON-RPC error even when token has schedule scope', async () => {
+      setupMcpRoleMocks({ scopes: ['schedule'], role: 'member' });
+      const res = await callTool('schedule_post', {
+        postId: POST_ID,
+        scheduledAt: FUTURE_ISO,
+      });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toBe(MESSAGES_ID.APPROVAL_REQUIRED);
+    });
+
+    it('schedule_post promotes an existing valid draft to scheduled for owner', async () => {
+      setupMcpRoleMocks({ scopes: ['schedule'], role: 'owner' }, (table, callIdx) => {
+        if (table === 'posts') {
+          if (callIdx === 1) {
+            return createBuilder({
+              data: {
+                id: POST_ID,
+                user_id: USER_ID,
+                status: 'draft',
+                caption: 'Ready for threads',
+                media_asset_ids: [],
+                platform_options: {},
+              },
+              error: null,
+            });
+          }
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              caption: 'Ready for threads',
+              scheduled_at: FUTURE_ISO,
+              status: 'scheduled',
+              updated_at: '2026-12-07T00:00:00Z',
+            },
+            error: null,
+          });
+        }
+        if (table === 'post_targets') {
+          return createBuilder({
+            data: [{ id: 'tgt-1', social_account_id: ACCOUNT_ID, platform: 'threads', platform_options: {} }],
+            error: null,
+          });
+        }
+        if (table === 'social_accounts') {
+          return createBuilder({
+            data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected', encrypted_access_token: 'enc' }],
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const res = await callTool('schedule_post', {
+        postId: POST_ID,
+        scheduledAt: FUTURE_ISO,
+      });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBeFalsy();
+      expect(body.result.structuredContent.post.status).toBe('scheduled');
+      expect(body.result.structuredContent.post.scheduled_at).toBe(FUTURE_ISO);
+    });
+
+    it('schedule_post rejects promoting a draft without targets', async () => {
+      setupMcpRoleMocks({ scopes: ['schedule'], role: 'owner' }, (table) => {
+        if (table === 'posts') {
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: USER_ID,
+              status: 'draft',
+              caption: 'No targets yet',
+              media_asset_ids: [],
+              platform_options: {},
+            },
+            error: null,
+          });
+        }
+        if (table === 'post_targets') {
+          return createBuilder({ data: [], error: null });
+        }
+        return null;
+      });
+
+      const res = await callTool('schedule_post', {
+        postId: POST_ID,
+        scheduledAt: FUTURE_ISO,
+      });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toBe(MESSAGES_ID.TARGET_ACCOUNTS_REQUIRED);
+    });
+
+    it('submit_post_for_approval requires draft scope and lets member submit own draft', async () => {
+      setupMcpRoleMocks({ scopes: ['read'], role: 'member' });
+      const noScope = await callTool('submit_post_for_approval', { postId: POST_ID });
+      const noScopeBody = (await noScope.json()) as any;
+      expect(noScopeBody.result.isError).toBe(true);
+      expect(noScopeBody.result.content[0].text).toContain('insufficient scope');
+
+      setupMcpRoleMocks({ scopes: ['draft'], role: 'member' }, (table, callIdx) => {
+        if (table === 'posts') {
+          if (callIdx === 1) {
+            return createBuilder({
+              data: {
+                id: POST_ID,
+                user_id: USER_ID,
+                status: 'draft',
+                caption: 'Submit me',
+                scheduled_at: null,
+                media_asset_ids: [],
+                platform_options: {},
+              },
+              error: null,
+            });
+          }
+          return createBuilder({
+            data: { id: POST_ID, status: 'pending_approval', submitted_by: USER_ID },
+            error: null,
+          });
+        }
+        if (table === 'post_targets') {
+          return createBuilder({
+            data: [{ id: 'tgt-1', social_account_id: ACCOUNT_ID, platform: 'threads', platform_options: {} }],
+            error: null,
+          });
+        }
+        if (table === 'social_accounts') {
+          return createBuilder({
+            data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected', encrypted_access_token: 'enc' }],
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const okRes = await callTool('submit_post_for_approval', { postId: POST_ID, scheduledAt: FUTURE_ISO });
+      const okBody = (await okRes.json()) as any;
+      expect(okBody.result.isError).toBeFalsy();
+      expect(okBody.result.structuredContent.post.status).toBe('pending_approval');
+
+      // Member cannot submit someone else's draft
+      setupMcpRoleMocks({ scopes: ['draft'], role: 'member' }, (table) => {
+        if (table === 'posts') {
+          return createBuilder({
+            data: {
+              id: POST_ID,
+              user_id: OTHER_USER_ID,
+              status: 'draft',
+              caption: 'Not mine',
+              scheduled_at: null,
+              media_asset_ids: [],
+              platform_options: {},
+            },
+            error: null,
+          });
+        }
+        return null;
+      });
+      const forbiddenRes = await callTool('submit_post_for_approval', { postId: POST_ID });
+      const forbiddenBody = (await forbiddenRes.json()) as any;
+      expect(forbiddenBody.result.isError).toBe(true);
+      expect(forbiddenBody.result.content[0].text).toBe(MESSAGES_ID.FORBIDDEN);
+    });
+
+    it('withdraw_post_approval lets author withdraw pending_approval back to draft', async () => {
+      setupMcpRoleMocks({ scopes: ['draft'], role: 'member' }, (table, callIdx) => {
+        if (table === 'posts') {
+          if (callIdx === 1) {
+            return createBuilder({
+              data: { id: POST_ID, user_id: USER_ID, status: 'pending_approval' },
+              error: null,
+            });
+          }
+          return createBuilder({
+            data: { id: POST_ID, status: 'draft', submitted_by: null, submitted_at: null },
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const res = await callTool('withdraw_post_approval', { postId: POST_ID });
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBeFalsy();
+      expect(body.result.structuredContent.post.status).toBe('draft');
+    });
+
+    it('approve_post rejects member role and insufficient scope, and dispatches publishNow for owner/admin', async () => {
+      const pubSpy = spyOn(publisherModule, 'runScheduledPublisher').mockResolvedValue({
+        claimed: 0,
+        published: 0,
+        failed: 0,
+      } as any);
+
+      // Missing schedule/publish scope
+      setupMcpRoleMocks({ scopes: ['read', 'draft'], role: 'owner' });
+      const noScopeRes = await callTool('approve_post', { postId: POST_ID, publishNow: true });
+      const noScopeBody = (await noScopeRes.json()) as any;
+      expect(noScopeBody.result.isError).toBe(true);
+      expect(noScopeBody.result.content[0].text).toContain('insufficient scope');
+
+      // Member role with schedule & publish scopes -> rejected with JSON-RPC tool error
+      setupMcpRoleMocks({ scopes: ['schedule', 'publish'], role: 'member' });
+      const memberRes = await callTool('approve_post', { postId: POST_ID, publishNow: true });
+      const memberBody = (await memberRes.json()) as any;
+      expect(memberBody.result.isError).toBe(true);
+      expect(memberBody.result.content[0].text).toBe(MESSAGES_ID.FORBIDDEN);
+
+      // Admin with publish scope approves with publishNow: true -> dispatches immediate publish
+      setupMcpRoleMocks({ scopes: ['publish'], role: 'admin' }, (table, callIdx) => {
+        if (table === 'posts') {
+          if (callIdx === 1) {
+            return createBuilder({
+              data: {
+                id: POST_ID,
+                user_id: OTHER_USER_ID,
+                status: 'pending_approval',
+                caption: 'Approve me',
+                scheduled_at: null,
+                media_asset_ids: [],
+                platform_options: {},
+              },
+              error: null,
+            });
+          }
+          return createBuilder({
+            data: { id: POST_ID, status: 'scheduled', reviewed_by: USER_ID },
+            error: null,
+          });
+        }
+        if (table === 'post_targets') {
+          return createBuilder({
+            data: [{ id: 'tgt-1', social_account_id: ACCOUNT_ID, platform: 'threads', platform_options: {} }],
+            error: null,
+          });
+        }
+        if (table === 'social_accounts') {
+          return createBuilder({
+            data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected', encrypted_access_token: 'enc' }],
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const { ctx, waitUntil } = fakeExecutionCtx();
+      const okRes = await callTool('approve_post', { postId: POST_ID, publishNow: true }, ctx);
+      const okBody = (await okRes.json()) as any;
+      expect(okBody.result.isError).toBeFalsy();
+      expect(okBody.result.structuredContent.post.status).toBe('scheduled');
+      expect(okBody.result.structuredContent.dispatch).toBe('immediate');
+      expect(pubSpy).toHaveBeenCalledTimes(1);
+      expect(waitUntil).toHaveBeenCalledTimes(2); // last_used_at + immediate publisher
+    });
+
+    it('reject_post rejects member role and lets owner/admin return post to draft with reason', async () => {
+      setupMcpRoleMocks({ scopes: ['schedule'], role: 'member' });
+      const memberRes = await callTool('reject_post', { postId: POST_ID, reason: 'No' });
+      const memberBody = (await memberRes.json()) as any;
+      expect(memberBody.result.isError).toBe(true);
+      expect(memberBody.result.content[0].text).toBe(MESSAGES_ID.FORBIDDEN);
+
+      setupMcpRoleMocks({ scopes: ['schedule'], role: 'owner' }, (table, callIdx) => {
+        if (table === 'posts') {
+          if (callIdx === 1) {
+            return createBuilder({
+              data: { id: POST_ID, status: 'pending_approval' },
+              error: null,
+            });
+          }
+          return createBuilder({
+            data: { id: POST_ID, status: 'draft', rejection_reason: 'Fix CTA', reviewed_by: USER_ID },
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const okRes = await callTool('reject_post', { postId: POST_ID, reason: 'Fix CTA' });
+      const okBody = (await okRes.json()) as any;
+      expect(okBody.result.isError).toBeFalsy();
+      expect(okBody.result.structuredContent.post.status).toBe('draft');
+      expect(okBody.result.structuredContent.post.rejection_reason).toBe('Fix CTA');
+    });
+
+    it('approve_post rejects publishNow: true without publish scope', async () => {
+      setupMcpRoleMocks({ scopes: ['schedule'], role: 'owner' });
+      const res = await callTool('approve_post', { postId: POST_ID, publishNow: true });
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toContain('insufficient scope');
+    });
+
+    it('schedule_post validation failure on a draft leaves the draft fields, targets, and media unchanged', async () => {
+      const mutations: Array<{ table: string; op: string }> = [];
+      setupMcpRoleMocks({ scopes: ['schedule'], role: 'owner' }, (table) => {
+        const track = (b: any) => {
+          const origUpdate = b.update;
+          const origInsert = b.insert;
+          const origDelete = b.delete;
+          b.update = (...args: any[]) => {
+            mutations.push({ table, op: 'update' });
+            return origUpdate(...args);
+          };
+          b.insert = (...args: any[]) => {
+            mutations.push({ table, op: 'insert' });
+            return origInsert(...args);
+          };
+          b.delete = (...args: any[]) => {
+            mutations.push({ table, op: 'delete' });
+            return origDelete(...args);
+          };
+          return b;
+        };
+
+        if (table === 'posts') {
+          return track(
+            createBuilder({
+              data: {
+                id: POST_ID,
+                user_id: USER_ID,
+                status: 'draft',
+                caption: 'Existing draft',
+                scheduled_at: null,
+                media_asset_ids: [],
+                platform_options: {},
+              },
+              error: null,
+            })
+          );
+        }
+        if (table === 'post_targets') {
+          return track(
+            createBuilder({
+              data: [
+                {
+                  id: 'tgt-1',
+                  social_account_id: ACCOUNT_ID,
+                  platform: 'threads',
+                  platform_options: {},
+                },
+              ],
+              error: null,
+            })
+          );
+        }
+        if (table === 'social_accounts') {
+          return track(
+            createBuilder({
+              data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected' }],
+              error: null,
+            })
+          );
+        }
+        return null;
+      });
+
+      // Exceeds threads 500-char caption limit -> validation failure
+      const res = await callTool('schedule_post', {
+        postId: POST_ID,
+        scheduledAt: FUTURE_ISO,
+        caption: 'x'.repeat(550),
+      });
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBe(true);
+      expect(mutations).toEqual([]);
+    });
+
+    it('rejects non-UUID postId with INVALID_INPUT across draft/approval/schedule tools', async () => {
+      setupMcpRoleMocks({ scopes: ['draft', 'schedule', 'publish'], role: 'owner' });
+      const calls: Array<[string, Record<string, unknown>]> = [
+        ['schedule_post', { postId: 'not-a-uuid', scheduledAt: FUTURE_ISO }],
+        ['submit_post_for_approval', { postId: 'not-a-uuid' }],
+        ['withdraw_post_approval', { postId: 'not-a-uuid' }],
+        ['approve_post', { postId: 'not-a-uuid' }],
+        ['reject_post', { postId: 'not-a-uuid', reason: 'no' }],
+      ];
+
+      for (const [toolName, toolArgs] of calls) {
+        const res = await callTool(toolName, toolArgs);
+        const body = (await res.json()) as any;
+        expect(body.result.isError).toBe(true);
+        expect(body.result.content[0].text).toContain('must be a valid UUID');
+      }
     });
   });
 });

@@ -1,75 +1,68 @@
 import { useMemo, useState } from 'preact/hooks';
 import useSWR from 'swr';
-import { Link } from 'wouter-preact';
+import { Link, useSearch } from 'wouter-preact';
 import { Layout } from '../components/Layout';
 import { Icon } from '../components/Icon';
+import {
+  PostActionButtons,
+  PostActionModals,
+  usePostActionState,
+} from '../components/PostActionControls';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/timezone';
 import {
+  FILTER_STATUS_PARAM,
   POST_STATUS,
-  analyticsMetricPills,
   QUEUE_FILTERS,
   TARGET_STATUS,
-  canCancelPost,
+  analyticsMetricPills,
   captionPreview,
-  filterPosts,
+  draftCompletenessHints,
   mediaSummary,
+  parseQueueFilter,
   summarizePosts,
   targetDisplayName,
   type QueueFilter,
 } from '../lib/queue';
-import type { Post, Profile } from '../lib/types';
-
-function statusLabel(status: keyof typeof POST_STATUS): string {
-  return POST_STATUS[status]?.label ?? status;
-}
-
-const FILTER_STATUS_PARAM: Partial<Record<QueueFilter, string>> = {
-  scheduled: 'scheduled',
-  processing: 'processing',
-  published: 'published',
-  failed: 'failed,partial_failed',
-  cancelled: 'cancelled',
-};
+import type { MeResponse, Post } from '../lib/types';
 
 export function Dashboard() {
-  const [filter, setFilter] = useState<QueueFilter>('all');
+  const search = useSearch();
+  const [filter, setFilter] = useState<QueueFilter>(() =>
+    parseQueueFilter(new URLSearchParams(search).get('filter'))
+  );
   const statusParam = FILTER_STATUS_PARAM[filter];
-  const listPath = statusParam ? `/v1/posts?limit=20&status=${encodeURIComponent(statusParam)}` : '/v1/posts?limit=20';
+  const listPath = statusParam
+    ? `/v1/posts?limit=50&status=${encodeURIComponent(statusParam)}`
+    : '/v1/posts?limit=50';
   const { data, error, isLoading, isValidating, mutate } = useSWR(listPath, (p) => api<{ items: Post[] }>(p));
-  const { data: allData, mutate: mutateAll } = useSWR(filter === 'all' ? null : '/v1/posts?limit=20', (p) => api<{ items: Post[] }>(p));
-  const { data: meData } = useSWR('/v1/me', (p) => api<{ profile: Profile }>(p));
+  const { data: allData, mutate: mutateAll } = useSWR(filter === 'all' ? null : '/v1/posts?limit=50', (p) => api<{ items: Post[] }>(p));
+  const { data: meData } = useSWR('/v1/me', (p) => api<MeResponse>(p));
   const tz = meData?.profile?.timezone;
+  const currentUserId = meData?.profile?.id;
+  const workspaceRole = meData?.workspace?.role;
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [cancelId, setCancelId] = useState<string | null>(null);
-  const [cancelBusy, setCancelBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
   const items = data?.items ?? [];
   const summarySource = filter === 'all' ? items : (allData?.items ?? items);
   const summary = useMemo(() => summarizePosts(summarySource), [summarySource]);
   const visible = items;
-  const pendingCancel = useMemo(() => items.find((p) => p.id === cancelId) ?? null, [items, cancelId]);
+
+  const actions = usePostActionState({
+    tz,
+    onSuccess: async (text) => {
+      setNotice({ tone: 'ok', text });
+      await Promise.all([mutate(), mutateAll()]);
+    },
+    onError: (text) => {
+      setNotice(text ? { tone: 'err', text } : null);
+    },
+  });
 
   function toggleExpanded(id: string) {
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
-  }
-
-  async function confirmCancel() {
-    if (!pendingCancel) return;
-    setCancelBusy(true);
-    setNotice(null);
-    try {
-      await api(`/v1/posts/${pendingCancel.id}`, { method: 'DELETE' });
-      setNotice({ tone: 'ok', text: 'Postingan dibatalkan.' });
-      setCancelId(null);
-      await Promise.all([mutate(), mutateAll()]);
-    } catch (e: any) {
-      setNotice({ tone: 'err', text: e?.message || 'Gagal membatalkan postingan.' });
-    } finally {
-      setCancelBusy(false);
-    }
   }
 
   return (
@@ -109,6 +102,8 @@ export function Dashboard() {
         <>
           <section class="queue-summary" aria-label="Ringkasan antrian yang dimuat">
             <div class="queue-stat"><div class="queue-stat-top"><span class="queue-stat-label">Dimuat</span><span class="queue-stat-icon"><Icon name="analytics" size={15} /></span></div><strong class="queue-stat-value">{summary.total}</strong></div>
+            <div class="queue-stat"><div class="queue-stat-top"><span class="queue-stat-label">Draf</span><span class="queue-stat-icon muted"><Icon name="composer" size={15} /></span></div><strong class="queue-stat-value">{summary.draft}</strong></div>
+            <div class="queue-stat"><div class="queue-stat-top"><span class="queue-stat-label">Persetujuan</span><span class="queue-stat-icon"><Icon name="accounts" size={15} /></span></div><strong class="queue-stat-value">{summary.pending_approval}</strong></div>
             <div class="queue-stat"><div class="queue-stat-top"><span class="queue-stat-label">Terjadwal</span><span class="queue-stat-icon"><Icon name="calendar" size={15} /></span></div><strong class="queue-stat-value">{summary.scheduled}</strong></div>
             <div class="queue-stat"><div class="queue-stat-top"><span class="queue-stat-label">Diproses</span><span class="queue-stat-icon"><Icon name="composer" size={15} /></span></div><strong class="queue-stat-value">{summary.processing}</strong></div>
             <div class="queue-stat"><div class="queue-stat-top"><span class="queue-stat-label">Terbit</span><span class="queue-stat-icon ok"><Icon name="check" size={15} /></span></div><strong class="queue-stat-value">{summary.published}</strong></div>
@@ -123,6 +118,8 @@ export function Dashboard() {
                 const active = filter === item.id;
                 const count =
                   item.id === 'all' ? summary.total
+                  : item.id === 'draft' ? summary.draft
+                  : item.id === 'pending_approval' ? summary.pending_approval
                   : item.id === 'scheduled' ? summary.scheduled
                   : item.id === 'processing' ? summary.processing
                   : item.id === 'published' ? summary.published
@@ -151,7 +148,7 @@ export function Dashboard() {
         <div class="card queue-state-card" aria-busy="true">
           <p class="muted">Memuat antrian posting...</p>
         </div>
-      ) : !error && items.length === 0 ? (
+      ) : !error && items.length === 0 && filter === 'all' ? (
         <div class="card queue-empty">
           <h2>Belum ada postingan</h2>
           <p class="muted" style="margin:6px 0 0">Mulai dengan membuat postingan pertama untuk akun sosial yang sudah terhubung.</p>
@@ -159,9 +156,28 @@ export function Dashboard() {
         </div>
       ) : !error && visible.length === 0 ? (
         <div class="card queue-state-card">
-          <h2>{filter === 'cancelled' ? 'Tidak ada postingan dibatalkan.' : 'Tidak ada postingan untuk filter ini'}</h2>
-          <p class="muted" style="margin:6px 0 0">{filter === 'cancelled' ? 'Postingan yang dibatalkan akan muncul di sini.' : 'Coba pilih filter lain untuk melihat postingan yang dimuat.'}</p>
-          <div style="margin-top:14px">
+          <h2>
+            {filter === 'draft'
+              ? 'Belum ada draf.'
+              : filter === 'pending_approval'
+                ? 'Tidak ada postingan menunggu persetujuan.'
+                : filter === 'cancelled'
+                  ? 'Tidak ada postingan dibatalkan.'
+                  : 'Tidak ada postingan untuk filter ini'}
+          </h2>
+          <p class="muted" style="margin:6px 0 0">
+            {filter === 'draft'
+              ? 'Simpan ide postingan di Composer sebagai draf untuk melanjutkannya nanti.'
+              : filter === 'pending_approval'
+                ? 'Postingan yang diajukan anggota tim untuk ditinjau akan muncul di sini.'
+                : filter === 'cancelled'
+                  ? 'Postingan yang dibatalkan akan muncul di sini.'
+                  : 'Coba pilih filter lain untuk melihat postingan yang dimuat.'}
+          </p>
+          <div class="row" style="margin-top:14px;justify-content:center">
+            {filter === 'draft' ? (
+              <Link href="/composer" class="btn primary">Buat draf</Link>
+            ) : null}
             <button class="btn" type="button" onClick={() => setFilter('all')}>Tampilkan semua</button>
           </div>
         </div>
@@ -175,6 +191,7 @@ export function Dashboard() {
             const detailId = `post-detail-${p.id}`;
             const targets = p.post_targets || [];
             const hasFailures = targets.some((t) => t.status === 'failed' || t.last_error);
+            const completeness = draftCompletenessHints(p);
             return (
               <article class="queue-card" key={p.id}>
                 <div class="queue-top">
@@ -183,18 +200,31 @@ export function Dashboard() {
                       <span class={`badge ${st.tone}`}>{st.label}</span>
                       <span class="queue-time">
                         <span class="queue-time-label">Jadwal: </span>
-                        <time dateTime={p.scheduled_at}>{formatDateTime(p.scheduled_at, tz)}</time>
+                        {p.scheduled_at ? (
+                          <time dateTime={p.scheduled_at}>{formatDateTime(p.scheduled_at, tz)}</time>
+                        ) : (
+                          <span>Belum dijadwalkan</span>
+                        )}
                       </span>
                       <span class={`queue-media-pill${media.hasMedia ? ' has-media' : ''}`}>
                         {media.label}
                       </span>
+                      {completeness.map((hint) => (
+                        <span key={hint} class="queue-hint-pill">{hint}</span>
+                      ))}
                     </div>
 
                     <div class="queue-caption">{preview.text}</div>
 
+                    {p.rejection_reason && (
+                      <div class="queue-rejection-note" role="status">
+                        <strong>Alasan penolakan:</strong> {p.rejection_reason}
+                      </div>
+                    )}
+
                     <div class="queue-targets" aria-label="Tujuan postingan">
                       {targets.length === 0 ? (
-                        <span class="small muted">Belum ada target.</span>
+                        <span class="small muted">Belum ada akun target.</span>
                       ) : targets.map((t) => {
                         const ts = TARGET_STATUS[t.status] || { label: t.status, tone: 'muted' as const };
                         return (
@@ -252,11 +282,12 @@ export function Dashboard() {
                   </div>
 
                   <div class="queue-actions">
-                    {canCancelPost(p) && (
-                      <button class="btn danger" type="button" onClick={() => { setNotice(null); setCancelId(p.id); }}>
-                        Batalkan
-                      </button>
-                    )}
+                    <PostActionButtons
+                      post={p}
+                      role={workspaceRole}
+                      currentUserId={currentUserId}
+                      state={actions}
+                    />
                   </div>
                 </div>
               </article>
@@ -265,22 +296,7 @@ export function Dashboard() {
         </div>
       ) : null}
 
-      {pendingCancel && (
-        <div class="modal-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget && !cancelBusy) setCancelId(null); }}>
-          <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
-            <h2 id="cancel-title">Batalkan postingan?</h2>
-            <p class="muted" style="margin:8px 0 0">
-              Postingan "{captionPreview(pendingCancel.caption, 80).text}" akan dibatalkan. Aksi ini tidak dapat diurungkan.
-            </p>
-            <div class="modal-actions">
-              <button class="btn" type="button" disabled={cancelBusy} onClick={() => setCancelId(null)}>Kembali</button>
-              <button class="btn danger" type="button" disabled={cancelBusy} onClick={() => void confirmCancel()}>
-                {cancelBusy ? 'Membatalkan...' : 'Ya, batalkan'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PostActionModals state={actions} tz={tz} />
     </Layout>
   );
 }

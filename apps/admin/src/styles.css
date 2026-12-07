@@ -277,7 +277,7 @@ button:disabled { cursor: not-allowed; opacity: 0.65; }
 /* KPI Strip */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 12px;
   margin-bottom: 18px;
 }
@@ -321,6 +321,7 @@ button.kpi-card:hover { border-color: var(--primary-border); background: #FDFCFF
   border: 1px solid var(--line);
   flex-shrink: 0;
 }
+.kpi-card.tone-warn .kpi-icon { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
 .kpi-card.tone-err .kpi-icon { background: var(--err-bg); color: var(--err); border-color: var(--err-border); }
 .kpi-value {
   font-size: 26px;
@@ -330,6 +331,7 @@ button.kpi-card:hover { border-color: var(--primary-border); background: #FDFCFF
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
+.kpi-card.tone-warn .kpi-value { color: var(--warn); }
 .kpi-card.tone-err .kpi-value { color: var(--err); }
 .stat-skeleton {
   height: 28px;

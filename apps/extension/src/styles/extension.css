@@ -397,11 +397,14 @@
 
 .postinger-actions-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .postinger-actions-row > .postinger-btn {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .postinger-schedule-presets {
@@ -453,6 +456,55 @@
   color: #1d4ed8;
 }
 
+.postinger-editing-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #f5f3ff;
+  border: 1px solid #ddd6fe;
+  color: #4c1d95;
+  font-size: 12px;
+}
+
+.postinger-rejection-note {
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.postinger-role-badge {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+.postinger-media-placeholder {
+  width: 64px;
+  height: 64px;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #6b7280;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .postinger-hint {
   font-size: 12px;
   color: #6b7280;
@@ -473,6 +525,36 @@
   flex: 1;
   height: 1px;
   background: #e5e7eb;
+}
+
+.postinger-subtabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: #f3f4f6;
+}
+
+.postinger-subtab {
+  flex: 1;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.postinger-subtab:hover {
+  color: #111827;
+}
+
+.postinger-subtab.is-active {
+  background: #ffffff;
+  color: #5b4ce6;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .postinger-queue-list {
@@ -510,8 +592,35 @@
   color: #6b7280;
 }
 
+.postinger-queue-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.postinger-queue-badge {
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: #f3f4f6;
+  color: #4b5563;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.postinger-inline-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+}
+
 .postinger-queue-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }

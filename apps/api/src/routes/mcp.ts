@@ -1,13 +1,23 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { MESSAGES_ID, AnalyticsRangeSchema } from '@postinger/shared';
-import type { AppEnv, AgentTokenScope } from '../types';
+import { ApprovePostSchema, MESSAGES_ID, AnalyticsRangeSchema, POST_STATUSES } from '@postinger/shared';
+import type { AppEnv, AgentTokenScope, WorkspaceRole } from '../types';
 import { agentTokenAuthMiddleware } from '../middleware/agent-token-auth';
 import { keyRateLimitMiddleware } from '../middleware/key-rate-limit';
 import { recordWorkspaceAudit } from '../lib/audit';
 import { generateCaptionWithGroq } from '../lib/ai-caption';
-import { createScheduledPost } from '../lib/post-creation';
+import { createDraftPost, createScheduledPost } from '../lib/post-creation';
+import { hasWorkspaceRole } from '../lib/workspace';
 import { importWorkspaceMediaFromUrl } from '../services/media';
+import {
+  approveWorkspacePost,
+  rejectWorkspacePost,
+  scheduleWorkspaceDraft,
+  submitWorkspacePost,
+  updateWorkspacePost,
+  withdrawWorkspacePost,
+  type PostServiceError,
+} from '../services/posts';
 
 export const mcpRoutes = new Hono<AppEnv>();
 mcpRoutes.use('*', agentTokenAuthMiddleware);
@@ -66,7 +76,7 @@ const PLATFORM_OPTIONS_SCHEMA = {
   },
 } as const;
 
-const DRAFT_TOOL_INPUT_SCHEMA = {
+const PLACEHOLDER_TOOL_INPUT_SCHEMA = {
   type: 'object',
   properties: {
     caption: { type: 'string' },
@@ -75,6 +85,18 @@ const DRAFT_TOOL_INPUT_SCHEMA = {
     platformOptions: PLATFORM_OPTIONS_SCHEMA,
   },
   required: ['caption', 'targetAccountIds'],
+  additionalProperties: false,
+} as const;
+
+const CREATE_DRAFT_TOOL_INPUT_SCHEMA = {
+  type: 'object',
+  properties: {
+    caption: { type: 'string' },
+    scheduledAt: { type: 'string', description: 'Optional ISO datetime with offset' },
+    targetAccountIds: { type: 'array', items: { type: 'string' } },
+    mediaAssetIds: { type: 'array', items: { type: 'string' }, maxItems: 10 },
+    platformOptions: PLATFORM_OPTIONS_SCHEMA,
+  },
   additionalProperties: false,
 } as const;
 
@@ -99,7 +121,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        status: { type: 'string', description: 'Comma-separated statuses: scheduled,processing,published,partial_failed,failed,cancelled' },
+        status: { type: 'string', description: 'Comma-separated statuses: draft,pending_approval,scheduled,processing,published,partial_failed,failed,cancelled' },
         platform: { type: 'string' },
         from: { type: 'string', description: 'ISO datetime (inclusive lower bound)' },
         to: { type: 'string', description: 'ISO datetime (exclusive upper bound)' },
@@ -160,25 +182,25 @@ const TOOLS = [
   },
   {
     name: 'create_scheduled_post_placeholder',
-    description: 'Create a scheduled placeholder post in the authenticated workspace. The post is stored as status=scheduled with scheduled_at ~365 days in the future (not a non-publishable draft). It can be rescheduled via schedule_post or PATCH /v1/posts/:id. Does not publish immediately.',
-    inputSchema: DRAFT_TOOL_INPUT_SCHEMA,
+    description: 'Create a scheduled placeholder post in the authenticated workspace (owner/admin only). The post is stored as status=scheduled with scheduled_at ~365 days in the future (not a non-publishable draft). It can be rescheduled via schedule_post or PATCH /v1/posts/:id. Does not publish immediately.',
+    inputSchema: PLACEHOLDER_TOOL_INPUT_SCHEMA,
     annotations: DRAFT_TOOL_ANNOTATIONS,
     requiredScope: 'draft' as AgentTokenScope,
   },
   {
     name: 'create_draft',
-    description: '[DEPRECATED: use create_scheduled_post_placeholder] Backward-compatible alias. Creates a scheduled placeholder post (status=scheduled, scheduled_at ~+365 days) in the authenticated workspace; not a non-publishable draft. Identical authorization, validation, and tenant isolation as create_scheduled_post_placeholder. Does not publish immediately.',
-    inputSchema: DRAFT_TOOL_INPUT_SCHEMA,
+    description: 'Create a real draft post (status=draft) in the authenticated workspace. Supports optional targetAccountIds (0+), mediaAssetIds, scheduledAt, and platformOptions. Does not schedule or publish.',
+    inputSchema: CREATE_DRAFT_TOOL_INPUT_SCHEMA,
     annotations: DRAFT_TOOL_ANNOTATIONS,
     requiredScope: 'draft' as AgentTokenScope,
   },
   {
     name: 'schedule_post',
-    description: 'Create and schedule a post (or reschedule an existing scheduled placeholder post) in the authenticated workspace. Does not publish immediately.',
+    description: 'Create and schedule a post, promote an existing draft to scheduled, or reschedule an existing scheduled post in the authenticated workspace (owner/admin only). Does not publish immediately.',
     inputSchema: {
       type: 'object',
       properties: {
-        postId: { type: 'string', description: 'Existing scheduled post ID to reschedule (optional)' },
+        postId: { type: 'string', description: 'Existing draft or scheduled post ID to schedule/reschedule (optional)' },
         caption: { type: 'string' },
         scheduledAt: { type: 'string', description: 'ISO datetime with offset' },
         targetAccountIds: { type: 'array', items: { type: 'string' } },
@@ -189,6 +211,66 @@ const TOOLS = [
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    requiredScope: 'schedule' as AgentTokenScope,
+  },
+  {
+    name: 'submit_post_for_approval',
+    description: 'Submit an existing draft post for team approval (transitions status from draft to pending_approval). Runs full publishability validation.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        postId: { type: 'string', description: 'Draft post ID to submit for approval' },
+        scheduledAt: { type: 'string', description: 'Optional ISO datetime with offset' },
+      },
+      required: ['postId'],
+      additionalProperties: false,
+    },
+    annotations: DRAFT_TOOL_ANNOTATIONS,
+    requiredScope: 'draft' as AgentTokenScope,
+  },
+  {
+    name: 'withdraw_post_approval',
+    description: 'Withdraw a pending_approval post back to draft status. Allowed for the post author or workspace owner/admin.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        postId: { type: 'string', description: 'Pending approval post ID to withdraw back to draft' },
+      },
+      required: ['postId'],
+      additionalProperties: false,
+    },
+    annotations: DRAFT_TOOL_ANNOTATIONS,
+    requiredScope: 'draft' as AgentTokenScope,
+  },
+  {
+    name: 'approve_post',
+    description: 'Approve a pending_approval post (owner/admin only). Transitions to scheduled using scheduledAt, the post existing scheduled_at, or publishNow=true for immediate publishing.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        postId: { type: 'string', description: 'Pending approval post ID to approve' },
+        scheduledAt: { type: 'string', description: 'Optional future ISO datetime with offset' },
+        publishNow: { type: 'boolean', description: 'When true, schedules immediately and dispatches background publisher' },
+      },
+      required: ['postId'],
+      additionalProperties: false,
+    },
+    annotations: DRAFT_TOOL_ANNOTATIONS,
+    requiredScope: ['schedule', 'publish'] as readonly AgentTokenScope[],
+  },
+  {
+    name: 'reject_post',
+    description: 'Reject a pending_approval post back to draft with an optional reason (owner/admin only).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        postId: { type: 'string', description: 'Pending approval post ID to reject back to draft' },
+        reason: { type: 'string', description: 'Optional rejection reason (max 500 chars)' },
+      },
+      required: ['postId'],
+      additionalProperties: false,
+    },
+    annotations: DRAFT_TOOL_ANNOTATIONS,
     requiredScope: 'schedule' as AgentTokenScope,
   },
   {
@@ -211,8 +293,9 @@ function toolDef(name: string) {
   return TOOLS.find((t) => t.name === name);
 }
 
-function requireScope(scopes: AgentTokenScope[], needed: AgentTokenScope) {
-  if (!scopes.includes(needed)) {
+function requireScope(scopes: AgentTokenScope[], needed: AgentTokenScope | readonly AgentTokenScope[]) {
+  const allowed = Array.isArray(needed) ? needed : [needed];
+  if (!allowed.some((s) => scopes.includes(s))) {
     const err: any = new Error('Forbidden: insufficient scope');
     err.code = 'FORBIDDEN_SCOPE';
     throw err;
@@ -314,8 +397,48 @@ function sendRpc(c: any, payload: unknown, responseType: 'json' | 'sse') {
   return c.json(payload, 200);
 }
 
+const UuidSchema = z.string().uuid();
+
 function asInvalidInput(message: string) {
   return Object.assign(new Error(message), { code: 'INVALID_INPUT' });
+}
+
+function requireUuidArg(value: unknown, fieldName = 'postId'): string {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (!raw) throw asInvalidInput(`${fieldName} is required`);
+  if (!UuidSchema.safeParse(raw).success) {
+    throw asInvalidInput(`${fieldName} must be a valid UUID`);
+  }
+  return raw;
+}
+
+function requireApproverRole(role: WorkspaceRole, message: string = MESSAGES_ID.APPROVAL_REQUIRED) {
+  if (!hasWorkspaceRole(role, ['owner', 'admin'])) {
+    throw Object.assign(new Error(message), { code: 'FORBIDDEN' });
+  }
+}
+
+function mapServiceError(err: PostServiceError): Error {
+  const code =
+    err.code === 'VALIDATION_ERROR'
+      ? 'INVALID_INPUT'
+      : err.code === 'FORBIDDEN'
+        ? 'FORBIDDEN'
+        : err.code === 'NOT_FOUND'
+          ? 'NOT_FOUND'
+          : err.code === 'INVALID_STATE'
+            ? 'INVALID_STATE'
+            : 'INTERNAL_ERROR';
+  return Object.assign(new Error(err.message), { code });
+}
+
+function extractPatchFields(args: any): Record<string, unknown> {
+  const patch: Record<string, unknown> = {};
+  if (args?.caption !== undefined) patch.caption = args.caption;
+  if (args?.targetAccountIds !== undefined) patch.targetAccountIds = args.targetAccountIds;
+  if (args?.mediaAssetIds !== undefined) patch.mediaAssetIds = args.mediaAssetIds;
+  if (args?.platformOptions !== undefined) patch.platformOptions = args.platformOptions;
+  return patch;
 }
 
 async function handleToolCall(c: any, name: string, args: any) {
@@ -345,15 +468,18 @@ async function handleToolCall(c: any, name: string, args: any) {
     const limit = Math.min(Math.max(1, Math.trunc(Number(rawLimit ?? 20))), 50);
     let q = supabaseAdmin
       .from('posts')
-      .select('id, caption, scheduled_at, status, created_at, updated_at, post_targets(id, platform, status, social_account_id, last_error, published_at)')
+      .select('id, caption, scheduled_at, status, submitted_by, submitted_at, reviewed_by, reviewed_at, rejection_reason, created_at, updated_at, post_targets(id, platform, status, social_account_id, last_error, published_at)')
       .eq('workspace_id', workspace.id)
-      .order('scheduled_at', { ascending: false })
+      .order('scheduled_at', { ascending: false, nullsFirst: false })
+      .order('updated_at', { ascending: false })
       .order('id', { ascending: false })
       .limit(limit);
     if (typeof args?.status === 'string' && args.status.trim()) {
       const statuses = args.status.split(',').map((s: string) => s.trim()).filter(Boolean);
-      const valid = new Set(['scheduled', 'processing', 'published', 'partial_failed', 'failed', 'cancelled']);
-      if (statuses.some((s: string) => !valid.has(s))) throw asInvalidInput('Invalid status filter');
+      const valid = new Set<string>(POST_STATUSES);
+      if (statuses.length === 0 || statuses.some((s: string) => !valid.has(s))) {
+        throw asInvalidInput('Invalid status filter');
+      }
       q = statuses.length === 1 ? q.eq('status', statuses[0]) : q.in('status', statuses);
     }
     if (typeof args?.from === 'string') q = q.gte('scheduled_at', args.from);
@@ -463,7 +589,8 @@ async function handleToolCall(c: any, name: string, args: any) {
     return { caption: result.caption };
   }
 
-  if (name === 'create_scheduled_post_placeholder' || name === 'create_draft') {
+  if (name === 'create_scheduled_post_placeholder') {
+    requireApproverRole(workspace.role);
     const caption = typeof args?.caption === 'string' ? args.caption : '';
     const targetAccountIds = Array.isArray(args?.targetAccountIds) ? args.targetAccountIds : [];
     const mediaAssetIds = Array.isArray(args?.mediaAssetIds) ? args.mediaAssetIds : [];
@@ -489,40 +616,109 @@ async function handleToolCall(c: any, name: string, args: any) {
       throw Object.assign(new Error(created.error), { code });
     }
 
-    await recordWorkspaceAudit(c, { action: `mcp.${name}`, targetType: 'post', targetId: (created.post as any).id, status: 'success' });
+    await recordWorkspaceAudit(c, { action: 'mcp.create_scheduled_post_placeholder', targetType: 'post', targetId: (created.post as any).id, status: 'success' });
     return {
       post: created.post,
       targets: created.targets,
       note: 'Scheduled placeholder created (status=scheduled, scheduled_at ~+365 days). Not a non-publishable draft. Use schedule_post or PATCH /v1/posts/:id to set a real schedule time.',
       tool: name,
-      deprecated: name === 'create_draft',
     };
   }
 
+  if (name === 'create_draft') {
+    const created = await createDraftPost({
+      db: supabaseAdmin,
+      adminDb: supabaseAdmin,
+      env: c.env,
+      workspaceId: workspace.id,
+      userId: user.id,
+      input: {
+        caption: args?.caption,
+        scheduledAt: args?.scheduledAt,
+        targetAccountIds: args?.targetAccountIds,
+        mediaAssetIds: args?.mediaAssetIds,
+        platformOptions: args?.platformOptions,
+      },
+    });
+    if (!created.ok) {
+      const code = created.status === 500 ? 'INTERNAL_ERROR' : 'INVALID_INPUT';
+      throw Object.assign(new Error(created.error), { code });
+    }
+
+    await recordWorkspaceAudit(c, { action: 'mcp.create_draft', targetType: 'post', targetId: (created.post as any).id, status: 'success' });
+    return { post: created.post, targets: created.targets };
+  }
+
   if (name === 'schedule_post') {
+    requireApproverRole(workspace.role);
     const scheduledAt = typeof args?.scheduledAt === 'string' ? args.scheduledAt : '';
     const dt = z.string().datetime({ offset: true });
     if (!dt.safeParse(scheduledAt).success) throw asInvalidInput(MESSAGES_ID.INVALID_SCHEDULED_AT);
 
-    if (typeof args?.postId === 'string' && args.postId) {
-      const { data: existing } = await supabaseAdmin
+    if (args?.postId !== undefined && args?.postId !== null) {
+      const postId = requireUuidArg(args.postId, 'postId');
+      const { data: existing, error: findErr } = await supabaseAdmin
         .from('posts')
-        .select('id, status')
-        .eq('id', args.postId)
+        .select('id, user_id, status, caption, scheduled_at, media_asset_ids, platform_options')
+        .eq('id', postId)
         .eq('workspace_id', workspace.id)
         .maybeSingle();
+      if (findErr) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
       if (!existing) throw Object.assign(new Error('Post not found'), { code: 'NOT_FOUND' });
-      if ((existing as any).status !== 'scheduled') throw Object.assign(new Error('Only scheduled/draft posts can be rescheduled'), { code: 'INVALID_STATE' });
-      const { data: updated, error } = await supabaseAdmin
-        .from('posts')
-        .update({ scheduled_at: scheduledAt, updated_at: new Date().toISOString() })
-        .eq('id', args.postId)
-        .eq('workspace_id', workspace.id)
-        .select('id, caption, scheduled_at, status, updated_at')
-        .single();
-      if (error || !updated) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
-      await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: args.postId, status: 'success' });
-      return { post: updated };
+
+      const status = (existing as any).status as string;
+      const patchFields = extractPatchFields(args);
+      const hasPatchFields = Object.keys(patchFields).length > 0;
+
+      if (status === 'scheduled') {
+        if (hasPatchFields) {
+          const upd = await updateWorkspacePost({
+            db: supabaseAdmin,
+            adminDb: supabaseAdmin,
+            env: c.env,
+            workspaceId: workspace.id,
+            postId,
+            userId: user.id,
+            role: workspace.role,
+            input: { ...patchFields, scheduledAt },
+          });
+          if (!upd.ok) throw mapServiceError(upd);
+          await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: postId, status: 'success' });
+          return { post: upd.post };
+        }
+        const { data: updated, error } = await supabaseAdmin
+          .from('posts')
+          .update({ scheduled_at: scheduledAt, updated_at: new Date().toISOString() })
+          .eq('id', postId)
+          .eq('workspace_id', workspace.id)
+          .eq('status', 'scheduled')
+          .select('id, caption, scheduled_at, status, updated_at')
+          .maybeSingle();
+        if (error) throw new Error(MESSAGES_ID.INTERNAL_ERROR);
+        if (!updated) throw Object.assign(new Error('Only scheduled/draft posts can be rescheduled'), { code: 'INVALID_STATE' });
+        await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: postId, status: 'success' });
+        return { post: updated };
+      }
+
+      if (status === 'draft') {
+        const scheduledRes = await scheduleWorkspaceDraft({
+          db: supabaseAdmin,
+          adminDb: supabaseAdmin,
+          env: c.env,
+          workspaceId: workspace.id,
+          postId,
+          userId: user.id,
+          role: workspace.role,
+          scheduledAt,
+          patch: hasPatchFields ? patchFields : undefined,
+          existingPost: existing,
+        });
+        if (!scheduledRes.ok) throw mapServiceError(scheduledRes);
+        await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: postId, status: 'success' });
+        return { post: scheduledRes.post };
+      }
+
+      throw Object.assign(new Error('Only scheduled/draft posts can be rescheduled'), { code: 'INVALID_STATE' });
     }
 
     const created = await createScheduledPost({
@@ -547,6 +743,80 @@ async function handleToolCall(c: any, name: string, args: any) {
 
     await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: (created.post as any).id, status: 'success' });
     return { post: created.post, targets: created.targets };
+  }
+
+  if (name === 'submit_post_for_approval') {
+    const postId = requireUuidArg(args?.postId, 'postId');
+    const input = args?.scheduledAt !== undefined ? { scheduledAt: args.scheduledAt } : {};
+    const result = await submitWorkspacePost({
+      db: supabaseAdmin,
+      adminDb: supabaseAdmin,
+      env: c.env,
+      workspaceId: workspace.id,
+      postId,
+      userId: user.id,
+      role: workspace.role,
+      input,
+    });
+    if (!result.ok) throw mapServiceError(result);
+    await recordWorkspaceAudit(c, { action: 'mcp.submit_post_for_approval', targetType: 'post', targetId: postId, status: 'success' });
+    return { post: result.post };
+  }
+
+  if (name === 'withdraw_post_approval') {
+    const postId = requireUuidArg(args?.postId, 'postId');
+    const result = await withdrawWorkspacePost({
+      db: supabaseAdmin,
+      workspaceId: workspace.id,
+      postId,
+      userId: user.id,
+      role: workspace.role,
+    });
+    if (!result.ok) throw mapServiceError(result);
+    await recordWorkspaceAudit(c, { action: 'mcp.withdraw_post_approval', targetType: 'post', targetId: postId, status: 'success' });
+    return { post: result.post };
+  }
+
+  if (name === 'approve_post') {
+    const input: Record<string, unknown> = {};
+    if (args?.scheduledAt !== undefined) input.scheduledAt = args.scheduledAt;
+    if (args?.publishNow !== undefined) input.publishNow = args.publishNow;
+    const parsedApprove = ApprovePostSchema.safeParse(input);
+    if (!parsedApprove.success) {
+      throw asInvalidInput(parsedApprove.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT);
+    }
+    requireScope(scopes, parsedApprove.data.publishNow ? 'publish' : ['schedule', 'publish']);
+    const postId = requireUuidArg(args?.postId, 'postId');
+    const result = await approveWorkspacePost({
+      db: supabaseAdmin,
+      adminDb: supabaseAdmin,
+      env: c.env,
+      workspaceId: workspace.id,
+      postId,
+      userId: user.id,
+      role: workspace.role,
+      input: parsedApprove.data,
+      getExecutionCtx: () => c.executionCtx,
+    });
+    if (!result.ok) throw mapServiceError(result);
+    await recordWorkspaceAudit(c, { action: 'mcp.approve_post', targetType: 'post', targetId: postId, status: 'success' });
+    return { post: result.post, dispatch: result.dispatch };
+  }
+
+  if (name === 'reject_post') {
+    const postId = requireUuidArg(args?.postId, 'postId');
+    const input = args?.reason !== undefined ? { reason: args.reason } : {};
+    const result = await rejectWorkspacePost({
+      db: supabaseAdmin,
+      workspaceId: workspace.id,
+      postId,
+      userId: user.id,
+      role: workspace.role,
+      input,
+    });
+    if (!result.ok) throw mapServiceError(result);
+    await recordWorkspaceAudit(c, { action: 'mcp.reject_post', targetType: 'post', targetId: postId, status: 'success' });
+    return { post: result.post };
   }
 
   if (name === 'media_import_url') {
@@ -657,6 +927,10 @@ mcpRoutes.post('/', async (c) => {
       if (code === 'FORBIDDEN_SCOPE') {
         await recordWorkspaceAudit(c, { action: `mcp.${name}`, status: 'failure', errorCategory: 'forbidden_scope' });
         return sendRpc(c, jsonRpcResult(id ?? null, { content: [{ type: 'text', text: 'Forbidden: insufficient scope' }], isError: true }), responseType);
+      }
+      if (code === 'FORBIDDEN') {
+        await recordWorkspaceAudit(c, { action: `mcp.${name}`, status: 'failure', errorCategory: 'forbidden' });
+        return sendRpc(c, jsonRpcResult(id ?? null, { content: [{ type: 'text', text: e.message || MESSAGES_ID.FORBIDDEN }], isError: true }), responseType);
       }
       if (code === 'INVALID_INPUT' || code === 'INVALID_STATE' || code === 'NOT_FOUND' || code === 'UNKNOWN_TOOL') {
         await recordWorkspaceAudit(c, { action: `mcp.${typeof name === 'string' ? name : 'unknown'}`, status: 'failure', errorCategory: String(code).toLowerCase() });

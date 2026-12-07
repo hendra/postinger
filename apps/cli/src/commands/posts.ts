@@ -1,8 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import {
+  ApprovePostSchema,
+  RejectPostSchema,
   RestCreatePostSchema,
   RestUpdatePostSchema,
+  SubmitForApprovalSchema,
 } from '@postinger/shared';
 import { CliError, PostingerClient, type CreatePostRequest, type FetchFn } from '../client';
 import { getConfigPath, resolveAuth } from '../config';
@@ -22,25 +25,29 @@ Commands:
   list              List posts in the workspace
   get <id>          Get details for a post
   create            Create a draft, scheduled, or immediate post
-  update <id>       Update a post caption or schedule
-  publish <id>      Publish a scheduled or draft post immediately
+  update <id>       Update a draft or scheduled post caption or schedule
+  submit <id>       Submit a draft post for approval
+  withdraw <id>     Withdraw a pending approval post back to draft
+  approve <id>      Approve and schedule or publish a pending post
+  reject <id>       Reject a pending post back to draft
+  publish <id>      Publish a scheduled post immediately
   delete <id>       Cancel/delete a post
 
 List Options:
-  --status <status> Filter by status (scheduled, processing, published, partial_failed, failed, cancelled)
+  --status <status> Filter by status (draft, pending_approval, scheduled, processing, published, partial_failed, failed, cancelled)
   --from <iso>      Filter posts scheduled at or after ISO-8601 timestamp
   --to <iso>        Filter posts scheduled at or before ISO-8601 timestamp
   --limit <n>       Maximum number of posts to return (1-50)
   --cursor <cursor> Pagination cursor from a previous response
 
 Create Options:
-  --account <id>               Target social account UUID (repeatable, required)
+  --account <id>               Target social account UUID (repeatable; optional with --draft)
   --caption <text>             Post caption text
   --caption-file <path>        Read post caption from a UTF-8 text file
   --media <id>                 Media asset UUID to attach (repeatable, up to 10 for carousel)
   --schedule <iso8601>         Schedule publish timestamp (ISO-8601 with timezone offset)
   --now                        Publish immediately
-  --draft                      Create as draft (omit schedule)
+  --draft                      Create as draft (accounts, media, and schedule optional)
   --platform-options <json|@file>  JSON object or @path/to/file.json of platform options
   --youtube-title <title>      YouTube video title shorthand
   --tiktok-privacy <level>     TikTok privacy level shorthand
@@ -52,6 +59,16 @@ Update Options:
   --caption <text>             Updated caption text
   --caption-file <path>        Read updated caption from a UTF-8 text file
   --schedule <iso8601>         Updated schedule timestamp (ISO-8601 with timezone offset)
+
+Submit Options:
+  --schedule <iso8601>         Optional target schedule timestamp (ISO-8601 with timezone offset)
+
+Approve Options:
+  --schedule <iso8601>         Schedule publish timestamp (ISO-8601 with timezone offset)
+  --now                        Publish immediately upon approval
+
+Reject Options:
+  --reason <text>              Optional rejection reason (up to 500 characters)
 
 Delete Options:
   -y, --yes                    Skip confirmation prompt
@@ -83,6 +100,27 @@ function formatZodErrors(issues: ReadonlyArray<ValidationIssue>): {
     message: issues[0]?.message ?? 'Invalid input',
     errors,
   };
+}
+
+interface SafeParseSchema<T> {
+  safeParse(
+    input: unknown
+  ):
+    | { success: true; data: T }
+    | { success: false; error: { issues: ReadonlyArray<ValidationIssue> } };
+}
+
+function parseWithSchema<T>(schema: SafeParseSchema<T>, input: unknown): T {
+  const validated = schema.safeParse(input);
+  if (!validated.success) {
+    const formatted = formatZodErrors(validated.error.issues);
+    throw new CliError(formatted.message, {
+      code: 'VALIDATION_ERROR',
+      exitCode: EXIT_CODES.USAGE,
+      errors: formatted.errors,
+    });
+  }
+  return validated.data;
 }
 
 function parseLimitOption(rawLimit: string | undefined): number | undefined {
@@ -372,7 +410,7 @@ async function handleList(
           return [
             post.id,
             post.status,
-            post.scheduled_at,
+            post.scheduled_at ?? '-',
             targets,
             truncateCaption(post.caption),
           ];
@@ -419,7 +457,16 @@ async function handleGet(
       const post = response.post;
       console.log(`ID:           ${post.id}`);
       console.log(`Status:       ${post.status}`);
-      console.log(`Scheduled At: ${post.scheduled_at}`);
+      console.log(`Scheduled At: ${post.scheduled_at ?? '-'}`);
+      if (post.submitted_at) {
+        console.log(`Submitted At: ${post.submitted_at}`);
+      }
+      if (post.reviewed_at) {
+        console.log(`Reviewed At:  ${post.reviewed_at}`);
+      }
+      if (post.rejection_reason) {
+        console.log(`Rejection:    ${post.rejection_reason}`);
+      }
       console.log(`Created At:   ${post.created_at}`);
       if (post.updated_at) {
         console.log(`Updated At:   ${post.updated_at}`);
@@ -507,17 +554,10 @@ async function handleCreate(
     mediaAssetIds: parsed.values.media ?? [],
     platformOptions,
     publishNow: hasNow,
+    ...(hasDraft ? { status: 'draft' as const } : {}),
   };
 
-  const validated = RestCreatePostSchema.safeParse(candidate);
-  if (!validated.success) {
-    const formatted = formatZodErrors(validated.error.issues);
-    throw new CliError(formatted.message, {
-      code: 'VALIDATION_ERROR',
-      exitCode: EXIT_CODES.USAGE,
-      errors: formatted.errors,
-    });
-  }
+  const validatedData = parseWithSchema(RestCreatePostSchema, candidate);
 
   const client = await resolveClient(
     { ...opts, json: jsonMode },
@@ -527,12 +567,13 @@ async function handleCreate(
   );
 
   const requestBody: CreatePostRequest = {
-    caption: validated.data.caption,
-    targetAccountIds: validated.data.targetAccountIds,
-    mediaAssetIds: validated.data.mediaAssetIds,
-    platformOptions: validated.data.platformOptions,
-    publishNow: validated.data.publishNow,
-    ...(validated.data.scheduledAt !== undefined ? { scheduledAt: validated.data.scheduledAt } : {}),
+    caption: validatedData.caption,
+    targetAccountIds: validatedData.targetAccountIds,
+    mediaAssetIds: validatedData.mediaAssetIds,
+    platformOptions: validatedData.platformOptions,
+    publishNow: validatedData.publishNow,
+    ...(validatedData.scheduledAt !== undefined ? { scheduledAt: validatedData.scheduledAt } : {}),
+    ...(validatedData.status !== undefined ? { status: validatedData.status } : {}),
   };
 
   const response = await client.createPost(requestBody);
@@ -543,7 +584,7 @@ async function handleCreate(
       console.log(`Created post: ${response.post.id}`);
       console.log(`Status:       ${response.post.status}`);
       console.log(`Dispatch:     ${response.dispatch}`);
-      console.log(`Scheduled At: ${response.post.scheduled_at}`);
+      console.log(`Scheduled At: ${response.post.scheduled_at ?? '-'}`);
       console.log(`Targets:      ${response.targets.length}`);
     },
     jsonMode
@@ -578,15 +619,7 @@ async function handleUpdate(
     ...(parsed.values.schedule !== undefined ? { scheduledAt: parsed.values.schedule } : {}),
   };
 
-  const validated = RestUpdatePostSchema.safeParse(candidate);
-  if (!validated.success) {
-    const formatted = formatZodErrors(validated.error.issues);
-    throw new CliError(formatted.message, {
-      code: 'VALIDATION_ERROR',
-      exitCode: EXIT_CODES.USAGE,
-      errors: formatted.errors,
-    });
-  }
+  const validatedData = parseWithSchema(RestUpdatePostSchema, candidate);
 
   const client = await resolveClient(
     { ...opts, json: jsonMode },
@@ -595,15 +628,210 @@ async function handleUpdate(
     deps
   );
 
-  const response = await client.updatePost(id, validated.data);
+  const response = await client.updatePost(id, validatedData);
 
   printResult(
     response,
     () => {
       console.log(`Updated post: ${response.post.id}`);
       console.log(`Status:       ${response.post.status}`);
-      console.log(`Scheduled At: ${response.post.scheduled_at}`);
+      console.log(`Scheduled At: ${response.post.scheduled_at ?? '-'}`);
       console.log(`Caption:      ${response.post.caption}`);
+    },
+    jsonMode
+  );
+
+  return EXIT_CODES.OK;
+}
+
+async function handleSubmit(
+  args: string[],
+  opts: GlobalOptions,
+  providedClient: PostingerClient | undefined,
+  deps: PostsCommandDeps
+): Promise<number> {
+  const parsed = parseFlags(args, {
+    schedule: { type: 'string' },
+  });
+  const jsonMode = parsed.values.json ?? opts.json ?? false;
+
+  if (parsed.values.help) {
+    console.log(POSTS_HELP);
+    return EXIT_CODES.OK;
+  }
+
+  const id = requireSinglePositional(parsed.positionals, 'post ID');
+  const candidate = {
+    ...(parsed.values.schedule !== undefined ? { scheduledAt: parsed.values.schedule } : {}),
+  };
+
+  const validatedData = parseWithSchema(SubmitForApprovalSchema, candidate);
+
+  const client = await resolveClient(
+    { ...opts, json: jsonMode },
+    { profile: parsed.values.profile, apiUrl: parsed.values['api-url'] },
+    providedClient,
+    deps
+  );
+
+  const response = await client.submitPost(
+    id,
+    validatedData.scheduledAt !== undefined ? { scheduledAt: validatedData.scheduledAt } : undefined
+  );
+
+  printResult(
+    response,
+    () => {
+      console.log(`Submitted post: ${response.post.id}`);
+      console.log(`Status:         ${response.post.status}`);
+      console.log(`Scheduled At:   ${response.post.scheduled_at ?? '-'}`);
+    },
+    jsonMode
+  );
+
+  return EXIT_CODES.OK;
+}
+
+async function handleWithdraw(
+  args: string[],
+  opts: GlobalOptions,
+  providedClient: PostingerClient | undefined,
+  deps: PostsCommandDeps
+): Promise<number> {
+  const parsed = parseFlags(args, {});
+  const jsonMode = parsed.values.json ?? opts.json ?? false;
+
+  if (parsed.values.help) {
+    console.log(POSTS_HELP);
+    return EXIT_CODES.OK;
+  }
+
+  const id = requireSinglePositional(parsed.positionals, 'post ID');
+  const client = await resolveClient(
+    { ...opts, json: jsonMode },
+    { profile: parsed.values.profile, apiUrl: parsed.values['api-url'] },
+    providedClient,
+    deps
+  );
+
+  const response = await client.withdrawPost(id);
+
+  printResult(
+    response,
+    () => {
+      console.log(`Withdrew post: ${response.post.id}`);
+      console.log(`Status:        ${response.post.status}`);
+      console.log(`Scheduled At:  ${response.post.scheduled_at ?? '-'}`);
+    },
+    jsonMode
+  );
+
+  return EXIT_CODES.OK;
+}
+
+async function handleApprove(
+  args: string[],
+  opts: GlobalOptions,
+  providedClient: PostingerClient | undefined,
+  deps: PostsCommandDeps
+): Promise<number> {
+  const parsed = parseFlags(args, {
+    schedule: { type: 'string' },
+    now: { type: 'boolean' },
+  });
+  const jsonMode = parsed.values.json ?? opts.json ?? false;
+
+  if (parsed.values.help) {
+    console.log(POSTS_HELP);
+    return EXIT_CODES.OK;
+  }
+
+  const id = requireSinglePositional(parsed.positionals, 'post ID');
+  const hasNow = Boolean(parsed.values.now);
+  const hasSchedule = parsed.values.schedule !== undefined;
+  if (hasNow && hasSchedule) {
+    throw new CliError('Flags --now and --schedule are mutually exclusive.', {
+      code: 'INVALID_USAGE',
+      exitCode: EXIT_CODES.USAGE,
+    });
+  }
+
+  const candidate = {
+    ...(hasSchedule ? { scheduledAt: parsed.values.schedule } : {}),
+    ...(hasNow ? { publishNow: true } : {}),
+  };
+
+  parseWithSchema(ApprovePostSchema, candidate);
+
+  const client = await resolveClient(
+    { ...opts, json: jsonMode },
+    { profile: parsed.values.profile, apiUrl: parsed.values['api-url'] },
+    providedClient,
+    deps
+  );
+
+  const response = await client.approvePost(
+    id,
+    Object.keys(candidate).length > 0 ? candidate : undefined
+  );
+
+  printResult(
+    response,
+    () => {
+      console.log(`Approved post: ${response.post.id}`);
+      console.log(`Status:        ${response.post.status}`);
+      console.log(`Dispatch:      ${response.dispatch}`);
+      console.log(`Scheduled At:  ${response.post.scheduled_at ?? '-'}`);
+    },
+    jsonMode
+  );
+
+  return EXIT_CODES.OK;
+}
+
+async function handleReject(
+  args: string[],
+  opts: GlobalOptions,
+  providedClient: PostingerClient | undefined,
+  deps: PostsCommandDeps
+): Promise<number> {
+  const parsed = parseFlags(args, {
+    reason: { type: 'string' },
+  });
+  const jsonMode = parsed.values.json ?? opts.json ?? false;
+
+  if (parsed.values.help) {
+    console.log(POSTS_HELP);
+    return EXIT_CODES.OK;
+  }
+
+  const id = requireSinglePositional(parsed.positionals, 'post ID');
+  const candidate = {
+    ...(parsed.values.reason !== undefined ? { reason: parsed.values.reason } : {}),
+  };
+
+  const validatedData = parseWithSchema(RejectPostSchema, candidate);
+
+  const client = await resolveClient(
+    { ...opts, json: jsonMode },
+    { profile: parsed.values.profile, apiUrl: parsed.values['api-url'] },
+    providedClient,
+    deps
+  );
+
+  const response = await client.rejectPost(
+    id,
+    validatedData.reason !== undefined ? { reason: validatedData.reason } : undefined
+  );
+
+  printResult(
+    response,
+    () => {
+      console.log(`Rejected post: ${response.post.id}`);
+      console.log(`Status:        ${response.post.status}`);
+      if (response.post.rejection_reason) {
+        console.log(`Reason:        ${response.post.rejection_reason}`);
+      }
     },
     jsonMode
   );
@@ -710,7 +938,7 @@ export async function runPostsCommand(
         return EXIT_CODES.OK;
       }
       throw new CliError(
-        'Missing posts subcommand. Expected: list, get, create, update, publish, or delete.',
+        'Missing posts subcommand. Expected: list, get, create, update, submit, withdraw, approve, reject, publish, or delete.',
         {
           code: 'INVALID_USAGE',
           exitCode: EXIT_CODES.USAGE,
@@ -727,13 +955,21 @@ export async function runPostsCommand(
         return await handleCreate(rest, opts, client, deps);
       case 'update':
         return await handleUpdate(rest, opts, client, deps);
+      case 'submit':
+        return await handleSubmit(rest, opts, client, deps);
+      case 'withdraw':
+        return await handleWithdraw(rest, opts, client, deps);
+      case 'approve':
+        return await handleApprove(rest, opts, client, deps);
+      case 'reject':
+        return await handleReject(rest, opts, client, deps);
       case 'publish':
         return await handlePublish(rest, opts, client, deps);
       case 'delete':
         return await handleDelete(rest, opts, client, deps);
       default:
         throw new CliError(
-          `Unknown posts subcommand "${subcommand}". Expected: list, get, create, update, publish, or delete.`,
+          `Unknown posts subcommand "${subcommand}". Expected: list, get, create, update, submit, withdraw, approve, reject, publish, or delete.`,
           {
             code: 'INVALID_USAGE',
             exitCode: EXIT_CODES.USAGE,

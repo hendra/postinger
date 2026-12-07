@@ -7,6 +7,8 @@ export type SocialAccountStatus = 'connected' | 'expired' | 'revoked' | 'error' 
 export type MediaAssetStatus = 'pending' | 'attached' | 'deleted';
 
 export type PostStatus =
+  | 'draft'
+  | 'pending_approval'
   | 'scheduled'
   | 'processing'
   | 'published'
@@ -19,6 +21,8 @@ export type PostTargetStatus = 'pending' | 'processing' | 'published' | 'failed'
 export interface AdminStats {
   total_users: number;
   total_posts: number;
+  draft_posts: number;
+  pending_approval_posts: number;
   scheduled_posts: number;
   published_posts: number;
   failed_posts: number;
@@ -211,8 +215,14 @@ export interface Database {
           workspace_id: string;
           caption: string;
           media_asset_ids: string[];
-          scheduled_at: string;
+          scheduled_at: string | null;
           status: PostStatus;
+          platform_options: Record<string, unknown>;
+          submitted_by: string | null;
+          submitted_at: string | null;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          rejection_reason: string | null;
           locked_at: string | null;
           created_at: string;
           updated_at: string;
@@ -225,8 +235,14 @@ export interface Database {
           workspace_id: string;
           caption?: string;
           media_asset_ids?: string[];
-          scheduled_at: string;
+          scheduled_at?: string | null;
           status?: PostStatus;
+          platform_options?: Record<string, unknown>;
+          submitted_by?: string | null;
+          submitted_at?: string | null;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          rejection_reason?: string | null;
           locked_at?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -239,8 +255,14 @@ export interface Database {
           workspace_id?: string;
           caption?: string;
           media_asset_ids?: string[];
-          scheduled_at?: string;
+          scheduled_at?: string | null;
           status?: PostStatus;
+          platform_options?: Record<string, unknown>;
+          submitted_by?: string | null;
+          submitted_at?: string | null;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          rejection_reason?: string | null;
           locked_at?: string | null;
           created_at?: string;
           updated_at?: string;

@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  ApprovePostSchema,
   CAPTION_MAX_LENGTH,
   CAPTION_TOO_LONG_MESSAGE,
+  CreateDraftSchema,
   CreatePostSchema,
   FREE_TIER_QUOTAS,
   MAX_BULK_CSV_ROWS,
   MESSAGES_ID,
   PHASE1_PLATFORMS,
+  POST_STATUSES,
   PlatformOptionsSchema,
   PresignUploadSchema,
+  RejectPostSchema,
+  RestCreatePostSchema,
+  RestUpdatePostSchema,
+  SubmitForApprovalSchema,
   SubscribeSchema,
+  UpdateDraftSchema,
   mediaRequirementError,
   validateCaption,
   validateMediaFile,
@@ -609,5 +617,165 @@ describe('Platform options compliance (TASK-PLATFORM-RULES)', () => {
     const long = 'a'.repeat(600);
     expect(validatePlatformOptionsForPost(long, ['threads'], {})).toBeTypeOf('string');
     expect(validatePlatformOptionsForPost(long, ['threads'], { threads: { captionOverride: 'ok' } })).toBeNull();
+  });
+});
+
+describe('POST_STATUSES & draft/approval MESSAGES_ID', () => {
+  it('includes draft and pending_approval in POST_STATUSES', () => {
+    expect(POST_STATUSES).toEqual([
+      'draft',
+      'pending_approval',
+      'scheduled',
+      'processing',
+      'published',
+      'partial_failed',
+      'failed',
+      'cancelled',
+    ]);
+  });
+
+  it('exposes draft and approval Bahasa Indonesia messages', () => {
+    expect(MESSAGES_ID.DRAFT_SAVED).toBeTypeOf('string');
+    expect(MESSAGES_ID.SUBMITTED_FOR_APPROVAL).toBeTypeOf('string');
+    expect(MESSAGES_ID.POST_APPROVED).toBeTypeOf('string');
+    expect(MESSAGES_ID.POST_REJECTED).toBeTypeOf('string');
+    expect(MESSAGES_ID.APPROVAL_REQUIRED).toBeTypeOf('string');
+    expect(MESSAGES_ID.DRAFT_EMPTY).toBeTypeOf('string');
+  });
+});
+
+describe('CreateDraftSchema & UpdateDraftSchema', () => {
+  it('accepts caption-only draft with empty targets and no scheduledAt', () => {
+    const res = CreateDraftSchema.safeParse({
+      caption: 'Ide konten minggu depan',
+      targetAccountIds: [],
+    });
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data.targetAccountIds).toEqual([]);
+      expect(res.data.mediaAssetIds).toEqual([]);
+    }
+  });
+
+  it('accepts media-only draft with empty caption', () => {
+    const res = CreateDraftSchema.safeParse({
+      caption: '',
+      mediaAssetIds: [UUID],
+    });
+    expect(res.success).toBe(true);
+  });
+
+  it('accepts platformOptions with 0 targets and nullable scheduledAt', () => {
+    const res = CreateDraftSchema.safeParse({
+      caption: 'Draft YouTube',
+      scheduledAt: null,
+      targetAccountIds: [],
+      platformOptions: {
+        youtube: { title: 'Judul Draft' },
+      },
+    });
+    expect(res.success).toBe(true);
+  });
+
+  it('rejects completely empty drafts', () => {
+    expect(CreateDraftSchema.safeParse({ caption: '', mediaAssetIds: [] }).success).toBe(false);
+    expect(CreateDraftSchema.safeParse({ caption: '   ', mediaAssetIds: [] }).success).toBe(false);
+    expect(CreateDraftSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('rejects duplicate targetAccountIds in CreateDraftSchema', () => {
+    expect(
+      CreateDraftSchema.safeParse({
+        caption: 'Draft',
+        targetAccountIds: [UUID, UUID],
+      }).success
+    ).toBe(false);
+  });
+
+  it('validates UpdateDraftSchema partial updates and rejects empty payload', () => {
+    expect(UpdateDraftSchema.safeParse({}).success).toBe(false);
+    expect(UpdateDraftSchema.safeParse({ caption: '', mediaAssetIds: [] }).success).toBe(false);
+    expect(UpdateDraftSchema.safeParse({ caption: 'Revisi caption' }).success).toBe(true);
+    expect(UpdateDraftSchema.safeParse({ scheduledAt: null }).success).toBe(true);
+    expect(UpdateDraftSchema.safeParse({ targetAccountIds: [] }).success).toBe(true);
+    expect(UpdateDraftSchema.safeParse({ mediaAssetIds: [UUID] }).success).toBe(true);
+    expect(UpdateDraftSchema.safeParse({ platformOptions: { threads: {} } }).success).toBe(true);
+    expect(UpdateDraftSchema.safeParse({ targetAccountIds: [UUID, UUID] }).success).toBe(false);
+  });
+});
+
+describe('Approval schemas (SubmitForApproval, ApprovePost, RejectPost)', () => {
+  it('SubmitForApprovalSchema accepts empty, null, or valid ISO scheduledAt and rejects invalid ISO', () => {
+    expect(SubmitForApprovalSchema.safeParse({}).success).toBe(true);
+    expect(SubmitForApprovalSchema.safeParse({ scheduledAt: null }).success).toBe(true);
+    expect(
+      SubmitForApprovalSchema.safeParse({ scheduledAt: '2026-12-10T10:00:00Z' }).success
+    ).toBe(true);
+    expect(SubmitForApprovalSchema.safeParse({ scheduledAt: 'besok' }).success).toBe(false);
+  });
+
+  it('ApprovePostSchema accepts scheduledAt, publishNow, or empty; rejects mutually exclusive or invalid ISO', () => {
+    expect(ApprovePostSchema.safeParse({ scheduledAt: '2026-12-10T10:00:00Z' }).success).toBe(true);
+    expect(ApprovePostSchema.safeParse({ publishNow: true }).success).toBe(true);
+    expect(ApprovePostSchema.safeParse({}).success).toBe(true);
+    expect(
+      ApprovePostSchema.safeParse({ publishNow: true, scheduledAt: '2026-12-10T10:00:00Z' }).success
+    ).toBe(false);
+    expect(ApprovePostSchema.safeParse({ scheduledAt: 'not-iso' }).success).toBe(false);
+  });
+
+  it('RejectPostSchema accepts optional reason up to 500 chars and rejects > 500 chars', () => {
+    expect(RejectPostSchema.safeParse({ reason: 'Fix typo' }).success).toBe(true);
+    expect(RejectPostSchema.safeParse({}).success).toBe(true);
+    expect(RejectPostSchema.safeParse({ reason: 'a'.repeat(500) }).success).toBe(true);
+    expect(RejectPostSchema.safeParse({ reason: 'a'.repeat(501) }).success).toBe(false);
+  });
+});
+
+describe('RestCreatePostSchema & RestUpdatePostSchema draft support', () => {
+  it('allows RestCreatePostSchema drafts without targetAccountIds or scheduledAt', () => {
+    expect(RestCreatePostSchema.safeParse({ caption: 'Draft via REST' }).success).toBe(true);
+    expect(RestCreatePostSchema.safeParse({ caption: '', mediaAssetIds: [UUID] }).success).toBe(true);
+    expect(RestCreatePostSchema.safeParse({ caption: '', mediaAssetIds: [] }).success).toBe(false);
+  });
+
+  it('requires targetAccountIds and caption when scheduledAt or publishNow is set on RestCreatePostSchema', () => {
+    expect(
+      RestCreatePostSchema.safeParse({
+        caption: 'Scheduled post',
+        scheduledAt: '2026-12-10T10:00:00Z',
+        targetAccountIds: [],
+      }).success
+    ).toBe(false);
+    expect(
+      RestCreatePostSchema.safeParse({
+        caption: 'Now post',
+        publishNow: true,
+        targetAccountIds: [],
+      }).success
+    ).toBe(false);
+    expect(
+      RestCreatePostSchema.safeParse({
+        caption: '',
+        scheduledAt: '2026-12-10T10:00:00Z',
+        targetAccountIds: [UUID],
+        mediaAssetIds: [UUID],
+      }).success
+    ).toBe(false);
+    expect(
+      RestCreatePostSchema.safeParse({
+        caption: 'Valid scheduled',
+        scheduledAt: '2026-12-10T10:00:00Z',
+        targetAccountIds: [UUID],
+      }).success
+    ).toBe(true);
+  });
+
+  it('allows platformOptions, mediaAssetIds, targetAccountIds, and nullable scheduledAt on RestUpdatePostSchema', () => {
+    expect(RestUpdatePostSchema.safeParse({}).success).toBe(false);
+    expect(RestUpdatePostSchema.safeParse({ targetAccountIds: [] }).success).toBe(true);
+    expect(RestUpdatePostSchema.safeParse({ mediaAssetIds: [UUID] }).success).toBe(true);
+    expect(RestUpdatePostSchema.safeParse({ platformOptions: { threads: {} } }).success).toBe(true);
+    expect(RestUpdatePostSchema.safeParse({ scheduledAt: null }).success).toBe(true);
   });
 });

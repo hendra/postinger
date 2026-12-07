@@ -3,12 +3,27 @@ import useSWR from 'swr';
 import { Link } from 'wouter-preact';
 import { Layout } from '../components/Layout';
 import { Icon } from '../components/Icon';
+import {
+  PostActionButtons,
+  PostActionModals,
+  usePostActionState,
+} from '../components/PostActionControls';
 import { api } from '../lib/api';
 import { formatDateTime, tzConfig } from '../lib/timezone';
-import { POST_STATUS, analyticsMetricPills, canCancelPost, captionPreview, platformLabel, targetDisplayName } from '../lib/queue';
-import type { Post, Profile } from '../lib/types';
+import {
+  POST_STATUS,
+  TARGET_STATUS,
+  analyticsMetricPills,
+  captionPreview,
+  draftCompletenessHints,
+  formatScheduleDisplay,
+  platformLabel,
+  targetDisplayName,
+} from '../lib/queue';
+import type { MeResponse, Post } from '../lib/types';
 
 type View = 'month' | 'week';
+type UnscheduledFilter = 'all' | 'draft' | 'pending_approval';
 
 function ymdInTz(date: Date, tz: string) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
@@ -54,16 +69,18 @@ function rangeFor(view: View, anchorYmd: string) {
 }
 
 export function Calendar() {
-  const { data: meData } = useSWR('/v1/me', (p) => api<{ profile: Profile }>(p));
+  const { data: meData } = useSWR('/v1/me', (p) => api<MeResponse>(p));
   const tz = meData?.profile?.timezone || 'Asia/Jakarta';
   const tzLabel = tzConfig(tz).label;
+  const currentUserId = meData?.profile?.id;
+  const workspaceRole = meData?.workspace?.role;
   const today = ymdInTz(new Date(), tz);
 
   const [view, setView] = useState<View>('month');
   const [anchor, setAnchor] = useState(() => ymdInTz(new Date(), tz));
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [unscheduledFilter, setUnscheduledFilter] = useState<UnscheduledFilter>('all');
   const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
-  const [cancelBusy, setCancelBusy] = useState(false);
 
   const range = useMemo(() => rangeFor(view, anchor), [view, anchor]);
   // Expand UTC query window so posts near timezone boundaries are not missed;
@@ -72,17 +89,32 @@ export function Calendar() {
   const toIso = `${addDaysYmd(range.end, 1)}T00:00:00Z`;
   const key = `/v1/posts?from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`;
   const { data, error, isLoading, mutate } = useSWR(key, (p) => api<{ items: Post[] }>(p));
+  const {
+    data: draftsData,
+    isLoading: draftsLoading,
+    mutate: mutateDrafts,
+  } = useSWR('/v1/posts?status=draft,pending_approval&limit=50', (p) => api<{ items: Post[] }>(p));
   const items = data?.items ?? [];
+  const draftAndPendingItems = draftsData?.items ?? [];
+
+  const unscheduledItems = useMemo(() => {
+    const base = draftAndPendingItems.filter((p) => !p.scheduled_at);
+    if (unscheduledFilter === 'all') return base;
+    return base.filter((p) => p.status === unscheduledFilter);
+  }, [draftAndPendingItems, unscheduledFilter]);
 
   const byDay = useMemo(() => {
     const map = new Map<string, Post[]>();
     for (const p of items) {
+      if (!p.scheduled_at) continue;
       const day = ymdInTz(new Date(p.scheduled_at), tz);
       const arr = map.get(day) ?? [];
       arr.push(p);
       map.set(day, arr);
     }
-    for (const arr of map.values()) arr.sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
+    for (const arr of map.values()) {
+      arr.sort((a, b) => (a.scheduled_at ?? '').localeCompare(b.scheduled_at ?? ''));
+    }
     return map;
   }, [items, tz]);
 
@@ -93,7 +125,21 @@ export function Calendar() {
     return out;
   }, [range.start, view]);
 
-  const selected = items.find((p) => p.id === selectedId) ?? null;
+  const selected =
+    items.find((p) => p.id === selectedId) ??
+    draftAndPendingItems.find((p) => p.id === selectedId) ??
+    null;
+
+  const actions = usePostActionState({
+    tz,
+    onSuccess: async (text) => {
+      setNotice({ tone: 'ok', text });
+      await Promise.all([mutate(), mutateDrafts()]);
+    },
+    onError: (text) => {
+      setNotice(text ? { tone: 'err', text } : null);
+    },
+  });
 
   function move(delta: number) {
     if (view === 'week') setAnchor((a) => addDaysYmd(a, delta * 7));
@@ -102,20 +148,6 @@ export function Calendar() {
       d.setUTCMonth(d.getUTCMonth() + delta);
       setAnchor(d.toISOString().slice(0, 10));
     }
-  }
-
-  async function cancelSelected() {
-    if (!selected) return;
-    if (!confirm('Batalkan postingan ini?')) return;
-    setCancelBusy(true); setNotice(null);
-    try {
-      await api(`/v1/posts/${selected.id}`, { method: 'DELETE' });
-      setNotice({ tone: 'ok', text: 'Postingan dibatalkan.' });
-      setSelectedId(null);
-      await mutate();
-    } catch (e: any) {
-      setNotice({ tone: 'err', text: e?.message || 'Gagal membatalkan postingan.' });
-    } finally { setCancelBusy(false); }
   }
 
   const title = view === 'week'
@@ -176,6 +208,7 @@ export function Calendar() {
                       {dayPosts.map((p) => {
                         const st = POST_STATUS[p.status] || { label: p.status, tone: 'muted' as const };
                         const plats = [...new Set((p.post_targets || []).map((t) => platformLabel(t.platform)))].join(', ');
+                        const timeLabel = p.scheduled_at ? formatDateTime(p.scheduled_at, tz).split(' ').slice(-1)[0] : '-';
                         return (
                           <button
                             key={p.id}
@@ -184,7 +217,7 @@ export function Calendar() {
                             onClick={() => setSelectedId(p.id)}
                             title={captionPreview(p.caption, 80).text}
                           >
-                            <span class="cal-item-time">{formatDateTime(p.scheduled_at, tz).split(' ').slice(-1)[0]}</span>
+                            <span class="cal-item-time">{timeLabel}</span>
                             <span class="cal-item-label">{st.label}{plats ? ` · ${plats}` : ''}</span>
                           </button>
                         );
@@ -197,40 +230,131 @@ export function Calendar() {
           )}
         </div>
 
-        <div class="card cal-detail" aria-live="polite">
-          <div class="cal-detail-head">
-            <h2>Detail postingan</h2>
-            <p class="small muted">Klik item di kalender untuk melihat detail.</p>
-          </div>
-          {!selected ? (
-            <div class="cal-empty-detail">
-              <p class="muted">Belum ada postingan dipilih.</p>
+        <aside class="cal-sidebar">
+          <div class="card cal-detail" aria-live="polite">
+            <div class="cal-detail-head">
+              <h2>Detail postingan</h2>
+              <p class="small muted">Klik item di kalender atau daftar draf untuk melihat detail.</p>
             </div>
-          ) : (
-            <div class="stack" style="gap:10px">
-              <div><span class={`badge ${(POST_STATUS[selected.status] || {tone:'muted'}).tone}`}>{(POST_STATUS[selected.status] || {label:selected.status}).label}</span></div>
-              <div class="small muted">Jadwal: {formatDateTime(selected.scheduled_at, tz)}</div>
-              <div style="white-space:pre-wrap">{selected.caption || '(Tanpa caption)'}</div>
-              <div>
-                <div class="small muted" style="margin-bottom:6px">Target</div>
-                <div class="stack" style="gap:6px">
-                  {(selected.post_targets || []).map((t) => (
-                    <div key={t.id} class="small">
-                      <strong>{targetDisplayName(t)}</strong> — {(POST_STATUS as any)[t.status]?.label || t.status}
-                      {analyticsMetricPills(t) ? <div class="metric-pills">{analyticsMetricPills(t)}</div> : null}
-                      {t.last_error ? <div style="color:#b91c1c;margin-top:2px">{t.last_error}</div> : null}
+            {!selected ? (
+              <div class="cal-empty-detail">
+                <p class="muted">Belum ada postingan dipilih.</p>
+              </div>
+            ) : (
+              <div class="stack" style="gap:10px">
+                <div><span class={`badge ${(POST_STATUS[selected.status] || {tone:'muted'}).tone}`}>{(POST_STATUS[selected.status] || {label:selected.status}).label}</span></div>
+                <div class="small muted">Jadwal: {formatScheduleDisplay(selected.scheduled_at, tz)}</div>
+                {selected.rejection_reason && (
+                  <div class="queue-rejection-note" role="status">
+                    <strong>Alasan penolakan:</strong> {selected.rejection_reason}
+                  </div>
+                )}
+                <div style="white-space:pre-wrap">{selected.caption || '(Tanpa caption)'}</div>
+                <div>
+                  <div class="small muted" style="margin-bottom:6px">Target</div>
+                  {(selected.post_targets || []).length === 0 ? (
+                    <div class="small muted">Belum ada akun target.</div>
+                  ) : (
+                    <div class="stack" style="gap:6px">
+                      {(selected.post_targets || []).map((t) => (
+                        <div key={t.id} class="small">
+                          <strong>{targetDisplayName(t)}</strong> — {TARGET_STATUS[t.status]?.label || t.status}
+                          {analyticsMetricPills(t) ? <div class="metric-pills">{analyticsMetricPills(t)}</div> : null}
+                          {t.last_error ? <div style="color:#b91c1c;margin-top:2px">{t.last_error}</div> : null}
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
+                </div>
+                <div class="row" style="gap:8px;flex-wrap:wrap">
+                  <PostActionButtons
+                    post={selected}
+                    role={workspaceRole}
+                    currentUserId={currentUserId}
+                    state={actions}
+                  />
+                  <Link href="/composer" class="btn">Buat posting baru</Link>
                 </div>
               </div>
-              <div class="row" style="gap:8px;flex-wrap:wrap">
-                {canCancelPost(selected) && <button class="btn danger" type="button" disabled={cancelBusy} onClick={() => void cancelSelected()}>{cancelBusy ? 'Membatalkan...' : 'Batalkan'}</button>}
-                <Link href="/composer" class="btn">Buat posting baru</Link>
+            )}
+          </div>
+
+          <section class="card cal-unscheduled" aria-labelledby="cal-unscheduled-title">
+            <div class="cal-unscheduled-head">
+              <div>
+                <h2 id="cal-unscheduled-title">Draf &amp; Persetujuan</h2>
+                <p class="small muted">Belum memiliki jadwal publikasi.</p>
               </div>
+              <span class="queue-filter-count">{unscheduledItems.length}</span>
             </div>
-          )}
-        </div>
+
+            <div class="queue-filters" role="group" aria-label="Filter draf belum dijadwalkan">
+              <button
+                type="button"
+                class={`queue-filter${unscheduledFilter === 'all' ? ' active' : ''}`}
+                aria-pressed={unscheduledFilter === 'all'}
+                onClick={() => setUnscheduledFilter('all')}
+              >
+                Semua
+              </button>
+              <button
+                type="button"
+                class={`queue-filter${unscheduledFilter === 'draft' ? ' active' : ''}`}
+                aria-pressed={unscheduledFilter === 'draft'}
+                onClick={() => setUnscheduledFilter('draft')}
+              >
+                Draf
+              </button>
+              <button
+                type="button"
+                class={`queue-filter${unscheduledFilter === 'pending_approval' ? ' active' : ''}`}
+                aria-pressed={unscheduledFilter === 'pending_approval'}
+                onClick={() => setUnscheduledFilter('pending_approval')}
+              >
+                Persetujuan
+              </button>
+            </div>
+
+            {draftsLoading ? (
+              <p class="small muted">Memuat draf...</p>
+            ) : unscheduledItems.length === 0 ? (
+              <p class="small muted">Tidak ada draf atau pengajuan tanpa jadwal.</p>
+            ) : (
+              <div class="cal-unscheduled-list">
+                {unscheduledItems.map((p) => {
+                  const st = POST_STATUS[p.status] || { label: p.status, tone: 'muted' as const };
+                  const hints = draftCompletenessHints(p);
+                  return (
+                    <div
+                      key={p.id}
+                      class={`cal-unscheduled-item${selectedId === p.id ? ' selected' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        class="cal-unscheduled-trigger"
+                        onClick={() => setSelectedId(p.id)}
+                      >
+                        <div class="row" style="justify-content:space-between;gap:6px">
+                          <span class={`badge ${st.tone}`}>{st.label}</span>
+                          {p.rejection_reason ? (
+                            <span class="badge err">Ditolak</span>
+                          ) : null}
+                        </div>
+                        <div class="cal-unscheduled-caption">{captionPreview(p.caption, 90).text}</div>
+                        <div class="small muted">
+                          {hints.join(' · ')}
+                        </div>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </aside>
       </div>
+
+      <PostActionModals state={actions} tz={tz} />
     </Layout>
   );
 }

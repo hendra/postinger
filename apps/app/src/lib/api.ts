@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { TikTokCreatorInfo } from './types';
+import type { Post, PostTarget, TikTokCreatorInfo } from './types';
 
 const rawApi = (import.meta.env.PUBLIC_API_URL as string || 'https://api.postinger.id').replace(/\/$/, '');
 const API_URL = /^https?:\/\//.test(rawApi) ? rawApi : `https://${rawApi}`;
@@ -38,4 +38,68 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export function getTikTokCreatorInfo(accountId: string) {
   return api<TikTokCreatorInfo>(`/v1/social-accounts/${accountId}/tiktok-creator-info`);
+}
+
+export function getPost(postId: string) {
+  return api<{ post: Post }>(`/v1/posts/${encodeURIComponent(postId)}`);
+}
+
+export function createPost(payload: Record<string, unknown>) {
+  return api<{
+    post: Post;
+    targets: PostTarget[];
+    dispatch?: 'draft' | 'pending_approval' | 'scheduled' | 'immediate' | 'fallback';
+  }>('/v1/posts', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updatePost(postId: string, payload: Record<string, unknown>) {
+  return api<{ post: Post }>(`/v1/posts/${encodeURIComponent(postId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function submitPost(postId: string, payload?: { scheduledAt?: string | null }) {
+  return api<{ post: Post }>(`/v1/posts/${encodeURIComponent(postId)}/submit`, {
+    method: 'POST',
+    ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}),
+  });
+}
+
+export function withdrawPost(postId: string) {
+  return api<{ post: Post }>(`/v1/posts/${encodeURIComponent(postId)}/withdraw`, {
+    method: 'POST',
+  });
+}
+
+export function approvePost(
+  postId: string,
+  payload?: { scheduledAt?: string; publishNow?: boolean }
+) {
+  return api<{ post: Post; dispatch: 'scheduled' | 'immediate' | 'fallback' }>(
+    `/v1/posts/${encodeURIComponent(postId)}/approve`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload ?? {}),
+    }
+  );
+}
+
+export function rejectPost(postId: string, payload?: { reason?: string }) {
+  return api<{ post: Post }>(`/v1/posts/${encodeURIComponent(postId)}/reject`, {
+    method: 'POST',
+    body: JSON.stringify(payload ?? {}),
+  });
+}
+
+export function deleteOrCancelPost(postId: string) {
+  return api<{ ok: boolean; id: string; action?: 'deleted' | 'cancelled' }>(
+    `/v1/posts/${encodeURIComponent(postId)}`,
+    {
+      method: 'DELETE',
+    }
+  );
 }

@@ -2,6 +2,19 @@ export const PHASE1_PLATFORMS = ['youtube', 'instagram', 'facebook', 'tiktok', '
 
 export type Phase1Platform = (typeof PHASE1_PLATFORMS)[number];
 
+export const POST_STATUSES = [
+  'draft',
+  'pending_approval',
+  'scheduled',
+  'processing',
+  'published',
+  'partial_failed',
+  'failed',
+  'cancelled',
+] as const;
+
+export type PostStatus = (typeof POST_STATUSES)[number];
+
 export const PLATFORM_LABELS: Record<Phase1Platform, string> = {
   youtube: 'YouTube',
   instagram: 'Instagram',
@@ -110,6 +123,13 @@ export const MESSAGES_ID = {
   ACCOUNT_IN_USE: 'Akun sosial media ini sedang dipakai pada postingan lain.',
   POST_IN_PROGRESS: 'Postingan sedang diproses dan tidak dapat diubah.',
   POST_NOT_CANCELLABLE: 'Postingan ini tidak dapat dibatalkan.',
+  DRAFT_SAVED: 'Draf postingan berhasil disimpan.',
+  SUBMITTED_FOR_APPROVAL: 'Postingan berhasil diajukan untuk persetujuan.',
+  POST_APPROVED: 'Postingan berhasil disetujui.',
+  POST_REJECTED: 'Postingan dikembalikan ke draf.',
+  APPROVAL_REQUIRED:
+    'Anggota tim harus mengajukan postingan untuk persetujuan sebelum dijadwalkan atau dipublikasikan.',
+  DRAFT_EMPTY: 'Isi caption atau unggah minimal satu media untuk menyimpan draf.',
   OAUTH_DENIED: 'Izin akses ke akun sosial media ditolak.',
   OAUTH_STATE_INVALID:
     'Sesi koneksi akun tidak valid atau sudah berakhir. Silakan coba lagi.',

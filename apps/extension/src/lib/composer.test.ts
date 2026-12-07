@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  buildExtensionPlatformOptions,
+  canApproveOrRejectExtensionPost,
+  canDeleteOrCancelExtensionPost,
+  canDirectScheduleOrPublish,
+  canEditExtensionPost,
+  canSubmitExtensionPost,
+  canToggleExtensionAccount,
+  canWithdrawExtensionPost,
+  formatScheduleLabel,
   getSchedulePresets,
   getTightestCaptionLimit,
   isPlatformSupportedInExtension,
+  resolveApprovalScheduleDefault,
+  toggleExtensionAccountSelection,
+  validateExtensionDraft,
   validateExtensionPost,
   validateInstagramImagePrecheck,
 } from './composer';
@@ -201,5 +213,152 @@ describe('extension composer rules', () => {
         naturalHeight: 1080,
       })
     ).toBeNull();
+    expect(
+      validateInstagramImagePrecheck(['instagram'], {
+        url: 'https://cdn.test/signed-asset',
+        contentType: 'image/jpeg',
+      })
+    ).toBeNull();
+    expect(
+      validateInstagramImagePrecheck(['instagram'], {
+        url: 'https://cdn.test/signed-asset',
+        contentType: 'image/png',
+      })
+    ).toContain('JPEG');
+  });
+
+  it('validates rough drafts without requiring accounts or schedule', () => {
+    expect(validateExtensionDraft({ caption: '   ', hasImage: false })).toBeTruthy();
+    expect(validateExtensionDraft({ caption: 'Rough idea', hasImage: false })).toBeNull();
+    expect(validateExtensionDraft({ caption: '', hasImage: true })).toBeNull();
+    expect(validateExtensionDraft({ caption: 'a'.repeat(2201), hasImage: false })).toBeTruthy();
+    expect(validateExtensionDraft({ caption: 'a'.repeat(2200), hasImage: false })).toBeNull();
+  });
+
+  it('omits incomplete pinterest options in draft mode and includes them when valid or strict', () => {
+    expect(
+      buildExtensionPlatformOptions({
+        platforms: ['pinterest'],
+        pinterestBoardId: '',
+        pinterestLink: 'https://example.com',
+        strict: false,
+      })
+    ).toEqual({});
+
+    expect(
+      buildExtensionPlatformOptions({
+        platforms: ['pinterest'],
+        pinterestBoardId: 'board-1',
+        pinterestLink: 'http://example.com',
+        strict: false,
+      })
+    ).toEqual({});
+
+    expect(
+      buildExtensionPlatformOptions({
+        platforms: ['pinterest'],
+        pinterestBoardId: 'board-1',
+        pinterestLink: 'https://example.com/pin',
+        strict: false,
+      })
+    ).toEqual({
+      pinterest: { boardId: 'board-1', link: 'https://example.com/pin' },
+    });
+
+    expect(
+      buildExtensionPlatformOptions({
+        platforms: ['pinterest'],
+        pinterestBoardId: '',
+        pinterestLink: '',
+        strict: true,
+      })
+    ).toEqual({
+      pinterest: { boardId: '', link: '' },
+    });
+  });
+
+  it('enforces role-aware composer and queue action permissions', () => {
+    expect(canDirectScheduleOrPublish('owner')).toBe(true);
+    expect(canDirectScheduleOrPublish('admin')).toBe(true);
+    expect(canDirectScheduleOrPublish('member')).toBe(false);
+    expect(canDirectScheduleOrPublish(null)).toBe(false);
+
+    const ownDraft = { status: 'draft', user_id: 'member-1' };
+    const otherDraft = { status: 'draft', user_id: 'member-2' };
+    const ownPending = { status: 'pending_approval', user_id: 'member-1' };
+    const otherPending = { status: 'pending_approval', user_id: 'member-2' };
+    const scheduledPost = { status: 'scheduled', user_id: 'member-1' };
+
+    // Member permissions
+    expect(canEditExtensionPost(ownDraft, 'member', 'member-1')).toBe(true);
+    expect(canEditExtensionPost(otherDraft, 'member', 'member-1')).toBe(false);
+    expect(canSubmitExtensionPost(ownDraft, 'member', 'member-1')).toBe(true);
+    expect(canSubmitExtensionPost(otherDraft, 'member', 'member-1')).toBe(false);
+    expect(canEditExtensionPost(ownPending, 'member', 'member-1')).toBe(false);
+    expect(canWithdrawExtensionPost(ownPending, 'member', 'member-1')).toBe(true);
+    expect(canWithdrawExtensionPost(otherPending, 'member', 'member-1')).toBe(false);
+    expect(canApproveOrRejectExtensionPost(ownPending, 'member')).toBe(false);
+    expect(canDeleteOrCancelExtensionPost(ownDraft, 'member', 'member-1')).toBe(true);
+    expect(canDeleteOrCancelExtensionPost(otherDraft, 'member', 'member-1')).toBe(false);
+    expect(canDeleteOrCancelExtensionPost(scheduledPost, 'member', 'member-1')).toBe(false);
+    expect(canEditExtensionPost(scheduledPost, 'member', 'member-1')).toBe(false);
+
+    // Owner/Admin permissions
+    expect(canEditExtensionPost(otherDraft, 'admin', 'admin-1')).toBe(true);
+    expect(canEditExtensionPost(otherPending, 'admin', 'admin-1')).toBe(true);
+    expect(canEditExtensionPost(scheduledPost, 'owner', 'owner-1')).toBe(true);
+    expect(canApproveOrRejectExtensionPost(otherPending, 'admin')).toBe(true);
+    expect(canApproveOrRejectExtensionPost(otherPending, 'owner')).toBe(true);
+    expect(canDeleteOrCancelExtensionPost(scheduledPost, 'admin', 'admin-1')).toBe(true);
+  });
+
+  it('formats nullable schedules and resolves approval schedule defaults', () => {
+    expect(formatScheduleLabel(null)).toBe('Unscheduled');
+    expect(formatScheduleLabel(undefined)).toBe('Unscheduled');
+    expect(formatScheduleLabel('2026-12-08T09:00:00.000Z')).not.toBe('Unscheduled');
+
+    const now = new Date('2026-12-07T10:00:00.000Z');
+    const fromNull = resolveApprovalScheduleDefault(null, now);
+    expect(fromNull.mode).toBe('in_1_hour');
+    expect(fromNull.iso).toBe('2026-12-07T11:00:00.000Z');
+
+    const fromPast = resolveApprovalScheduleDefault('2026-12-07T09:00:00.000Z', now);
+    expect(fromPast.mode).toBe('in_1_hour');
+    expect(fromPast.iso).toBe('2026-12-07T11:00:00.000Z');
+
+    const fromFuture = resolveApprovalScheduleDefault('2026-12-08T09:00:00.000Z', now);
+    expect(fromFuture.mode).toBe('custom');
+    expect(fromFuture.iso).toBe('2026-12-08T09:00:00.000Z');
+    expect(fromFuture.localValue.length).toBeGreaterThan(0);
+  });
+
+  it('allows video/* drafts for Instagram while still rejecting non-JPEG image/*', () => {
+    expect(
+      validateInstagramImagePrecheck(['instagram'], { url: null, contentType: 'video/mp4' })
+    ).toBeNull();
+    expect(
+      validateInstagramImagePrecheck(['instagram'], { url: null, contentType: 'image/jpeg' })
+    ).toBeNull();
+    expect(
+      validateInstagramImagePrecheck(['instagram'], { url: null, contentType: 'image/png' })
+    ).toBeTruthy();
+  });
+
+  it('allows deselecting already-selected unsupported accounts but blocks selecting new unsupported ones', () => {
+    expect(canToggleExtensionAccount('youtube', true)).toBe(true);
+    expect(canToggleExtensionAccount('youtube', false)).toBe(false);
+    expect(canToggleExtensionAccount('facebook', false)).toBe(true);
+
+    // Deselecting an existing unsupported YouTube account works
+    expect(toggleExtensionAccountSelection(['acc-yt', 'acc-fb'], 'acc-yt', 'youtube')).toEqual([
+      'acc-fb',
+    ]);
+    // Selecting an unselected unsupported TikTok account is a no-op
+    expect(toggleExtensionAccountSelection(['acc-fb'], 'acc-tt', 'tiktok')).toEqual(['acc-fb']);
+    // Selecting a supported Threads account adds it
+    expect(toggleExtensionAccountSelection(['acc-fb'], 'acc-th', 'threads')).toEqual([
+      'acc-fb',
+      'acc-th',
+    ]);
   });
 });
