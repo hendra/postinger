@@ -615,7 +615,7 @@ function WorkspaceSection() {
   }
   async function invite(e: Event) {
     e.preventDefault(); if (!active) return; setMsg(''); setErr(''); setLimitHit(false); setInviteToken(''); setBusy(true);
-    try { const res = await api<{ invitation: any; inviteToken: string }>(`/v1/workspaces/${active.id}/invitations`, { method:'POST', body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole }) }); setInviteEmail(''); setInviteToken(res.inviteToken); setMsg('Undangan dibuat. Salin token undangan dan kirim ke user.'); await mutateInvites(); }
+    try { const res = await api<{ invitation: any; inviteToken: string }>(`/v1/workspaces/${active.id}/invitations`, { method:'POST', body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole }) }); setInviteEmail(''); setInviteToken(res.inviteToken); setMsg('Undangan dibuat. Salin token undangan dan kirim ke user.'); await Promise.all([mutateInvites(), mutateCache(`/v1/workspaces/${active.id}/usage`)]); }
     catch (e:any) {
       setErr(e.message || 'Gagal membuat undangan.');
       setLimitHit(e instanceof ApiError && (e.status === 403 || e.status === 409));
@@ -625,7 +625,7 @@ function WorkspaceSection() {
   async function removeMember(userId: string) {
     if (!active || !confirm('Hapus member ini dari workspace?')) return;
     setMsg(''); setErr(''); setBusy(true);
-    try { await api(`/v1/workspaces/${active.id}/members/${userId}`, { method:'DELETE' }); setMsg('Member dihapus.'); await mutateMembers(); }
+    try { await api(`/v1/workspaces/${active.id}/members/${userId}`, { method:'DELETE' }); setMsg('Member dihapus.'); await Promise.all([mutateMembers(), mutateCache(`/v1/workspaces/${active.id}/usage`)]); }
     catch (e:any) { setErr(e.message || 'Gagal menghapus member.'); }
     finally { setBusy(false); }
   }
@@ -736,6 +736,7 @@ function AcceptInvite({ onAccepted }: { onAccepted: () => Promise<void> }) {
 }
 
 function AgentTokensSection() {
+  const { mutate: mutateCache } = useSWRConfig();
   const { data: wsData } = useSWR('/v1/workspaces', (p) => api<{ workspaces: import('../lib/types').Workspace[] }>(p));
   const workspaces = wsData?.workspaces ?? [];
   const [selectedId, setSelectedId] = useState('');
@@ -762,7 +763,7 @@ function AgentTokensSection() {
     try {
       const res = await api<{ token: any; rawToken: string }>(`/v1/workspaces/${active.id}/agent-tokens`, { method:'POST', body: JSON.stringify({ name: name.trim(), scopes }) });
       setRawToken(res.rawToken); setName(''); setScopes(['read']); setMsg('Token dibuat. Salin sekarang — token asli tidak akan ditampilkan lagi.');
-      await mutate();
+      await Promise.all([mutate(), mutateCache(`/v1/workspaces/${active.id}/usage`)]);
     } catch (e:any) {
       setErr(e.message || 'Gagal membuat token.');
       setLimitHit(e instanceof ApiError && (e.status === 403 || e.status === 409));
@@ -772,7 +773,7 @@ function AgentTokensSection() {
   async function revoke(id: string) {
     if (!active || !confirm('Cabut token ini? Agen yang memakai token ini akan langsung kehilangan akses.')) return;
     setErr(''); setLimitHit(false); setMsg(''); setBusy(true);
-    try { await api(`/v1/workspaces/${active.id}/agent-tokens/${id}/revoke`, { method:'POST' }); setMsg('Token dicabut.'); await mutate(); }
+    try { await api(`/v1/workspaces/${active.id}/agent-tokens/${id}/revoke`, { method:'POST' }); setMsg('Token dicabut.'); await Promise.all([mutate(), mutateCache(`/v1/workspaces/${active.id}/usage`)]); }
     catch (e:any) { setErr(e.message || 'Gagal mencabut token.'); }
     finally { setBusy(false); }
   }

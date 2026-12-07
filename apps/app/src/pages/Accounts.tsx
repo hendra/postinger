@@ -31,7 +31,7 @@ export function Accounts() {
 
   const { data: meData } = useSWR('/v1/me', (p) => api<MeResponse>(p));
   const workspaceId = meData?.workspace?.id;
-  const { data: usageData } = useSWR(
+  const { data: usageData, mutate: mutateUsage } = useSWR(
     workspaceId ? `/v1/workspaces/${workspaceId}/usage` : null,
     () => getWorkspaceUsage(workspaceId!)
   );
@@ -82,7 +82,7 @@ export function Accounts() {
       setPending([]);
       setMsgKind('ok');
       setMsg('Akun berhasil dipilih dan dihubungkan.');
-      await mutate();
+      await Promise.all([mutate(), mutateUsage()]);
       window.history.replaceState({}, '', '/accounts');
     } catch (e: any) { setMsgKind('error'); setMsg(e.message); }
   }
@@ -96,7 +96,7 @@ export function Accounts() {
       setMsgKind('ok');
       setMsg('Koneksi akun dicabut.');
       setRevokeTarget(null);
-      await mutate();
+      await Promise.all([mutate(), mutateUsage()]);
     } catch (e: any) {
       setMsgKind('error');
       setMsg(e.message || 'Gagal mencabut koneksi akun.');

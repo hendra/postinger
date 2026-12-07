@@ -174,11 +174,18 @@ export function getWorkspaceUsage(workspaceId: string) {
 
 export function startWorkspaceTrial(workspaceId: string, plan: 'standard' | 'pro') {
   return api<{
-    ok?: boolean;
-    plan?: PlanId;
-    planStatus?: PlanStatus;
-    trialStartedAt?: string;
-    trialEndsAt?: string;
+    ok: boolean;
+    workspace: {
+      id: string;
+      plan: PlanId;
+      rawPlan: PlanId;
+      planStatus: PlanStatus;
+      trialStartedAt: string | null;
+      trialEndsAt: string | null;
+      planExpiresAt: string | null;
+      trialUsedPlans: Array<'standard' | 'pro'>;
+    };
+    limits: PlanDefinition;
   }>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/trial`, {
     method: 'POST',
     body: JSON.stringify({ plan }),
