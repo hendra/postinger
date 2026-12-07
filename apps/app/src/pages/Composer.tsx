@@ -9,6 +9,7 @@ import { createMediaPickGuard, readBrowserMediaMetadata, type BrowserMediaMetada
 import { datetimeLocalToIso, defaultScheduledLocal, tzConfig } from '../lib/timezone';
 import { validateComposerInput, type ComposerField } from '../lib/composer-validation';
 import { suggestBestTimes, type BestTimeRecommendation } from '../lib/best-time';
+import { consumePendingShareTarget } from '../pwa/share-target';
 import type { CaptionTemplate, MediaAsset, Platform, PresignResponse, Profile, SocialAccount, TikTokCreatorInfo } from '../lib/types';
 
 const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', threads: 'Threads', pinterest: 'Pinterest' };
@@ -138,6 +139,42 @@ export function Composer() {
     setMinLocal(next);
     setScheduledLocal(next);
   }, [tz]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('shared') !== '1') return;
+
+    let cancelled = false;
+    window.history.replaceState(null, '', '/composer');
+    void consumePendingShareTarget().then(async (shared) => {
+      if (cancelled || !shared) return;
+      if (shared.caption) {
+        setCaption((prev) => (prev.trim() ? prev : shared.caption));
+      }
+      if (shared.mediaError) {
+        setErr(shared.mediaError);
+      }
+      if (shared.file) {
+        const pickId = mediaPickGuard.current.next();
+        setFile(shared.file);
+        setExistingAsset(null);
+        setMediaMetadata(null);
+        try {
+          const meta = await readBrowserMediaMetadata(shared.file);
+          if (!cancelled && mediaPickGuard.current.isCurrent(pickId)) {
+            setMediaMetadata(meta);
+          }
+        } catch {
+          if (!cancelled && mediaPickGuard.current.isCurrent(pickId)) {
+            setMediaMetadata(null);
+          }
+        }
+      }
+    });
+
+    return () => { cancelled = true; };
+  }, []);
 
   const selectedAccounts = accounts.filter((a) => selected.includes(a.id));
   const platforms = useMemo(() => [...new Set(selectedAccounts.map((a) => a.platform))], [selectedAccounts]);

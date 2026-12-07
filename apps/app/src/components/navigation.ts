@@ -14,3 +14,12 @@ export const publishingNav: NavItem[] = [
   { href: '/media', label: 'Media', icon: 'media' },
   { href: '/accounts', label: 'Akun Sosial', icon: 'accounts' },
 ];
+
+export const mobilePrimaryNav: NavItem[] = workspaceNav;
+
+export const mobileMoreNav: NavItem[] = [
+  { href: '/bulk', label: 'Impor CSV', icon: 'media' },
+  { href: '/media', label: 'Media', icon: 'media' },
+  { href: '/accounts', label: 'Akun Sosial', icon: 'accounts' },
+  { href: '/settings', label: 'Pengaturan', icon: 'settings' },
+];
