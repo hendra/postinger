@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
+import { buildWorkspacePlanSummary } from '../lib/plans';
 import { MESSAGES_ID, TIMEZONE_IDS, type TimezoneId } from '@postinger/shared';
 import type { AppEnv } from '../types';
 
@@ -26,7 +27,12 @@ meRoutes.get('/', async (c) => {
     .maybeSingle();
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   if (!data) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
-  return c.json({ profile: data, workspace: c.get('workspace') });
+  const workspace = c.get('workspace');
+  return c.json({
+    profile: data,
+    workspace: { id: workspace.id, name: workspace.name, role: workspace.role },
+    plan: buildWorkspacePlanSummary(workspace),
+  });
 });
 
 meRoutes.patch('/', async (c) => {
@@ -52,5 +58,10 @@ meRoutes.patch('/', async (c) => {
     .maybeSingle();
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   if (!data) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
-  return c.json({ profile: data, workspace: c.get('workspace') });
+  const workspace = c.get('workspace');
+  return c.json({
+    profile: data,
+    workspace: { id: workspace.id, name: workspace.name, role: workspace.role },
+    plan: buildWorkspacePlanSummary(workspace),
+  });
 });

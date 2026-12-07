@@ -1,4 +1,5 @@
 import type { ProfileRole, TypedSupabaseClient } from '@postinger/db';
+import type { PlanId, PlanStatus } from '@postinger/shared';
 
 export interface Env {
   SUPABASE_URL: string;
@@ -52,6 +53,12 @@ export interface WorkspaceContext {
   id: string;
   name: string;
   role: WorkspaceRole;
+  plan?: PlanId;
+  rawPlan?: PlanId;
+  planStatus?: PlanStatus;
+  trialEndsAt?: string | null;
+  planExpiresAt?: string | null;
+  trialUsedPlans?: PlanId[];
 }
 
 export interface AgentTokenContext {

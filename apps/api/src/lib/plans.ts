@@ -1,0 +1,321 @@
+import {
+  DEFAULT_TIMEZONE,
+  computeMonthlyApiLimit,
+  getPlanDefinition,
+  resolveEffectivePlan,
+  type PlanDefinition,
+  type PlanId,
+  type PlanStatus,
+} from '@postinger/shared';
+import type { WorkspaceContext } from '../types';
+
+export type PlanDbClient = {
+  from: (table: string) => any;
+};
+
+export interface RawWorkspacePlanRow {
+  plan?: string | null;
+  plan_status?: string | null;
+  trial_started_at?: string | null;
+  trial_ends_at?: string | null;
+  plan_expires_at?: string | null;
+  trial_used_plans?: unknown;
+}
+
+export interface ResolvedWorkspacePlanFields {
+  plan: PlanId;
+  rawPlan: PlanId;
+  planStatus: PlanStatus;
+  trialEndsAt: string | null;
+  planExpiresAt: string | null;
+  trialUsedPlans: PlanId[];
+}
+
+export interface WorkspacePlanSummary {
+  id: PlanId;
+  rawPlan: PlanId;
+  status: PlanStatus;
+  trialEndsAt: string | null;
+  planExpiresAt: string | null;
+  trialUsedPlans: PlanId[];
+  limits: PlanDefinition;
+}
+
+export interface WorkspaceUsageSummary {
+  workspaceId: string;
+  plan: PlanId;
+  rawPlan: PlanId;
+  planStatus: PlanStatus;
+  isExpired: boolean;
+  trialStartedAt: string | null;
+  trialEndsAt: string | null;
+  planExpiresAt: string | null;
+  trialUsedPlans: PlanId[];
+  limits: PlanDefinition;
+  usage: {
+    users: number;
+    socialAccounts: number;
+    postsToday: number;
+    postsTodayDate: string;
+    timezone: string;
+    apiKeys: number;
+    apiRequestsThisMonth: number;
+    apiRequestsLimit: number;
+    month: string;
+  };
+}
+
+export class WorkspaceNotFoundError extends Error {
+  constructor(message = 'Workspace not found') {
+    super(message);
+    this.name = 'WorkspaceNotFoundError';
+  }
+}
+
+export function isPlanId(value: unknown): value is PlanId {
+  return value === 'free' || value === 'standard' || value === 'pro';
+}
+
+export function normalizeTrialUsedPlans(raw: unknown): PlanId[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<PlanId>();
+  for (const item of raw) {
+    if (isPlanId(item)) seen.add(item);
+  }
+  return Array.from(seen);
+}
+
+/**
+ * Resolves effective plan context fields from a workspace DB row,
+ * defaulting missing fields gracefully to 'free' / 'active'.
+ */
+export function resolveWorkspacePlanFields(
+  row?: RawWorkspacePlanRow | null,
+  now: Date = new Date()
+): ResolvedWorkspacePlanFields {
+  const rawPlan: PlanId = isPlanId(row?.plan) ? row.plan : 'free';
+  const effective = resolveEffectivePlan(row ?? {}, now);
+
+  return {
+    plan: effective.planId,
+    rawPlan,
+    planStatus: effective.effectiveStatus,
+    trialEndsAt: row?.trial_ends_at ?? null,
+    planExpiresAt: row?.plan_expires_at ?? null,
+    trialUsedPlans: normalizeTrialUsedPlans(row?.trial_used_plans),
+  };
+}
+
+export function getWorkspacePlan(workspace?: Pick<WorkspaceContext, 'plan'> | null): PlanId {
+  return workspace?.plan && isPlanId(workspace.plan) ? workspace.plan : 'free';
+}
+
+export function buildWorkspacePlanSummary(workspace: WorkspaceContext): WorkspacePlanSummary {
+  const id = getWorkspacePlan(workspace);
+  return {
+    id,
+    rawPlan: workspace.rawPlan && isPlanId(workspace.rawPlan) ? workspace.rawPlan : id,
+    status: workspace.planStatus ?? 'active',
+    trialEndsAt: workspace.trialEndsAt ?? null,
+    planExpiresAt: workspace.planExpiresAt ?? null,
+    trialUsedPlans: workspace.trialUsedPlans ?? [],
+    limits: getPlanDefinition(id),
+  };
+}
+
+export function resolveSafeTimezone(timezone?: string | null): string {
+  const candidate = timezone?.trim();
+  if (!candidate) return DEFAULT_TIMEZONE;
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: candidate });
+    return candidate;
+  } catch {
+    return DEFAULT_TIMEZONE;
+  }
+}
+
+export function formatDateInTimezone(date: Date, timezone?: string | null): string {
+  const tz = resolveSafeTimezone(timezone);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+
+  const year = parts.find((p) => p.type === 'year')?.value ?? String(date.getUTCFullYear());
+  const month = parts.find((p) => p.type === 'month')?.value ?? String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = parts.find((p) => p.type === 'day')?.value ?? String(date.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function getUtcMonthWindow(now: Date = new Date()): {
+  monthKey: string;
+  monthStart: string;
+  monthEnd: string;
+} {
+  const year = now.getUTCFullYear();
+  const monthIndex = now.getUTCMonth();
+  const monthStr = String(monthIndex + 1).padStart(2, '0');
+  const monthStart = new Date(Date.UTC(year, monthIndex, 1, 0, 0, 0, 0)).toISOString();
+  const monthEnd = new Date(Date.UTC(year, monthIndex + 1, 1, 0, 0, 0, 0)).toISOString();
+  return {
+    monthKey: `${year}-${monthStr}`,
+    monthStart,
+    monthEnd,
+  };
+}
+
+function countQueryResult(
+  result: { data?: unknown; count?: number | null },
+  predicate?: (row: any) => boolean
+): number {
+  if (Array.isArray(result.data)) {
+    return predicate ? result.data.filter(predicate).length : result.data.length;
+  }
+  if (typeof result.count === 'number') {
+    return result.count;
+  }
+  return 0;
+}
+
+/**
+ * Fetches current plan status, limits, and resource usage for a workspace.
+ */
+export async function getWorkspaceUsageSummary(
+  db: PlanDbClient,
+  workspaceId: string,
+  ownerTimezone?: string | null,
+  now: Date = new Date()
+): Promise<WorkspaceUsageSummary> {
+  const { data: ws, error: wsError } = await db
+    .from('workspaces')
+    .select(
+      'id, name, owner_user_id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans'
+    )
+    .eq('id', workspaceId)
+    .maybeSingle();
+
+  if (wsError) throw wsError;
+  if (!ws) throw new WorkspaceNotFoundError();
+
+  const wsRow = ws as RawWorkspacePlanRow & { id: string; owner_user_id?: string | null };
+  let ownerProfile: { timezone?: string | null; trial_used_plans?: unknown } | null = null;
+
+  if (wsRow.owner_user_id) {
+    const { data: profileData, error: profileError } = await db
+      .from('profiles')
+      .select('id, timezone, trial_used_plans')
+      .eq('id', wsRow.owner_user_id)
+      .maybeSingle();
+    if (profileError) throw profileError;
+    ownerProfile = (profileData as any) ?? null;
+  }
+
+  const effectiveTimezone = resolveSafeTimezone(ownerTimezone ?? ownerProfile?.timezone ?? DEFAULT_TIMEZONE);
+  const todayDate = formatDateInTimezone(now, effectiveTimezone);
+  const { monthKey, monthStart } = getUtcMonthWindow(now);
+  const rateKey = `ws:${workspaceId}:month:${monthKey}`;
+  const nowMs = now.getTime();
+
+  const [membersRes, invitesRes, accountsRes, dailyRes, tokensRes, monthlyRes] = await Promise.all([
+    db
+      .from('workspace_members')
+      .select('user_id', { count: 'exact' })
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'active'),
+    db
+      .from('workspace_invitations')
+      .select('id, status, expires_at', { count: 'exact' })
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'pending'),
+    db
+      .from('social_accounts')
+      .select('id, status', { count: 'exact' })
+      .eq('workspace_id', workspaceId)
+      .in('status', ['connected', 'expired', 'error']),
+    db
+      .from('workspace_daily_post_usage')
+      .select('post_count')
+      .eq('workspace_id', workspaceId)
+      .eq('usage_date', todayDate)
+      .maybeSingle(),
+    db
+      .from('workspace_agent_tokens')
+      .select('id, expires_at, revoked_at', { count: 'exact' })
+      .eq('workspace_id', workspaceId)
+      .is('revoked_at', null),
+    db
+      .from('api_rate_limits')
+      .select('request_count')
+      .eq('rate_key', rateKey)
+      .eq('window_start', monthStart)
+      .maybeSingle(),
+  ]);
+
+  if (membersRes.error) throw membersRes.error;
+  if (invitesRes.error) throw invitesRes.error;
+  if (accountsRes.error) throw accountsRes.error;
+  if (dailyRes.error) throw dailyRes.error;
+  if (tokensRes.error) throw tokensRes.error;
+  if (monthlyRes.error) throw monthlyRes.error;
+
+  const activeMembers = countQueryResult(membersRes);
+  const pendingInvites = countQueryResult(
+    invitesRes,
+    (row) =>
+      (row?.status === undefined || row?.status === 'pending') &&
+      (!row?.expires_at || Date.parse(row.expires_at) > nowMs)
+  );
+  const users = activeMembers + pendingInvites;
+
+  const socialAccounts = countQueryResult(
+    accountsRes,
+    (row) => !row?.status || row.status === 'connected' || row.status === 'expired' || row.status === 'error'
+  );
+
+  const postsToday = Number((dailyRes.data as any)?.post_count ?? 0);
+
+  const apiKeys = countQueryResult(
+    tokensRes,
+    (row) => !row?.revoked_at && (!row?.expires_at || Date.parse(row.expires_at) > nowMs)
+  );
+
+  const apiRequestsThisMonth = Number((monthlyRes.data as any)?.request_count ?? 0);
+
+  const effective = resolveEffectivePlan(wsRow, now);
+  const planFields = resolveWorkspacePlanFields(wsRow, now);
+  const limits = getPlanDefinition(planFields.plan);
+  const apiRequestsLimit = computeMonthlyApiLimit(planFields.plan, socialAccounts);
+
+  const trialUsedPlans = Array.from(
+    new Set([
+      ...planFields.trialUsedPlans,
+      ...normalizeTrialUsedPlans(ownerProfile?.trial_used_plans),
+    ])
+  );
+
+  return {
+    workspaceId,
+    plan: planFields.plan,
+    rawPlan: planFields.rawPlan,
+    planStatus: planFields.planStatus,
+    isExpired: effective.isExpired,
+    trialStartedAt: wsRow.trial_started_at ?? null,
+    trialEndsAt: planFields.trialEndsAt,
+    planExpiresAt: planFields.planExpiresAt,
+    trialUsedPlans,
+    limits,
+    usage: {
+      users,
+      socialAccounts,
+      postsToday,
+      postsTodayDate: todayDate,
+      timezone: effectiveTimezone,
+      apiKeys,
+      apiRequestsThisMonth,
+      apiRequestsLimit,
+      month: monthKey,
+    },
+  };
+}

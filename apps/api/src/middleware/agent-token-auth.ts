@@ -4,6 +4,7 @@ import { MESSAGES_ID } from '@postinger/shared';
 import type { AgentTokenScope, AppEnv } from '../types';
 import { hashAgentToken, isAgentTokenFormat } from '../lib/agent-tokens';
 import { isOAuthAccessTokenFormat, resolveApiPublicUrl } from '../lib/mcp-oauth';
+import { resolveWorkspacePlanFields } from '../lib/plans';
 import { problemResponse } from '../lib/problem-details';
 
 function unauthorized(c: Context<AppEnv>): Response {
@@ -148,9 +149,14 @@ export const agentTokenAuthMiddleware: MiddlewareHandler<AppEnv> = async (c, nex
     // No ExecutionContext in unit tests / non-Worker environments
   }
 
-  // Get workspace name
-  const { data: ws } = await supabaseAdmin.from('workspaces').select('id, name').eq('id', workspaceId).maybeSingle();
+  // Get workspace name and plan metadata
+  const { data: ws } = await supabaseAdmin
+    .from('workspaces')
+    .select('id, name, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans')
+    .eq('id', workspaceId)
+    .maybeSingle();
   if (!ws) return unauthorized(c);
+  const planFields = resolveWorkspacePlanFields(ws as any);
 
   c.set('user', {
     id: userId,
@@ -161,7 +167,12 @@ export const agentTokenAuthMiddleware: MiddlewareHandler<AppEnv> = async (c, nex
   c.set('jwt', '');
   c.set('supabaseAdmin', supabaseAdmin);
   c.set('supabaseUser', createSupabaseUser(c.env.SUPABASE_URL, c.env.SUPABASE_ANON_KEY, '')); // not used for token-auth routes
-  c.set('workspace', { id: workspaceId, name: (ws as any).name, role: (membership as any).role });
+  c.set('workspace', {
+    id: workspaceId,
+    name: (ws as any).name,
+    role: (membership as any).role,
+    ...planFields,
+  });
   c.set('agentToken', {
     id: agentTokenId,
     workspaceId,
