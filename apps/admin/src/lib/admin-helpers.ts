@@ -202,13 +202,6 @@ export const PLATFORM_LABELS: Record<string, string> = {
   tiktok: 'TikTok',
 };
 
-export const FREE_TIER_LIMITS = [
-  { platform: 'youtube', label: 'YouTube', maxAccounts: '3', dailyLimit: '2 / hari', monthlySchedule: 'Tanpa batas' },
-  { platform: 'instagram', label: 'Instagram', maxAccounts: '3', dailyLimit: '5 / hari', monthlySchedule: 'Tanpa batas' },
-  { platform: 'facebook', label: 'Facebook', maxAccounts: '3', dailyLimit: '5 / hari', monthlySchedule: 'Tanpa batas' },
-  { platform: 'tiktok', label: 'TikTok', maxAccounts: '3', dailyLimit: '3 / hari', monthlySchedule: 'Tanpa batas' },
-] as const;
-
 export function fmt(iso?: string | null): string {
   if (!iso) return '-';
   try {

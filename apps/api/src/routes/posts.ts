@@ -143,7 +143,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     }
 
     const created = await createDraftPost({
-      db: supabaseUser,
+      db: supabaseAdmin,
       adminDb: supabaseAdmin,
       env,
       workspaceId: workspace.id,
@@ -182,7 +182,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     }
 
     const created = await createDraftPost({
-      db: supabaseUser,
+      db: supabaseAdmin,
       adminDb: supabaseAdmin,
       env,
       workspaceId: workspace.id,
@@ -192,7 +192,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     if (!created.ok) return c.json({ error: created.error }, created.status as any);
 
     const submitted = await submitWorkspacePost({
-      db: supabaseUser,
+      db: supabaseAdmin,
       adminDb: supabaseAdmin,
       env,
       workspaceId: workspace.id,
@@ -203,7 +203,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     });
     if (!submitted.ok) {
       await deleteOrCancelWorkspacePost({
-        db: supabaseUser,
+        db: supabaseAdmin,
         adminDb: supabaseAdmin,
         workspaceId: workspace.id,
         postId: created.post.id,
@@ -246,7 +246,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
   const scheduledAt = publishNow ? new Date().toISOString() : requestedScheduledAt;
 
   const created = await createScheduledPost({
-    db: supabaseUser,
+    db: supabaseAdmin,
     adminDb: supabaseAdmin,
     env,
     workspaceId: workspace.id,
@@ -296,10 +296,10 @@ postRoutes.patch('/:id', async (c) => {
   const rawBody = await c.req.json().catch(() => null);
   const user = c.get('user');
   const workspace = c.get('workspace');
-  const supabaseUser = c.get('supabaseUser');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const result = await updateWorkspacePost({
-    db: supabaseUser,
-    adminDb: createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY),
+    db: supabaseAdmin,
+    adminDb: supabaseAdmin,
     env: c.env,
     workspaceId: workspace.id,
     postId,
@@ -332,10 +332,10 @@ postRoutes.post('/:id/submit', async (c) => {
 
   const user = c.get('user');
   const workspace = c.get('workspace');
-  const supabaseUser = c.get('supabaseUser');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const result = await submitWorkspacePost({
-    db: supabaseUser,
-    adminDb: createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY),
+    db: supabaseAdmin,
+    adminDb: supabaseAdmin,
     env: c.env,
     workspaceId: workspace.id,
     postId,
@@ -357,9 +357,9 @@ postRoutes.post('/:id/withdraw', async (c) => {
   }
   const user = c.get('user');
   const workspace = c.get('workspace');
-  const supabaseUser = c.get('supabaseUser');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const result = await withdrawWorkspacePost({
-    db: supabaseUser,
+    db: supabaseAdmin,
     workspaceId: workspace.id,
     postId,
     userId: user.id,
@@ -384,10 +384,10 @@ postRoutes.post('/:id/approve', async (c) => {
 
   const user = c.get('user');
   const workspace = c.get('workspace');
-  const supabaseUser = c.get('supabaseUser');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const result = await approveWorkspacePost({
-    db: supabaseUser,
-    adminDb: createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY),
+    db: supabaseAdmin,
+    adminDb: supabaseAdmin,
     env: c.env,
     workspaceId: workspace.id,
     postId,
@@ -421,9 +421,9 @@ postRoutes.post('/:id/reject', async (c) => {
 
   const user = c.get('user');
   const workspace = c.get('workspace');
-  const supabaseUser = c.get('supabaseUser');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
   const result = await rejectWorkspacePost({
-    db: supabaseUser,
+    db: supabaseAdmin,
     workspaceId: workspace.id,
     postId,
     userId: user.id,
@@ -444,11 +444,11 @@ postRoutes.delete('/:id', async (c) => {
   }
   const user = c.get('user');
   const workspace = c.get('workspace');
-  const supabaseUser = c.get('supabaseUser');
+  const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
 
   const result = await deleteOrCancelWorkspacePost({
-    db: supabaseUser,
-    adminDb: createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY),
+    db: supabaseAdmin,
+    adminDb: supabaseAdmin,
     env: c.env,
     workspaceId: workspace.id,
     postId,

@@ -722,12 +722,18 @@ async function handleToolCall(c: any, name: string, args: any) {
             });
           }
         }
-        const { data: updated, error } = await supabaseAdmin
+        let updateQuery = supabaseAdmin
           .from('posts')
           .update({ scheduled_at: scheduledAt, updated_at: new Date().toISOString() })
           .eq('id', postId)
           .eq('workspace_id', workspace.id)
-          .eq('status', 'scheduled')
+          .eq('status', 'scheduled');
+        if (movedDate) {
+          updateQuery = (existing as any).scheduled_at
+            ? updateQuery.eq('scheduled_at', (existing as any).scheduled_at)
+            : updateQuery.is('scheduled_at', null);
+        }
+        const { data: updated, error } = await updateQuery
           .select('id, caption, scheduled_at, status, updated_at')
           .maybeSingle();
         if (error) {
@@ -989,7 +995,7 @@ mcpRoutes.post('/', async (c) => {
         await recordWorkspaceAudit(c, { action: `mcp.${name}`, status: 'failure', errorCategory: 'forbidden' });
         return sendRpc(c, jsonRpcResult(id ?? null, { content: [{ type: 'text', text: e.message || MESSAGES_ID.FORBIDDEN }], isError: true }), responseType);
       }
-      if (code === 'INVALID_INPUT' || code === 'INVALID_STATE' || code === 'NOT_FOUND' || code === 'UNKNOWN_TOOL') {
+      if (code === 'INVALID_INPUT' || code === 'INVALID_STATE' || code === 'NOT_FOUND' || code === 'UNKNOWN_TOOL' || code === 'QUOTA_EXCEEDED') {
         await recordWorkspaceAudit(c, { action: `mcp.${typeof name === 'string' ? name : 'unknown'}`, status: 'failure', errorCategory: String(code).toLowerCase() });
         return sendRpc(c, jsonRpcResult(id ?? null, { content: [{ type: 'text', text: e.message || 'Invalid request' }], isError: true }), responseType);
       }

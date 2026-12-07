@@ -20,6 +20,7 @@ describe('posts daily quota enforcement & slot release', () => {
   let currentPlan: PlanId;
   let currentTimezone: string;
   let scheduledPostStore: Record<string, any>;
+  let auditInserts: Array<Record<string, any>>;
 
   beforeEach(() => {
     mockGetUser.mockReset();
@@ -29,6 +30,7 @@ describe('posts daily quota enforcement & slot release', () => {
     dailyCounts = new Map<string, number>();
     currentPlan = 'free';
     currentTimezone = 'Asia/Jakarta';
+    auditInserts = [];
     scheduledPostStore = {
       id: POST_ID,
       user_id: USER_ID,
@@ -83,6 +85,12 @@ describe('posts daily quota enforcement & slot release', () => {
         const next = Math.max(0, current - 1);
         dailyCounts.set(key, next);
         return { data: next, error: null };
+      }
+      if (fn === 'increment_monthly_api_quota') {
+        return {
+          data: [{ allowed: true, current_count: 1, remaining: 999, reset_at: '2027-01-01T00:00:00Z' }],
+          error: null,
+        };
       }
       return { data: null, error: null };
     });
@@ -152,6 +160,32 @@ describe('posts daily quota enforcement & slot release', () => {
           ],
           error: null,
         });
+      }
+      if (table === 'workspace_agent_tokens') {
+        const b: any = createBuilder({ data: null, error: null });
+        b.maybeSingle = mock().mockResolvedValue({
+          data: {
+            id: 'tok-quota-1',
+            workspace_id: WS_ID,
+            created_by: USER_ID,
+            scopes: ['read', 'draft', 'schedule'],
+            expires_at: null,
+            revoked_at: null,
+          },
+          error: null,
+        });
+        b.update = mock(() => b);
+        b.eq = mock(() => b);
+        b.then = (resolve: any) => Promise.resolve({ data: null, error: null }).then(resolve);
+        return b;
+      }
+      if (table === 'workspace_audit_logs') {
+        const b: any = createBuilder({ data: null, error: null });
+        b.insert = mock((payload: Record<string, any>) => {
+          auditInserts.push(payload);
+          return b;
+        });
+        return b;
       }
       return createBuilder({ data: null, error: null });
     });
@@ -418,5 +452,43 @@ describe('posts daily quota enforcement & slot release', () => {
 
       expect(mockRpc).not.toHaveBeenCalled();
     }
+  });
+
+  it('MCP tools/call schedule_post returns quota error message (not INTERNAL_ERROR) when Free 15/day limit is reached', async () => {
+    dailyCounts.set(`${WS_ID}:2026-12-21`, 15);
+    scheduledPostStore.status = 'scheduled';
+    scheduledPostStore.scheduled_at = '2026-12-20T09:00:00+07:00';
+
+    const res = await app.request(
+      'http://localhost/v1/mcp',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer pst_abcdefghijklmnopqrstuvwxyzABCDEFGH123456',
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 99,
+          method: 'tools/call',
+          params: {
+            name: 'schedule_post',
+            arguments: {
+              postId: POST_ID,
+              scheduledAt: '2026-12-21T09:00:00+07:00',
+            },
+          },
+        }),
+      },
+      TEST_ENV
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.result?.isError).toBe(true);
+    expect(body.result?.content?.[0]?.text).toBe(MESSAGES_ID.QUOTA_POSTS_DAILY_EXCEEDED);
+    expect(body.result?.content?.[0]?.text).not.toBe(MESSAGES_ID.INTERNAL_ERROR);
+    expect(auditInserts.some((a) => a.action === 'mcp.schedule_post' && a.error_category === 'quota_exceeded')).toBe(true);
   });
 });

@@ -30,14 +30,255 @@ create index if not exists workspaces_plan_status_idx
 alter table public.profiles
   add column if not exists trial_used_plans text[] not null default '{}';
 
--- 2b. Prevent direct PostgREST workspace mutations (all workspace writes go through API/service_role)
+-- 2b. Prevent direct PostgREST mutations on quota-enforced tables (all writes go through API/service_role)
 revoke insert, update, delete on public.workspaces from public, anon, authenticated;
 grant select on public.workspaces to authenticated;
 grant all on public.workspaces to service_role;
 
+revoke insert, update, delete on public.workspace_members from public, anon, authenticated;
+grant select on public.workspace_members to authenticated;
+grant all on public.workspace_members to service_role;
+
+revoke insert, update, delete on public.workspace_invitations from public, anon, authenticated;
+grant select on public.workspace_invitations to authenticated;
+grant all on public.workspace_invitations to service_role;
+
+revoke insert, update, delete on public.workspace_agent_tokens from public, anon, authenticated;
+grant select on public.workspace_agent_tokens to authenticated;
+grant all on public.workspace_agent_tokens to service_role;
+
+revoke insert, update, delete on public.posts from public, anon, authenticated;
+grant select on public.posts to authenticated;
+grant all on public.posts to service_role;
+
 -- 2c. Drop legacy per-platform social account cap trigger (replaced by workspace total plan limits)
 drop trigger if exists enforce_one_active_social_account on public.social_accounts;
 drop function if exists public.enforce_one_active_social_account();
+
+-- 2d. Effective workspace plan helper & atomic DB-level quota triggers
+create or replace function public.effective_workspace_plan(p_workspace_id uuid)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_plan text;
+  v_status text;
+  v_trial_ends_at timestamptz;
+  v_plan_expires_at timestamptz;
+begin
+  select w.plan, w.plan_status, w.trial_ends_at, w.plan_expires_at
+    into v_plan, v_status, v_trial_ends_at, v_plan_expires_at
+  from public.workspaces w
+  where w.id = p_workspace_id;
+
+  if not found or v_plan is null or v_plan = 'free' then
+    return 'free';
+  end if;
+
+  if v_status = 'expired' then
+    return 'free';
+  end if;
+
+  if v_status = 'trialing' then
+    if v_trial_ends_at is null or v_trial_ends_at <= now() then
+      return 'free';
+    end if;
+    return v_plan;
+  end if;
+
+  if v_plan_expires_at is not null and v_plan_expires_at <= now() then
+    return 'free';
+  end if;
+
+  return v_plan;
+end;
+$$;
+
+revoke all on function public.effective_workspace_plan(uuid) from public, anon, authenticated;
+grant execute on function public.effective_workspace_plan(uuid) to service_role;
+
+create or replace function public.enforce_workspace_social_account_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_plan text;
+  v_limit int;
+  v_count int;
+begin
+  if new.status not in ('connected', 'expired', 'error') then
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE'
+     and old.status in ('connected', 'expired', 'error')
+     and old.workspace_id = new.workspace_id then
+    return new;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('social_accounts'), hashtext(new.workspace_id::text));
+
+  v_plan := public.effective_workspace_plan(new.workspace_id);
+  v_limit := case v_plan
+    when 'pro' then 20
+    when 'standard' then 10
+    else 5
+  end;
+
+  select count(*) into v_count
+  from public.social_accounts a
+  where a.workspace_id = new.workspace_id
+    and a.status in ('connected', 'expired', 'error')
+    and a.id <> new.id;
+
+  if v_count >= v_limit then
+    raise exception 'workspace social account limit exceeded'
+      using errcode = 'PT409';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists enforce_workspace_social_account_limit on public.social_accounts;
+create trigger enforce_workspace_social_account_limit
+  before insert or update of status, workspace_id on public.social_accounts
+  for each row execute function public.enforce_workspace_social_account_limit();
+
+create or replace function public.enforce_workspace_api_key_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_count int;
+begin
+  if new.revoked_at is not null or (new.expires_at is not null and new.expires_at <= now()) then
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE'
+     and old.revoked_at is null
+     and (old.expires_at is null or old.expires_at > now())
+     and old.workspace_id = new.workspace_id then
+    return new;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('workspace_agent_tokens'), hashtext(new.workspace_id::text));
+
+  select count(*) into v_count
+  from public.workspace_agent_tokens t
+  where t.workspace_id = new.workspace_id
+    and t.revoked_at is null
+    and (t.expires_at is null or t.expires_at > now())
+    and t.id <> new.id;
+
+  if v_count >= 5 then
+    raise exception 'workspace api key limit exceeded'
+      using errcode = 'PT409';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists enforce_workspace_api_key_limit on public.workspace_agent_tokens;
+create trigger enforce_workspace_api_key_limit
+  before insert or update of revoked_at, expires_at, workspace_id on public.workspace_agent_tokens
+  for each row execute function public.enforce_workspace_api_key_limit();
+
+create or replace function public.enforce_workspace_seat_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_plan text;
+  v_limit int;
+  v_member_count int;
+  v_invite_count int;
+  v_user_email text;
+begin
+  if tg_table_name = 'workspace_members' then
+    if new.status <> 'active' then
+      return new;
+    end if;
+
+    if tg_op = 'UPDATE'
+       and old.status = 'active'
+       and old.workspace_id = new.workspace_id
+       and old.user_id = new.user_id then
+      return new;
+    end if;
+  elsif tg_table_name = 'workspace_invitations' then
+    if new.status <> 'pending' or new.expires_at <= now() then
+      return new;
+    end if;
+
+    if tg_op = 'UPDATE'
+       and old.status = 'pending'
+       and old.expires_at > now()
+       and old.workspace_id = new.workspace_id then
+      return new;
+    end if;
+  else
+    return new;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('workspace_seats'), hashtext(new.workspace_id::text));
+
+  v_plan := public.effective_workspace_plan(new.workspace_id);
+  v_limit := case v_plan
+    when 'pro' then 5
+    when 'standard' then 3
+    else 1
+  end;
+
+  select count(*) into v_member_count
+  from public.workspace_members m
+  where m.workspace_id = new.workspace_id
+    and m.status = 'active'
+    and not (tg_table_name = 'workspace_members' and m.user_id = new.user_id);
+
+  if tg_table_name = 'workspace_members' then
+    select p.email into v_user_email
+    from public.profiles p
+    where p.id = new.user_id;
+  end if;
+
+  select count(*) into v_invite_count
+  from public.workspace_invitations i
+  where i.workspace_id = new.workspace_id
+    and i.status = 'pending'
+    and i.expires_at > now()
+    and not (tg_table_name = 'workspace_invitations' and i.id = new.id)
+    and (tg_table_name <> 'workspace_members' or v_user_email is null or lower(i.email) <> lower(v_user_email));
+
+  if (v_member_count + v_invite_count) >= v_limit then
+    raise exception 'workspace seat limit exceeded'
+      using errcode = 'PT409';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists enforce_workspace_member_seat_limit on public.workspace_members;
+create trigger enforce_workspace_member_seat_limit
+  before insert or update of status, workspace_id, user_id on public.workspace_members
+  for each row execute function public.enforce_workspace_seat_limit();
+
+drop trigger if exists enforce_workspace_invitation_seat_limit on public.workspace_invitations;
+create trigger enforce_workspace_invitation_seat_limit
+  before insert or update of status, expires_at, workspace_id on public.workspace_invitations
+  for each row execute function public.enforce_workspace_seat_limit();
 
 -- 3. Daily workspace post usage counter (scheduled + instant posts in workspace timezone)
 create table if not exists public.workspace_daily_post_usage (

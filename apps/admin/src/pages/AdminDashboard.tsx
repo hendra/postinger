@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import useSWR from 'swr';
+import type { PlanDefinition, PlanId } from '@postinger/shared';
 import {
   ActivityIcon,
   AlertTriangleIcon,
@@ -35,7 +36,9 @@ export function AdminDashboard() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  const stats = useSWR('/v1/admin/stats', (p: string) => api<{ stats: Stats }>(p));
+  const stats = useSWR('/v1/admin/stats', (p: string) =>
+    api<{ stats: Stats; limits?: { plans?: Record<PlanId, PlanDefinition> } }>(p),
+  );
   const publisherStatus = useSWR(
     '/v1/admin/publisher-status',
     (p: string) => api<PublisherStatusResponse>(p),
@@ -358,7 +361,11 @@ export function AdminDashboard() {
         {tab === 'logs' && <LogsPanel />}
       </main>
 
-      <LimitsModal open={limitsOpen} onClose={() => setLimitsOpen(false)} />
+      <LimitsModal
+        open={limitsOpen}
+        plans={stats.data?.limits?.plans}
+        onClose={() => setLimitsOpen(false)}
+      />
     </div>
   );
 }

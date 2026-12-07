@@ -1212,12 +1212,18 @@ export async function updateWorkspacePost(params: {
   if (parsed.data.mediaAssetIds !== undefined) update.media_asset_ids = nextMediaIds;
   if (parsed.data.platformOptions !== undefined) update.platform_options = mergedPlatformOptions;
 
-  const { data, error } = await db
+  let updateQuery = db
     .from('posts')
     .update(update)
     .eq('id', postId)
     .eq('workspace_id', workspaceId)
-    .eq('status', status)
+    .eq('status', status);
+  if (quotaMove) {
+    updateQuery = (existing as any).scheduled_at
+      ? updateQuery.eq('scheduled_at', (existing as any).scheduled_at)
+      : updateQuery.is('scheduled_at', null);
+  }
+  const { data, error } = await updateQuery
     .select(POST_MUTATION_SELECT)
     .single();
 

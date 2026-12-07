@@ -755,7 +755,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
       let postId: string;
       if (n.postStatus === 'draft') {
         const created = await createDraftPost({
-          db: supabaseUser,
+          db: supabaseAdmin,
           adminDb: supabaseAdmin,
           env,
           workspaceId: workspace.id,
@@ -786,7 +786,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
         if (!validation.ok) throw new Error(validation.error);
 
         const created = await createDraftPost({
-          db: supabaseUser,
+          db: supabaseAdmin,
           adminDb: supabaseAdmin,
           env,
           workspaceId: workspace.id,
@@ -802,7 +802,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
         if (!created.ok) throw new Error(created.error);
 
         const submitted = await submitWorkspacePost({
-          db: supabaseUser,
+          db: supabaseAdmin,
           adminDb: supabaseAdmin,
           env,
           workspaceId: workspace.id,
@@ -813,7 +813,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
         });
         if (!submitted.ok) {
           await deleteOrCancelWorkspacePost({
-            db: supabaseUser,
+            db: supabaseAdmin,
             adminDb: supabaseAdmin,
             workspaceId: workspace.id,
             postId: String(created.post.id),
@@ -826,7 +826,7 @@ bulkRoutes.post('/import', userRateLimit('bulk:import', 5, 60_000), async (c) =>
       } else {
         if (!n.scheduledAtIso) throw new Error('scheduled_at wajib diisi.');
         const created = await createScheduledPost({
-          db: supabaseUser,
+          db: supabaseAdmin,
           adminDb: supabaseAdmin,
           env,
           workspaceId: workspace.id,
