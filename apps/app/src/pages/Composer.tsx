@@ -10,6 +10,7 @@ import {
   createPost,
   getPost,
   getTikTokCreatorInfo,
+  isQuotaExceededError,
   submitPost,
   updatePost,
   withdrawPost,
@@ -109,6 +110,7 @@ export function Composer() {
   const [progress, setProgress] = useState(0);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [hasPendingUploads, setHasPendingUploads] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -833,6 +835,7 @@ export function Composer() {
 
   async function handleComposerAction(intent: ComposerIntent) {
     setErr('');
+    setQuotaExceeded(false);
     setMsg('');
 
     if (intent === 'draft') {
@@ -997,7 +1000,9 @@ export function Composer() {
       setMsg(formatDispatchMsg(result.dispatch, false));
       setTimeout(() => setLocation('/'), 900);
     } catch (e: any) {
-      setErr(e?.message || 'Gagal menyimpan postingan.');
+      const quotaHit = isQuotaExceededError(e);
+      setQuotaExceeded(quotaHit);
+      setErr(e?.message || (quotaHit ? 'Batas posting harian paket Anda telah tercapai.' : 'Gagal menyimpan postingan.'));
     } finally {
       setLoading(false);
     }
@@ -1184,7 +1189,18 @@ export function Composer() {
       <form class="card composer-form composer-workspace-form" onSubmit={onSubmit}>
         <div class="composer-alerts">
           <div aria-live="assertive">
-            {err && <div class="alert error" role="alert">{err}</div>}
+            {err && (
+              <div class="alert error" role="alert">
+                {err}
+                {quotaExceeded && (
+                  <div style="margin-top:6px">
+                    <Link href="/settings" style="font-weight:700;text-decoration:underline">
+                      Buka Pengaturan untuk memulai uji coba 14 hari atau upgrade paket →
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           <div aria-live="polite">
             {msg && <div class="alert ok" role="status">{msg}</div>}

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import useSWR from 'swr';
-import { useSearch } from 'wouter-preact';
+import { Link, useSearch } from 'wouter-preact';
 import { Layout } from '../components/Layout';
 import { Icon } from '../components/Icon';
-import { api } from '../lib/api';
-import type { Platform, SocialAccount } from '../lib/types';
+import { api, getWorkspaceUsage, PLAN_DEFINITIONS } from '../lib/api';
+import type { MeResponse, Platform, SocialAccount } from '../lib/types';
 
 const PLATFORMS: { id: Platform; label: string; hint: string }[] = [
   { id: 'youtube', label: 'YouTube', hint: 'Channel video' },
@@ -29,6 +29,12 @@ export function Accounts() {
   const connected = params.get('connected');
   const oauthError = params.get('error');
 
+  const { data: meData } = useSWR('/v1/me', (p) => api<MeResponse>(p));
+  const workspaceId = meData?.workspace?.id;
+  const { data: usageData } = useSWR(
+    workspaceId ? `/v1/workspaces/${workspaceId}/usage` : null,
+    () => getWorkspaceUsage(workspaceId!)
+  );
   const { data, error, isLoading, mutate } = useSWR('/v1/social-accounts', (p) => api<{ accounts: SocialAccount[] }>(p));
   const [pending, setPending] = useState<SocialAccount[]>([]);
   const [msg, setMsg] = useState('');
@@ -47,7 +53,7 @@ export function Accounts() {
         oauth_denied: 'Izin akses ditolak. Silakan coba lagi dan setujui izin yang diminta.',
         oauth_state_invalid: 'Sesi koneksi tidak valid atau kedaluwarsa. Silakan coba lagi.',
         oauth_exchange_failed: 'Gagal menyelesaikan koneksi akun. Silakan coba lagi.',
-        quota_exceeded: 'Batas akun untuk platform ini sudah tercapai.',
+        quota_exceeded: 'Batas akun sosial media untuk paket saat ini sudah tercapai.',
       };
       setMsgKind('error');
       setMsg(map[oauthError] ?? `Gagal menghubungkan akun: ${oauthError}`);
@@ -100,6 +106,10 @@ export function Accounts() {
   }
 
   const accounts = data?.accounts ?? [];
+  const activeAccountCount = usageData?.usage.socialAccounts ?? accounts.filter((a) => a.status !== 'revoked').length;
+  const maxSocialAccounts = usageData?.limits.maxSocialAccounts ?? PLAN_DEFINITIONS.free.maxSocialAccounts;
+  const currentPlanName = usageData ? PLAN_DEFINITIONS[usageData.plan].name : PLAN_DEFINITIONS.free.name;
+  const atCapacity = activeAccountCount >= maxSocialAccounts;
 
 
   return (
@@ -144,22 +154,43 @@ export function Accounts() {
         <div class="section-head">
           <div>
             <h2>Hubungkan platform</h2>
-            <p class="muted small">Paket Gratis mendukung hingga 3 akun per platform (batas terpisah per platform). Kamu akan diarahkan ke halaman izin resmi platform.</p>
+            <p class="muted small">
+              Paket {currentPlanName} mendukung hingga {maxSocialAccounts} akun sosial media di workspace ini. Kamu akan diarahkan ke halaman izin resmi platform.
+            </p>
           </div>
+          <span class={`badge ${atCapacity ? 'warn' : ''}`}>
+            {activeAccountCount} / {maxSocialAccounts} akun
+          </span>
         </div>
+        {atCapacity && (
+          <div class="alert error" style="margin-top:12px" role="status">
+            Batas {maxSocialAccounts} akun sosial media untuk paket {currentPlanName} sudah tercapai.{' '}
+            <Link href="/settings" style="font-weight:700;text-decoration:underline">
+              Mulai uji coba 14 hari atau upgrade paket
+            </Link>
+            . Akun yang kedaluwarsa/bermasalah tetap dapat dihubungkan ulang.
+          </div>
+        )}
         <div class="accounts-grid">
           {PLATFORMS.map((p) => {
-            const count = accounts.filter((a) => a.platform === p.id).length;
-            const limit = 3;
-            const isFull = count >= limit;
+            const platformAccounts = accounts.filter((a) => a.platform === p.id);
+            const count = platformAccounts.length;
+            const hasReconnectable = platformAccounts.some((a) => a.status === 'expired' || a.status === 'error');
+            const isDisabled = atCapacity && !hasReconnectable;
             return (
               <div class={`platform-card ${count > 0 ? 'connected' : ''}`} key={p.id}>
                 <div class="platform-meta">
                   <div class="platform-name">{p.label}</div>
-                  <div class="small muted">{count}/{limit} akun terhubung · {p.hint}</div>
+                  <div class="small muted">{count} akun terhubung · {p.hint}</div>
                 </div>
-                <button class={`btn ${isFull ? '' : 'primary'}`} type="button" onClick={() => connect(p.id)} disabled={isFull} title={isFull ? 'Batas akun platform ini sudah tercapai.' : undefined}>
-                  {isFull ? 'Batas tercapai' : count > 0 ? 'Tambah akun' : 'Hubungkan'}
+                <button
+                  class={`btn ${isDisabled ? '' : 'primary'}`}
+                  type="button"
+                  onClick={() => connect(p.id)}
+                  disabled={isDisabled}
+                  title={isDisabled ? 'Batas akun sosial media paket ini sudah tercapai.' : undefined}
+                >
+                  {hasReconnectable ? 'Hubungkan ulang' : atCapacity ? 'Batas tercapai' : count > 0 ? 'Tambah akun' : 'Hubungkan'}
                 </button>
               </div>
             );
@@ -196,7 +227,14 @@ export function Accounts() {
                     )}
                   </div>
                 </div>
-                <button class="btn danger" type="button" onClick={() => { setMsg(''); setRevokeTarget(a); }}>Cabut</button>
+                <div class="row" style="gap:8px;flex-shrink:0">
+                  {(a.status === 'expired' || a.status === 'error') && (
+                    <button class="btn primary" type="button" onClick={() => void connect(a.platform)}>
+                      Hubungkan ulang
+                    </button>
+                  )}
+                  <button class="btn danger" type="button" onClick={() => { setMsg(''); setRevokeTarget(a); }}>Cabut</button>
+                </div>
               </div>
             ))}
           </div>

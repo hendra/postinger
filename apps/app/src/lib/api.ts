@@ -1,15 +1,79 @@
+import {
+  PLAN_DEFINITIONS,
+  type PlanDefinition,
+  type PlanId,
+  type PlanStatus,
+} from '@postinger/shared';
 import { supabase } from './supabase';
 import type { Post, PostTarget, TikTokCreatorInfo } from './types';
+
+export { PLAN_DEFINITIONS, type PlanDefinition, type PlanId, type PlanStatus };
+
+export const UPGRADE_CTA_URL =
+  (import.meta.env.PUBLIC_UPGRADE_WHATSAPP_URL as string | undefined)?.trim() ||
+  'mailto:halo@postinger.id?subject=Upgrade%20Postinger';
+
+export interface WorkspaceUsageResponse {
+  workspaceId: string;
+  plan: PlanId;
+  rawPlan: PlanId;
+  planStatus: PlanStatus;
+  isExpired: boolean;
+  trialStartedAt: string | null;
+  trialEndsAt: string | null;
+  planExpiresAt: string | null;
+  trialUsedPlans: Array<'standard' | 'pro'>;
+  limits: PlanDefinition;
+  usage: {
+    users: number;
+    socialAccounts: number;
+    postsToday: number;
+    postsTodayDate?: string;
+    apiKeys: number;
+    apiRequestsThisMonth: number;
+    apiRequestsLimit: number;
+  };
+}
 
 const rawApi = (import.meta.env.PUBLIC_API_URL as string || 'https://api.postinger.id').replace(/\/$/, '');
 const API_URL = /^https?:\/\//.test(rawApi) ? rawApi : `https://${rawApi}`;
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
+}
+
+export function isQuotaExceededError(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 429 || err.code === 'QUOTA_EXCEEDED');
+}
+
+export function formatPlanPriceIdr(priceIdr: number): string {
+  if (priceIdr <= 0) return 'Gratis';
+  if (priceIdr % 1000 === 0 && priceIdr < 1_000_000) {
+    return `Rp ${priceIdr / 1000}rb/bln`;
+  }
+  return `Rp ${priceIdr.toLocaleString('id-ID')}/bln`;
+}
+
+export function getPlanStatusLabel(planStatus: PlanStatus, isExpired: boolean): string {
+  if (isExpired || planStatus === 'expired') return 'Kedaluwarsa';
+  if (planStatus === 'trialing') return 'Uji Coba 14 Hari';
+  return 'Aktif';
+}
+
+export function formatRemainingDays(isoTimestamp: string | null, nowMs: number = Date.now()): string | null {
+  if (!isoTimestamp) return null;
+  const targetMs = Date.parse(isoTimestamp);
+  if (Number.isNaN(targetMs)) return null;
+  const diffMs = targetMs - nowMs;
+  if (diffMs <= 0) return 'Berakhir hari ini';
+  const days = Math.ceil(diffMs / 86_400_000);
+  return `Sisa ${days} hari`;
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -28,7 +92,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (!res.ok) {
     const msg = json?.error || (text.startsWith('<') ? `Server mengembalikan respons tidak valid (${res.status}).` : `Request gagal (${res.status})`);
-    throw new ApiError(msg, res.status);
+    throw new ApiError(msg, res.status, typeof json?.code === 'string' ? json.code : undefined);
   }
   if (json === null && text) {
     throw new ApiError('Respons server tidak valid.', res.status);
@@ -102,4 +166,21 @@ export function deleteOrCancelPost(postId: string) {
       method: 'DELETE',
     }
   );
+}
+
+export function getWorkspaceUsage(workspaceId: string) {
+  return api<WorkspaceUsageResponse>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/usage`);
+}
+
+export function startWorkspaceTrial(workspaceId: string, plan: 'standard' | 'pro') {
+  return api<{
+    ok?: boolean;
+    plan?: PlanId;
+    planStatus?: PlanStatus;
+    trialStartedAt?: string;
+    trialEndsAt?: string;
+  }>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/trial`, {
+    method: 'POST',
+    body: JSON.stringify({ plan }),
+  });
 }
