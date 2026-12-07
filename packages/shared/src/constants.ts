@@ -14,11 +14,13 @@ export const PLATFORM_LABELS: Record<Phase1Platform, string> = {
 export const MAX_BULK_CSV_ROWS = 20;
 export const ANALYTICS_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
 
+export const MAX_CAROUSEL_ITEMS = 10;
+
 export const FREE_TIER_QUOTAS = {
   maxAccountsPerPlatform: 3,
   /** null = unlimited scheduled content (no monthly quota). */
   maxScheduledPostsPerMonth: null as number | null,
-  maxUploadsPending: 5,  // Max pending (unattached) uploads per user
+  maxUploadsPending: 10,  // Max pending (unattached) uploads per user
   maxVideoBytes: 52428800, // 50 MB
   maxImageBytes: 10485760, // 10 MB
 } as const;
@@ -141,4 +143,9 @@ export const MESSAGES_ID = {
   PINTEREST_VIDEO_DURATION_INVALID: 'Durasi video Pinterest harus antara 4 detik sampai 15 menit.',
   PINTEREST_ALT_TEXT_TOO_LONG: 'Alt text Pinterest maksimal 500 karakter.',
   ALT_TEXT_TOO_LONG: 'Alt text maksimal 1.000 karakter.',
+  CAROUSEL_PLATFORM_NOT_SUPPORTED: 'Carousel hanya didukung untuk Instagram dan Pinterest.',
+  CAROUSEL_TOO_MANY_ITEMS: 'Carousel maksimal 10 item media.',
+  PINTEREST_CAROUSEL_MAX_ITEMS: 'Carousel Pinterest maksimal 5 gambar.',
+  PINTEREST_CAROUSEL_IMAGE_ONLY: 'Carousel Pinterest hanya mendukung gambar (tanpa video).',
+  INVALID_MEDIA_URL: 'Tautan media harus berupa URL HTTPS yang valid.',
 } as const;

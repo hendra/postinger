@@ -7,6 +7,7 @@ import { keyRateLimitMiddleware } from '../middleware/key-rate-limit';
 import { recordWorkspaceAudit } from '../lib/audit';
 import { generateCaptionWithGroq } from '../lib/ai-caption';
 import { createScheduledPost } from '../lib/post-creation';
+import { importWorkspaceMediaFromUrl } from '../services/media';
 
 export const mcpRoutes = new Hono<AppEnv>();
 mcpRoutes.use('*', agentTokenAuthMiddleware);
@@ -70,7 +71,7 @@ const DRAFT_TOOL_INPUT_SCHEMA = {
   properties: {
     caption: { type: 'string' },
     targetAccountIds: { type: 'array', items: { type: 'string' }, minItems: 1 },
-    mediaAssetIds: { type: 'array', items: { type: 'string' }, maxItems: 1 },
+    mediaAssetIds: { type: 'array', items: { type: 'string' }, maxItems: 10 },
     platformOptions: PLATFORM_OPTIONS_SCHEMA,
   },
   required: ['caption', 'targetAccountIds'],
@@ -181,7 +182,7 @@ const TOOLS = [
         caption: { type: 'string' },
         scheduledAt: { type: 'string', description: 'ISO datetime with offset' },
         targetAccountIds: { type: 'array', items: { type: 'string' } },
-        mediaAssetIds: { type: 'array', items: { type: 'string' }, maxItems: 1 },
+        mediaAssetIds: { type: 'array', items: { type: 'string' }, maxItems: 10 },
         platformOptions: PLATFORM_OPTIONS_SCHEMA,
       },
       required: ['scheduledAt'],
@@ -189,6 +190,20 @@ const TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     requiredScope: 'schedule' as AgentTokenScope,
+  },
+  {
+    name: 'media_import_url',
+    description: 'Import an image or video from a public HTTPS URL into the workspace media library as a pending asset.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'Public HTTPS URL to an image or video' },
+      },
+      required: ['url'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    requiredScope: 'draft' as AgentTokenScope,
   },
 ] as const;
 
@@ -532,6 +547,22 @@ async function handleToolCall(c: any, name: string, args: any) {
 
     await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: (created.post as any).id, status: 'success' });
     return { post: created.post, targets: created.targets };
+  }
+
+  if (name === 'media_import_url') {
+    const imported = await importWorkspaceMediaFromUrl({
+      db: supabaseAdmin,
+      env: c.env,
+      workspaceId: workspace.id,
+      userId: user.id,
+      input: { url: typeof args?.url === 'string' ? args.url : '' },
+    });
+    if (!imported.ok) {
+      const code = imported.status === 500 ? 'INTERNAL_ERROR' : 'INVALID_INPUT';
+      throw Object.assign(new Error(imported.message), { code });
+    }
+    await recordWorkspaceAudit(c, { action: 'mcp.media_import_url', targetType: 'media_asset', targetId: imported.asset.id, status: 'success' });
+    return { asset: imported.asset };
   }
 
   throw Object.assign(new Error('Unknown tool'), { code: 'UNKNOWN_TOOL' });

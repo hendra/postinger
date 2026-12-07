@@ -21,7 +21,7 @@ describe('FREE_TIER_QUOTAS & PHASE1_PLATFORMS', () => {
     expect(FREE_TIER_QUOTAS).toEqual({
       maxAccountsPerPlatform: 3,
       maxScheduledPostsPerMonth: null,
-      maxUploadsPending: 5,
+      maxUploadsPending: 10,
       maxVideoBytes: 52428800,
       maxImageBytes: 10485760,
     });
@@ -217,14 +217,14 @@ describe('CreatePostSchema platform options and uniqueness', () => {
     expect(res.success).toBe(false);
   });
 
-  it('rejects more than one media asset', () => {
+  it('accepts multiple media assets up to 10', () => {
     const res = CreatePostSchema.safeParse({
       caption: 'Halo',
       scheduledAt: '2026-12-10T10:00:00Z',
       targetAccountIds: [UUID],
       mediaAssetIds: [UUID, '550e8400-e29b-41d4-a716-446655440001'],
     });
-    expect(res.success).toBe(false);
+    expect(res.success).toBe(true);
   });
 
   it('accepts platformOptions keyed by platform', () => {
@@ -235,6 +235,30 @@ describe('CreatePostSchema platform options and uniqueness', () => {
       platformOptions: { youtube: { title: 'Judul', privacyStatus: 'public' } },
     });
     expect(res.success).toBe(true);
+  });
+
+  it('accepts up to 10 mediaAssetIds and rejects 11', () => {
+    const tenIds = Array.from({ length: 10 }, (_, i) => `550e8400-e29b-41d4-a716-44665544000${i}`);
+    expect(CreatePostSchema.safeParse({
+      caption: 'Carousel',
+      scheduledAt: '2026-12-10T10:00:00Z',
+      targetAccountIds: [UUID],
+      mediaAssetIds: tenIds,
+    }).success).toBe(true);
+
+    expect(CreatePostSchema.safeParse({
+      caption: 'Too many',
+      scheduledAt: '2026-12-10T10:00:00Z',
+      targetAccountIds: [UUID],
+      mediaAssetIds: [...tenIds, '550e8400-e29b-41d4-a716-446655440010'],
+    }).success).toBe(false);
+  });
+
+  it('validates UploadFromUrlSchema requires https URL', async () => {
+    const { UploadFromUrlSchema } = await import('./index');
+    expect(UploadFromUrlSchema.safeParse({ url: 'https://cdn.example.com/a.jpg' }).success).toBe(true);
+    expect(UploadFromUrlSchema.safeParse({ url: 'http://cdn.example.com/a.jpg' }).success).toBe(false);
+    expect(UploadFromUrlSchema.safeParse({ url: 'not-a-url' }).success).toBe(false);
   });
 });
 
@@ -299,6 +323,40 @@ describe('mediaRequirementError', () => {
   it('rejects YouTube/TikTok mixed selection with an image', () => {
     expect(mediaRequirementError(['youtube', 'tiktok'], 'image/webp')).toBe(
       MESSAGES_ID.YOUTUBE_IMAGE_NOT_SUPPORTED
+    );
+  });
+
+  it('allows 2-10 mixed images/videos for Instagram carousel', () => {
+    expect(mediaRequirementError(['instagram'], ['image/jpeg', 'video/mp4', 'image/jpeg'])).toBeNull();
+    expect(mediaRequirementError(['instagram'], Array(10).fill('image/jpeg'))).toBeNull();
+  });
+
+  it('rejects >10 items for Instagram carousel', () => {
+    expect(mediaRequirementError(['instagram'], Array(11).fill('image/jpeg'))).toBe(
+      MESSAGES_ID.CAROUSEL_TOO_MANY_ITEMS
+    );
+  });
+
+  it('allows 2-5 images for Pinterest carousel and rejects >5 or videos', () => {
+    expect(mediaRequirementError(['pinterest'], ['image/jpeg', 'image/png'])).toBeNull();
+    expect(mediaRequirementError(['pinterest'], Array(5).fill('image/jpeg'))).toBeNull();
+    expect(mediaRequirementError(['pinterest'], Array(6).fill('image/jpeg'))).toBe(
+      MESSAGES_ID.PINTEREST_CAROUSEL_MAX_ITEMS
+    );
+    expect(mediaRequirementError(['pinterest'], ['image/jpeg', 'video/mp4'])).toBe(
+      MESSAGES_ID.PINTEREST_CAROUSEL_IMAGE_ONLY
+    );
+  });
+
+  it('strictly rejects carousel if any selected platform does not support it', () => {
+    expect(mediaRequirementError(['instagram', 'pinterest'], Array(6).fill('image/jpeg'))).toBe(
+      MESSAGES_ID.PINTEREST_CAROUSEL_MAX_ITEMS
+    );
+    expect(mediaRequirementError(['instagram', 'facebook'], ['image/jpeg', 'image/jpeg'])).toBe(
+      MESSAGES_ID.CAROUSEL_PLATFORM_NOT_SUPPORTED
+    );
+    expect(mediaRequirementError(['instagram', 'threads'], ['image/jpeg', 'image/jpeg'])).toBe(
+      MESSAGES_ID.CAROUSEL_PLATFORM_NOT_SUPPORTED
     );
   });
 

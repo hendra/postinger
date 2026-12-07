@@ -255,4 +255,43 @@ describe('bulk import', () => {
     expect(body.summary.invalid).toBe(1);
     expect(body.rows[0].errors).toContain(MESSAGES_ID.INSTAGRAM_IMAGE_JPEG_ONLY);
   });
+
+  it('supports multi-media carousel in media_filename and rejects >5 items for Pinterest', async () => {
+    const accounts = [
+      { id: ACC, platform: 'instagram', platform_account_id: 'ig1', account_name: 'IG Ku', status: 'connected' },
+      { id: '22222222-2222-4222-8222-222222222223', platform: 'pinterest', platform_account_id: 'pin1', account_name: 'Pin Ku', status: 'connected' },
+    ];
+    const media = Array.from({ length: 6 }, (_, i) => ({
+      id: `33333333-3333-4333-8333-33333333333${i}`,
+      object_key: `uploads/u/slide${i + 1}.jpg`,
+      content_type: 'image/jpeg',
+      size_bytes: 1000,
+      status: 'pending',
+    }));
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, created_at: '2026-01-01T00:00:00Z' } }, error: null });
+      if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
+      if (table === 'social_accounts') return createBuilder({ data: accounts, error: null });
+      if (table === 'media_assets') return createBuilder({ data: media, error: null });
+      return createBuilder({ data: null, error: null });
+    });
+
+    const csvIgOk = `caption,scheduled_at,timezone,target_accounts,media_filename,youtube_title,youtube_privacy,tiktok_privacy,tiktok_music_consent\n"Carousel IG","2030-01-01T09:00:00","Asia/Jakarta","instagram:IG Ku","slide1.jpg;slide2.jpg","","","",""`;
+    const dryOk = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: auth, body: JSON.stringify({ csv: csvIgOk, fileName: 't.csv' }) }, TEST_ENV);
+    expect(dryOk.status).toBe(200);
+    expect(((await dryOk.json()) as any).summary.valid).toBe(1);
+
+    const csvPinTooMany = [
+      `caption,scheduled_at,timezone,target_accounts,media_filename,media_urls,youtube_title,youtube_privacy,tiktok_privacy,tiktok_music_consent`,
+      `"Carousel Pin","2030-01-01T09:00:00","Asia/Jakarta","pinterest:Pin Ku","slide1.jpg;slide2.jpg;slide3.jpg;slide4.jpg;slide5.jpg;slide6.jpg","","","","",""`,
+      `"URL Carousel","2030-01-01T09:00:00","Asia/Jakarta","instagram:IG Ku","","https://cdn.example.com/1.jpg;https://localhost/2.jpg","","","",""`,
+    ].join('\n');
+    const dryBad = await app.request('http://localhost/v1/bulk/dry-run', { method: 'POST', headers: auth, body: JSON.stringify({ csv: csvPinTooMany, fileName: 't.csv' }) }, TEST_ENV);
+    expect(dryBad.status).toBe(200);
+    const badBody = await dryBad.json() as any;
+    expect(badBody.summary.invalid).toBe(2);
+    expect(badBody.rows[0].errors).toContain(MESSAGES_ID.PINTEREST_CAROUSEL_MAX_ITEMS);
+    expect(badBody.rows[1].errors.some((e: string) => e.includes(MESSAGES_ID.INVALID_MEDIA_URL))).toBe(true);
+  });
 });

@@ -58,6 +58,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     platformOptions,
     publishNow,
     mediaMetadata,
+    mediaMetadataList,
   } = parsed.data;
 
   // Immediate publishing reuses the scheduled pipeline: the post is stored as
@@ -82,6 +83,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
       platformOptions,
       publishNow,
       mediaMetadata,
+      mediaMetadataList,
     },
   });
   if (!created.ok) return c.json({ error: created.error }, created.status as any);

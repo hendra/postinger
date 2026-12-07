@@ -1,11 +1,18 @@
 import { z } from 'zod';
-import { FREE_TIER_QUOTAS, MESSAGES_ID, PresignUploadSchema } from '@postinger/shared';
+import {
+  FREE_TIER_QUOTAS,
+  MESSAGES_ID,
+  PresignUploadSchema,
+  UploadFromUrlSchema,
+  validateMediaFile,
+} from '@postinger/shared';
 import { decodeCursor, encodeCursor } from '../lib/pagination';
 import type { ProblemCode } from '../lib/problem-details';
 import {
   createPresignedGetUrl,
   createPresignedPutUrl,
   deleteTigrisObject,
+  putTigrisObject,
 } from '../lib/tigris';
 import type { Env } from '../types';
 
@@ -407,4 +414,258 @@ export async function deleteWorkspaceMedia(params: {
   }
 
   return { ok: true, id: mediaId };
+}
+
+function isPrivateOrLocalHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    host === 'localhost' ||
+    host === '::1' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return true;
+  }
+  if (/^(fc|fd)[0-9a-f]{2}:/i.test(host) || /^fe80:/i.test(host)) return true;
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!ipv4) return false;
+  const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  return false;
+}
+
+export function isSafePublicHttpsUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    if (!parsed.hostname || isPrivateOrLocalHost(parsed.hostname)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function filenameFromUrl(rawUrl: string, contentType: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const seg = parsed.pathname.split('/').filter(Boolean).pop() ?? '';
+    if (seg && seg.includes('.')) return sanitizeFilename(seg);
+  } catch {
+    // ignore
+  }
+  const ext = contentType.split('/')[1]?.replace('quicktime', 'mov') || 'bin';
+  return `imported.${ext}`;
+}
+
+async function readResponseBytesWithLimit(res: Response, maxBytes: number): Promise<Uint8Array | null> {
+  if (!res.body) {
+    const buf = new Uint8Array(await res.arrayBuffer());
+    return buf.byteLength > maxBytes ? null : buf;
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return out;
+}
+
+export type ImportMediaFromUrlResult =
+  | {
+      ok: true;
+      asset: {
+        id: string;
+        user_id: string;
+        object_key: string;
+        content_type: string;
+        size_bytes: number;
+        status: string;
+        created_at: string;
+        preview_url: string | null;
+      };
+    }
+  | MediaServiceError;
+
+export async function importWorkspaceMediaFromUrl(params: {
+  db: DbClient;
+  env: Env;
+  workspaceId: string;
+  userId: string;
+  input: unknown;
+  skipPendingQuota?: boolean;
+}): Promise<ImportMediaFromUrlResult> {
+  const { db, env, workspaceId, userId, input, skipPendingQuota } = params;
+  const parsed = UploadFromUrlSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_MEDIA_URL,
+    };
+  }
+
+  const targetUrl = parsed.data.url;
+  if (!isSafePublicHttpsUrl(targetUrl)) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: MESSAGES_ID.INVALID_MEDIA_URL,
+    };
+  }
+
+  if (!skipPendingQuota) {
+    const { count: pendingCount, error: pendingError } = await db
+      .from('media_assets')
+      .select('id', { count: 'exact', head: true })
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'pending');
+
+    if (pendingError) {
+      return { ok: false, status: 500, code: 'INTERNAL_ERROR', message: MESSAGES_ID.INTERNAL_ERROR };
+    }
+    if ((pendingCount ?? 0) >= FREE_TIER_QUOTAS.maxUploadsPending) {
+      return {
+        ok: false,
+        status: 429,
+        code: 'QUOTA_EXCEEDED',
+        message: MESSAGES_ID.QUOTA_UPLOADS_EXCEEDED,
+      };
+    }
+  }
+
+  let remoteRes: Response;
+  try {
+    remoteRes = await fetch(targetUrl, {
+      method: 'GET',
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch {
+    return {
+      ok: false,
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: 'Gagal mengunduh media dari tautan tersebut.',
+    };
+  }
+
+  if (!remoteRes.ok) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: `Tautan media mengembalikan status ${remoteRes.status}.`,
+    };
+  }
+
+  const contentType = (remoteRes.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+  const declaredSize = Number(remoteRes.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declaredSize) && declaredSize > FREE_TIER_QUOTAS.maxVideoBytes) {
+    if (remoteRes.body) await remoteRes.body.cancel().catch(() => undefined);
+    return {
+      ok: false,
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: MESSAGES_ID.FILE_TOO_LARGE_VIDEO,
+    };
+  }
+
+  const bytes = await readResponseBytesWithLimit(remoteRes, FREE_TIER_QUOTAS.maxVideoBytes);
+  if (!bytes) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: MESSAGES_ID.FILE_TOO_LARGE_VIDEO,
+    };
+  }
+
+  const fileError = validateMediaFile({ contentType, sizeBytes: bytes.byteLength });
+  if (fileError) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: fileError,
+    };
+  }
+
+  const filename = filenameFromUrl(targetUrl, contentType);
+  const objectKey = `uploads/${userId}/${crypto.randomUUID()}-${filename}`;
+
+  try {
+    await putTigrisObject({
+      endpoint: env.TIGRIS_ENDPOINT,
+      region: env.TIGRIS_REGION,
+      accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
+      secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
+      bucket: env.TIGRIS_BUCKET,
+      objectKey,
+      contentType,
+      body: bytes,
+    });
+  } catch (err) {
+    console.error('Failed to store URL-imported media in Tigris:', err);
+    return { ok: false, status: 500, code: 'INTERNAL_ERROR', message: MESSAGES_ID.INTERNAL_ERROR };
+  }
+
+  const { data: asset, error: insertError } = await db
+    .from('media_assets')
+    .insert({
+      user_id: userId,
+      workspace_id: workspaceId,
+      object_key: objectKey,
+      content_type: contentType,
+      size_bytes: bytes.byteLength,
+      status: 'pending',
+    })
+    .select('id, user_id, object_key, content_type, size_bytes, status, created_at')
+    .single();
+
+  if (insertError || !asset) {
+    await deleteTigrisObject({
+      endpoint: env.TIGRIS_ENDPOINT,
+      region: env.TIGRIS_REGION,
+      accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
+      secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
+      bucket: env.TIGRIS_BUCKET,
+      objectKey,
+    }).catch(() => undefined);
+    return { ok: false, status: 500, code: 'INTERNAL_ERROR', message: MESSAGES_ID.INTERNAL_ERROR };
+  }
+
+  const preview_url = await signPreviewUrl(env, {
+    id: asset.id,
+    object_key: asset.object_key,
+    content_type: asset.content_type,
+  });
+
+  return { ok: true, asset: { ...asset, preview_url } };
 }

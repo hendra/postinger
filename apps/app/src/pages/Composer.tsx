@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { useLocation } from 'wouter-preact';
-import { CAPTION_MAX_LENGTH, PLATFORM_RULES, countHashtags, resolvePlatformCaption, validateMediaFile } from '@postinger/shared';
+import { CAPTION_MAX_LENGTH, MAX_CAROUSEL_ITEMS, PLATFORM_RULES, countHashtags, resolvePlatformCaption, validateMediaFile } from '@postinger/shared';
 import { Layout } from '../components/Layout';
 import { Field, RequiredMark } from '../components/Field';
 import { api, getTikTokCreatorInfo } from '../lib/api';
@@ -14,6 +14,28 @@ import type { CaptionTemplate, MediaAsset, Platform, PresignResponse, Profile, S
 
 const PLATFORM_LABEL: Record<Platform, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', threads: 'Threads', pinterest: 'Pinterest' };
 const MEDIA_ACCEPT = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm';
+
+type ComposerSlide =
+  | {
+      id: string;
+      kind: 'file';
+      file: File;
+      label: string;
+      previewUrl: string;
+      contentType: string;
+      sizeBytes: number;
+      metadata: BrowserMediaMetadata | null;
+    }
+  | {
+      id: string;
+      kind: 'asset';
+      asset: MediaAsset;
+      label: string;
+      previewUrl: string | null;
+      contentType: string;
+      sizeBytes: number;
+      metadata: BrowserMediaMetadata | null;
+    };
 
 function uploadWithProgress(url: string, file: File, onProgress: (pct: number) => void) {
   return new Promise<void>((resolve, reject) => {
@@ -44,8 +66,10 @@ export function Composer() {
   const [scheduledLocal, setScheduledLocal] = useState('');
   const [minLocal, setMinLocal] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
-  const [file, setFile] = useState<File | null>(null);
-  const [existingAsset, setExistingAsset] = useState<MediaAsset | null>(null);
+  const [mediaSlides, setMediaSlides] = useState<ComposerSlide[]>([]);
+  const [mediaUrlInput, setMediaUrlInput] = useState('');
+  const [mediaUrlLoading, setMediaUrlLoading] = useState(false);
+  const [mediaUrlErr, setMediaUrlErr] = useState('');
   const mediaPickGuard = useRef(createMediaPickGuard());
   const [progress, setProgress] = useState(0);
   const [msg, setMsg] = useState('');
@@ -129,7 +153,6 @@ export function Composer() {
   const [threadsTopicTag, setThreadsTopicTag] = useState('');
   const [threadsAltText, setThreadsAltText] = useState('');
   const [instagramAltText, setInstagramAltText] = useState('');
-  const [mediaMetadata, setMediaMetadata] = useState<BrowserMediaMetadata | null>(null);
   const [activePlatformTab, setActivePlatformTab] = useState<Platform | 'base'>('base');
 
   // Default and minimum schedule are now + 5 minutes in the user's timezone.
@@ -156,19 +179,25 @@ export function Composer() {
         setErr(shared.mediaError);
       }
       if (shared.file) {
-        const pickId = mediaPickGuard.current.next();
-        setFile(shared.file);
-        setExistingAsset(null);
-        setMediaMetadata(null);
+        const slideId = crypto.randomUUID();
+        const previewUrl = URL.createObjectURL(shared.file);
+        setMediaSlides([{
+          id: slideId,
+          kind: 'file',
+          file: shared.file,
+          label: shared.file.name,
+          previewUrl,
+          contentType: shared.file.type,
+          sizeBytes: shared.file.size,
+          metadata: null,
+        }]);
         try {
           const meta = await readBrowserMediaMetadata(shared.file);
-          if (!cancelled && mediaPickGuard.current.isCurrent(pickId)) {
-            setMediaMetadata(meta);
+          if (!cancelled) {
+            setMediaSlides((prev) => prev.map((s) => (s.id === slideId ? { ...s, metadata: meta } : s)));
           }
         } catch {
-          if (!cancelled && mediaPickGuard.current.isCurrent(pickId)) {
-            setMediaMetadata(null);
-          }
+          // metadata optional
         }
       }
     });
@@ -242,9 +271,12 @@ export function Composer() {
     scheduledLocal,
     minLocal,
     timezone: tz,
-    file,
-    existingMedia: existingAsset ? { contentType: existingAsset.content_type, sizeBytes: existingAsset.size_bytes } : null,
-    mediaMetadata,
+    file: null,
+    mediaItems: mediaSlides.map((s) => ({
+      contentType: s.contentType,
+      sizeBytes: s.sizeBytes,
+      metadata: s.metadata,
+    })),
     youtubeTitle: ytTitle,
     tiktokPrivacy: ttPrivacy,
     pinterestBoardId,
@@ -274,36 +306,138 @@ export function Composer() {
 
   async function onFileChange(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
-    const picked = input.files?.[0] ?? null;
-    const pickId = mediaPickGuard.current.next();
-    setErr('');
-    setMsg('');
-    if (picked) {
-      // Reject bad type/size here so no pending upload row is ever created.
+    const pickedFiles = Array.from(input.files ?? []);
+    if (pickedFiles.length === 0) return;
+
+    const remaining = MAX_CAROUSEL_ITEMS - mediaSlides.length;
+    if (pickedFiles.length > remaining) {
+      setErr(`Maksimal ${MAX_CAROUSEL_ITEMS} media per postingan (sisa slot: ${Math.max(0, remaining)}).`);
+      input.value = '';
+      return;
+    }
+
+    const newSlides: ComposerSlide[] = [];
+    for (const picked of pickedFiles) {
       const fileError = validateMediaFile({ contentType: picked.type, sizeBytes: picked.size });
       if (fileError) {
-        setFile(null);
-        setMediaMetadata(null);
-        input.value = '';
         setErr(fileError);
+        input.value = '';
         return;
       }
+      newSlides.push({
+        id: crypto.randomUUID(),
+        kind: 'file',
+        file: picked,
+        label: picked.name,
+        previewUrl: URL.createObjectURL(picked),
+        contentType: picked.type,
+        sizeBytes: picked.size,
+        metadata: null,
+      });
     }
-    setFile(picked);
-    if (picked) {
-      setExistingAsset(null);
-      setMediaMetadata(null);
+
+    setErr('');
+    setMsg('');
+    markTouched('media');
+    setMediaSlides((prev) => [...prev, ...newSlides]);
+    input.value = '';
+
+    for (const slide of newSlides) {
+      if (slide.kind !== 'file') continue;
       try {
-        const meta = await readBrowserMediaMetadata(picked);
-        if (!mediaPickGuard.current.isCurrent(pickId)) return;
-        setMediaMetadata(meta);
+        const meta = await readBrowserMediaMetadata(slide.file);
+        setMediaSlides((prev) => prev.map((s) => (s.id === slide.id ? { ...s, metadata: meta } : s)));
       } catch {
-        if (!mediaPickGuard.current.isCurrent(pickId)) return;
-        setMediaMetadata(null);
+        // metadata optional
       }
-    } else {
-      setMediaMetadata(null);
     }
+  }
+
+  async function importFromUrl() {
+    setMediaUrlErr('');
+    const url = mediaUrlInput.trim();
+    if (!url) {
+      setMediaUrlErr('Masukkan tautan media HTTPS.');
+      return;
+    }
+    if (mediaSlides.length >= MAX_CAROUSEL_ITEMS) {
+      setMediaUrlErr(`Maksimal ${MAX_CAROUSEL_ITEMS} media per postingan.`);
+      return;
+    }
+    setMediaUrlLoading(true);
+    try {
+      const res = await api<{ asset: MediaAsset }>('/v1/uploads/from-url', {
+        method: 'POST',
+        body: JSON.stringify({ url }),
+      });
+      const asset = res.asset;
+      setMediaSlides((prev) => [
+        ...prev,
+        {
+          id: crypto.randomUUID(),
+          kind: 'asset',
+          asset,
+          label: asset.object_key.split('/').pop() ?? 'Tautan media',
+          previewUrl: asset.previewUrl ?? (asset as any).preview_url ?? null,
+          contentType: asset.content_type,
+          sizeBytes: asset.size_bytes,
+          metadata: null,
+        },
+      ]);
+      setMediaUrlInput('');
+      markTouched('media');
+    } catch (e: any) {
+      if (String(e?.message || '').includes('Kuota upload tercapai')) setHasPendingUploads(true);
+      setMediaUrlErr(e?.message || 'Gagal mengimpor media dari tautan.');
+    } finally {
+      setMediaUrlLoading(false);
+    }
+  }
+
+  function addLibraryAsset(id: string) {
+    if (!id) return;
+    if (mediaSlides.length >= MAX_CAROUSEL_ITEMS) {
+      setErr(`Maksimal ${MAX_CAROUSEL_ITEMS} media per postingan.`);
+      return;
+    }
+    if (mediaSlides.some((s) => s.kind === 'asset' && s.asset.id === id)) return;
+    const found = pendingMedia.find((m) => m.id === id);
+    if (!found) return;
+    markTouched('media');
+    setMediaSlides((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        kind: 'asset',
+        asset: found,
+        label: found.object_key.split('/').pop() ?? found.content_type,
+        previewUrl: found.previewUrl ?? (found as any).preview_url ?? null,
+        contentType: found.content_type,
+        sizeBytes: found.size_bytes,
+        metadata: null,
+      },
+    ]);
+  }
+
+  function moveSlide(index: number, delta: -1 | 1) {
+    const target = index + delta;
+    if (target < 0 || target >= mediaSlides.length) return;
+    setMediaSlides((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      if (moved) next.splice(target, 0, moved);
+      return next;
+    });
+  }
+
+  function removeSlide(index: number) {
+    setMediaSlides((prev) => {
+      const target = prev[index];
+      if (target?.kind === 'file' && target.previewUrl) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      return prev.filter((_, i) => i !== index);
+    });
   }
 
   async function cleanupUploads() {
@@ -331,24 +465,33 @@ export function Composer() {
     }
     setLoading(true); setProgress(0);
     try {
-      let mediaAssetIds: string[] = [];
-      if (file) {
+      const mediaAssetIds: string[] = [];
+      const fileSlides = mediaSlides.filter((s) => s.kind === 'file');
+      let uploadedCount = 0;
+      for (const slide of mediaSlides) {
+        if (slide.kind === 'asset') {
+          mediaAssetIds.push(slide.asset.id);
+          continue;
+        }
         let presign: PresignResponse;
         try {
           presign = await api<PresignResponse>('/v1/uploads/presign', {
             method: 'POST',
-            body: JSON.stringify({ filename: file.name, contentType: file.type, sizeBytes: file.size }),
+            body: JSON.stringify({ filename: slide.file.name, contentType: slide.file.type, sizeBytes: slide.file.size }),
           });
         } catch (e: any) {
           if (String(e?.message || '').includes('Kuota upload tercapai')) setHasPendingUploads(true);
           throw e;
         }
-        await uploadWithProgress(presign.uploadUrl, file, setProgress);
-        mediaAssetIds = [presign.asset.id];
+        await uploadWithProgress(presign.uploadUrl, slide.file, (pct) => {
+          const total = Math.max(1, fileSlides.length);
+          setProgress(Math.round(((uploadedCount * 100 + pct) / (total * 100)) * 100));
+        });
+        uploadedCount++;
+        mediaAssetIds.push(presign.asset.id);
         setHasPendingUploads(false);
-      } else if (existingAsset) {
-        mediaAssetIds = [existingAsset.id];
       }
+      const mediaMetadataList = mediaSlides.map((s) => s.metadata ?? {});
 
       const platformOptions: Record<string, unknown> = {};
       if (hasYouTube) platformOptions.youtube = {
@@ -402,7 +545,7 @@ export function Composer() {
           mediaAssetIds,
           platformOptions,
           publishNow,
-          ...(mediaMetadata ? { mediaMetadata } : {}),
+          ...(mediaMetadataList.length > 0 ? { mediaMetadataList } : {}),
         }),
       });
 
@@ -424,11 +567,11 @@ export function Composer() {
   const atCaptionLimit = caption.length >= CAPTION_MAX_LENGTH;
   const hasInstagram = platforms.includes('instagram');
   const hasPlatformOptions = hasYouTube || hasTikTok || hasPinterest || hasThreads || hasInstagram;
-  const selectedMediaLabel = file
-    ? `${file.name} (${Math.ceil(file.size / 1024 / 1024)} MB)`
-    : existingAsset
-      ? `${existingAsset.content_type} · ${(existingAsset.size_bytes / (1024 * 1024)).toFixed(1)} MB`
-      : 'Belum ada media';
+  const selectedMediaLabel = mediaSlides.length === 0
+    ? 'Belum ada media'
+    : mediaSlides.length === 1
+      ? `${mediaSlides[0]!.label} (${(mediaSlides[0]!.sizeBytes / (1024 * 1024)).toFixed(1)} MB)`
+      : `Carousel (${mediaSlides.length} slide)`;
   const scheduleSummary = publishNow
     ? 'Terbitkan sekarang'
     : scheduledLocal
@@ -608,50 +751,94 @@ export function Composer() {
               <div class="section-head">
                 <div>
                   <p class="section-kicker">Langkah 2</p>
-                  <h2 id="composer-media-heading">Media</h2>
-                  <p class="muted small">Satu file gambar atau video (opsional, tergantung platform).</p>
+                  <h2 id="composer-media-heading">Media {mediaSlides.length > 1 ? `· Carousel (${mediaSlides.length}/${MAX_CAROUSEL_ITEMS})` : ''}</h2>
+                  <p class="muted small">Unggah file, impor dari tautan HTTPS, atau pilih dari Pustaka Media. Instagram mendukung 2–10 item; Pinterest mendukung 2–5 gambar.</p>
                 </div>
               </div>
 
               <Field
                 label="Media"
-                hint="Maks. 1 file: gambar JPG/PNG/WebP (10 MB) atau video MP4/MOV/WebM (50 MB). Bisa upload baru atau pilih media tertunda dari library."
+                hint="Gambar JPG/PNG/WebP (10 MB) atau video MP4/MOV/WebM (50 MB). Tambahkan 2+ media untuk membuat carousel."
                 error={fieldError('media')}
               >
-                <input type="file" accept={MEDIA_ACCEPT} onChange={onFileChange} />
-                {pendingMedia.length > 0 && !file && (
+                <input type="file" multiple accept={MEDIA_ACCEPT} onChange={onFileChange} disabled={mediaSlides.length >= MAX_CAROUSEL_ITEMS} />
+
+                <div class="composer-url-row" style="margin-top:8px">
+                  <input
+                    type="url"
+                    aria-label="Tautan media HTTPS"
+                    value={mediaUrlInput}
+                    placeholder="Atau tempel tautan gambar/video (https://...)"
+                    onInput={(e) => setMediaUrlInput((e.target as HTMLInputElement).value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void importFromUrl();
+                      }
+                    }}
+                  />
+                  <button type="button" class="btn" disabled={mediaUrlLoading || mediaSlides.length >= MAX_CAROUSEL_ITEMS} onClick={() => void importFromUrl()}>
+                    {mediaUrlLoading ? 'Mengimpor...' : 'Tambah tautan'}
+                  </button>
+                </div>
+                {mediaUrlErr && <div class="field-error" role="alert" style="margin-top:4px">{mediaUrlErr}</div>}
+
+                {pendingMedia.length > 0 && (
                   <label style="margin-top:8px;display:block">
-                    Atau pilih media tertunda
-                    <select value={existingAsset?.id ?? ''} onChange={(e) => {
-                      const id = (e.target as HTMLSelectElement).value;
-                      setExistingAsset(pendingMedia.find((m) => m.id === id) ?? null);
-                      if (id) { mediaPickGuard.current.invalidate(); setFile(null); setMediaMetadata(null); }
+                    Atau tambah dari media tertunda
+                    <select value="" onChange={(e) => {
+                      const sel = e.target as HTMLSelectElement;
+                      addLibraryAsset(sel.value);
+                      sel.value = '';
                     }}>
-                      <option value="">(Tidak ada)</option>
+                      <option value="">Pilih media dari library...</option>
                       {pendingMedia.map((m) => (
                         <option key={m.id} value={m.id}>{m.content_type} · {(m.size_bytes / (1024 * 1024)).toFixed(1)} MB · {new Date(m.created_at).toLocaleDateString('id-ID')}</option>
                       ))}
                     </select>
                   </label>
                 )}
-                {existingAsset && !file && <p class="small muted" style="margin-top:6px">Media terpilih dari library: {existingAsset.content_type}.</p>}
               </Field>
 
-              <div class="row composer-media-meta">
-                {file ? (
-                  <span class="small">
-                    Dipilih: <strong>{file.name}</strong> ({Math.ceil(file.size / 1024 / 1024)} MB)
-                    {mediaMetadata && (mediaMetadata.width || mediaMetadata.height || mediaMetadata.durationSeconds) && (
-                      <span class="composer-pill" style="margin-left:8px">
-                        {mediaMetadata.width ?? '?'}×{mediaMetadata.height ?? '?'}
-                        {typeof mediaMetadata.durationSeconds === 'number' ? ` · ${Math.floor(mediaMetadata.durationSeconds / 60)}:${String(Math.round(mediaMetadata.durationSeconds % 60)).padStart(2,'0')}` : ''}
-                      </span>
-                    )}
-                  </span>
-                ) : <span class="small muted">Belum ada media dipilih.</span>}
-                {hasPendingUploads && <button type="button" class="link-btn" onClick={cleanupUploads} disabled={loading}>Bersihkan upload tertunda</button>}
-              </div>
-              {loading && file && <div class="progress" aria-label="Progres upload"><div style={`width:${progress}%`} /></div>}
+              {mediaSlides.length > 0 ? (
+                <div class="composer-carousel-tray" aria-label="Daftar slide media">
+                  {mediaSlides.map((slide, idx) => (
+                    <div key={slide.id} class="composer-slide-card">
+                      <div class="composer-slide-thumb">
+                        {slide.previewUrl && slide.contentType.startsWith('image/') ? (
+                          <img src={slide.previewUrl} alt={slide.label} />
+                        ) : (
+                          <span class="composer-slide-badge">{slide.contentType.startsWith('video/') ? 'VIDEO' : 'IMG'}</span>
+                        )}
+                        <span class="composer-slide-index">{idx + 1}</span>
+                      </div>
+                      <div class="composer-slide-info">
+                        <div class="composer-slide-name" title={slide.label}>{slide.label}</div>
+                        <div class="small muted">
+                          {(slide.sizeBytes / (1024 * 1024)).toFixed(1)} MB
+                          {slide.metadata?.width && slide.metadata?.height ? ` · ${slide.metadata.width}×${slide.metadata.height}` : ''}
+                        </div>
+                      </div>
+                      <div class="composer-slide-actions">
+                        <button type="button" class="btn ghost" aria-label="Geser kiri" disabled={idx === 0} onClick={() => moveSlide(idx, -1)}>←</button>
+                        <button type="button" class="btn ghost" aria-label="Geser kanan" disabled={idx === mediaSlides.length - 1} onClick={() => moveSlide(idx, 1)}>→</button>
+                        <button type="button" class="btn ghost" aria-label="Hapus slide" onClick={() => removeSlide(idx)}>×</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div class="row composer-media-meta">
+                  <span class="small muted">Belum ada media dipilih.</span>
+                  {hasPendingUploads && <button type="button" class="link-btn" onClick={cleanupUploads} disabled={loading}>Bersihkan upload tertunda</button>}
+                </div>
+              )}
+              {mediaSlides.length > 0 && hasPendingUploads && (
+                <div class="row composer-media-meta">
+                  <button type="button" class="link-btn" onClick={cleanupUploads} disabled={loading}>Bersihkan upload tertunda</button>
+                </div>
+              )}
+              {loading && mediaSlides.some((s) => s.kind === 'file') && <div class="progress" aria-label="Progres upload"><div style={`width:${progress}%`} /></div>}
             </section>
           </div>
 

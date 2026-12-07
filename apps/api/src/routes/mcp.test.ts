@@ -85,8 +85,8 @@ describe('MCP server', () => {
     const listed = await mcpCall({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { token: RAW_TOKEN, origin: 'https://app.postinger.id', headers: { 'MCP-Protocol-Version': '2025-06-18' } });
     const listBody = await listed.json() as any;
     const names = listBody.result.tools.map((t: any) => t.name);
-    expect(names).toEqual(expect.arrayContaining(['list_social_accounts','list_posts','get_content_calendar','get_post_analytics','generate_caption','create_scheduled_post_placeholder','create_draft','schedule_post']));
-    expect(names).toHaveLength(8);
+    expect(names).toEqual(expect.arrayContaining(['list_social_accounts','list_posts','get_content_calendar','get_post_analytics','generate_caption','create_scheduled_post_placeholder','create_draft','schedule_post','media_import_url']));
+    expect(names).toHaveLength(9);
     const draft = listBody.result.tools.find((t: any) => t.name === 'create_draft');
     const placeholder = listBody.result.tools.find((t: any) => t.name === 'create_scheduled_post_placeholder');
     expect(draft.description).toContain('[DEPRECATED');
