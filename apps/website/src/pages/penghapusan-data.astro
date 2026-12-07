@@ -1,0 +1,139 @@
+---
+import LegalDoc from '../components/LegalDoc.astro';
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Instruksi Penghapusan Data — Postinger.id',
+  description:
+    'Cara meminta penghapusan data akun dan data platform sosial (YouTube, Facebook, Instagram, Threads, TikTok, Pinterest) di Postinger.id.',
+};
+const toc = [
+  { id: 'ringkasan', label: '1. Ringkasan' },
+  { id: 'data-yang-kami-simpan', label: '2. Data yang Kami Simpan' },
+  { id: 'cara-meminta-penghapusan', label: '3. Cara Meminta Penghapusan' },
+  { id: 'hapus-dari-dalam-akun', label: '4. Hapus dari Dalam Akun' },
+  { id: 'youtube-google', label: '5. YouTube & Google' },
+  { id: 'meta-facebook-instagram-threads', label: '6. Meta (Facebook, Instagram, Threads)' },
+  { id: 'tiktok', label: '7. TikTok' },
+  { id: 'pinterest', label: '8. Pinterest' },
+  { id: 'apa-yang-dihapus', label: '9. Apa yang Dihapus & Disimpan' },
+  { id: 'waktu-proses', label: '10. Waktu Proses & Konfirmasi' },
+  { id: 'kontak', label: '11. Kontak' },
+];
+---
+<LegalDoc
+  title="Instruksi Penghapusan Data — Postinger.id"
+  description="Panduan resmi cara meminta penghapusan data akun Postinger dan data yang terhubung dari YouTube, Facebook, Instagram, Threads, TikTok, dan Pinterest."
+  jsonLd={jsonLd}
+  badge="LEGAL • TERAKHIR DIPERBARUI: 7 DESEMBER 2026"
+  heading="Instruksi Penghapusan Data"
+  introHtml={`Halaman ini menjelaskan cara meminta penghapusan data pribadi dan data akun media sosial yang terhubung ke Postinger.id. Kami menghormati hak kamu atas data. Untuk permintaan, kirim email ke <a href="mailto:halo@postinger.id?subject=Permintaan%20Penghapusan%20Data" class="font-bold text-[#7C5CFF]"><b>halo@postinger.id</b></a> dengan subjek <b>"Permintaan Penghapusan Data"</b>.`}
+  toc={toc}
+>
+<h2 id="ringkasan" class="legal-h2">1. Ringkasan</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Postinger.id hanya menyimpan data yang dibutuhkan untuk menjalankan layanan penjadwalan dan publikasi konten. Kamu berhak meminta akses, koreksi, atau penghapusan data kapan saja. Penghapusan dapat dilakukan dengan <b>mencabut akses platform</b>, <b>memutus koneksi akun sosial dari dashboard Postinger</b>, dan/atau <b>mengirim permintaan penghapusan ke email kami</b>.</p>
+<div class="mt-5 grid gap-3 sm:grid-cols-3">
+  <div class="rounded-2xl border border-[#ECEAF7] bg-[#FAFAFF] p-4">
+    <p class="text-[12px] font-extrabold tracking-[0.12em] text-[#7C5CFF]">LANGKAH 1</p>
+    <p class="mt-2 text-[14px] font-bold text-[#0B0B1A]">Cabut akses platform</p>
+    <p class="mt-1 text-[13px] leading-relaxed text-[#4B4B66]">Hentikan izin Postinger dari pengaturan akun Google/Meta/TikTok/Pinterest kamu.</p>
+  </div>
+  <div class="rounded-2xl border border-[#ECEAF7] bg-[#FAFAFF] p-4">
+    <p class="text-[12px] font-extrabold tracking-[0.12em] text-[#7C5CFF]">LANGKAH 2</p>
+    <p class="mt-2 text-[14px] font-bold text-[#0B0B1A]">Putuskan koneksi di Postinger</p>
+    <p class="mt-1 text-[13px] leading-relaxed text-[#4B4B66]">Lepas akun sosial dari dashboard agar token akses tidak lagi digunakan.</p>
+  </div>
+  <div class="rounded-2xl border border-[#ECEAF7] bg-[#FAFAFF] p-4">
+    <p class="text-[12px] font-extrabold tracking-[0.12em] text-[#7C5CFF]">LANGKAH 3</p>
+    <p class="mt-2 text-[14px] font-bold text-[#0B0B1A]">Kirim permintaan resmi</p>
+    <p class="mt-1 text-[13px] leading-relaxed text-[#4B4B66]">Email ke halo@postinger.id jika ingin data akun/dari server kami dihapus.</p>
+  </div>
+</div>
+
+<h2 id="data-yang-kami-simpan" class="legal-h2">2. Data yang Kami Simpan</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Bergantung fitur yang kamu gunakan, data yang dapat tersimpan meliputi:</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li><b>Data akun Postinger:</b> nama, email, foto profil, dan informasi autentikasi.</li>
+  <li><b>Data akun sosial terhubung:</b> ID akun/channel/page, nama tampilan, dan token akses/refresh token yang <b>disimpan terenkripsi</b> untuk menjalankan perintah publikasi dari kamu.</li>
+  <li><b>Data konten:</b> caption, media, jadwal, status publikasi, dan log aktivitas yang kamu buat.</li>
+  <li><b>Data teknis:</b> log sistem dan informasi keamanan yang diperlukan untuk operasional layanan.</li>
+</ul>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kami <b>tidak menjual</b> data pribadi kamu. Data platform sosial hanya digunakan untuk menyediakan fitur yang kamu minta.</p>
+
+<h2 id="cara-meminta-penghapusan" class="legal-h2">3. Cara Meminta Penghapusan</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kirim email ke <a href="mailto:halo@postinger.id?subject=Permintaan%20Penghapusan%20Data" class="font-bold text-[#7C5CFF]"><b>halo@postinger.id</b></a> dengan subjek <b>"Permintaan Penghapusan Data"</b>. Sertakan informasi berikut agar kami bisa memverifikasi kepemilikan akun:</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Alamat email yang terdaftar di Postinger.</li>
+  <li>Platform yang ingin diputus/dihapus datanya (YouTube, Facebook, Instagram, Threads, TikTok, atau Pinterest).</li>
+  <li>Nama/ID akun sosial atau link profil (jika ada) untuk membantu identifikasi.</li>
+  <li>Jenis permintaan: hapus koneksi platform saja, atau hapus seluruh akun Postinger beserta data terkait.</li>
+</ul>
+<div class="mt-5 rounded-2xl border border-[#E7E4FF] bg-[#F7F6FF] p-4">
+  <p class="text-[14px] font-bold text-[#0B0B1A]">Contoh subjek & isi email</p>
+  <p class="mt-2 text-[13px] leading-relaxed text-[#4B4B66]"><b>Subjek:</b> Permintaan Penghapusan Data<br /><b>Isi:</b> Saya meminta penghapusan data untuk email akun Postinger [email kamu]. Platform: [nama platform]. ID/nama akun: [opsional]. Permintaan: [hapus koneksi / hapus seluruh akun].</p>
+</div>
+
+<h2 id="hapus-dari-dalam-akun" class="legal-h2">4. Hapus dari Dalam Akun Postinger</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Untuk cara tercepat, kamu bisa mengelola koneksi langsung dari dashboard Postinger:</p>
+<ol class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-decimal pl-5">
+  <li>Masuk ke akun Postinger kamu.</li>
+  <li>Buka menu <b>Akun Sosial / Integrasi</b>.</li>
+  <li>Pilih akun yang ingin diputuskan, lalu klik <b>Putuskan / Disconnect</b>.</li>
+  <li>Setelah diputus, token akses yang tersimpan tidak lagi digunakan untuk publikasi.</li>
+  <li>Jika kamu ingin penghapusan data permanen dari server kami, lanjutkan dengan mengirim email permintaan penghapusan (lihat bagian 3).</li>
+</ol>
+
+<h2 id="youtube-google" class="legal-h2">5. YouTube &amp; Google</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Postinger menggunakan <b>YouTube API Services</b> hanya untuk fitur yang kamu minta (autentikasi, menampilkan akun/channel terhubung, serta upload/publikasi terjadwal atas perintah kamu). Sesuai <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline"><b>Google API Services User Data Policy</b></a> (termasuk Limited Use), kamu dapat mencabut akses dan meminta penghapusan data.</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li><b>Cabut akses dari Google:</b> buka <a href="https://security.google.com/settings/security/permissions" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline"><b>Google Security Settings</b></a> lalu hapus akses Postinger.</li>
+  <li><b>Putuskan di Postinger:</b> lepaskan akun YouTube dari dashboard Postinger.</li>
+  <li><b>Minta hapus data server:</b> kirim email ke <a href="mailto:halo@postinger.id?subject=Permintaan%20Penghapusan%20Data%20YouTube" class="font-bold text-[#7C5CFF]"><b>halo@postinger.id</b></a>.</li>
+</ul>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Referensi: <a href="http://www.google.com/policies/privacy" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Google Privacy Policy</a> dan <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">YouTube Terms of Service</a>.</p>
+
+<h2 id="meta-facebook-instagram-threads" class="legal-h2">6. Meta (Facebook, Instagram, Threads)</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Untuk akun Facebook, Instagram, dan Threads (platform di bawah Meta), Postinger hanya mengakses data berdasarkan izin yang kamu berikan melalui Meta untuk menampilkan akun/Page/Instagram Business yang kamu kelola dan mempublikasikan konten sesuai instruksi kamu.</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li><b>Cabut akses dari Meta:</b> buka pengaturan Business Integrations / Apps and Websites di akun Facebook kamu, lalu hapus Postinger.</li>
+  <li><b>Putuskan di Postinger:</b> lepaskan akun Facebook/Instagram/Threads dari dashboard Postinger.</li>
+  <li><b>Minta hapus data server:</b> kirim email ke <a href="mailto:halo@postinger.id?subject=Permintaan%20Penghapusan%20Data%20Meta" class="font-bold text-[#7C5CFF]"><b>halo@postinger.id</b></a>.</li>
+</ul>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Saat kamu menghapus akses dari pengaturan Meta atau mengirim permintaan ke kami, kami akan memproses penghapusan data terkait Postinger (termasuk token akses terenkripsi dan data akun terhubung) sesuai permintaan dan kewajiban hukum yang berlaku. Referensi: <a href="https://developers.facebook.com/terms/" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Meta Platform Terms</a> dan <a href="https://www.facebook.com/privacy/policy/" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Meta Privacy Policy</a>.</p>
+
+<h2 id="tiktok" class="legal-h2">7. TikTok</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Untuk akun TikTok, Postinger meminta izin yang diperlukan untuk autentikasi dan publikasi/upload video sesuai instruksi kamu.</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li><b>Cabut akses dari TikTok:</b> buka pengaturan keamanan/izin aplikasi di akun TikTok kamu, lalu cabut akses Postinger.</li>
+  <li><b>Putuskan di Postinger:</b> lepaskan akun TikTok dari dashboard Postinger.</li>
+  <li><b>Minta hapus data server:</b> kirim email ke <a href="mailto:halo@postinger.id?subject=Permintaan%20Penghapusan%20Data%20TikTok" class="font-bold text-[#7C5CFF]"><b>halo@postinger.id</b></a>.</li>
+</ul>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Referensi: <a href="https://developers.tiktok.com/doc/tiktok-developer-terms-of-service" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">TikTok Developer Terms of Service</a> dan <a href="https://www.tiktok.com/legal/page/row/privacy-policy/en" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">TikTok Privacy Policy</a>.</p>
+
+<h2 id="pinterest" class="legal-h2">8. Pinterest</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Untuk akun Pinterest, Postinger hanya menggunakan akses yang kamu berikan untuk menampilkan akun terhubung dan mempublikasikan konten sesuai instruksi kamu.</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li><b>Cabut akses dari Pinterest:</b> buka pengaturan keamanan/aplikasi terhubung di akun Pinterest kamu, lalu cabut akses Postinger.</li>
+  <li><b>Putuskan di Postinger:</b> lepaskan akun Pinterest dari dashboard Postinger.</li>
+  <li><b>Minta hapus data server:</b> kirim email ke <a href="mailto:halo@postinger.id?subject=Permintaan%20Penghapusan%20Data%20Pinterest" class="font-bold text-[#7C5CFF]"><b>halo@postinger.id</b></a>.</li>
+</ul>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Referensi: <a href="https://developers.pinterest.com/terms/" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Pinterest Developer Terms</a> dan <a href="https://policy.pinterest.com/en/privacy-policy" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Pinterest Privacy Policy</a>.</p>
+
+<h2 id="apa-yang-dihapus" class="legal-h2">9. Apa yang Dihapus &amp; Disimpan</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Saat permintaan penghapusan disetujui dan diverifikasi, kami akan menghapus atau menganonimkan data yang terkait dengan permintaan kamu:</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li><b>Dihapus:</b> token akses/refresh token platform sosial yang tersimpan, informasi koneksi akun sosial, data profil Postinger (jika minta hapus akun), serta konten/jadwal/log terkait yang tidak lagi diperlukan.</li>
+  <li><b>Dapat disimpan sementara:</b> data backup, log keamanan, atau catatan transaksi yang wajib disimpan untuk kepatuhan hukum, pencegahan penipuan, penyelesaian sengketa, atau kewajiban audit.</li>
+  <li><b>Tidak dikendalikan Postinger:</b> konten yang sudah berhasil dipublikasikan ke platform sosial (YouTube/Facebook/Instagram/Threads/TikTok/Pinterest) tetap berada di platform tersebut sampai kamu menghapusnya langsung di platform terkait.</li>
+</ul>
+
+<h2 id="waktu-proses" class="legal-h2">10. Waktu Proses &amp; Konfirmasi</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kami akan mengonfirmasi penerimaan permintaan dan memprosesnya dalam waktu <b>maksimal 30 hari</b> sejak verifikasi berhasil. Untuk permintaan pencabutan koneksi/token, tindakan teknis akan dilakukan sesegera mungkin. Setelah selesai, kami dapat mengirim konfirmasi penghapusan melalui email.</p>
+
+<h2 id="kontak" class="legal-h2">11. Kontak</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Jika ada pertanyaan terkait penghapusan data atau privasi, hubungi:</p>
+<div class="mt-4 rounded-2xl border border-[#ECEAF7] bg-[#FAFAFF] p-5">
+  <p class="text-[15px] font-bold text-[#0B0B1A]">Postinger.id</p>
+  <p class="mt-2 text-[14px] leading-relaxed text-[#3B3B55]">Email: <a href="mailto:halo@postinger.id?subject=Permintaan%20Penghapusan%20Data" class="font-bold text-[#7C5CFF]"><b>halo@postinger.id</b></a><br />Lokasi: Bandung, Indonesia<br />Halaman terkait: <a href="/kebijakan-privasi" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Kebijakan Privasi</a> · <a href="/syarat-ketentuan" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Syarat &amp; Ketentuan</a></p>
+</div>
+</LegalDoc>

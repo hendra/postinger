@@ -2,7 +2,7 @@ export const prerender = true;
 import { blogPosts } from '../data/blog';
 
 const site = 'https://postinger.id';
-const staticRoutes = ['', '/harga', '/blog', '/kebijakan-privasi', '/syarat-ketentuan'];
+const staticRoutes = ['', '/harga', '/blog', '/kebijakan-privasi', '/syarat-ketentuan', '/penghapusan-data'];
 
 export async function GET() {
   const urls = [
