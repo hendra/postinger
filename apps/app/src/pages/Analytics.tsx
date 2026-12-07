@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { Layout } from '../components/Layout';
+import { Icon } from '../components/Icon';
 import { ApiError, api } from '../lib/api';
 import type { AnalyticsOverviewResponse, Platform, SocialAccount } from '../lib/types';
 
@@ -24,7 +25,7 @@ export function Analytics() {
     finally { setSyncing(false); }
   }
   return <Layout>
-    <div class="page-header"><div><h1>Analitik</h1><p class="muted">Ringkasan performa postingan yang sudah terbit.</p></div><button class="btn primary" type="button" onClick={refresh} disabled={syncing}>{syncing ? 'Memperbarui…' : 'Perbarui Data'}</button></div>
+    <div class="page-header"><div><h1>Analitik</h1><p class="muted">Ringkasan performa postingan yang sudah terbit.</p></div><button class="btn primary" type="button" onClick={refresh} disabled={syncing}><span class="icon"><Icon name="analytics" size={16} /></span>{syncing ? 'Memperbarui…' : 'Perbarui data'}</button></div>
     {notice ? <div class={`alert ${notice.tone}`} role="status">{notice.text}</div> : null}
     {data?.syncHealth.permissionRequired ? <div class="alert error" role="alert">Satu atau lebih akun membutuhkan izin analitik. Hubungkan ulang akun tersebut di <a href="/accounts">Akun Sosial</a>.</div> : null}
     <div class="analytics-filters"><div class="segmented">{(['7d', '30d', '90d'] as const).map((item) => <button key={item} class={range === item ? 'active' : ''} type="button" onClick={() => setRange(item)}>{item === '7d' ? '7 Hari' : item === '30d' ? '30 Hari' : '90 Hari'}</button>)}</div><select value={platform} onChange={(event) => setPlatform((event.currentTarget as HTMLSelectElement).value)}><option value="">Semua platform</option>{Object.entries(platformLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><select value={accountId} onChange={(event) => setAccountId((event.currentTarget as HTMLSelectElement).value)}><option value="">Semua akun</option>{(accountsData?.accounts ?? []).map((account) => <option key={account.id} value={account.id}>{account.account_name || account.platform_account_id}</option>)}</select></div>

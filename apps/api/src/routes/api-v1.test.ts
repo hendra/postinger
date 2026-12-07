@@ -1149,4 +1149,137 @@ describe('/v1/api/* Workspace REST API', () => {
       expect(disallowedRes.headers.get('Access-Control-Allow-Origin')).toBeNull();
     });
   });
+
+  describe('GET /v1/api/whoami', () => {
+    it('returns 200 with workspace, user, and static token label', async () => {
+      setupBaseSupabase({ scopes: ['read', 'draft'] }, (table, callIdx) => {
+        if (table === 'workspace_agent_tokens' && callIdx === 3) {
+          return createBuilder({ data: { name: 'CI Deploy Key' }, error: null });
+        }
+        return null;
+      });
+
+      const res = await app.request(
+        'http://localhost/v1/api/whoami',
+        { headers: apiHeaders() },
+        TEST_ENV
+      );
+
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as Record<string, unknown>;
+      expect(body).toEqual({
+        workspace: { id: WORKSPACE_ID, name: 'Test Workspace', role: 'owner' },
+        user: { id: USER_ID, email: 'agent@postinger.id' },
+        auth: {
+          type: 'static',
+          tokenId: TOKEN_ID,
+          label: 'CI Deploy Key',
+          scopes: ['read', 'draft'],
+        },
+      });
+    });
+
+    it('returns 200 with oauth auth type and client_name label for OAuth token', async () => {
+      const oauthToken = 'pst_oa_abcdefghijklmnopqrstuvwxyzABCDEFGH123456';
+      const grantId = '77777777-7777-4777-8777-777777777777';
+
+      setupBaseSupabase({ scopes: ['read', 'publish'] }, (table, callIdx) => {
+        if (table === 'mcp_oauth_tokens') {
+          return createBuilder({
+            data: {
+              id: 'oatok-1',
+              grant_id: grantId,
+              access_expires_at: new Date(Date.now() + 3600_000).toISOString(),
+              revoked_at: null,
+              mcp_oauth_grants: {
+                id: grantId,
+                workspace_id: WORKSPACE_ID,
+                user_id: USER_ID,
+                scopes: ['read', 'publish'],
+                revoked_at: null,
+              },
+            },
+            error: null,
+          });
+        }
+        if (table === 'mcp_oauth_grants' && callIdx === 2) {
+          return createBuilder({
+            data: {
+              id: grantId,
+              mcp_oauth_clients: { client_name: 'Postinger CLI' },
+            },
+            error: null,
+          });
+        }
+        return null;
+      });
+
+      const res = await app.request(
+        'http://localhost/v1/api/whoami',
+        {
+          headers: {
+            Authorization: `Bearer ${oauthToken}`,
+            'Content-Type': 'application/json',
+          },
+        },
+        TEST_ENV
+      );
+
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as Record<string, unknown>;
+      expect(body).toEqual({
+        workspace: { id: WORKSPACE_ID, name: 'Test Workspace', role: 'owner' },
+        user: { id: USER_ID, email: 'agent@postinger.id' },
+        auth: {
+          type: 'oauth',
+          tokenId: grantId,
+          label: 'Postinger CLI',
+          scopes: ['read', 'publish'],
+        },
+      });
+    });
+
+    it('falls back to null label when label lookup fails', async () => {
+      setupBaseSupabase({ scopes: ['read'] }, (table, callIdx) => {
+        if (table === 'workspace_agent_tokens' && callIdx === 3) {
+          return createBuilder({ data: null, error: { message: 'lookup failed' } });
+        }
+        return null;
+      });
+
+      const res = await app.request(
+        'http://localhost/v1/api/whoami',
+        { headers: apiHeaders() },
+        TEST_ENV
+      );
+
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as Record<string, unknown>;
+      expect(body).toEqual({
+        workspace: { id: WORKSPACE_ID, name: 'Test Workspace', role: 'owner' },
+        user: { id: USER_ID, email: 'agent@postinger.id' },
+        auth: {
+          type: 'static',
+          tokenId: TOKEN_ID,
+          label: null,
+          scopes: ['read'],
+        },
+      });
+    });
+
+    it('returns 401 problem+json when Authorization header is missing', async () => {
+      const res = await app.request('http://localhost/v1/api/whoami', {}, TEST_ENV);
+      await expectProblem(res, 401, 'UNAUTHORIZED');
+    });
+
+    it('returns 403 problem+json when token lacks read scope', async () => {
+      setupBaseSupabase({ scopes: ['draft'] });
+      const res = await app.request(
+        'http://localhost/v1/api/whoami',
+        { headers: apiHeaders() },
+        TEST_ENV
+      );
+      await expectProblem(res, 403, 'FORBIDDEN');
+    });
+  });
 });
