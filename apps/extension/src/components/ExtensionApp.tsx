@@ -66,20 +66,25 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
     };
   }, [state?.authenticated, refreshState]);
 
-  // Close modal on Escape key.
-  useEffect(() => {
-    if (!onClose) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+  // Close modal on Escape key (both inside Shadow DOM where isolateEvents stops bubbling, and on window when focus is outside).
+  const handleEscapeKeyDown = useCallback(
+    (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && onClose) {
         event.preventDefault();
+        event.stopPropagation();
         onClose();
       }
-    };
-    window.addEventListener('keydown', handleKeyDown);
+    },
+    [onClose]
+  );
+
+  useEffect(() => {
+    if (!onClose) return;
+    window.addEventListener('keydown', handleEscapeKeyDown);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleEscapeKeyDown);
     };
-  }, [onClose]);
+  }, [onClose, handleEscapeKeyDown]);
 
   async function handleWorkspaceChange(workspaceId: string) {
     if (!workspaceId || switchingWorkspace) return;
@@ -120,7 +125,7 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
 
   if (loading) {
     return (
-      <div class={wrapperClass}>
+      <div class={wrapperClass} onKeyDown={handleEscapeKeyDown}>
         <div class="postinger-card">
           <div class="postinger-header">
             <div class="postinger-brand">
@@ -146,7 +151,7 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
 
   if (!state) {
     return (
-      <div class={wrapperClass}>
+      <div class={wrapperClass} onKeyDown={handleEscapeKeyDown}>
         <div class="postinger-card">
           <div class="postinger-header">
             <div class="postinger-brand">
@@ -186,7 +191,7 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
 
   if (!state.authenticated) {
     return (
-      <div class={wrapperClass}>
+      <div class={wrapperClass} onKeyDown={handleEscapeKeyDown}>
         <AuthView
           sendMessage={sendExtensionMessage}
           onSignedIn={(next) => setState(next)}
@@ -198,7 +203,7 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
   }
 
   return (
-    <div class={wrapperClass}>
+    <div class={wrapperClass} onKeyDown={handleEscapeKeyDown}>
       <div class="postinger-card">
         <div class="postinger-header">
           <div class="postinger-brand">
