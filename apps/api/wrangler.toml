@@ -30,6 +30,7 @@ BREVO_SENDER_NAME = "No Reply"
 FRONTEND_SITE_URL = "http://localhost:4321"
 FRONTEND_APP_URL = "http://localhost:5173"
 FRONTEND_ADMIN_URL = "http://localhost:5174"
+FRONTEND_API_DOCS_URL = "http://localhost:5175"
 API_PUBLIC_URL = "http://localhost:8789"
 
 [env.staging]
@@ -45,6 +46,7 @@ BREVO_SENDER_NAME = "No Reply"
 FRONTEND_SITE_URL = "https://postinger-website.nicholash3ndra.workers.dev"
 FRONTEND_APP_URL = "https://postinger-app.nicholash3ndra.workers.dev"
 FRONTEND_ADMIN_URL = "https://postinger-admin.nicholash3ndra.workers.dev"
+FRONTEND_API_DOCS_URL = "https://postinger-api-docs.nicholash3ndra.workers.dev"
 API_PUBLIC_URL = "https://postinger-api.nicholash3ndra.workers.dev"
 
 [env.production]
@@ -62,6 +64,7 @@ BREVO_SENDER_NAME = "No Reply"
 FRONTEND_SITE_URL = "https://postinger.id"
 FRONTEND_APP_URL = "https://app.postinger.id"
 FRONTEND_ADMIN_URL = "https://admin.postinger.id"
+FRONTEND_API_DOCS_URL = "https://docs.postinger.id"
 API_PUBLIC_URL = "https://api.postinger.id"
 
 # Publishing cron runs in production only, so staging never posts to real accounts.
