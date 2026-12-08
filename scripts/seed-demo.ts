@@ -2,13 +2,14 @@ import { createClient } from '../packages/db/node_modules/@supabase/supabase-js'
 import {
   assertAllowedSeedEnv,
   buildDemoSeedData,
+  DEMO_WORKSPACE_ID,
   parseDemoSeedConfig,
   type DemoSeedConfig,
   type DemoSeedSummary,
 } from './seed-demo-lib';
 
 type DemoAdminClient = {
-  from: (table: string) => { upsert: (values: unknown, options?: { onConflict?: string }) => Promise<{ error: unknown }> };
+  from: (table: string) => any;
   auth: {
     admin: {
       createUser: (args: any) => Promise<{ data: { user?: { id?: string } | null }; error: { message?: string } | null }>;
@@ -49,6 +50,18 @@ async function getOrCreateDemoUser(supabase: DemoAdminClient, email: string, pas
   throw new Error(`Demo user exists but could not be found by email: ${email}`);
 }
 
+async function resolveDemoWorkspaceId(supabase: DemoAdminClient, userId: string): Promise<string> {
+  const { data, error } = await supabase
+    .from('workspaces')
+    .select('id')
+    .eq('owner_user_id', userId)
+    .eq('is_personal', true)
+    .maybeSingle();
+
+  if (error) throw error;
+  return (data?.id as string | undefined) || DEMO_WORKSPACE_ID;
+}
+
 export async function seedDemoWorkspace(config: DemoSeedConfig): Promise<DemoSeedSummary> {
   assertAllowedSeedEnv(config.seedEnv);
   const supabase = createClient(config.supabaseUrl, config.serviceRoleKey, {
@@ -60,7 +73,16 @@ export async function seedDemoWorkspace(config: DemoSeedConfig): Promise<DemoSee
 export async function seedDemoWorkspaceWithClient(config: DemoSeedConfig, supabase: DemoAdminClient): Promise<DemoSeedSummary> {
   assertAllowedSeedEnv(config.seedEnv);
   const userId = await getOrCreateDemoUser(supabase, config.demoEmail, config.demoPassword);
-  const data = buildDemoSeedData(userId, config.demoEmail);
+  const workspaceId = await resolveDemoWorkspaceId(supabase, userId);
+  const data = buildDemoSeedData(userId, config.demoEmail, workspaceId);
+
+  const { error: workspaceError } = await supabase.from('workspaces').upsert(data.workspace, { onConflict: 'id' });
+  if (workspaceError) throw workspaceError;
+
+  const { error: memberError } = await supabase
+    .from('workspace_members')
+    .upsert({ workspace_id: workspaceId, user_id: userId, role: 'owner', status: 'active' }, { onConflict: 'workspace_id,user_id' });
+  if (memberError) throw memberError;
 
   const { error: profileError } = await supabase.from('profiles').upsert(data.profile, { onConflict: 'id' });
   if (profileError) throw profileError;
@@ -74,15 +96,20 @@ export async function seedDemoWorkspaceWithClient(config: DemoSeedConfig, supaba
   const { error: targetsError } = await supabase.from('post_targets').upsert(data.targets, { onConflict: 'id' });
   if (targetsError) throw targetsError;
 
+  const { error: analyticsError } = await supabase.from('post_target_analytics').upsert(data.analytics, { onConflict: 'post_target_id' });
+  if (analyticsError) throw analyticsError;
+
   const { error: templatesError } = await supabase.from('caption_templates').upsert(data.templates, { onConflict: 'id' });
   if (templatesError) throw templatesError;
 
   return {
     userId,
+    workspaceId,
     email: config.demoEmail,
     accounts: data.accounts.length,
     posts: data.posts.length,
     targets: data.targets.length,
+    analytics: data.analytics.length,
     templates: data.templates.length,
   };
 }
@@ -100,9 +127,11 @@ async function main(): Promise<void> {
   console.log(`  env: ${config.seedEnv}`);
   console.log(`  email: ${summary.email}`);
   console.log(`  user_id: ${summary.userId}`);
+  console.log(`  workspace_id: ${summary.workspaceId}`);
   console.log(`  social_accounts: ${summary.accounts}`);
   console.log(`  posts: ${summary.posts}`);
   console.log(`  post_targets: ${summary.targets}`);
+  console.log(`  post_target_analytics: ${summary.analytics}`);
   console.log(`  caption_templates: ${summary.templates}`);
 }
 
