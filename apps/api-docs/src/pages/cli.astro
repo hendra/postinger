@@ -3,21 +3,25 @@ import DocsLayout from "../layouts/DocsLayout.astro";
 ---
 <DocsLayout
   title="CLI"
-  description="Referensi CLI Postinger: autentikasi, accounts, media, posts, analytics, command dan opsi."
+  description="Instalasi dan referensi Postinger CLI untuk autentikasi, akun sosial, media, post, dan analytics."
   section="CLI"
 >
-  <h1>CLI</h1>
+  <h1>CLI Postinger</h1>
   <p class="lead">
-    CLI Postinger (<code>postinger</code>) memungkinkan Anda login, melihat resource workspace, mengelola media,
-    membuat/publish post, dan membaca analytics langsung dari terminal.
+    Gunakan perintah <code>postinger</code> untuk mengelola akun, media, post, dan analytics dari terminal
+    atau workflow CI.
   </p>
 
   <h2 id="installation">Instalasi</h2>
-  <p>CLI ada di repository ini sebagai <code>@postinger/cli</code> (Bun/TypeScript). Dari root repo:</p>
+  <p>CLI tersedia sebagai workspace privat di monorepo Postinger. Build dari root repository menggunakan Bun:</p>
   <pre><code>bun install
 bun run --filter @postinger/cli build
-# entry binary: apps/cli/dist/index.js (nama bin: postinger)</code></pre>
-  <p>Anda juga bisa menjalankannya saat development dengan Bun dari workspace. Untuk API lokal, arahkan <code>--api-url</code> ke API development Anda.</p>
+bun apps/cli/dist/index.js --version</code></pre>
+  <p>Perintah terakhir memastikan build dapat dijalankan. Paket ini belum tersedia untuk instalasi global melalui npm. Saat menjalankan dari source, awali command dengan <code>bun apps/cli/dist/index.js</code>:</p>
+  <pre><code>bun apps/cli/dist/index.js auth login
+bun apps/cli/dist/index.js accounts list</code></pre>
+  <p>Login dengan browser OAuth 2.1 PKCE, atau berikan workspace API key. Lihat <a href="#auth">autentikasi</a> untuk pilihan dan pengelolaan profil.</p>
+  <p>Default API URL adalah <code>https://api.postinger.id</code>. Gunakan <code>--api-url</code> untuk mengarah ke environment lain.</p>
 
   <h2 id="global-options">Opsi global</h2>
   <table>
