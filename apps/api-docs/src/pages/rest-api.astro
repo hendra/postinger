@@ -6,30 +6,35 @@ import DocsLayout from "../layouts/DocsLayout.astro";
   description="Referensi REST API Postinger: endpoint posts, media, accounts, analytics, field request, dan contoh."
   section="REST API"
 >
-  <h1>Referensi REST API</h1>
+  <h1>REST API</h1>
   <p class="lead">
-    REST API Postinger adalah API JSON untuk otomasi workspace. Semua endpoint di bawah membutuhkan
-    <code>Authorization: Bearer &lt;token&gt;</code> dan otomatis di-scope ke workspace token tersebut.
+    REST API Postinger menyediakan endpoint JSON untuk mengelola post, media, akun sosial, dan analytics
+    dalam satu workspace.
+  </p>
+  <p>
+    API menjalankan aturan akses dan validasi yang sama dengan aplikasi Postinger. Untuk membangun otomasi,
+    gunakan workspace API token dan simpan di server atau secret manager.
   </p>
 
-  <div class="callout callout-note">
-    <p class="callout-title">Base URL</p>
-    <p><code>https://api.postinger.id/v1/api</code></p>
-  </div>
+  <h2 id="base-url">Base URL</h2>
+  <pre><code>https://api.postinger.id/v1/api</code></pre>
+  <p>Semua endpoint REST pada halaman ini berada di bawah prefix tersebut. Lihat <a href="/authentication/">autentikasi dan error</a> untuk token, scope, dan format error.</p>
 
   <h2 id="konvensi">Konvensi</h2>
-  <table>
-    <thead><tr><th>Topik</th><th>Perilaku</th></tr></thead>
-    <tbody>
-      <tr><td>Format</td><td>Request dan response body menggunakan JSON. Kirim <code>Content-Type: application/json</code> untuk body JSON.</td></tr>
-      <tr><td>Auth</td><td>Bearer token (workspace API token atau OAuth access token). Lihat <a href="/authentication/">Auth &amp; Error</a>.</td></tr>
-      <tr><td>ID</td><td>ID resource menggunakan UUID.</td></tr>
-      <tr><td>Timestamp</td><td>Format ISO 8601. <code>scheduledAt</code> wajib menyertakan offset timezone (contoh: <code>2026-05-01T09:00:00+07:00</code>).</td></tr>
-      <tr><td>Paginasi</td><td>Cursor-based: <code>limit</code> (1-50, default 20) dan <code>cursor</code>. Response berisi <code>data</code> dan <code>pagination</code>.</td></tr>
-      <tr><td>Idempotency</td><td>Request POST mendukung header <code>Idempotency-Key</code> (window 24 jam). Lihat <a href="/authentication/#idempotency">Idempotency</a>.</td></tr>
-      <tr><td>Error</td><td>Menggunakan RFC 9457 <code>application/problem+json</code> dengan field <code>code</code> yang stabil.</td></tr>
-    </tbody>
-  </table>
+  <ul>
+    <li>Request dan response menggunakan JSON. Sertakan <code>Content-Type: application/json</code> pada request dengan body JSON.</li>
+    <li>Resource ID menggunakan UUID. Field mengikuti bentuk yang ditampilkan oleh endpoint masing-masing.</li>
+    <li>Waktu menggunakan ISO 8601. Nilai <code>scheduledAt</code> harus menyertakan offset timezone, misalnya <code>2026-12-10T09:00:00+07:00</code>.</li>
+    <li>Error menggunakan RFC 9457 <code>application/problem+json</code>. Baca field <code>code</code> untuk menangani jenis error.</li>
+    <li>Endpoint daftar mendukung cursor pagination: <code>limit</code> 1–50 (default 20) dan <code>cursor</code>.</li>
+    <li>Request POST mendukung <code>Idempotency-Key</code> selama 24 jam untuk retry dengan payload yang sama. Lihat <a href="/authentication/#idempotency">idempotency</a>.</li>
+  </ul>
+
+  <h2 id="first-request">Request pertama</h2>
+  <p>Minta owner atau admin workspace membuat API token dengan scope <code>read</code>, lalu simpan sebagai <code>POSTINGER_API_KEY</code> di environment Anda. Endpoint <code>whoami</code> membutuhkan scope <code>read</code>; token tanpa scope ini menerima <code>403</code>.</p>
+  <pre><code>curl https://api.postinger.id/v1/api/whoami \
+  -H "Authorization: Bearer $POSTINGER_API_KEY"</code></pre>
+  <p>Response berisi workspace aktif, user, tipe autentikasi, dan scope token. Jika request berhasil, lanjutkan ke <a href="#posts">Posts</a> atau baca <a href="/authentication/">panduan autentikasi</a>.</p>
 
   <h2 id="posts">Posts</h2>
   <p>Post adalah resource utama untuk publishing. Satu post bisa menargetkan satu atau lebih akun sosial yang terhubung.</p>

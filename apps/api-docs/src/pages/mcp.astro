@@ -3,34 +3,62 @@ import DocsLayout from "../layouts/DocsLayout.astro";
 ---
 <DocsLayout
   title="MCP Server"
-  description="Dokumentasi MCP server Postinger: endpoint, metode JSON-RPC, tools, scope, dan contoh untuk AI agent."
+  description="Hubungkan MCP client ke Postinger untuk membaca workspace, menyiapkan konten, menjadwalkan post, dan mengelola persetujuan."
   section="MCP"
 >
-  <h1>MCP server</h1>
+  <h1>MCP</h1>
   <p class="lead">
-    Postinger menyediakan server Model Context Protocol (MCP) agar AI agent bisa membaca data workspace dan
-    membuat/menjadwalkan konten dengan aman menggunakan auth dan rate limit yang sama seperti REST API.
+    Hubungkan MCP client agar AI assistant dapat membaca workspace Postinger dan membantu menyiapkan,
+    menjadwalkan, atau mengelola konten sosial.
+  </p>
+  <p>
+    Server Postinger berbicara melalui Model Context Protocol (MCP). Assistant menggunakan akses workspace
+    yang Anda setujui; setiap tool tetap mengikuti scope token dan aturan platform.
   </p>
 
-  <h2 id="endpoint">Endpoint</h2>
-  <pre><code>POST https://api.postinger.id/v1/mcp</code></pre>
+  <h2 id="endpoint">Hubungkan MCP client</h2>
+  <p>Tambahkan endpoint HTTP ini di pengaturan MCP client Anda:</p>
+  <pre><code>https://api.postinger.id/v1/mcp</code></pre>
+  <p>Untuk client yang memakai format <code>mcpServers</code>, contoh konfigurasi dengan workspace API token:</p>
+  <pre><code>{`{
+  "mcpServers": {
+    "postinger": {
+      "url": "https://api.postinger.id/v1/mcp",
+      "headers": {
+        "Authorization": "Bearer \${env:POSTINGER_API_KEY}"
+      }
+    }
+  }
+}`}</code></pre>
+  <p>
+    Sintaks environment variable bergantung pada MCP client. Client yang mendukung OAuth dapat membuka Postinger
+    untuk sign-in dan persetujuan akses. Workspace API token juga dapat dikirim melalui header Bearer jika client
+    mendukung custom headers. Lihat <a href="/rest-api/">referensi REST API</a> untuk endpoint, lalu baca
+    <a href="/authentication/">panduan autentikasi</a> untuk token dan scope.
+  </p>
+  <p>Jangan masukkan token langsung ke file konfigurasi yang dibagikan atau ke repositori.</p>
+
+  <h2 id="authentication">Cara kerja akses</h2>
   <ul>
-    <li>Protokol: JSON-RPC 2.0 over HTTP.</li>
-    <li>Versi MCP yang didukung: <code>2025-03-26</code>, <code>2025-06-18</code>.</li>
-    <li>Header <code>MCP-Protocol-Version</code> divalidasi jika dikirim; versi tidak didukung akan mengembalikan 400.</li>
-    <li>Tipe response dinegosiasikan lewat <code>Accept</code>: <code>application/json</code> (default) atau <code>text/event-stream</code> (SSE).</li>
-    <li><code>GET</code> dan <code>DELETE</code> ke <code>/v1/mcp</code> mengembalikan <code>405 Method Not Allowed</code>.</li>
+    <li>OAuth meminta Anda memilih satu workspace dan menyetujui scope yang diminta. Akses OAuth MCP hanya tersedia bagi anggota aktif dengan peran owner atau admin.</li>
+    <li>Koneksi OAuth terikat pada workspace yang dipilih. Cabut akses dari Pengaturan → Aplikasi MCP Terhubung (OAuth); cabut workspace API token dari pengaturan token.</li>
+    <li>Tool mengikuti scope token dan memakai rate limit bersama REST API: 120 request per token setiap 60 detik.</li>
   </ul>
 
-  <h2 id="authentication">Autentikasi</h2>
-  <p>Gunakan Bearer token yang sama dengan REST API:</p>
-  <pre><code>Authorization: Bearer pst_your_token_here</code></pre>
-  <p>
-    MCP memakai bucket rate limit per token yang sama dengan <code>/v1/api/*</code> (120 request / 60 detik).
-    Pemanggilan tool juga dicek terhadap scope token.
-  </p>
+  <h2 id="what-assistant-can-do">Yang dapat dilakukan assistant</h2>
+  <p>Assistant dapat membaca akun, post, kalender, dan analytics; menyarankan caption; membuat draft; mengimpor media dari URL; menjadwalkan post; serta membantu alur persetujuan.</p>
+  <div class="callout callout-warn">
+    <p class="callout-title">Tinjau sebelum menyetujui</p>
+    <p>Tool MCP dapat mengubah konten workspace. Tool <code>approve_post</code> dengan <code>publishNow=true</code> dapat memicu publikasi segera. Periksa caption, akun tujuan, media, dan jadwal sebelum menyetujui aksi.</p>
+  </div>
 
   <h2 id="methods">Metode yang didukung</h2>
+  <ul>
+    <li>Transport JSON-RPC 2.0 melalui HTTP <code>POST</code>.</li>
+    <li>Versi MCP yang didukung: <code>2025-03-26</code> dan <code>2025-06-18</code>.</li>
+    <li>Response menggunakan <code>application/json</code> atau <code>text/event-stream</code> (SSE), sesuai header <code>Accept</code>.</li>
+    <li><code>GET</code> dan <code>DELETE</code> ke <code>/v1/mcp</code> mengembalikan <code>405 Method Not Allowed</code>.</li>
+  </ul>
   <table>
     <thead><tr><th>Method</th><th>Deskripsi</th></tr></thead>
     <tbody>
@@ -51,9 +79,13 @@ import DocsLayout from "../layouts/DocsLayout.astro";
       <tr><td><code>get_content_calendar</code></td><td><span class="pill pill-green">read</span></td><td>Mengambil post terjadwal dalam rentang tanggal. Wajib <code>from</code> dan <code>to</code> (ISO datetime); maks range 90 hari; maks 100 item.</td></tr>
       <tr><td><code>get_post_analytics</code></td><td><span class="pill pill-green">read</span></td><td>Membaca analytics post yang sudah tersimpan (tidak memicu sync provider). Filter: <code>range</code> (7d/30d/90d), <code>platform</code>, <code>accountId</code>, <code>postId</code>.</td></tr>
       <tr><td><code>generate_caption</code></td><td><span class="pill pill-blue">draft</span></td><td>Menghasilkan saran caption lewat provider LLM yang dikonfigurasi. Input: <code>prompt</code> (wajib), <code>platform</code>, <code>tone</code> (<code>netral</code>|<code>promosi</code>|<code>edukatif</code>|<code>santai</code>). Ada efek/cost eksternal; tidak menulis record Postinger.</td></tr>
-      <tr><td><code>create_scheduled_post_placeholder</code></td><td><span class="pill pill-blue">draft</span></td><td>Membuat post placeholder terjadwal (status <code>scheduled</code>, <code>scheduled_at</code> ~+365 hari). Bukan draft non-publishable. Bisa dijadwalkan ulang nanti.</td></tr>
-      <tr><td><code>create_draft</code></td><td><span class="pill pill-blue">draft</span></td><td><strong>Alias deprecated</strong> dari <code>create_scheduled_post_placeholder</code>. Perilaku dan auth sama.</td></tr>
-      <tr><td><code>schedule_post</code></td><td><span class="pill pill-amber">schedule</span></td><td>Membuat post terjadwal, atau menjadwalkan ulang placeholder yang sudah ada jika <code>postId</code> diberikan. Wajib <code>scheduledAt</code> (ISO datetime dengan offset). Tidak langsung publish.</td></tr>
+      <tr><td><code>create_draft</code></td><td><span class="pill pill-blue">draft</span></td><td>Membuat draft yang belum dijadwalkan atau dipublikasikan.</td></tr>
+      <tr><td><code>create_scheduled_post_placeholder</code></td><td><span class="pill pill-blue">draft</span></td><td>Membuat post berstatus <code>scheduled</code> sekitar 365 hari ke depan. Ini bukan draft; jadwalkan ulang dengan <code>schedule_post</code> sebelum waktunya tiba. Owner/admin saja.</td></tr>
+      <tr><td><code>schedule_post</code></td><td><span class="pill pill-amber">schedule</span></td><td>Membuat post terjadwal, atau menjadwalkan ulang placeholder yang sudah ada jika <code>postId</code> diberikan. Wajib <code>scheduledAt</code> (ISO datetime dengan offset). Tidak langsung publish. Owner/admin saja.</td></tr>
+      <tr><td><code>submit_post_for_approval</code></td><td><span class="pill pill-blue">draft</span></td><td>Mengirim draft ke alur persetujuan workspace.</td></tr>
+      <tr><td><code>withdraw_post_approval</code></td><td><span class="pill pill-blue">draft</span></td><td>Mengembalikan post yang menunggu persetujuan menjadi draft.</td></tr>
+      <tr><td><code>approve_post</code></td><td><span class="pill pill-amber">schedule / publish</span></td><td>Owner/admin dapat menyetujui untuk jadwal dengan scope <code>schedule</code> atau <code>publish</code>. Scope <code>publish</code> diperlukan jika <code>publishNow=true</code> memicu publikasi segera.</td></tr>
+      <tr><td><code>reject_post</code></td><td><span class="pill pill-amber">schedule</span></td><td>Menolak post yang menunggu persetujuan dan mengembalikannya menjadi draft. Owner/admin saja.</td></tr>
       <tr><td><code>media_import_url</code></td><td><span class="pill pill-blue">draft</span></td><td>Import gambar/video dari URL HTTPS publik ke media library workspace sebagai asset pending. Input: <code>url</code>.</td></tr>
     </tbody>
   </table>
@@ -109,6 +141,6 @@ import DocsLayout from "../layouts/DocsLayout.astro";
 
   <div class="callout callout-note">
     <p class="callout-title">Model keamanan</p>
-    <p>Tool MCP di-scope ke workspace dan dicek berdasarkan scope token. Server tidak mengekspos token OAuth provider. Tool tulis membuat record workspace nyata; gunakan tool read-only untuk inspeksi dan konfirmasi sebelum aksi schedule/publish.</p>
+    <p>Tool MCP di-scope ke workspace dan dicek berdasarkan scope token. Server tidak mengekspos token OAuth provider. Tool tulis membuat perubahan nyata; tinjau konten dan tujuan sebelum aksi persetujuan atau publikasi.</p>
   </div>
 </DocsLayout>
