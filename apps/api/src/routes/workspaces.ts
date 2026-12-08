@@ -57,6 +57,9 @@ workspaceRoutes.post('/', async (c) => {
     .eq('owner_user_id', user.id);
   if (ownedError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   const ownedList = Array.isArray(ownedWorkspaces) ? ownedWorkspaces : [];
+  if (ownedList.length === 0) {
+    return c.json({ error: MESSAGES_ID.QUOTA_WORKSPACES_EXCEEDED }, 403);
+  }
   if (ownedList.length >= 1) {
     const now = new Date();
     const canCreateAdditional = ownedList.some((wsRow: any) => {
@@ -511,7 +514,12 @@ workspaceRoutes.post('/:id/trial', async (c) => {
     .select('id')
     .maybeSingle();
 
-  if (updateWsError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (updateWsError) {
+    if ((updateWsError as { code?: string }).code === 'PT409') {
+      return c.json({ error: MESSAGES_ID.TRIAL_NOT_ELIGIBLE }, 409);
+    }
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
   if (!updatedWs) {
     return c.json({ error: MESSAGES_ID.TRIAL_ALREADY_ACTIVE }, 409);
   }

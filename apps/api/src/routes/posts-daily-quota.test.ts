@@ -38,6 +38,7 @@ describe('posts daily quota enforcement & slot release', () => {
       status: 'scheduled',
       caption: 'Existing scheduled post',
       scheduled_at: '2026-12-20T09:00:00+07:00',
+      daily_quota_usage_date: '2026-12-20',
       media_asset_ids: [],
       platform_options: {},
       created_at: '2026-12-07T00:00:00Z',
@@ -368,6 +369,27 @@ describe('posts daily quota enforcement & slot release', () => {
     );
     expect(createRes.status).toBe(201);
     expect(dailyCounts.get(`${WS_ID}:2026-12-20`)).toBe(15);
+  });
+
+  it('does not release another post slot when cancelling a paid-plan post after downgrade', async () => {
+    dailyCounts.set(`${WS_ID}:2026-12-20`, 15);
+    scheduledPostStore.daily_quota_usage_date = null;
+    const res = await app.request(`http://localhost/v1/posts/${POST_ID}`, { method: 'DELETE', headers: auth }, TEST_ENV);
+    expect(res.status).toBe(200);
+    expect(dailyCounts.get(`${WS_ID}:2026-12-20`)).toBe(15);
+  });
+
+  it('does not release another post slot when rescheduling a paid-plan post after downgrade', async () => {
+    dailyCounts.set(`${WS_ID}:2026-12-20`, 15);
+    scheduledPostStore.daily_quota_usage_date = null;
+    const res = await app.request(`http://localhost/v1/posts/${POST_ID}`, {
+      method: 'PATCH',
+      headers: auth,
+      body: JSON.stringify({ scheduledAt: '2026-12-22T09:00:00+07:00' }),
+    }, TEST_ENV);
+    expect(res.status).toBe(200);
+    expect(dailyCounts.get(`${WS_ID}:2026-12-20`)).toBe(15);
+    expect(dailyCounts.get(`${WS_ID}:2026-12-22`)).toBe(1);
   });
 
   it('free workspace: rescheduling a scheduled post to another date moves the slot; same date does not double-charge', async () => {

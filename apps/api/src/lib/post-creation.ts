@@ -621,6 +621,7 @@ export async function createScheduledPost(params: {
       caption,
       media_asset_ids: uniqueMediaIds,
       scheduled_at: scheduledAt,
+      daily_quota_usage_date: planId === 'free' ? usageDate : null,
       status: 'scheduled',
       platform_options: platformOptions ?? {},
     })
@@ -628,7 +629,7 @@ export async function createScheduledPost(params: {
     .single();
 
   if (postError || !post) {
-    await releaseDailyPostSlot(adminDb, { workspaceId, usageDate });
+    if (planId === 'free') await releaseDailyPostSlot(adminDb, { workspaceId, usageDate });
     console.error('post-creation insert failed:', {
       code: (postError as any)?.code,
       message: (postError as any)?.message,
@@ -647,7 +648,7 @@ export async function createScheduledPost(params: {
     });
     if (!attachRes.ok) {
       await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
-      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate });
+      if (planId === 'free') await releaseDailyPostSlot(adminDb, { workspaceId, usageDate });
       return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
     }
     attachedIds = attachRes.attachedIds;
@@ -676,7 +677,7 @@ export async function createScheduledPost(params: {
     });
     await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedIds });
     await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
-    await releaseDailyPostSlot(adminDb, { workspaceId, usageDate });
+    if (planId === 'free') await releaseDailyPostSlot(adminDb, { workspaceId, usageDate });
     return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
   }
 

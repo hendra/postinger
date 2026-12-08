@@ -105,7 +105,7 @@ describe('workspace plan enforcement routes', () => {
       expect(body.error).toBe(MESSAGES_ID.QUOTA_WORKSPACES_EXCEEDED);
     });
 
-    it('allows a user with 0 owned workspaces to create their 1st workspace (201)', async () => {
+    it('blocks a Free user with 0 owned workspaces from creating a non-personal workspace (403)', async () => {
       let wsCall = 0;
       mockFrom.mockImplementation((table: string) => {
         if (table === 'workspaces') {
@@ -134,9 +134,9 @@ describe('workspace plan enforcement routes', () => {
         TEST_ENV
       );
 
-      expect(res.status).toBe(201);
+      expect(res.status).toBe(403);
       const body = (await res.json()) as any;
-      expect(body.workspace.id).toBe('ws-new');
+      expect(body.error).toBe(MESSAGES_ID.QUOTA_WORKSPACES_EXCEEDED);
     });
 
     it('allows a Standard/Pro user who owns an active or trialing workspace to create a 2nd workspace (201)', async () => {

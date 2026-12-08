@@ -136,7 +136,9 @@ describe('/v1/api/* Workspace REST API', () => {
 
     spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({
       from: mockFrom,
-      rpc: mockRpc,
+      rpc: (name: string, ...args: unknown[]) => name === 'increment_monthly_api_quota'
+        ? Promise.resolve({ data: [{ allowed: true, remaining: 999, reset_at: new Date(Date.now() + 60_000).toISOString() }], error: null })
+        : mockRpc(name, ...args),
     })) as any);
     spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({
       from: mockFrom,

@@ -579,6 +579,10 @@ function WorkspaceSection() {
   const activeWorkspaceId = meData?.workspace?.id;
   const active = workspaces.find((w) => w.id === (selectedId || activeWorkspaceId)) ?? workspaces[0];
   const canManage = active?.role === 'owner' || active?.role === 'admin';
+  const canCreateWorkspace = workspaces.some((w) =>
+    w.ownerUserId === meData?.profile.id && (w.plan === 'standard' || w.plan === 'pro')
+  );
+  const canInvite = canManage && (active?.plan === 'standard' || active?.plan === 'pro');
 
   const membersKey = active?.id ? `/v1/workspaces/${active.id}/members` : null;
   const invitesKey = active?.id && canManage ? `/v1/workspaces/${active.id}/invitations` : null;
@@ -647,10 +651,14 @@ function WorkspaceSection() {
       {isLoading ? <p class="muted small">Memuat workspace...</p> : (
         <div class="settings-templates-grid">
           <div class="stack" style="gap:10px">
-            <form class="row" onSubmit={createWorkspace}>
-              <input type="text" value={name} maxLength={80} placeholder="Nama workspace baru" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
-              <button class="btn primary" type="submit" disabled={busy}>Buat workspace</button>
-            </form>
+            {canCreateWorkspace ? (
+              <form class="row" onSubmit={createWorkspace}>
+                <input type="text" value={name} maxLength={80} placeholder="Nama workspace baru" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
+                <button class="btn primary" type="submit" disabled={busy}>Buat workspace</button>
+              </form>
+            ) : active?.plan === 'free' ? (
+              <p class="muted small">Paket Free menggunakan satu workspace Personal. Upgrade untuk membuat workspace tambahan.</p>
+            ) : null}
             <AcceptInvite onAccepted={async()=>{ await mutate(); }} />
             <div class="stack" style="gap:8px">
               {workspaces.map((w) => (
@@ -663,7 +671,7 @@ function WorkspaceSection() {
                 </div>
               ))}
             </div>
-            {active && canManage && (
+            {active && canInvite && (
               <form class="stack" style="gap:8px" onSubmit={invite}>
                 <h3 style="margin:8px 0 0;font-size:15px">Undang member</h3>
                 <label>Email <input type="email" value={inviteEmail} onInput={(e)=>setInviteEmail((e.target as HTMLInputElement).value)} placeholder="email@contoh.com" /></label>

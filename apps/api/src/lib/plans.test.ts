@@ -935,6 +935,28 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
     expect(profileUpdatePayloads).toHaveLength(0);
   });
 
+  it('returns 409 when another workspace claimed the owner trial concurrently', async () => {
+    let workspaceCalls = 0;
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'workspace_members') return createBuilder({ data: { role: 'owner' }, error: null });
+      if (table === 'profiles') return createBuilder({ data: { id: USER_ID, trial_used_plans: [] }, error: null });
+      if (table === 'workspaces') {
+        workspaceCalls += 1;
+        return createBuilder(workspaceCalls === 1
+          ? { data: { id: WS_ID, owner_user_id: USER_ID, plan: 'free', plan_status: 'active', trial_used_plans: [] }, error: null }
+          : { data: null, error: { code: 'PT409', message: 'owner has already used this plan trial' } });
+      }
+      return createBuilder({ data: null, error: null });
+    });
+    const res = await app.request(`http://localhost/v1/workspaces/${WS_ID}/trial`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer valid-jwt', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan: 'standard' }),
+    }, TEST_ENV);
+    expect(res.status).toBe(409);
+    expect((await res.json() as { error: string }).error).toBe(MESSAGES_ID.TRIAL_NOT_ELIGIBLE);
+  });
+
   it('POST /v1/workspaces/:id/trial rolls back workspace and returns 409 on profiles optimistic concurrency conflict', async () => {
     const wsUpdatePayloads: any[] = [];
 

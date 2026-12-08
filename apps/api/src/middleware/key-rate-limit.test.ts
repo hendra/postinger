@@ -469,7 +469,7 @@ describe('keyRateLimitMiddleware monthly API request pool', () => {
     expect(mockRpc).not.toHaveBeenCalledWith('increment_monthly_api_quota', expect.anything());
   });
 
-  it('fails open when social_accounts query errors or workspace context is absent', async () => {
+  it('rejects when social_accounts query errors', async () => {
     setupAuthMocks(['read'], { socialAccountsError: true });
     const burstResetIso = new Date(Date.now() + 45_000).toISOString();
     mockRpc.mockResolvedValue({
@@ -483,9 +483,23 @@ describe('keyRateLimitMiddleware monthly API request pool', () => {
       { headers: { Authorization: `Bearer ${RAW_TOKEN}` } },
       TEST_ENV
     );
-    expect(resWithSocialErr.status).toBe(200);
+    expect(resWithSocialErr.status).toBe(503);
     expect(mockRpc).not.toHaveBeenCalledWith('increment_monthly_api_quota', expect.anything());
 
+  });
+
+  it('rejects when monthly quota accounting fails', async () => {
+    setupAuthMocks(['read']);
+    mockRpc.mockImplementation(async (name: string) => name === 'increment_monthly_api_quota'
+      ? { data: null, error: { message: 'database unavailable' } }
+      : { data: [{ allowed: true, remaining: 119, reset_at: new Date(Date.now() + 45_000).toISOString() }], error: null });
+    const res = await buildTestApp().request('http://localhost/v1/api/test', { headers: { Authorization: `Bearer ${RAW_TOKEN}` } }, TEST_ENV);
+    expect(res.status).toBe(503);
+  });
+
+  it('allows a request without workspace context', async () => {
+    setupAuthMocks(['read']);
+    mockRpc.mockResolvedValue({ data: [{ allowed: true, remaining: 119, reset_at: new Date(Date.now() + 45_000).toISOString() }], error: null });
     const noWorkspaceApp = new Hono<AppEnv>();
     noWorkspaceApp.use('/v1/api/*', async (c, next) => {
       c.set('agentToken', { id: TOKEN_ID, workspaceId: WS_ID, scopes: ['read'] });

@@ -1,4 +1,4 @@
-import type { PostStatus } from '@postinger/shared';
+import type { PlanId, PostStatus } from '@postinger/shared';
 
 export type { PostStatus };
 export type Platform = 'youtube' | 'instagram' | 'facebook' | 'tiktok' | 'threads' | 'pinterest';
@@ -132,6 +132,7 @@ export interface Workspace {
   isPersonal: boolean;
   ownerUserId: string;
   role: WorkspaceRole;
+  plan?: PlanId;
 }
 
 export interface WorkspaceMember {

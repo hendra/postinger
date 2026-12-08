@@ -26,6 +26,13 @@ function rateLimitExceededResponse(
   return c.json({ error: mcpError }, 429);
 }
 
+function quotaUnavailableResponse(c: Context<AppEnv>): Response {
+  if (c.req.path.startsWith('/v1/api')) {
+    return problemResponse(c, { status: 503, code: 'INTERNAL_ERROR', title: 'Service Unavailable', detail: MESSAGES_ID.INTERNAL_ERROR });
+  }
+  return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 503);
+}
+
 /**
  * Shared per-agent-token fixed-window burst rate limiter (`increment_api_rate_limit`)
  * plus workspace-wide monthly API request pool enforcement (`increment_monthly_api_quota`)
@@ -92,8 +99,7 @@ export function keyRateLimitMiddleware(
     try {
       activeAccountsCount = await countActiveSocialAccounts(supabaseAdmin, workspace.id);
     } catch {
-      await next();
-      return;
+      return quotaUnavailableResponse(c);
     }
 
     const planId = getWorkspacePlan(workspace);
@@ -108,16 +114,14 @@ export function keyRateLimitMiddleware(
     });
 
     if (!monthlyResult || monthlyResult.error) {
-      await next();
-      return;
+      return quotaUnavailableResponse(c);
     }
 
     const monthlyRow = Array.isArray(monthlyResult.data)
       ? monthlyResult.data[0]
       : monthlyResult.data;
     if (!monthlyRow) {
-      await next();
-      return;
+      return quotaUnavailableResponse(c);
     }
 
     const monthlyRemaining = Math.max(0, Number(monthlyRow.remaining ?? 0));

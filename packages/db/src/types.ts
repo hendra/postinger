@@ -223,6 +223,7 @@ export interface Database {
           caption: string;
           media_asset_ids: string[];
           scheduled_at: string | null;
+          daily_quota_usage_date: string | null;
           status: PostStatus;
           platform_options: Record<string, unknown>;
           submitted_by: string | null;
@@ -243,6 +244,7 @@ export interface Database {
           caption?: string;
           media_asset_ids?: string[];
           scheduled_at?: string | null;
+          daily_quota_usage_date?: string | null;
           status?: PostStatus;
           platform_options?: Record<string, unknown>;
           submitted_by?: string | null;
@@ -263,6 +265,7 @@ export interface Database {
           caption?: string;
           media_asset_ids?: string[];
           scheduled_at?: string | null;
+          daily_quota_usage_date?: string | null;
           status?: PostStatus;
           platform_options?: Record<string, unknown>;
           submitted_by?: string | null;
