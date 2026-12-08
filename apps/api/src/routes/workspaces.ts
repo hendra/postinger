@@ -511,7 +511,12 @@ workspaceRoutes.post('/:id/trial', async (c) => {
     .select('id')
     .maybeSingle();
 
-  if (updateWsError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (updateWsError) {
+    if ((updateWsError as { code?: string }).code === 'PT409') {
+      return c.json({ error: MESSAGES_ID.TRIAL_NOT_ELIGIBLE }, 409);
+    }
+    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  }
   if (!updatedWs) {
     return c.json({ error: MESSAGES_ID.TRIAL_ALREADY_ACTIVE }, 409);
   }
