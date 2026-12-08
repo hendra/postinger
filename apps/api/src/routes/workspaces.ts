@@ -57,6 +57,9 @@ workspaceRoutes.post('/', async (c) => {
     .eq('owner_user_id', user.id);
   if (ownedError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   const ownedList = Array.isArray(ownedWorkspaces) ? ownedWorkspaces : [];
+  if (ownedList.length === 0) {
+    return c.json({ error: MESSAGES_ID.QUOTA_WORKSPACES_EXCEEDED }, 403);
+  }
   if (ownedList.length >= 1) {
     const now = new Date();
     const canCreateAdditional = ownedList.some((wsRow: any) => {
