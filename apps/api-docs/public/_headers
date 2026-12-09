@@ -1,0 +1,8 @@
+# HTML/pages: revalidate in browser, cache at CDN edge (purged on deploy).
+/*
+  Cache-Control: public, max-age=0, s-maxage=3600, stale-while-revalidate=86400
+
+# Fingerprinted build assets: safe to cache forever.
+/_astro/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
