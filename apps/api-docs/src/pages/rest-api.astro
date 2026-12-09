@@ -18,7 +18,7 @@ import DocsLayout from "../layouts/DocsLayout.astro";
 
   <h2 id="base-url">Base URL</h2>
   <pre><code>https://api.postinger.id/v1/api</code></pre>
-  <p>Semua endpoint REST pada halaman ini berada di bawah prefix tersebut. Lihat <a href="/authentication/">autentikasi dan error</a> untuk token, scope, dan format error.</p>
+  <p>Semua endpoint REST pada halaman ini berada di bawah prefix tersebut. Lihat <a href="/authentication">autentikasi dan error</a> untuk token, scope, dan format error.</p>
 
   <h2 id="konvensi">Konvensi</h2>
   <ul>
@@ -34,7 +34,7 @@ import DocsLayout from "../layouts/DocsLayout.astro";
   <p>Minta owner atau admin workspace membuat API token dengan scope <code>read</code>, lalu simpan sebagai <code>POSTINGER_API_KEY</code> di environment Anda. Endpoint <code>whoami</code> membutuhkan scope <code>read</code>; token tanpa scope ini menerima <code>403</code>.</p>
   <pre><code>curl https://api.postinger.id/v1/api/whoami \
   -H "Authorization: Bearer $POSTINGER_API_KEY"</code></pre>
-  <p>Response berisi workspace aktif, user, tipe autentikasi, dan scope token. Jika request berhasil, lanjutkan ke <a href="#posts">Posts</a> atau baca <a href="/authentication/">panduan autentikasi</a>.</p>
+  <p>Response berisi workspace aktif, user, tipe autentikasi, dan scope token. Jika request berhasil, lanjutkan ke <a href="#posts">Posts</a> atau baca <a href="/authentication">panduan autentikasi</a>.</p>
 
   <h2 id="posts">Posts</h2>
   <p>Post adalah resource utama untuk publishing. Satu post bisa menargetkan satu atau lebih akun sosial yang terhubung.</p>
@@ -93,7 +93,7 @@ import DocsLayout from "../layouts/DocsLayout.astro";
       <tr><td><code>targetAccountIds</code></td><td>string[] (UUID)</td><td>Ya</td><td>Minimal 1 ID akun sosial. Duplikat ditolak.</td></tr>
       <tr><td><code>scheduledAt</code></td><td>ISO 8601 datetime</td><td>Tidak</td><td>Wajib ada offset timezone. Jika kosong dan <code>publishNow</code> false, sistem memakai jadwal placeholder jauh di depan (perilaku draft placeholder).</td></tr>
       <tr><td><code>mediaAssetIds</code></td><td>string[] (UUID)</td><td>Tidak</td><td>Maksimal 10 media asset. Urutan dipakai untuk carousel. Asset harus milik workspace dan siap dipakai.</td></tr>
-      <tr><td><code>platformOptions</code></td><td>object</td><td>Kondisional</td><td>Pengaturan per platform (contoh: judul YouTube, privacy TikTok). Lihat <a href="/platforms/">Platform &amp; Aturan</a>.</td></tr>
+      <tr><td><code>platformOptions</code></td><td>object</td><td>Kondisional</td><td>Pengaturan per platform (contoh: judul YouTube, privacy TikTok). Lihat <a href="/platforms">Platform &amp; Aturan</a>.</td></tr>
       <tr><td><code>publishNow</code></td><td>boolean</td><td>Tidak</td><td>Default <code>false</code>. Jika <code>true</code>, post dibuat dan dispatch publish dipicu segera.</td></tr>
     </tbody>
   </table>
