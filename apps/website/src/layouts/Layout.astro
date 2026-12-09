@@ -8,21 +8,55 @@ interface Props {
   image?: string;
   canonical?: string;
   includeLandingScript?: boolean;
+  noindex?: boolean;
 }
 
 const {
-  title = "Postinger.id — Jadwalkan Sekali. Posting di Mana-mana dengan AI.",
-  description = "Postinger bantu creator, UMKM, dan tim menjadwalkan konten ke YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest dengan AI Caption, Team Approval, serta integrasi MCP & REST API.",
+  title = "Postinger: Jadwalkan Konten Sosial Media dengan AI",
+  description = "Jadwalkan dan terbitkan konten ke YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest dengan AI Caption, approval tim, MCP, dan REST API.",
   jsonLd,
   image = "/og-image.jpg",
   canonical: canonicalProp,
   includeLandingScript = false,
+  noindex = false,
 } = Astro.props;
 
 const site = Astro.site?.toString().replace(/\/$/, "") || import.meta.env.PUBLIC_SITE_URL || "https://postinger.id";
 const canonical = canonicalProp || new URL(Astro.url.pathname, site).toString();
 const imageUrl = new URL(image, site).toString();
-const pageJsonLd = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+const defaultLd = noindex
+  ? []
+  : [
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "@id": `${site}/#organization`,
+        name: "Postinger.id",
+        url: `${site}/`,
+        logo: {
+          "@type": "ImageObject",
+          url: `${site}/og-image.png`,
+        },
+        email: "halo@postinger.id",
+        areaServed: "ID",
+        contactPoint: {
+          "@type": "ContactPoint",
+          contactType: "customer support",
+          email: "halo@postinger.id",
+          availableLanguage: ["id", "en"],
+        },
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "@id": `${site}/#website`,
+        name: "Postinger.id",
+        url: `${site}/`,
+        inLanguage: "id-ID",
+        publisher: { "@id": `${site}/#organization` },
+      },
+    ];
+const pageJsonLd = [...defaultLd, ...(jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [])];
 ---
 
 <!doctype html>
@@ -32,9 +66,10 @@ const pageJsonLd = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <meta name="theme-color" content="#7C5CFF" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="canonical" href={canonical} />
+    {!noindex && <link rel="canonical" href={canonical} />}
 
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="id_ID" />
