@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /signin
+Disallow: /signup
+Disallow: /register
+
+Sitemap: https://docs.postinger.id/sitemap.xml

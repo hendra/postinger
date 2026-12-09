@@ -173,6 +173,23 @@ jobs:
         run: bun run --filter @postinger/website "build:$DEPLOY_ENV"
       - name: Deploy website
         run: bunx wrangler deploy --config apps/website/wrangler.toml --env "$DEPLOY_ENV"
+      - name: Purge Cloudflare CDN cache
+        if: ${{ env.DEPLOY_ENV == 'production' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_ZONE_ID:-}" ]; then
+            echo "CLOUDFLARE_ZONE_ID is required to purge cache after production deploy." >&2
+            exit 1
+          fi
+          RESPONSE=$(curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}')
+          echo "$RESPONSE"
+          echo "$RESPONSE" | grep -q '"success":true'"
 
   deploy-app:
     name: Deploy App
@@ -227,6 +244,23 @@ jobs:
         run: bun run --filter @postinger/api-docs "build:$DEPLOY_ENV"
       - name: Deploy API docs
         run: bunx wrangler deploy --config apps/api-docs/wrangler.toml --env "$DEPLOY_ENV"
+      - name: Purge Cloudflare CDN cache
+        if: ${{ env.DEPLOY_ENV == 'production' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_ZONE_ID:-}" ]; then
+            echo "CLOUDFLARE_ZONE_ID is required to purge cache after production deploy." >&2
+            exit 1
+          fi
+          RESPONSE=$(curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}')
+          echo "$RESPONSE"
+          echo "$RESPONSE" | grep -q '"success":true'"
 
   health-check:
     name: Health check
