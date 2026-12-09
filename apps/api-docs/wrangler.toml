@@ -8,6 +8,7 @@ workers_dev = true
 #   production  : astro build --mode production
 [assets]
 directory = "./dist"
+html_handling = "drop-trailing-slash"
 not_found_handling = "single-page-application"
 
 [env.staging]
