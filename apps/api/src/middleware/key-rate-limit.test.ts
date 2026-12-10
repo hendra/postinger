@@ -269,12 +269,12 @@ describe('keyRateLimitMiddleware monthly API request pool', () => {
   });
 
   it.each([
-    { plan: 'free' as PlanId, activeAccountsCount: 0, expectedLimit: 1000 },
-    { plan: 'free' as PlanId, activeAccountsCount: 3, expectedLimit: 3000 },
-    { plan: 'standard' as PlanId, activeAccountsCount: 4, expectedLimit: 12000 },
+    { plan: 'free' as PlanId, activeAccountsCount: 0, expectedLimit: 5000 },
+    { plan: 'free' as PlanId, activeAccountsCount: 3, expectedLimit: 5000 },
+    { plan: 'plus' as PlanId, activeAccountsCount: 4, expectedLimit: 30000 },
     { plan: 'pro' as PlanId, activeAccountsCount: 10, expectedLimit: 100000 },
   ])(
-    'computes $expectedLimit monthly limit for $plan plan with $activeAccountsCount active accounts',
+    'computes fixed $expectedLimit monthly limit for $plan plan (accounts=$activeAccountsCount)',
     async ({ plan, activeAccountsCount, expectedLimit }) => {
       setupAuthMocks(['read'], { plan, activeAccountsCount });
       const { monthKey, monthStart, monthEnd } = getUtcMonthWindow();
@@ -352,7 +352,7 @@ describe('keyRateLimitMiddleware monthly API request pool', () => {
     );
 
     expect(res.status).toBe(200);
-    expect(res.headers.get('X-RateLimit-Limit')).toBe('1000');
+    expect(res.headers.get('X-RateLimit-Limit')).toBe('5000');
     expect(res.headers.get('X-RateLimit-Remaining')).toBe('25');
     expect(res.headers.get('X-RateLimit-Reset')).toBe(
       String(Math.ceil(new Date(monthEnd).getTime() / 1000))
@@ -389,7 +389,7 @@ describe('keyRateLimitMiddleware monthly API request pool', () => {
 
     expect(res.status).toBe(429);
     expect(res.headers.get('Content-Type')).toContain('application/problem+json');
-    expect(res.headers.get('X-RateLimit-Limit')).toBe('1000');
+    expect(res.headers.get('X-RateLimit-Limit')).toBe('5000');
     expect(res.headers.get('X-RateLimit-Remaining')).toBe('0');
     expect(res.headers.get('X-RateLimit-Reset')).toBe(
       String(Math.ceil(new Date(monthEnd).getTime() / 1000))
@@ -404,7 +404,7 @@ describe('keyRateLimitMiddleware monthly API request pool', () => {
   });
 
   it('returns 429 JSON on /v1/mcp when increment_monthly_api_quota returns allowed: false', async () => {
-    setupAuthMocks(['read'], { plan: 'standard', activeAccountsCount: 2 });
+    setupAuthMocks(['read'], { plan: 'plus', activeAccountsCount: 2 });
     const { monthEnd } = getUtcMonthWindow();
     const burstResetIso = new Date(Date.now() + 45_000).toISOString();
 
@@ -417,7 +417,7 @@ describe('keyRateLimitMiddleware monthly API request pool', () => {
       }
       if (fnName === 'increment_monthly_api_quota') {
         return {
-          data: [{ allowed: false, current_count: 6000, remaining: 0, reset_at: monthEnd }],
+          data: [{ allowed: false, current_count: 30000, remaining: 0, reset_at: monthEnd }],
           error: null,
         };
       }
@@ -434,7 +434,7 @@ describe('keyRateLimitMiddleware monthly API request pool', () => {
     expect(res.status).toBe(429);
     expect(res.headers.get('Content-Type')).toContain('application/json');
     expect(res.headers.get('Content-Type')).not.toContain('application/problem+json');
-    expect(res.headers.get('X-RateLimit-Limit')).toBe('6000');
+    expect(res.headers.get('X-RateLimit-Limit')).toBe('30000');
     expect(res.headers.get('X-RateLimit-Remaining')).toBe('0');
     expect(Number(res.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1);
 

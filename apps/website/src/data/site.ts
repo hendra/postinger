@@ -14,7 +14,7 @@ import {
 } from "@lucide/astro";
 
 export type Plan = {
-  id: "free" | "standard" | "pro";
+  id: "free" | "plus" | "pro";
   name: string;
   monthly: number;
   tag: string;
@@ -31,32 +31,34 @@ export const plans: Plan[] = [
     name: "Free",
     monthly: 0,
     tag: "Gratis Selamanya",
-    trialNote: "Gratis selamanya • Tanpa kartu kredit",
-    blurb: "Untuk kreator solo dan bisnis yang baru mulai menjadwalkan konten.",
+    trialNote: "Gratis selamanya. Tanpa kartu kredit.",
+    blurb: "Untuk kreator dan bisnis yang baru mulai menjadwalkan konten.",
     features: [
-      "1 user (tanpa tim)",
-      "5 akun sosial media",
-      "15 post/hari (terjadwal & instan)",
-      "Analitik performa konten",
-      "5 API key (1.000 request/akun/bulan)",
-      "6 platform, AI Caption, & Draft",
+      "1 anggota (termasuk owner)",
+      "5 akun media sosial",
+      "10 publikasi/hari • 100/bulan",
+      "30 publikasi terjadwal aktif",
+      "30 kredit AI/bulan",
+      "5.000 permintaan API/bulan",
+      "Penyimpanan media 500 MB",
     ],
     cta: "Mulai Gratis",
   },
   {
-    id: "standard",
-    name: "Standard",
-    monthly: 199000,
-    tag: "Uji coba gratis 14 hari",
-    trialNote: "Uji coba gratis 14 hari",
-    blurb: "Untuk tim kecil dan UMKM dengan publikasi rutin lintas platform.",
+    id: "plus",
+    name: "Plus",
+    monthly: 149000,
+    tag: "Paling Populer",
+    trialNote: "Uji coba gratis 14 hari.",
+    blurb: "Untuk kreator profesional, freelancer, UMKM, dan tim yang ingin meningkatkan produktivitas.",
     features: [
-      "3 user",
-      "10 akun sosial media",
-      "Post tanpa batas (terjadwal & instan)",
-      "Analitik performa konten",
-      "5 API key (3.000 request/akun/bulan)",
-      "6 platform, AI Caption, Draft & Approval",
+      "3 anggota tim",
+      "10 akun media sosial • 3 workspace",
+      "100 publikasi/hari • 3.000/bulan",
+      "300 publikasi terjadwal aktif",
+      "300 kredit AI/bulan",
+      "30.000 permintaan API/bulan",
+      "Penyimpanan media 5 GB",
     ],
     popular: true,
     cta: "Coba Gratis 14 Hari",
@@ -64,17 +66,18 @@ export const plans: Plan[] = [
   {
     id: "pro",
     name: "Pro",
-    monthly: 399000,
-    tag: "Uji coba gratis 14 hari",
-    trialNote: "Uji coba gratis 14 hari",
-    blurb: "Untuk agensi dan tim konten dengan volume tinggi dan banyak akun.",
+    monthly: 299000,
+    tag: "Untuk Tim Profesional",
+    trialNote: "Uji coba gratis 14 hari.",
+    blurb: "Untuk agensi dan tim marketing yang mengelola banyak akun, brand, dan konten.",
     features: [
-      "5 user",
-      "20 akun sosial media",
-      "Post tanpa batas (terjadwal & instan)",
-      "Analitik performa konten",
-      "5 API key (10.000 request/akun/bulan)",
-      "6 platform, AI Caption, Draft & Approval",
+      "10 anggota tim",
+      "25 akun media sosial • 10 workspace",
+      "300 publikasi/hari • 9.000/bulan",
+      "1.000 publikasi terjadwal aktif",
+      "1.000 kredit AI/bulan",
+      "100.000 permintaan API/bulan",
+      "Penyimpanan media 20 GB",
     ],
     cta: "Coba Gratis 14 Hari",
   },
@@ -83,23 +86,27 @@ export const plans: Plan[] = [
 export type PlanComparisonRow = {
   feature: string;
   free: string;
-  standard: string;
+  plus: string;
   pro: string;
 };
 
 export const planComparison: PlanComparisonRow[] = [
-  { feature: "Harga", free: "Rp 0 / bulan", standard: "Rp 199rb / bulan", pro: "Rp 399rb / bulan" },
-  { feature: "Uji coba gratis", free: "Gratis selamanya", standard: "14 hari", pro: "14 hari" },
-  { feature: "Pengguna / Tim", free: "1 user (tanpa tim)", standard: "3 user", pro: "5 user" },
-  { feature: "Akun sosial media", free: "5 akun", standard: "10 akun", pro: "20 akun" },
-  { feature: "Post harian (terjadwal & instan)", free: "15 post / hari", standard: "Tanpa batas", pro: "Tanpa batas" },
-  { feature: "Analitik", free: "✓", standard: "✓", pro: "✓" },
-  { feature: "API Keys", free: "5 API key", standard: "5 API key", pro: "5 API key" },
-  { feature: "Kuota Request API / akun / bulan", free: "1.000 request", standard: "3.000 request", pro: "10.000 request" },
-  { feature: "6 Platform (YT, IG, FB, TikTok, Threads, Pinterest)", free: "✓", standard: "✓", pro: "✓" },
-  { feature: "AI Caption & Template Generator", free: "✓", standard: "✓", pro: "✓" },
-  { feature: "Draft & Approval", free: "✓", standard: "✓", pro: "✓" },
-  { feature: "Integrasi MCP OAuth 2.1 & REST API", free: "✓", standard: "✓", pro: "✓" },
+  { feature: "Harga bulanan", free: "Rp 0", plus: "Rp 149.000", pro: "Rp 299.000" },
+  { feature: "Harga tahunan", free: "Rp 0", plus: "Rp 1.490.000", pro: "Rp 2.990.000" },
+  { feature: "Uji coba gratis", free: "Gratis selamanya", plus: "14 hari", pro: "14 hari" },
+  { feature: "Anggota tim (termasuk owner)", free: "1", plus: "3", pro: "10" },
+  { feature: "Akun media sosial", free: "5", plus: "10", pro: "25" },
+  { feature: "Workspace", free: "1", plus: "3", pro: "10" },
+  { feature: "Publikasi harian", free: "10", plus: "100", pro: "300" },
+  { feature: "Publikasi bulanan", free: "100", plus: "3.000", pro: "9.000" },
+  { feature: "Publikasi terjadwal aktif", free: "30", plus: "300", pro: "1.000" },
+  { feature: "Kredit AI / bulan", free: "30", plus: "300", pro: "1.000" },
+  { feature: "Penyimpanan media", free: "500 MB", plus: "5 GB", pro: "20 GB" },
+  { feature: "API key", free: "5", plus: "5", pro: "10" },
+  { feature: "Permintaan API / bulan", free: "5.000", plus: "30.000", pro: "100.000" },
+  { feature: "Akses REST API & MCP", free: "✓", plus: "✓", pro: "✓" },
+  { feature: "6 platform sosial media", free: "✓", plus: "✓", pro: "✓" },
+  { feature: "Analitik dasar", free: "✓", plus: "✓", pro: "✓" },
 ];
 
 export const features = [
@@ -221,12 +228,12 @@ export const steps = [
 ];
 
 export const faqs = [
-  { q: "Apakah Postinger gratis?", a: "Ya. Paket Free gratis selamanya tanpa kartu kredit (1 user, 5 akun sosial media, 15 post/hari). Untuk kuota lebih besar dan kolaborasi tim, tersedia paket Standard dan Pro dengan uji coba gratis 14 hari." },
+  { q: "Apakah Postinger gratis?", a: "Ya. Paket Free gratis selamanya tanpa kartu kredit. Anda bisa mengelola 5 akun media sosial dengan kuota 10 publikasi per hari dan 100 publikasi per bulan. Untuk kuota lebih besar dan fitur tim, tersedia paket Plus dan Pro dengan uji coba gratis 14 hari." },
+  { q: "Apa bedanya publikasi dengan posting?", a: "Satu publikasi dihitung per akun media sosial tujuan. Contoh: satu konten yang dipublikasikan ke Instagram, Facebook, TikTok, dan YouTube dihitung sebagai 4 publikasi." },
   { q: "AI client dan agent apa saja yang didukung?", a: "Postinger mendukung integrasi melalui MCP Server (OAuth 2.1) dan Workspace REST API untuk Claude, ChatGPT, Cursor, Hermes, n8n, serta AI agent atau workflow automation lainnya." },
-  { q: "Platform sosial media apa saja yang bisa dihubungkan?", a: "Saat ini mendukung 6 platform: YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest. Paket Free mendukung hingga 5 akun sosial media, Standard 10 akun, dan Pro 20 akun." },
-  { q: "Apakah ada batas posting harian?", a: "Paket Free mendukung hingga 15 post per hari (terjadwal & instan). Paket Standard dan Pro mendukung post tanpa batas harian sesuai kebijakan dan batas aman masing-masing platform." },
-  { q: "Bagaimana cara kerja Draft & Team Approval?", a: "Anggota tim bisa menyimpan posting sebagai Draft atau mengirimnya ke status Pending Approval. Admin/editor dapat meninjau dan menyetujui atau meminta revisi sebelum posting dijadwalkan tayang—baik di web app, ekstensi, CLI, maupun MCP." },
-  { q: "Di mana saya bisa mengunduh CLI serta ekstensi Chrome & Firefox?", a: "Saat ini aplikasi web & PWA sudah aktif di app.postinger.id. Tautan publikasi resmi untuk Postinger CLI, Chrome Web Store, dan Firefox Add-ons akan segera ditambahkan begitu rilis publik tersedia." },
+  { q: "Platform sosial media apa saja yang bisa dihubungkan?", a: "Saat ini mendukung 6 platform: YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest. Paket Free mendukung hingga 5 akun, Plus 10 akun, dan Pro 25 akun." },
+  { q: "Bagaimana cara kerja uji coba gratis?", a: "Uji coba Plus atau Pro berlaku 14 hari tanpa kartu kredit. Saat uji coba berakhir tanpa langganan berbayar, akun Anda kembali ke paket Free tanpa kehilangan data." },
+  { q: "Bagaimana jika kuota saya habis?", a: "Anda tetap bisa mengelola konten yang sudah ada. Untuk menambah kuota publikasi, AI, API, atau penyimpanan, Anda bisa upgrade paket kapan saja dari halaman Pengaturan." },
   { q: "Apakah akun sosial media dan koneksi AI saya aman?", a: "Ya. Koneksi platform memakai OAuth resmi dengan token terenkripsi, sedangkan koneksi AI MCP & CLI memakai OAuth 2.1 (PKCE) dengan layar persetujuan yang bisa dicabut kapan saja." },
 ];
 
@@ -259,7 +266,7 @@ export const navLinks: [label: string, href: string][] = [
 export const stats = [
   { value: 6, suffix: "", label: "platform didukung (termasuk Threads & Pinterest)", decimals: 0 },
   { value: 5, suffix: "", label: "akun sosial media di paket Free (hingga 20 di Pro)", decimals: 0 },
-  { value: 14, suffix: " hari", label: "uji coba gratis untuk paket Standard & Pro", decimals: 0 },
+  { value: 14, suffix: " hari", label: "uji coba gratis untuk paket Plus & Pro", decimals: 0 },
   { value: 13, suffix: "+", label: "tools MCP & AI untuk automasi konten", decimals: 0 },
 ];
 

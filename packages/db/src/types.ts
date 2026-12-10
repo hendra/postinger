@@ -2,7 +2,7 @@ export type Platform = 'youtube' | 'instagram' | 'facebook' | 'tiktok' | 'thread
 
 export type ProfileRole = 'user' | 'admin';
 
-export type WorkspacePlan = 'free' | 'standard' | 'pro';
+export type WorkspacePlan = 'free' | 'plus' | 'pro' | 'standard';
 
 export type WorkspacePlanStatus = 'active' | 'trialing' | 'expired';
 

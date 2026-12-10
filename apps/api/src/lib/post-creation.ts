@@ -3,6 +3,7 @@ import {
   CreateDraftSchema,
   CreatePostSchema,
   PlatformOptionsSchema,
+  getPlanDefinition,
   mediaRequirementError,
   validateMediaMetadataList,
   validatePlatformOptionsForPost,
@@ -12,6 +13,7 @@ import {
 } from '@postinger/shared';
 import { decryptToken } from './crypto';
 import {
+  checkPublicationScheduleQuotas,
   releaseDailyPostSlot,
   reserveDailyPostSlot,
   resolveWorkspacePlanAndTimezone,
@@ -595,6 +597,23 @@ export async function createScheduledPost(params: {
     planId: params.planId,
     timezone: params.timezone,
   });
+  const plan = getPlanDefinition(planId);
+  const publicationCount = accounts.length;
+
+  const quotaCheck = await checkPublicationScheduleQuotas(adminDb, {
+    workspaceId,
+    planId,
+    publicationCount,
+  });
+  if (!quotaCheck.ok) {
+    return {
+      ok: false,
+      status: quotaCheck.status,
+      error: quotaCheck.message,
+      code: quotaCheck.status === 429 ? 'QUOTA_EXCEEDED' : undefined,
+    };
+  }
+
   const usageDate = resolveWorkspaceUsageDate(
     parsed.data.publishNow ? null : scheduledAt,
     timezone
@@ -603,6 +622,7 @@ export async function createScheduledPost(params: {
     workspaceId,
     planId,
     usageDate,
+    amount: publicationCount,
   });
   if (!reserveRes.ok) {
     return {
@@ -621,7 +641,7 @@ export async function createScheduledPost(params: {
       caption,
       media_asset_ids: uniqueMediaIds,
       scheduled_at: scheduledAt,
-      daily_quota_usage_date: planId === 'free' ? usageDate : null,
+      daily_quota_usage_date: (getPlanDefinition(planId).maxPublicationsPerDay ?? getPlanDefinition(planId).maxPostsPerDay) !== null ? usageDate : null,
       status: 'scheduled',
       platform_options: platformOptions ?? {},
     })
@@ -629,7 +649,9 @@ export async function createScheduledPost(params: {
     .single();
 
   if (postError || !post) {
-    if (planId === 'free') await releaseDailyPostSlot(adminDb, { workspaceId, usageDate });
+    if ((plan.maxPublicationsPerDay ?? plan.maxPostsPerDay) !== null) {
+      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount });
+    }
     console.error('post-creation insert failed:', {
       code: (postError as any)?.code,
       message: (postError as any)?.message,
@@ -648,7 +670,9 @@ export async function createScheduledPost(params: {
     });
     if (!attachRes.ok) {
       await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
-      if (planId === 'free') await releaseDailyPostSlot(adminDb, { workspaceId, usageDate });
+      if ((plan.maxPublicationsPerDay ?? plan.maxPostsPerDay) !== null) {
+        await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount });
+      }
       return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
     }
     attachedIds = attachRes.attachedIds;
@@ -677,7 +701,9 @@ export async function createScheduledPost(params: {
     });
     await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedIds });
     await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
-    if (planId === 'free') await releaseDailyPostSlot(adminDb, { workspaceId, usageDate });
+    if ((plan.maxPublicationsPerDay ?? plan.maxPostsPerDay) !== null) {
+      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount });
+    }
     return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
   }
 

@@ -640,7 +640,7 @@ describe('apps/api admin routes & singleton c.env', () => {
         trial_started_at: null,
         trial_ends_at: null,
         plan_expires_at: '2027-01-01T00:00:00Z',
-        trial_used_plans: ['standard'],
+        trial_used_plans: ['plus'],
         created_at: '2026-12-01T00:00:00Z',
         updated_at: '2026-12-02T00:00:00Z',
         profiles: { id: NORMAL_USER_ID, email: 'owner@example.com', full_name: 'Owner Alpha' },
@@ -651,12 +651,12 @@ describe('apps/api admin routes & singleton c.env', () => {
         slug: 'expired-trial',
         owner_user_id: ADMIN_USER_ID,
         is_personal: true,
-        plan: 'standard',
+        plan: 'plus',
         plan_status: 'trialing',
         trial_started_at: '2026-10-01T00:00:00Z',
         trial_ends_at: '2026-10-15T00:00:00Z',
         plan_expires_at: null,
-        trial_used_plans: ['standard'],
+        trial_used_plans: ['plus'],
         created_at: '2026-10-01T00:00:00Z',
         updated_at: '2026-10-01T00:00:00Z',
         profiles: { id: ADMIN_USER_ID, email: 'admin@postinger.id', full_name: 'Admin' },
@@ -724,7 +724,7 @@ describe('apps/api admin routes & singleton c.env', () => {
     });
     expect(body.workspaces[1]).toMatchObject({
       id: ws2Id,
-      plan: 'standard',
+      plan: 'plus',
       plan_status: 'trialing',
       effective_plan: 'free',
       effective_status: 'expired',
@@ -877,15 +877,15 @@ describe('apps/api admin routes & singleton c.env', () => {
   it('PATCH /v1/admin/workspaces/:id/plan defaults trial_ends_at to +14 days and sets trial_started_at when trialing without trial_ends_at', async () => {
     const wsId = '44444444-4444-4444-8444-444444444444';
     const trialStartMs = Date.now();
-    const expectedMinEndMs = trialStartMs + PLAN_DEFINITIONS.standard.trialDays * 24 * 60 * 60 * 1000 - 5_000;
-    const expectedMaxEndMs = trialStartMs + PLAN_DEFINITIONS.standard.trialDays * 24 * 60 * 60 * 1000 + 60_000;
+    const expectedMinEndMs = trialStartMs + PLAN_DEFINITIONS.plus.trialDays * 24 * 60 * 60 * 1000 - 5_000;
+    const expectedMaxEndMs = trialStartMs + PLAN_DEFINITIONS.plus.trialDays * 24 * 60 * 60 * 1000 + 60_000;
     const trialingRow = {
       id: wsId,
       name: 'Trial Studio',
       slug: 'trial-studio',
       owner_user_id: NORMAL_USER_ID,
       is_personal: false,
-      plan: 'standard',
+      plan: 'plus',
       plan_status: 'trialing',
       trial_started_at: new Date(trialStartMs).toISOString(),
       trial_ends_at: new Date(trialStartMs + 14 * 86_400_000).toISOString(),
@@ -916,7 +916,7 @@ describe('apps/api admin routes & singleton c.env', () => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          plan: 'standard',
+          plan: 'plus',
           plan_status: 'trialing',
           trial_ends_at: null,
         }),
@@ -933,7 +933,7 @@ describe('apps/api admin routes & singleton c.env', () => {
       trial_started_at: string;
       trial_ends_at: string;
     };
-    expect(updateArg.plan).toBe('standard');
+    expect(updateArg.plan).toBe('plus');
     expect(updateArg.plan_status).toBe('trialing');
     expect(Date.parse(updateArg.trial_started_at)).not.toBeNaN();
     const endMs = Date.parse(updateArg.trial_ends_at);
@@ -944,7 +944,7 @@ describe('apps/api admin routes & singleton c.env', () => {
       workspace: { effective_plan: string; effective_status: string; is_expired: boolean };
     };
     expect(body.workspace).toMatchObject({
-      effective_plan: 'standard',
+      effective_plan: 'plus',
       effective_status: 'trialing',
       is_expired: false,
     });
@@ -992,7 +992,7 @@ describe('apps/api admin routes & singleton c.env', () => {
       {
         method: 'PATCH',
         headers: { Authorization: 'Bearer admin-jwt', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan: 'standard' }),
+        body: JSON.stringify({ plan: 'plus' }),
       },
       BASE_ENV
     );
