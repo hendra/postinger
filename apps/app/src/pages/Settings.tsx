@@ -3,7 +3,7 @@ import useSWR, { useSWRConfig } from 'swr';
 import { CAPTION_MAX_LENGTH, DEFAULT_TIMEZONE, TEMPLATE_HASHTAGS_MAX_LENGTH, TEMPLATE_TITLE_MAX_LENGTH, TIMEZONES, TIMEZONE_IDS, type TimezoneId } from '@postinger/shared';
 import { Layout } from '../components/Layout';
 import { Icon } from '../components/Icon';
-import { api, ApiError, formatPlanPriceIdr, formatRemainingDays, getPlanStatusLabel, getWorkspaceUsage, PLAN_DEFINITIONS, startWorkspaceTrial, UPGRADE_CTA_URL } from '../lib/api';
+import { api, ApiError, cancelBillingRenewal, createBillingCheckout, formatPlanPriceIdr, formatRemainingDays, getBillingPayments, getBillingSummary, getPlanStatusLabel, getWorkspaceUsage, PLAN_DEFINITIONS, reconcileBillingPayment, startWorkspaceTrial, UPGRADE_CTA_URL, type BillingPayment, type BillingSummary } from '../lib/api';
 import type { CaptionTemplate, MeResponse, Profile } from '../lib/types';
 
 type TemplateDraft = { title: string; caption: string; hashtags: string };
@@ -158,6 +158,7 @@ export function Settings() {
 
       <div class="settings-grid">
         <PlanUsageSection />
+        <BillingSection />
 
         <form class="card stack" onSubmit={onSubmit}>
           <div>
@@ -562,6 +563,262 @@ function UsageMeter({
   );
 }
 
+
+function formatIdr(amount: number): string {
+  return `Rp ${Number(amount || 0).toLocaleString('id-ID')}`;
+}
+
+function paymentStatusLabel(status: string): string {
+  const map: Record<string, string> = {
+    pending: 'Menunggu pembayaran',
+    processing: 'Diproses',
+    succeeded: 'Berhasil',
+    failed: 'Gagal',
+    expired: 'Kedaluwarsa',
+    canceled: 'Dibatalkan',
+    refunded: 'Refund',
+  };
+  return map[status] || status;
+}
+
+function paymentStatusBadgeClass(status: string): string {
+  if (status === 'succeeded') return 'ok';
+  if (status === 'pending' || status === 'processing') return 'warn';
+  if (status === 'failed' || status === 'expired' || status === 'canceled') return 'err';
+  return 'muted';
+}
+
+function BillingSection() {
+  const { data: meData } = useSWR('/v1/me', (p) => api<MeResponse>(p));
+  const workspaceId = meData?.workspace?.id;
+  const workspaceRole = meData?.workspace?.role;
+  const isOwner = workspaceRole === 'owner';
+
+  const [summary, setSummary] = useState<BillingSummary | null>(null);
+  const [payments, setPayments] = useState<BillingPayment[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [plan, setPlan] = useState<'plus' | 'pro'>('plus');
+  const [interval, setInterval] = useState<'monthly' | 'yearly'>('monthly');
+
+  async function load() {
+    if (!workspaceId) return;
+    setLoading(true);
+    try {
+      const [s, p] = await Promise.all([
+        getBillingSummary(workspaceId),
+        getBillingPayments(workspaceId),
+      ]);
+      setSummary(s.billing);
+      setPayments(p.payments ?? []);
+      if (s.billing?.plan === 'plus' || s.billing?.plan === 'pro') setPlan(s.billing.plan);
+      if (s.billing?.billingInterval === 'monthly' || s.billing?.billingInterval === 'yearly') setInterval(s.billing.billingInterval);
+      return p.payments ?? [];
+    } catch (e: any) {
+      setErr(e?.message || 'Gagal memuat data billing.');
+      return [];
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { void load(); }, [workspaceId]);
+
+  // Handle return from Midtrans Snap finish redirect.
+  useEffect(() => {
+    if (!workspaceId) return;
+    const params = new URLSearchParams(window.location.search);
+    const orderId = params.get('order_id');
+    const paymentState = params.get('payment');
+    if (!orderId || !paymentState) return;
+    (async () => {
+      setMsg('Memeriksa status pembayaran...');
+      try {
+        const list = await load();
+        const match = (list || []).find((p) => p.provider_order_id === orderId);
+        if (match) {
+          await reconcileBillingPayment(workspaceId, match.id);
+          await load();
+          setMsg('Status pembayaran diperbarui. Ringkasan tagihan menunjukkan paket aktif dan perubahan yang dijadwalkan.');
+        } else {
+          setMsg('Kembali dari pembayaran. Riwayat pembayaran akan diperbarui saat data tersedia.');
+        }
+      } catch (e: any) {
+        setErr(e?.message || 'Gagal memeriksa status pembayaran setelah kembali dari Midtrans.');
+      } finally {
+        // clean URL params
+        const url = new URL(window.location.href);
+        url.searchParams.delete('order_id');
+        url.searchParams.delete('payment');
+        window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash);
+      }
+    })();
+  }, [workspaceId]);
+
+  async function onCheckout(e: Event) {
+    e.preventDefault();
+    if (!workspaceId) return;
+    setErr(''); setMsg(''); setBusy('checkout');
+    try {
+      const res = await createBillingCheckout(workspaceId, { plan, billingInterval: interval, billingMode: 'manual' });
+      setMsg('Transaksi dibuat. Mengarahkan ke halaman pembayaran Midtrans...');
+      window.location.href = res.payment.redirectUrl;
+    } catch (e: any) {
+      setErr(e?.message || 'Gagal membuat transaksi pembayaran.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function onReconcile(paymentId: string) {
+    if (!workspaceId) return;
+    setErr(''); setMsg(''); setBusy(`reconcile:${paymentId}`);
+    try {
+      const res = await reconcileBillingPayment(workspaceId, paymentId);
+      setMsg(`Status pembayaran: ${paymentStatusLabel(res.status)}.`);
+      await load();
+    } catch (e: any) {
+      setErr(e?.message || 'Gagal memeriksa status pembayaran.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function onCancelRenewal() {
+    if (!workspaceId) return;
+    if (!confirm('Batalkan perpanjangan paket? Akses tetap aktif sampai akhir periode berjalan.')) return;
+    setErr(''); setMsg(''); setBusy('cancel');
+    try {
+      const res = await cancelBillingRenewal(workspaceId);
+      setMsg(res.message || 'Perpanjangan dibatalkan.');
+      await load();
+    } catch (e: any) {
+      setErr(e?.message || 'Gagal membatalkan perpanjangan.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  const selectedPlan = PLAN_DEFINITIONS[plan];
+  const selectedAmount = interval === 'yearly' ? selectedPlan.priceIdrYearly : selectedPlan.priceIdrMonthly;
+  const canManage = isOwner;
+
+  return (
+    <div id="paket-tagihan" class="card stack settings-templates" style="grid-column: 1 / -1;">
+      <div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+        <div>
+          <h2>Paket & Tagihan</h2>
+          <p class="muted small">Kelola langganan Plus/Pro dengan pembayaran manual (Midtrans Snap, sandbox). Harga ditentukan server.</p>
+        </div>
+        {summary && (
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <span class="badge">{PLAN_DEFINITIONS[summary.plan]?.name || summary.plan}</span>
+            <span class={`badge ${summary.planStatus === 'active' || summary.planStatus === 'trialing' ? 'ok' : (summary.planStatus as string) === 'past_due' ? 'warn' : 'muted'}`}>
+              {summary.planStatus}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {err && <div class="alert error" role="alert">{err}</div>}
+      {msg && <div class="alert ok" role="status">{msg}</div>}
+
+      {loading && !summary ? (
+        <p class="muted small">Memuat data tagihan...</p>
+      ) : (
+        <>
+          {summary && (
+            <div class="tz-list" style="margin-top:4px">
+              <div class="tz-item"><span class="muted">Mode billing</span><strong>{summary.billingMode === 'automatic' ? 'Otomatis' : 'Manual'}</strong></div>
+              <div class="tz-item"><span class="muted">Interval</span><strong>{summary.billingInterval === 'yearly' ? 'Tahunan' : summary.billingInterval === 'monthly' ? 'Bulanan' : '-'}</strong></div>
+              <div class="tz-item"><span class="muted">Periode aktif</span><strong>{summary.currentPeriodEnd ? new Date(summary.currentPeriodEnd).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' }) : '-'}</strong></div>
+              <div class="tz-item"><span class="muted">Perpanjangan</span><strong>{summary.cancelAtPeriodEnd ? 'Akan dibatalkan di akhir periode' : 'Aktif (manual)'}</strong></div>
+              {summary.scheduledPlanId && (
+                <div class="tz-item"><span class="muted">Paket berikutnya</span><strong>
+                  {(PLAN_DEFINITIONS[summary.scheduledPlanId]?.name || summary.scheduledPlanId)} mulai {summary.scheduledPlanStartsAt
+                    ? new Date(summary.scheduledPlanStartsAt).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' })
+                    : 'setelah periode aktif'}
+                </strong></div>
+              )}
+            </div>
+          )}
+
+          {!canManage && (
+            <p class="small muted">Hanya owner billing account yang dapat melakukan checkout/pembayaran. Kamu masih bisa melihat status paket di atas.</p>
+          )}
+
+          <form class="stack" onSubmit={onCheckout} style="gap:10px;max-width:720px">
+            <h3 style="margin:4px 0 0;font-size:15px">Bayar / Perpanjang (Manual)</h3>
+            <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+              <label style="min-width:180px">Paket
+                <select value={plan} onChange={(e) => setPlan((e.target as HTMLSelectElement).value as 'plus' | 'pro')} disabled={!canManage || busy === 'checkout'}>
+                  <option value="plus">Plus — {formatIdr(PLAN_DEFINITIONS.plus.priceIdrMonthly)}/bln</option>
+                  <option value="pro">Pro — {formatIdr(PLAN_DEFINITIONS.pro.priceIdrMonthly)}/bln</option>
+                </select>
+              </label>
+              <label style="min-width:180px">Interval
+                <select value={interval} onChange={(e) => setInterval((e.target as HTMLSelectElement).value as 'monthly' | 'yearly')} disabled={!canManage || busy === 'checkout'}>
+                  <option value="monthly">Bulanan</option>
+                  <option value="yearly">Tahunan (2 bulan gratis)</option>
+                </select>
+              </label>
+              <div style="min-width:180px">
+                <div class="small muted">Total</div>
+                <div style="font-weight:700;font-size:18px">{formatIdr(selectedAmount)}</div>
+              </div>
+            </div>
+            <p class="small muted" style="margin:0">Mode otomatis belum aktif. Kamu akan diarahkan ke Midtrans Snap untuk menyelesaikan pembayaran manual.</p>
+            <div class="row" style="gap:8px;flex-wrap:wrap">
+              <button class="btn primary" type="submit" disabled={!canManage || busy === 'checkout' || !!summary?.scheduledPlanId}>
+                {busy === 'checkout' ? 'Membuat transaksi...' : 'Lanjut ke Pembayaran'}
+              </button>
+              <button class="btn" type="button" disabled={!canManage || busy === 'cancel' || !!summary?.cancelAtPeriodEnd} onClick={() => void onCancelRenewal()}>
+                {busy === 'cancel' ? 'Memproses...' : summary?.cancelAtPeriodEnd ? 'Perpanjangan sudah dibatalkan' : 'Batalkan Perpanjangan'}
+              </button>
+            </div>
+          </form>
+
+          <div style="margin-top:8px">
+            <h3 style="margin:0 0 8px;font-size:15px">Riwayat Pembayaran</h3>
+            {payments.length === 0 ? (
+              <p class="muted small">Belum ada transaksi pembayaran.</p>
+            ) : (
+              <div class="stack" style="gap:10px">
+                {payments.map((p) => (
+                  <div key={p.id} class="tz-item" style="align-items:flex-start;justify-content:space-between;gap:12px">
+                    <div style="min-width:0">
+                      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+                        <strong>{(PLAN_DEFINITIONS[p.plan_id]?.name || p.plan_id)} · {p.billing_interval === 'yearly' ? 'Tahunan' : 'Bulanan'}</strong>
+                        <span class={`badge ${paymentStatusBadgeClass(p.status)}`}>{paymentStatusLabel(p.status)}</span>
+                      </div>
+                      <div class="small muted" style="margin-top:4px">
+                        {formatIdr(p.amount_idr)} · Order {p.provider_order_id} · {new Date(p.created_at).toLocaleString('id-ID')}
+                      </div>
+                      {p.paid_at && <div class="small muted">Dibayar: {new Date(p.paid_at).toLocaleString('id-ID')}</div>}
+                      {p.failure_reason && <div class="small" style="color:#b91c1c;margin-top:4px">{p.failure_reason}</div>}
+                    </div>
+                    <div class="row" style="flex-shrink:0;gap:8px;flex-wrap:wrap">
+                      {(p.status === 'pending' || p.status === 'processing') && (
+                        <button class="btn" type="button" disabled={busy === `reconcile:${p.id}`} onClick={() => void onReconcile(p.id)}>
+                          {busy === `reconcile:${p.id}` ? 'Memeriksa...' : 'Periksa status'}
+                        </button>
+                      )}
+                      {(p.status === 'pending' || p.status === 'processing') && p.checkout_url && (
+                        <a class="btn" href={p.checkout_url} target="_blank" rel="noopener noreferrer">Buka pembayaran</a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 function WorkspaceSection() {
   const { mutate: mutateCache } = useSWRConfig();
   const { data: meData } = useSWR('/v1/me', (p) => api<MeResponse>(p));

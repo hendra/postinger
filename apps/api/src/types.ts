@@ -38,6 +38,12 @@ export interface Env {
   SLACK_BOT_TOKEN?: string;
   SLACK_CHANNEL_ID?: string;
   SUPABASE_SIGNUP_WEBHOOK_SECRET?: string;
+  PAYMENT_PROVIDER?: string;
+  PAYMENT_ENVIRONMENT?: string;
+  MIDTRANS_SERVER_KEY?: string;
+  MIDTRANS_CLIENT_KEY?: string;
+  MIDTRANS_SIGNATURE_SECRET_KEY?: string;
+  MIDTRANS_IS_PRODUCTION?: string;
 }
 
 export interface AuthUser {
@@ -53,6 +59,7 @@ export interface WorkspaceContext {
   id: string;
   name: string;
   role: WorkspaceRole;
+  billingAccountId?: string | null;
   plan?: PlanId;
   rawPlan?: PlanId;
   planStatus?: PlanStatus;

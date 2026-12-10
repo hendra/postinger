@@ -180,6 +180,18 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
         // post prevent other claimed targets from being finalized.
         console.error(JSON.stringify({ event: 'publisher.finalize_post.failed', runId, postId: pid, error: err instanceof Error ? err.message : String(err) }));
       }
+      try {
+        const { data: p } = await db.from('posts').select('status').eq('id', pid).maybeSingle();
+        const st = (p as any)?.status as string | undefined;
+        const outcome = (st === 'published' || st === 'partial_failed' || st === 'failed')
+          ? 'consumed'
+          : (st === 'cancelled' ? 'released' : null);
+        if (outcome) {
+          await db.rpc('finalize_billing_quota_slots_for_post', { p_post_id: pid, p_outcome: outcome });
+        }
+      } catch (err) {
+        console.error(JSON.stringify({ event: 'publisher.finalize_quota.failed', runId, postId: pid, error: err instanceof Error ? err.message : String(err) }));
+      }
     }
   }
 

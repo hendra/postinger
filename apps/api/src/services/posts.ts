@@ -21,7 +21,9 @@ import { decodeCursor, encodeCursor } from '../lib/pagination';
 import {
   checkPublicationScheduleQuotas,
   releaseDailyPostSlot,
+  releasePublicationQuotaSlots,
   reserveDailyPostSlot,
+  reservePublicationQuotaSlots,
   resolveWorkspacePlanAndTimezone,
   resolveWorkspaceUsageDate,
 } from '../lib/plans';
@@ -1073,6 +1075,14 @@ export async function updateWorkspacePost(params: {
   if (targetsError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
 
   const targetList = (targets ?? []) as any[];
+  if (
+    status === 'scheduled' &&
+    parsed.data.targetAccountIds !== undefined &&
+    new Set(parsed.data.targetAccountIds).size !== targetList.length
+  ) {
+    return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
+  }
+
   const existingMediaIds: string[] = Array.isArray((existing as any).media_asset_ids)
     ? (existing as any).media_asset_ids
     : [];
@@ -1154,11 +1164,13 @@ export async function updateWorkspacePost(params: {
   let quotaMove: { oldUsageDate: string | null; newUsageDate: string } | null = null;
   let quotaNewReserved = false;
   let quotaMoveAmount = Math.max(1, targetList.length);
+  let quotaBillingAccountId: string | null = null;
   if (status === 'scheduled' && parsed.data.scheduledAt !== undefined) {
-    const { planId, timezone } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
+    const { planId, timezone, billingAccountId } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
       planId: params.planId,
       timezone: params.timezone,
     });
+    quotaBillingAccountId = billingAccountId;
     const oldUsageDate = (existing as any).daily_quota_usage_date as string | null;
     const newUsageDate = resolveWorkspaceUsageDate(parsed.data.scheduledAt, timezone);
     if (oldUsageDate !== newUsageDate) {
@@ -1167,6 +1179,7 @@ export async function updateWorkspacePost(params: {
         planId,
         usageDate: newUsageDate,
         amount: quotaMoveAmount,
+        billingAccountId,
       });
       if (!reserveRes.ok) {
         return serviceErr(
@@ -1190,7 +1203,7 @@ export async function updateWorkspacePost(params: {
   });
   if (!mediaDiff.ok) {
     if (quotaMove && quotaNewReserved) {
-      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.newUsageDate, amount: quotaMoveAmount });
+      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.newUsageDate, amount: quotaMoveAmount, billingAccountId: quotaBillingAccountId });
     }
     return mediaDiff;
   }
@@ -1237,14 +1250,14 @@ export async function updateWorkspacePost(params: {
   if ((error as any)?.code === 'PGRST116' || (!error && !data)) {
     await mediaDiff.rollback();
     if (quotaMove && quotaNewReserved) {
-      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.newUsageDate, amount: quotaMoveAmount });
+      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.newUsageDate, amount: quotaMoveAmount, billingAccountId: quotaBillingAccountId });
     }
     return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
   }
   if (error || !data) {
     await mediaDiff.rollback();
     if (quotaMove && quotaNewReserved) {
-      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.newUsageDate, amount: quotaMoveAmount });
+      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.newUsageDate, amount: quotaMoveAmount, billingAccountId: quotaBillingAccountId });
     }
     return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
   }
@@ -1272,13 +1285,13 @@ export async function updateWorkspacePost(params: {
     await db.from('posts').update(rbPayload).eq('id', postId).eq('workspace_id', workspaceId);
     await mediaDiff.rollback();
     if (quotaMove && quotaNewReserved) {
-      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.newUsageDate, amount: quotaMoveAmount });
+      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.newUsageDate, amount: quotaMoveAmount, billingAccountId: quotaBillingAccountId });
     }
     return targetSync;
   }
 
   if (quotaMove?.oldUsageDate) {
-    await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.oldUsageDate, amount: quotaMoveAmount });
+    await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.oldUsageDate, amount: quotaMoveAmount, billingAccountId: quotaBillingAccountId });
   }
 
   return { ok: true, post: data };
@@ -1435,32 +1448,36 @@ export async function scheduleWorkspaceDraft(params: {
     return serviceErr(validation.status, statusToProblemCode(validation.status), validation.error);
   }
 
-  const { planId, timezone } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
+  const { planId, timezone, billingAccountId } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
     planId: params.planId,
     timezone: params.timezone,
   });
   const publicationCount = candidateTargetIds.length;
-  const quotaCheck = await checkPublicationScheduleQuotas(adminDb, {
+  const usageDate = resolveWorkspaceUsageDate(scheduledAt, timezone);
+  const quotaReservation = await reservePublicationQuotaSlots(adminDb, {
     workspaceId,
     planId,
     publicationCount,
+    billingAccountId,
+    reservationKeyPrefix: `post:${postId}:schedule`,
   });
-  if (!quotaCheck.ok) {
+  if (!quotaReservation.ok) {
     return serviceErr(
-      quotaCheck.status,
-      quotaCheck.status === 429 ? 'QUOTA_EXCEEDED' : 'INTERNAL_ERROR',
-      quotaCheck.message
+      quotaReservation.status,
+      quotaReservation.status === 429 ? 'QUOTA_EXCEEDED' : 'INTERNAL_ERROR',
+      quotaReservation.message
     );
   }
 
-  const usageDate = resolveWorkspaceUsageDate(scheduledAt, timezone);
   const reserveRes = await reserveDailyPostSlot(adminDb, {
     workspaceId,
     planId,
     usageDate,
     amount: publicationCount,
+    billingAccountId,
   });
   if (!reserveRes.ok) {
+    await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
     return serviceErr(
       reserveRes.status,
       reserveRes.status === 429 ? 'QUOTA_EXCEEDED' : 'INTERNAL_ERROR',
@@ -1478,8 +1495,9 @@ export async function scheduleWorkspaceDraft(params: {
   });
   if (!mediaDiff.ok) {
     if ((getPlanDefinition(planId).maxPublicationsPerDay ?? null) !== null) {
-      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount });
+      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount, billingAccountId });
     }
+    await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
     return mediaDiff;
   }
 
@@ -1513,12 +1531,14 @@ export async function scheduleWorkspaceDraft(params: {
 
   if (updateError) {
     await mediaDiff.rollback();
-    if ((getPlanDefinition(planId).maxPublicationsPerDay ?? null) !== null) await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount });
+    if ((getPlanDefinition(planId).maxPublicationsPerDay ?? null) !== null) await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount, billingAccountId });
+    await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
     return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
   }
   if (!updated) {
     await mediaDiff.rollback();
-    if ((getPlanDefinition(planId).maxPublicationsPerDay ?? null) !== null) await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount });
+    if ((getPlanDefinition(planId).maxPublicationsPerDay ?? null) !== null) await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount, billingAccountId });
+    await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
     return serviceErr(409, 'INVALID_STATE', 'Only scheduled/draft posts can be rescheduled');
   }
 
@@ -1571,7 +1591,8 @@ export async function scheduleWorkspaceDraft(params: {
       .eq('id', postId)
       .eq('workspace_id', workspaceId);
     await mediaDiff.rollback();
-    if ((getPlanDefinition(planId).maxPublicationsPerDay ?? null) !== null) await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount });
+    if ((getPlanDefinition(planId).maxPublicationsPerDay ?? null) !== null) await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount, billingAccountId });
+    await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
     return targetSync;
   }
 
@@ -1766,34 +1787,38 @@ export async function approveWorkspacePost(params: {
   if (!check.ok) return check;
   const publicationCount = check.publicationCount;
 
-  const { planId, timezone } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
+  const { planId, timezone, billingAccountId } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
     planId: params.planId,
     timezone: params.timezone,
   });
-  const quotaCheck = await checkPublicationScheduleQuotas(adminDb, {
-    workspaceId,
-    planId,
-    publicationCount,
-  });
-  if (!quotaCheck.ok) {
-    return serviceErr(
-      quotaCheck.status,
-      quotaCheck.status === 429 ? 'QUOTA_EXCEEDED' : 'INTERNAL_ERROR',
-      quotaCheck.message
-    );
-  }
-
   const usageDate = resolveWorkspaceUsageDate(
     parsed.data.publishNow ? null : targetScheduledAt,
     timezone
   );
+  const quotaReservation = await reservePublicationQuotaSlots(adminDb, {
+    workspaceId,
+    planId,
+    publicationCount,
+    billingAccountId,
+    reservationKeyPrefix: `post:${postId}:approve`,
+  });
+  if (!quotaReservation.ok) {
+    return serviceErr(
+      quotaReservation.status,
+      quotaReservation.status === 429 ? 'QUOTA_EXCEEDED' : 'INTERNAL_ERROR',
+      quotaReservation.message
+    );
+  }
+
   const reserveRes = await reserveDailyPostSlot(adminDb, {
     workspaceId,
     planId,
     usageDate,
     amount: publicationCount,
+    billingAccountId,
   });
   if (!reserveRes.ok) {
+    await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
     return serviceErr(
       reserveRes.status,
       reserveRes.status === 429 ? 'QUOTA_EXCEEDED' : 'INTERNAL_ERROR',
@@ -1820,11 +1845,13 @@ export async function approveWorkspacePost(params: {
     .maybeSingle();
 
   if (updateError) {
-    if ((getPlanDefinition(planId).maxPublicationsPerDay ?? null) !== null) await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount });
+    if ((getPlanDefinition(planId).maxPublicationsPerDay ?? null) !== null) await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount, billingAccountId });
+    await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
     return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
   }
   if (!updated) {
-    if ((getPlanDefinition(planId).maxPublicationsPerDay ?? null) !== null) await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount });
+    if ((getPlanDefinition(planId).maxPublicationsPerDay ?? null) !== null) await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount, billingAccountId });
+    await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
     return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
   }
 
@@ -2022,10 +2049,20 @@ export async function deleteOrCancelWorkspacePost(params: {
       .in('id', nonPublished);
   }
 
-  if (status === 'scheduled' && (post as any).daily_quota_usage_date) {
+  if (status === 'scheduled') {
     const adminDb = resolveAdminDb({ db, adminDb: params.adminDb, env: params.env });
-    const usageDate = (post as any).daily_quota_usage_date as string;
-    await releaseDailyPostSlot(adminDb, { workspaceId, usageDate });
+    const { billingAccountId } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {});
+    const usageDate = (post as any).daily_quota_usage_date as string | null;
+    if (usageDate) {
+      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, billingAccountId });
+    }
+    if (typeof adminDb?.rpc === 'function') {
+      try {
+        await adminDb.rpc('finalize_billing_quota_slots_for_post', { p_post_id: postId, p_outcome: 'released' });
+      } catch (err) {
+        console.error('finalize_billing_quota_slots_for_post failed:', err);
+      }
+    }
   }
 
   return { ok: true, id: postId, action: 'cancelled' };
@@ -2068,7 +2105,7 @@ export async function publishWorkspacePostNow(params: {
   }
 
   const adminDb = resolveAdminDb({ db, adminDb: params.adminDb, env });
-  const { planId, timezone } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
+  const { planId, timezone, billingAccountId } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
     planId: params.planId,
     timezone: params.timezone,
   });
@@ -2089,6 +2126,7 @@ export async function publishWorkspacePostNow(params: {
       planId,
       usageDate: newUsageDate,
       amount: publicationCount,
+      billingAccountId,
     });
     if (!reserveRes.ok) {
       return serviceErr(
@@ -2111,19 +2149,19 @@ export async function publishWorkspacePostNow(params: {
 
   if (updateError) {
     if (reservedNewSlot) {
-      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: newUsageDate, amount: publicationCount });
+      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: newUsageDate, amount: publicationCount, billingAccountId });
     }
     return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
   }
   if (!updated) {
     if (reservedNewSlot) {
-      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: newUsageDate, amount: publicationCount });
+      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: newUsageDate, amount: publicationCount, billingAccountId });
     }
     return serviceErr(409, 'INVALID_STATE', 'Only scheduled posts can be published immediately.');
   }
 
   if (oldUsageDate && oldUsageDate !== newUsageDate) {
-    await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: oldUsageDate, amount: publicationCount });
+    await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: oldUsageDate, amount: publicationCount, billingAccountId });
   }
 
   const dispatch: 'immediate' | 'fallback' = dispatchInBackground(

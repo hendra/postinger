@@ -4,14 +4,16 @@ import { resolveWorkspacePlanFields } from './plans';
 import type { AppEnv, WorkspaceContext, WorkspaceRole } from '../types';
 
 const WORKSPACE_SELECT_FIELDS =
-  'id, name, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans';
+  'id, name, billing_account_id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans';
 
-function buildWorkspaceContext(ws: any, role: WorkspaceRole): WorkspaceContext {
-  const planFields = resolveWorkspacePlanFields(ws);
+function buildWorkspaceContext(ws: any, role: WorkspaceRole, billingAccount?: any): WorkspaceContext {
+  const planSource = billingAccount ?? ws;
+  const planFields = resolveWorkspacePlanFields(planSource);
   return {
     id: ws.id,
     name: ws.name,
     role,
+    billingAccountId: ws.billing_account_id ?? billingAccount?.id ?? null,
     ...planFields,
   };
 }
@@ -20,12 +22,35 @@ export function hasWorkspaceRole(role: WorkspaceRole, allowed: WorkspaceRole[]):
   return allowed.includes(role);
 }
 
+async function loadBillingAccountForWorkspace(
+  supabaseAdmin: AppEnv['Variables']['supabaseAdmin'],
+  ws: any
+): Promise<any | null> {
+  const billingAccountId = ws?.billing_account_id;
+  if (!billingAccountId || typeof supabaseAdmin?.from !== 'function') return null;
+  try {
+    const { data } = await supabaseAdmin
+      .from('billing_accounts')
+      .select('id, owner_user_id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans')
+      .eq('id', billingAccountId)
+      .maybeSingle();
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function resolveWorkspaceForUser(
   c: { get: (k: 'supabaseAdmin') => AppEnv['Variables']['supabaseAdmin']; req: { header: (name: string) => string | undefined } },
   userId: string
 ): Promise<WorkspaceContext | null> {
   const supabaseAdmin = c.get('supabaseAdmin');
   const requested = c.req.header('x-workspace-id')?.trim();
+
+  async function resolveFromWorkspaceRow(ws: any, role: WorkspaceRole): Promise<WorkspaceContext> {
+    const billingAccount = await loadBillingAccountForWorkspace(supabaseAdmin, ws);
+    return buildWorkspaceContext(ws, role, billingAccount);
+  }
 
   if (requested) {
     const { data } = await supabaseAdmin
@@ -37,7 +62,7 @@ export async function resolveWorkspaceForUser(
       .maybeSingle();
     if (data) {
       const ws = (data as any).workspaces;
-      return buildWorkspaceContext(ws, (data as any).role as WorkspaceRole);
+      return resolveFromWorkspaceRow(ws, (data as any).role as WorkspaceRole);
     }
     return null;
   }
@@ -59,7 +84,7 @@ export async function resolveWorkspaceForUser(
       .maybeSingle();
     if (data) {
       const ws = (data as any).workspaces;
-      return buildWorkspaceContext(ws, (data as any).role as WorkspaceRole);
+      return resolveFromWorkspaceRow(ws, (data as any).role as WorkspaceRole);
     }
   }
 
@@ -80,7 +105,7 @@ export async function resolveWorkspaceForUser(
     return String(a.workspaces?.created_at ?? '').localeCompare(String(b.workspaces?.created_at ?? ''));
   });
   const best = list[0];
-  return buildWorkspaceContext(best.workspaces, best.role as WorkspaceRole);
+  return resolveFromWorkspaceRow(best.workspaces, best.role as WorkspaceRole);
 }
 
 /**
