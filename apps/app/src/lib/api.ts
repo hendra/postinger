@@ -195,3 +195,97 @@ export function startWorkspaceTrial(workspaceId: string, plan: 'plus' | 'pro') {
     body: JSON.stringify({ plan }),
   });
 }
+
+export interface BillingSummary {
+  id: string;
+  plan: PlanId;
+  planStatus: PlanStatus;
+  billingMode: 'manual' | 'automatic';
+  billingInterval: 'monthly' | 'yearly' | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  nextBillingAt: string | null;
+  cancelAtPeriodEnd: boolean;
+  gracePeriodEndsAt: string | null;
+  pendingDowngradePlan: PlanId | null;
+  scheduledPlanId: PlanId | null;
+  scheduledPlanStartsAt: string | null;
+  provider: string | null;
+  lastPaymentAt: string | null;
+  trialEndsAt: string | null;
+}
+
+export interface BillingPayment {
+  id: string;
+  provider: string;
+  provider_order_id: string;
+  provider_transaction_id: string | null;
+  provider_payment_type?: string | null;
+  plan_id: PlanId;
+  billing_interval: 'monthly' | 'yearly';
+  billing_mode: 'manual' | 'automatic';
+  amount_idr: number;
+  currency: string;
+  status: 'pending' | 'processing' | 'succeeded' | 'failed' | 'expired' | 'canceled' | 'refunded';
+  checkout_url: string | null;
+  paid_at: string | null;
+  expires_at: string | null;
+  created_at: string;
+  period_start: string | null;
+  period_end: string | null;
+  failure_reason?: string | null;
+}
+
+function wsHeaders(workspaceId: string): HeadersInit {
+  return { 'X-Workspace-Id': workspaceId };
+}
+
+export function getBillingSummary(workspaceId: string) {
+  return api<{ billing: BillingSummary }>(`/v1/billing/summary`, { headers: wsHeaders(workspaceId) });
+}
+
+export function getBillingPayments(workspaceId: string) {
+  return api<{ payments: BillingPayment[] }>(`/v1/billing/payments`, { headers: wsHeaders(workspaceId) });
+}
+
+export function createBillingCheckout(
+  workspaceId: string,
+  payload: { plan: 'plus' | 'pro'; billingInterval: 'monthly' | 'yearly'; billingMode: 'manual' | 'automatic' }
+) {
+  return api<{
+    ok: boolean;
+    payment: {
+      provider: string;
+      orderId: string;
+      plan: 'plus' | 'pro';
+      billingInterval: 'monthly' | 'yearly';
+      billingMode: 'manual' | 'automatic';
+      amountIdr: number;
+      currency: string;
+      status: string;
+      snapToken: string;
+      redirectUrl: string;
+      clientKey?: string;
+      isProduction: boolean;
+      expiresAt: string;
+    };
+  }>(`/v1/billing/checkout`, {
+    method: 'POST',
+    headers: wsHeaders(workspaceId),
+    body: JSON.stringify(payload),
+  });
+}
+
+export function reconcileBillingPayment(workspaceId: string, paymentId: string) {
+  return api<{ ok: boolean; status: string; result?: unknown }>(
+    `/v1/billing/payments/${encodeURIComponent(paymentId)}/reconcile`,
+    { method: 'POST', headers: wsHeaders(workspaceId) }
+  );
+}
+
+export function cancelBillingRenewal(workspaceId: string) {
+  return api<{ ok: boolean; message: string }>(
+    `/v1/billing/cancel-renewal`,
+    { method: 'POST', headers: wsHeaders(workspaceId) }
+  );
+}

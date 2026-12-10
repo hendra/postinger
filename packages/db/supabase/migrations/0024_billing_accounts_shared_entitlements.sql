@@ -543,6 +543,12 @@ revoke all on public.billing_daily_publication_usage from public, anon, authenti
 grant all on public.billing_daily_publication_usage to service_role;
 
 -- Backfill from workspace_daily_post_usage (sum per billing account/date).
+-- Older installations created this table in migration 0018 without created_at.
+-- Initialize the missing timestamp at upgrade time; its historical value cannot
+-- be reconstructed, while new rows receive the actual insertion timestamp.
+alter table public.workspace_daily_post_usage
+  add column if not exists created_at timestamptz not null default now();
+
 insert into public.billing_daily_publication_usage (billing_account_id, usage_date, publication_count, created_at, updated_at)
 select w.billing_account_id, u.usage_date, sum(u.post_count)::integer, min(u.created_at), max(u.updated_at)
 from public.workspace_daily_post_usage u

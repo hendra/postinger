@@ -26,8 +26,14 @@ const workflow = await Bun.file(workflowPath).text();
 const migrationFiles = Array.from(new Bun.Glob('*.sql').scanSync({ cwd: migrationsDir })).sort();
 
 check(migrationFiles.length > 0, 'no canonical migration files found');
+const migrationVersions = new Set();
 for (const file of migrationFiles) {
   check(/^\d+_.+\.sql$/.test(file), `unexpected migration filename: ${file}`);
+  const version = file.match(/^(\d+)_/)?.[1];
+  if (version) {
+    check(!migrationVersions.has(version), `duplicate canonical migration version: ${version}`);
+    migrationVersions.add(version);
+  }
 }
 
 const sql = (
