@@ -88,7 +88,7 @@ export type AdminWorkspace = {
 export const PLAN_FILTER_OPTIONS: ReadonlyArray<{ value: '' | PlanId; label: string }> = [
   { value: '', label: 'Semua' },
   { value: 'free', label: 'Free' },
-  { value: 'standard', label: 'Standard' },
+  { value: 'plus', label: 'Plus' },
   { value: 'pro', label: 'Pro' },
 ];
 
@@ -101,10 +101,10 @@ export const PLAN_STATUS_LABELS: Record<PlanStatus, string> = {
   expired: 'Kedaluwarsa',
 };
 
-export function planBadgeTone(plan: PlanId, isExpired = false): Tone {
+export function planBadgeTone(plan: PlanId | 'standard', isExpired = false): Tone {
   if (isExpired) return 'err';
   if (plan === 'pro') return 'ok';
-  if (plan === 'standard') return 'warn';
+  if (plan === 'plus' || plan === 'standard') return 'warn';
   return 'muted';
 }
 

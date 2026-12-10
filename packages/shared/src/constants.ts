@@ -38,6 +38,13 @@ export const FREE_TIER_QUOTAS = {
   maxImageBytes: 10485760, // 10 MB
 } as const;
 
+/** Plan-level publication/storage/API/AI limits (source of truth: packages/shared/src/plans.ts). */
+export const PLAN_QUOTA_COPY = {
+  free: { dailyPublications: 10, monthlyPublications: 100, activeScheduled: 30, aiCredits: 30, apiRequests: 5000, storageMb: 500 },
+  plus: { dailyPublications: 100, monthlyPublications: 3000, activeScheduled: 300, aiCredits: 300, apiRequests: 30000, storageMb: 5120 },
+  pro: { dailyPublications: 300, monthlyPublications: 9000, activeScheduled: 1000, aiCredits: 1000, apiRequests: 100000, storageMb: 20480 },
+} as const;
+
 export const DAILY_PUBLISH_LIMITS: Record<Phase1Platform, number> = {
   youtube: 2,
   instagram: 5,
@@ -88,17 +95,25 @@ export const MESSAGES_ID = {
   QUOTA_UPLOADS_EXCEEDED:
     'Kuota upload tercapai. Hapus media yang tidak terpakai atau buat postingan dahulu.',
   QUOTA_ACCOUNTS_EXCEEDED:
-    'Batas akun sosial media pada paket workspace Anda sudah tercapai. Upgrade paket untuk menambah akun.',
+    'Batas akun media sosial pada paket Anda sudah tercapai. Upgrade paket untuk menghubungkan lebih banyak akun.',
   QUOTA_USERS_EXCEEDED:
-    'Batas anggota tim pada paket workspace Anda sudah tercapai. Upgrade paket untuk mengundang lebih banyak anggota.',
+    'Batas anggota tim pada paket Anda sudah tercapai. Upgrade paket untuk menambah anggota tim.',
   QUOTA_WORKSPACES_EXCEEDED:
-    'Paket Free hanya mendukung 1 workspace milik sendiri. Upgrade ke paket Standard atau Pro untuk membuat workspace tambahan.',
+    'Batas workspace pada paket Anda sudah tercapai. Upgrade paket untuk membuat workspace tambahan.',
   QUOTA_POSTS_DAILY_EXCEEDED:
-    'Batas publikasi dan penjadwalan harian pada paket Anda sudah tercapai. Upgrade ke Standard atau Pro untuk posting tanpa batas.',
+    'Kuota publikasi harian pada paket Anda sudah tercapai. Upgrade paket untuk mendapatkan kuota publikasi lebih banyak.',
+  QUOTA_POSTS_MONTHLY_EXCEEDED:
+    'Kuota publikasi bulanan pada paket Anda sudah tercapai. Upgrade paket untuk mendapatkan kuota publikasi lebih banyak.',
+  QUOTA_SCHEDULED_ACTIVE_EXCEEDED:
+    'Batas publikasi terjadwal aktif pada paket Anda sudah tercapai. Selesaikan, batalkan, atau upgrade paket untuk menjadwalkan lebih banyak konten.',
+  QUOTA_STORAGE_EXCEEDED:
+    'Penyimpanan media Anda sudah penuh. Hapus media yang tidak digunakan atau upgrade paket untuk menambah kapasitas.',
+  QUOTA_AI_CREDITS_EXCEEDED:
+    'Kredit AI Anda telah habis. Upgrade paket untuk mendapatkan lebih banyak kredit AI setiap bulan.',
   QUOTA_API_KEYS_EXCEEDED:
-    'Batas maksimal 5 API key aktif pada workspace ini sudah tercapai. Cabut API key yang tidak dipakai untuk membuat baru.',
+    'Batas API key aktif pada paket Anda sudah tercapai. Cabut API key yang tidak dipakai atau upgrade paket untuk menambah kapasitas.',
   QUOTA_API_MONTHLY_EXCEEDED:
-    'Kuota permintaan API bulanan untuk workspace ini sudah habis. Upgrade paket atau hubungkan akun tambahan untuk menambah kuota.',
+    'Kuota permintaan API bulanan Anda telah habis. Upgrade paket untuk mendapatkan kuota API lebih besar.',
   TRIAL_NOT_ELIGIBLE:
     'Uji coba gratis 14 hari untuk paket ini sudah pernah digunakan.',
   TRIAL_ALREADY_ACTIVE:

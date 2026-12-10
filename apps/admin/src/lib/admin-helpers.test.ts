@@ -94,6 +94,7 @@ describe('admin-helpers', () => {
       buildWorkspacesQuery({ q: '  alpha ', plan: 'pro', limit: 20, offset: 40 }),
     ).toBe('/v1/admin/workspaces?limit=20&offset=40&q=alpha&plan=pro');
     expect(planBadgeTone('pro', false)).toBe('ok');
+    expect(planBadgeTone('plus', false)).toBe('warn');
     expect(planBadgeTone('standard', false)).toBe('warn');
     expect(planBadgeTone('free', false)).toBe('muted');
     expect(planBadgeTone('pro', true)).toBe('err');

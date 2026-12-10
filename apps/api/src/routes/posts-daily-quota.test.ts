@@ -196,10 +196,10 @@ describe('posts daily quota enforcement & slot release', () => {
     mock.restore();
   });
 
-  it('free workspace: allows 15th scheduled post for a date and rejects 16th with 429 QUOTA_EXCEEDED', async () => {
+  it('free workspace: allows 10th scheduled post for a date and rejects 11th with 429 QUOTA_EXCEEDED', async () => {
     const scheduledAt = '2026-12-20T09:00:00+07:00';
 
-    for (let i = 1; i <= 15; i++) {
+    for (let i = 1; i <= 10; i++) {
       const res = await app.request(
         'http://localhost/v1/posts',
         {
@@ -216,7 +216,7 @@ describe('posts daily quota enforcement & slot release', () => {
       expect(res.status).toBe(201);
     }
 
-    expect(dailyCounts.get(`${WS_ID}:2026-12-20`)).toBe(15);
+    expect(dailyCounts.get(`${WS_ID}:2026-12-20`)).toBe(10);
 
     const res16 = await app.request(
       'http://localhost/v1/posts',
@@ -224,7 +224,7 @@ describe('posts daily quota enforcement & slot release', () => {
         method: 'POST',
         headers: auth,
         body: JSON.stringify({
-          caption: 'Scheduled post 16',
+          caption: 'Scheduled post 11',
           scheduledAt,
           targetAccountIds: [ACC],
         }),
@@ -246,7 +246,7 @@ describe('posts daily quota enforcement & slot release', () => {
       day: '2-digit',
     }).formatToParts(new Date());
     const todayJakarta = `${nowParts.find((p) => p.type === 'year')?.value}-${nowParts.find((p) => p.type === 'month')?.value}-${nowParts.find((p) => p.type === 'day')?.value}`;
-    dailyCounts.set(`${WS_ID}:${todayJakarta}`, 14);
+    dailyCounts.set(`${WS_ID}:${todayJakarta}`, 9);
 
     const res15 = await app.request(
       'http://localhost/v1/posts',
@@ -254,7 +254,7 @@ describe('posts daily quota enforcement & slot release', () => {
         method: 'POST',
         headers: auth,
         body: JSON.stringify({
-          caption: 'Instant post 15',
+          caption: 'Instant post 10',
           scheduledAt: new Date().toISOString(),
           targetAccountIds: [ACC],
           publishNow: true,
@@ -263,7 +263,7 @@ describe('posts daily quota enforcement & slot release', () => {
       TEST_ENV
     );
     expect(res15.status).toBe(201);
-    expect(dailyCounts.get(`${WS_ID}:${todayJakarta}`)).toBe(15);
+    expect(dailyCounts.get(`${WS_ID}:${todayJakarta}`)).toBe(10);
 
     const res16 = await app.request(
       'http://localhost/v1/posts',
@@ -271,7 +271,7 @@ describe('posts daily quota enforcement & slot release', () => {
         method: 'POST',
         headers: auth,
         body: JSON.stringify({
-          caption: 'Instant post 16',
+          caption: 'Instant post 11',
           scheduledAt: new Date().toISOString(),
           targetAccountIds: [ACC],
           publishNow: true,
@@ -285,7 +285,7 @@ describe('posts daily quota enforcement & slot release', () => {
   });
 
   it('free workspace: creating a draft does NOT consume a slot even when daily quota is full', async () => {
-    dailyCounts.set(`${WS_ID}:2026-12-20`, 15);
+    dailyCounts.set(`${WS_ID}:2026-12-20`, 10);
 
     const res = await app.request(
       'http://localhost/v1/posts',
@@ -302,16 +302,16 @@ describe('posts daily quota enforcement & slot release', () => {
       TEST_ENV
     );
     expect(res.status).toBe(201);
-    expect(dailyCounts.get(`${WS_ID}:2026-12-20`)).toBe(15);
+    expect(dailyCounts.get(`${WS_ID}:2026-12-20`)).toBe(10);
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it('free workspace: approving a pending_approval post reserves a slot and rejects at 16th', async () => {
+  it('free workspace: approving a pending_approval post reserves a slot and rejects at 11th', async () => {
     scheduledPostStore.status = 'pending_approval';
     scheduledPostStore.scheduled_at = '2026-12-21T10:00:00+07:00';
-    dailyCounts.set(`${WS_ID}:2026-12-21`, 14);
+    dailyCounts.set(`${WS_ID}:2026-12-21`, 9);
 
-    const res15 = await app.request(
+    const res10 = await app.request(
       `http://localhost/v1/posts/${POST_ID}/approve`,
       {
         method: 'POST',
@@ -320,10 +320,12 @@ describe('posts daily quota enforcement & slot release', () => {
       },
       TEST_ENV
     );
-    expect(res15.status).toBe(200);
-    expect(dailyCounts.get(`${WS_ID}:2026-12-21`)).toBe(15);
+    expect(res10.status).toBe(200);
+    expect(dailyCounts.get(`${WS_ID}:2026-12-21`)).toBe(10);
 
-    const res16 = await app.request(
+    scheduledPostStore.status = 'pending_approval';
+    scheduledPostStore.scheduled_at = '2026-12-21T10:00:00+07:00';
+    const res11 = await app.request(
       `http://localhost/v1/posts/${POST_ID}/approve`,
       {
         method: 'POST',
@@ -332,14 +334,14 @@ describe('posts daily quota enforcement & slot release', () => {
       },
       TEST_ENV
     );
-    expect(res16.status).toBe(429);
-    const body16 = (await res16.json()) as any;
-    expect(body16.code).toBe('QUOTA_EXCEEDED');
+    expect(res11.status).toBe(429);
+    const body11 = (await res11.json()) as any;
+    expect(body11.code).toBe('QUOTA_EXCEEDED');
   });
 
   it('free workspace: cancelling a scheduled post frees a slot so a new post for that date succeeds', async () => {
     const scheduledAt = '2026-12-20T09:00:00+07:00';
-    dailyCounts.set(`${WS_ID}:2026-12-20`, 15);
+    dailyCounts.set(`${WS_ID}:2026-12-20`, 10);
     scheduledPostStore.status = 'scheduled';
     scheduledPostStore.scheduled_at = scheduledAt;
 
@@ -352,7 +354,7 @@ describe('posts daily quota enforcement & slot release', () => {
       TEST_ENV
     );
     expect(cancelRes.status).toBe(200);
-    expect(dailyCounts.get(`${WS_ID}:2026-12-20`)).toBe(14);
+    expect(dailyCounts.get(`${WS_ID}:2026-12-20`)).toBe(9);
 
     const createRes = await app.request(
       'http://localhost/v1/posts',
@@ -368,7 +370,7 @@ describe('posts daily quota enforcement & slot release', () => {
       TEST_ENV
     );
     expect(createRes.status).toBe(201);
-    expect(dailyCounts.get(`${WS_ID}:2026-12-20`)).toBe(15);
+    expect(dailyCounts.get(`${WS_ID}:2026-12-20`)).toBe(10);
   });
 
   it('does not release another post slot when cancelling a paid-plan post after downgrade', async () => {
@@ -450,8 +452,8 @@ describe('posts daily quota enforcement & slot release', () => {
     expect(dailyCounts.get(`${WS_ID}:2026-12-23`)).toBe(15);
   });
 
-  it('standard and pro workspaces: >15 posts/day succeeds without reservation cap', async () => {
-    for (const plan of ['standard', 'pro'] as const) {
+  it('plus and pro workspaces: >15 posts/day succeeds (higher daily caps)', async () => {
+    for (const plan of ['plus', 'pro'] as const) {
       currentPlan = plan;
       mockRpc.mockClear();
 
@@ -472,7 +474,8 @@ describe('posts daily quota enforcement & slot release', () => {
         expect(res.status).toBe(201);
       }
 
-      expect(mockRpc).not.toHaveBeenCalled();
+      // Plus/Pro now have daily publication caps (100/300), so reservation is enforced.
+      expect(mockRpc).toHaveBeenCalled();
     }
   });
 

@@ -8,7 +8,7 @@ import { planComparison } from '../data/site';
 
 const appUrl = import.meta.env.PUBLIC_APP_URL || 'https://app.postinger.id';
 const pageDescription =
-  'Harga Postinger.id: paket Free (Rp 0/bulan), Standard (Rp 199rb/bulan), dan Pro (Rp 399rb/bulan) dengan uji coba gratis 14 hari.';
+  'Harga Postinger: paket Free gratis selamanya, Plus (Rp 149.000/bulan), dan Pro (Rp 299.000/bulan) dengan uji coba gratis 14 hari. Kelola dan jadwalkan konten media sosial lebih mudah.';
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
@@ -25,7 +25,7 @@ const jsonLd = {
       <section class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
         <div class="text-center">
           <h2 class="font-display text-[clamp(1.8rem,4vw,2.6rem)] font-extrabold tracking-tight">Perbandingan Paket Lengkap</h2>
-          <p class="mt-2 text-sm text-[#5B5B72]">Bandingkan kuota pengguna, akun sosial media, batas post harian, dan kuota API di setiap paket.</p>
+          <p class="mt-2 text-sm text-[#5B5B72]">Bandingkan limit anggota, akun, publikasi, AI, API, dan penyimpanan di setiap paket.</p>
         </div>
         <div class="mt-8 overflow-x-auto rounded-[24px] border border-[#E7E3FF] bg-white shadow-xs">
           <table class="w-full min-w-[640px] border-collapse text-sm">
@@ -33,7 +33,7 @@ const jsonLd = {
               <tr class="border-b border-[#E7E3FF] bg-[#F7F5FF]">
                 <th scope="col" class="px-5 py-4 text-left font-bold">Fitur</th>
                 <th scope="col" class="px-5 py-4 text-center font-bold">Free</th>
-                <th scope="col" class="bg-[#EDE8FF] px-5 py-4 text-center font-extrabold text-[#5B3DF5]">Standard</th>
+                <th scope="col" class="bg-[#EDE8FF] px-5 py-4 text-center font-extrabold text-[#5B3DF5]">Plus</th>
                 <th scope="col" class="px-5 py-4 text-center font-bold">Pro</th>
               </tr>
             </thead>
@@ -42,7 +42,7 @@ const jsonLd = {
                 <tr class="border-b border-[#F0EDFF] last:border-0">
                   <th scope="row" class="px-5 py-4 text-left font-semibold text-[#0B0B1A]">{row.feature}</th>
                   <td class="px-5 py-4 text-center text-[#3B3B55]">{row.free}</td>
-                  <td class="bg-[#FAF8FF] px-5 py-4 text-center font-semibold text-[#0B0B1A]">{row.standard}</td>
+                  <td class="bg-[#FAF8FF] px-5 py-4 text-center font-semibold text-[#0B0B1A]">{row.plus}</td>
                   <td class="px-5 py-4 text-center text-[#3B3B55]">{row.pro}</td>
                 </tr>
               ))}

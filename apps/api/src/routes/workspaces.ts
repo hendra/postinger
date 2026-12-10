@@ -415,9 +415,9 @@ workspaceRoutes.get('/:id/usage', async (c) => {
   }
 });
 
-// Start 14-day trial for Standard or Pro (owner-only)
+// Start 14-day trial for Plus or Pro (owner-only)
 const StartTrialSchema = z.object({
-  plan: z.enum(['standard', 'pro']),
+  plan: z.enum(['plus', 'standard', 'pro']),
 });
 
 workspaceRoutes.post('/:id/trial', async (c) => {
@@ -444,7 +444,7 @@ workspaceRoutes.post('/:id/trial', async (c) => {
     return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
   }
 
-  const requestedPlan = parsed.data.plan;
+  const requestedPlan = parsed.data.plan === 'standard' ? 'plus' : parsed.data.plan;
 
   const { data: ws, error: wsError } = await supabaseAdmin
     .from('workspaces')

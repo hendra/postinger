@@ -22,7 +22,7 @@ export interface WorkspaceUsageResponse {
   trialStartedAt: string | null;
   trialEndsAt: string | null;
   planExpiresAt: string | null;
-  trialUsedPlans: Array<'standard' | 'pro'>;
+  trialUsedPlans: Array<'plus' | 'standard' | 'pro'>;
   limits: PlanDefinition;
   usage: {
     users: number;
@@ -58,6 +58,10 @@ export function formatPlanPriceIdr(priceIdr: number): string {
     return `Rp ${priceIdr / 1000}rb/bln`;
   }
   return `Rp ${priceIdr.toLocaleString('id-ID')}/bln`;
+}
+
+export function formatPlanMonthlyLabel(plan: PlanDefinition): string {
+  return formatPlanPriceIdr(plan.priceIdrMonthly);
 }
 
 export function getPlanStatusLabel(planStatus: PlanStatus, isExpired: boolean): string {
@@ -172,7 +176,7 @@ export function getWorkspaceUsage(workspaceId: string) {
   return api<WorkspaceUsageResponse>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/usage`);
 }
 
-export function startWorkspaceTrial(workspaceId: string, plan: 'standard' | 'pro') {
+export function startWorkspaceTrial(workspaceId: string, plan: 'plus' | 'pro') {
   return api<{
     ok: boolean;
     workspace: {
@@ -183,7 +187,7 @@ export function startWorkspaceTrial(workspaceId: string, plan: 'standard' | 'pro
       trialStartedAt: string | null;
       trialEndsAt: string | null;
       planExpiresAt: string | null;
-      trialUsedPlans: Array<'standard' | 'pro'>;
+      trialUsedPlans: Array<'plus' | 'standard' | 'pro'>;
     };
     limits: PlanDefinition;
   }>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/trial`, {

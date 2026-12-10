@@ -362,11 +362,11 @@ function PlanUsageSection() {
     () => getWorkspaceUsage(workspaceId!)
   );
 
-  const [trialBusy, setTrialBusy] = useState<'standard' | 'pro' | null>(null);
+  const [trialBusy, setTrialBusy] = useState<'plus' | 'pro' | null>(null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  async function activateTrial(plan: 'standard' | 'pro') {
+  async function activateTrial(plan: 'plus' | 'pro') {
     if (!workspaceId) return;
     setMsg('');
     setErr('');
@@ -422,7 +422,7 @@ function PlanUsageSection() {
         </div>
         {usageData && planDef && (
           <div class="row" style="gap:8px;flex-wrap:wrap">
-            <span class="badge">{planDef.name} · {formatPlanPriceIdr(planDef.priceIdr)}</span>
+            <span class="badge">{planDef.name} · {formatPlanPriceIdr(planDef.priceIdrMonthly)}</span>
             <span class={`badge ${statusBadgeClass}`}>
               {getPlanStatusLabel(usageData.planStatus, usageData.isExpired)}
             </span>
@@ -485,7 +485,7 @@ function PlanUsageSection() {
           <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:4px">
             <div class="row" style="gap:8px;flex-wrap:wrap">
               {canStartTrial &&
-                (['standard', 'pro'] as const).map((tier) => {
+                (['plus', 'pro'] as const).map((tier) => {
                   const def = PLAN_DEFINITIONS[tier];
                   const alreadyUsed = usageData.trialUsedPlans.includes(tier);
                   return (
@@ -501,7 +501,7 @@ function PlanUsageSection() {
                         ? 'Mengaktifkan...'
                         : alreadyUsed
                           ? `Uji Coba ${def.name} Terpakai`
-                          : `Mulai Uji Coba 14 Hari — ${def.name} (${formatPlanPriceIdr(def.priceIdr)})`}
+                          : `Mulai Uji Coba 14 Hari — ${def.name} (${formatPlanPriceIdr(def.priceIdrMonthly)})`}
                     </button>
                   );
                 })}
@@ -579,10 +579,11 @@ function WorkspaceSection() {
   const activeWorkspaceId = meData?.workspace?.id;
   const active = workspaces.find((w) => w.id === (selectedId || activeWorkspaceId)) ?? workspaces[0];
   const canManage = active?.role === 'owner' || active?.role === 'admin';
-  const canCreateWorkspace = workspaces.some((w) =>
-    w.ownerUserId === meData?.profile.id && (w.plan === 'standard' || w.plan === 'pro')
-  );
-  const canInvite = canManage && (active?.plan === 'standard' || active?.plan === 'pro');
+  const canCreateWorkspace = workspaces.some((w) => {
+    const plan = String(w.plan ?? '');
+    return w.ownerUserId === meData?.profile.id && (plan === 'plus' || plan === 'standard' || plan === 'pro');
+  });
+  const canInvite = canManage && ['plus', 'standard', 'pro'].includes(String(active?.plan ?? ''));
 
   const membersKey = active?.id ? `/v1/workspaces/${active.id}/members` : null;
   const invitesKey = active?.id && canManage ? `/v1/workspaces/${active.id}/invitations` : null;

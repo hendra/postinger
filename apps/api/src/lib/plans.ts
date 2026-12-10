@@ -3,6 +3,7 @@ import {
   MESSAGES_ID,
   computeMonthlyApiLimit,
   getPlanDefinition,
+  normalizePlanId,
   resolveEffectivePlan,
   type PlanDefinition,
   type PlanId,
@@ -57,10 +58,15 @@ export interface WorkspaceUsageSummary {
   usage: {
     users: number;
     socialAccounts: number;
+    workspaces: number;
     postsToday: number;
     postsTodayDate: string;
+    publicationsThisMonth: number;
+    activeScheduledPublications: number;
     timezone: string;
     apiKeys: number;
+    aiCreditsUsedThisMonth: number;
+    storageBytesUsed: number;
     apiRequestsThisMonth: number;
     apiRequestsLimit: number;
     month: string;
@@ -75,14 +81,16 @@ export class WorkspaceNotFoundError extends Error {
 }
 
 export function isPlanId(value: unknown): value is PlanId {
-  return value === 'free' || value === 'standard' || value === 'pro';
+  return value === 'free' || value === 'plus' || value === 'pro' || value === 'standard';
 }
 
 export function normalizeTrialUsedPlans(raw: unknown): PlanId[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<PlanId>();
   for (const item of raw) {
-    if (isPlanId(item)) seen.add(item);
+    if (item === 'free' || item === 'plus' || item === 'pro' || item === 'standard') {
+      seen.add(normalizePlanId(item));
+    }
   }
   return Array.from(seen);
 }
@@ -95,7 +103,7 @@ export function resolveWorkspacePlanFields(
   row?: RawWorkspacePlanRow | null,
   now: Date = new Date()
 ): ResolvedWorkspacePlanFields {
-  const rawPlan: PlanId = isPlanId(row?.plan) ? row.plan : 'free';
+  const rawPlan: PlanId = normalizePlanId(row?.plan);
   const effective = resolveEffectivePlan(row ?? {}, now);
 
   return {
@@ -109,14 +117,14 @@ export function resolveWorkspacePlanFields(
 }
 
 export function getWorkspacePlan(workspace?: Pick<WorkspaceContext, 'plan'> | null): PlanId {
-  return workspace?.plan && isPlanId(workspace.plan) ? workspace.plan : 'free';
+  return workspace?.plan ? normalizePlanId(workspace.plan) : 'free';
 }
 
 export function buildWorkspacePlanSummary(workspace: WorkspaceContext): WorkspacePlanSummary {
   const id = getWorkspacePlan(workspace);
   return {
     id,
-    rawPlan: workspace.rawPlan && isPlanId(workspace.rawPlan) ? workspace.rawPlan : id,
+    rawPlan: workspace.rawPlan ? normalizePlanId(workspace.rawPlan) : id,
     status: workspace.planStatus ?? 'active',
     trialEndsAt: workspace.trialEndsAt ?? null,
     planExpiresAt: workspace.planExpiresAt ?? null,
@@ -165,8 +173,9 @@ export function resolveWorkspaceUsageDate(
 }
 
 /**
- * Atomically reserves 1 daily post slot for a workspace/date on plans with a daily cap
- * (`maxPostsPerDay !== null`). Bypasses reservation on unlimited plans (Standard/Pro).
+ * Atomically reserves publication slots for a workspace/date on plans with a daily cap.
+ * One reservation = one target-account publication (spec: publication per target).
+ * Falls back gracefully when RPC is unavailable (test mocks / legacy envs).
  */
 export async function reserveDailyPostSlot(
   db: PlanDbClient,
@@ -174,9 +183,12 @@ export async function reserveDailyPostSlot(
     workspaceId: string;
     planId: PlanId;
     usageDate: string;
+    amount?: number;
   }
 ): Promise<{ ok: true } | { ok: false; status: 429 | 500; message: string }> {
-  const limit = getPlanDefinition(params.planId).maxPostsPerDay;
+  const plan = getPlanDefinition(params.planId);
+  const limit = plan.maxPublicationsPerDay ?? plan.maxPostsPerDay;
+  const amount = Math.max(1, Math.floor(params.amount ?? 1));
   if (limit === null) {
     return { ok: true };
   }
@@ -185,57 +197,98 @@ export async function reserveDailyPostSlot(
     return { ok: true };
   }
 
-  const rpcResult = await db.rpc('reserve_workspace_daily_post', {
-    p_workspace_id: params.workspaceId,
-    p_usage_date: params.usageDate,
-    p_limit: limit,
-  });
-
-  if (!rpcResult) {
-    return { ok: true };
+  // Prefer atomic N-slot RPC when available (migration 0023).
+  if (amount !== 1) {
+    const batch = await db.rpc('reserve_workspace_daily_publications', {
+      p_workspace_id: params.workspaceId,
+      p_usage_date: params.usageDate,
+      p_limit: limit,
+      p_amount: amount,
+    });
+    if (batch && !batch.error) {
+      const row = Array.isArray(batch.data) ? batch.data[0] : batch.data;
+      if (row && row.allowed === false) {
+        return { ok: false, status: 429, message: MESSAGES_ID.QUOTA_POSTS_DAILY_EXCEEDED };
+      }
+      return { ok: true };
+    }
+    // Fall through to legacy per-slot path when batch RPC is unavailable.
   }
 
-  const { data, error } = rpcResult;
-  if (error) {
-    return { ok: false, status: 500, message: MESSAGES_ID.INTERNAL_ERROR };
-  }
-
-  const row = Array.isArray(data) ? data[0] : data;
-  if (row && row.allowed === false) {
-    return {
-      ok: false,
-      status: 429,
-      message: MESSAGES_ID.QUOTA_POSTS_DAILY_EXCEEDED,
-    };
+  // Reserve per publication (target). Legacy-compatible path.
+  for (let i = 0; i < amount; i++) {
+    const rpcResult = await db.rpc('reserve_workspace_daily_post', {
+      p_workspace_id: params.workspaceId,
+      p_usage_date: params.usageDate,
+      p_limit: limit,
+    });
+    if (!rpcResult) return { ok: true };
+    const { data, error } = rpcResult;
+    if (error) {
+      // Best-effort rollback of already reserved slots in this request.
+      for (let j = 0; j < i; j++) {
+        await releaseDailyPostSlot(db, { workspaceId: params.workspaceId, usageDate: params.usageDate, amount: 1 }).catch(() => {});
+      }
+      return { ok: false, status: 500, message: MESSAGES_ID.INTERNAL_ERROR };
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    if (row && row.allowed === false) {
+      for (let j = 0; j < i; j++) {
+        await releaseDailyPostSlot(db, { workspaceId: params.workspaceId, usageDate: params.usageDate, amount: 1 }).catch(() => {});
+      }
+      return {
+        ok: false,
+        status: 429,
+        message: MESSAGES_ID.QUOTA_POSTS_DAILY_EXCEEDED,
+      };
+    }
   }
 
   return { ok: true };
 }
 
 /**
- * Releases 1 previously reserved daily post slot for a workspace/date.
+ * Releases previously reserved daily publication slots for a workspace/date.
  */
 export async function releaseDailyPostSlot(
   db: PlanDbClient,
   params: {
     workspaceId: string;
     usageDate: string;
+    amount?: number;
   }
 ): Promise<void> {
   if (typeof db?.rpc !== 'function') {
     return;
   }
 
-  try {
-    const rpcResult = await db.rpc('release_workspace_daily_post', {
-      p_workspace_id: params.workspaceId,
-      p_usage_date: params.usageDate,
-    });
-    if (rpcResult?.error) {
-      console.error('releaseDailyPostSlot rpc failed:', rpcResult.error);
+  const amount = Math.max(1, Math.floor(params.amount ?? 1));
+  if (amount !== 1) {
+    try {
+      const batch = await db.rpc('release_workspace_daily_publications', {
+        p_workspace_id: params.workspaceId,
+        p_usage_date: params.usageDate,
+        p_amount: amount,
+      });
+      if (batch && !batch.error) return;
+      // Fall back to legacy per-slot path when batch RPC is unavailable.
+    } catch {
+      // Fall back below.
     }
-  } catch (error) {
-    console.error('releaseDailyPostSlot failed:', error);
+  }
+
+  for (let i = 0; i < amount; i++) {
+    try {
+      const rpcResult = await db.rpc('release_workspace_daily_post', {
+        p_workspace_id: params.workspaceId,
+        p_usage_date: params.usageDate,
+      });
+      if (rpcResult?.error) {
+        console.error('releaseDailyPostSlot rpc failed:', rpcResult.error);
+      }
+    } catch (error) {
+      console.error('releaseDailyPostSlot failed:', error);
+    }
   }
 }
 
@@ -495,6 +548,142 @@ export async function countActiveApiKeys(
   );
 }
 
+export async function countActiveScheduledPublications(
+  db: PlanDbClient,
+  workspaceId: string
+): Promise<number> {
+  // Active scheduled publications = pending/processing targets whose post is scheduled/processing.
+  const res = await db
+    .from('post_targets')
+    .select('id, status, posts!inner(id, status)', { count: 'exact' })
+    .eq('workspace_id', workspaceId)
+    .in('status', ['pending', 'processing'])
+    .in('posts.status', ['scheduled', 'processing']);
+  if (res.error) {
+    // Fallback for mock clients without join support.
+    const fallback = await db
+      .from('post_targets')
+      .select('id, status', { count: 'exact' })
+      .eq('workspace_id', workspaceId)
+      .in('status', ['pending', 'processing']);
+    if (fallback.error) throw fallback.error;
+    return countQueryResult(fallback);
+  }
+  return countQueryResult(res);
+}
+
+export async function countPublicationsThisMonth(
+  db: PlanDbClient,
+  workspaceId: string,
+  now: Date = new Date()
+): Promise<number> {
+  const { monthStart, monthEnd } = getUtcMonthWindow(now);
+  // Count only publication targets attached to posts that are actually scheduled/publishing/published/failed.
+  // Excludes draft/pending_approval targets so draft work does not consume monthly publication quota.
+  const res = await db
+    .from('post_targets')
+    .select('id, created_at, posts!inner(id, status)', { count: 'exact' })
+    .eq('workspace_id', workspaceId)
+    .gte('created_at', monthStart)
+    .lt('created_at', monthEnd)
+    .in('status', ['pending', 'processing', 'published'])
+    .in('posts.status', ['scheduled', 'processing', 'published', 'partial_failed', 'failed']);
+  if (res.error) {
+    const fallback = await db
+      .from('post_targets')
+      .select('id, created_at', { count: 'exact' })
+      .eq('workspace_id', workspaceId)
+      .gte('created_at', monthStart)
+      .lt('created_at', monthEnd)
+      .in('status', ['pending', 'processing', 'published']);
+    if (fallback.error) throw fallback.error;
+    return countQueryResult(fallback);
+  }
+  return countQueryResult(res);
+}
+
+export async function checkPublicationScheduleQuotas(
+  db: PlanDbClient,
+  params: {
+    workspaceId: string;
+    planId: PlanId;
+    publicationCount: number;
+    now?: Date;
+  }
+): Promise<{ ok: true } | { ok: false; status: 429 | 500; message: string; code?: 'QUOTA_EXCEEDED' }> {
+  const plan = getPlanDefinition(params.planId);
+  const amount = Math.max(0, Math.floor(params.publicationCount));
+  if (amount === 0) return { ok: true };
+  const now = params.now ?? new Date();
+
+  if (plan.maxActiveScheduledPublications !== null) {
+    try {
+      const activeScheduled = await countActiveScheduledPublications(db, params.workspaceId);
+      if (activeScheduled + amount > plan.maxActiveScheduledPublications) {
+        return { ok: false, status: 429, message: MESSAGES_ID.QUOTA_SCHEDULED_ACTIVE_EXCEEDED, code: 'QUOTA_EXCEEDED' };
+      }
+    } catch (error) {
+      console.error('checkPublicationScheduleQuotas active-scheduled check failed:', error);
+      return { ok: false, status: 500, message: MESSAGES_ID.INTERNAL_ERROR };
+    }
+  }
+
+  if (plan.maxPublicationsPerMonth !== null) {
+    try {
+      const monthlyPublications = await countPublicationsThisMonth(db, params.workspaceId, now);
+      if (monthlyPublications + amount > plan.maxPublicationsPerMonth) {
+        return { ok: false, status: 429, message: MESSAGES_ID.QUOTA_POSTS_MONTHLY_EXCEEDED, code: 'QUOTA_EXCEEDED' };
+      }
+    } catch (error) {
+      console.error('checkPublicationScheduleQuotas monthly check failed:', error);
+      return { ok: false, status: 500, message: MESSAGES_ID.INTERNAL_ERROR };
+    }
+  }
+
+  return { ok: true };
+}
+
+export async function countOwnedWorkspaces(db: PlanDbClient, ownerUserId: string): Promise<number> {
+  const res = await db
+    .from('workspaces')
+    .select('id', { count: 'exact' })
+    .eq('owner_user_id', ownerUserId);
+  if (res.error) throw res.error;
+  if (typeof res.count === 'number') return res.count;
+  if (Array.isArray(res.data)) return res.data.length;
+  return res.data ? 1 : 0;
+}
+
+export async function getStorageBytesUsed(db: PlanDbClient, workspaceId: string): Promise<number> {
+  // Best-effort sum based on stored media sizes; excludes deleted rows.
+  const res = await db
+    .from('media_assets')
+    .select('size_bytes, status')
+    .eq('workspace_id', workspaceId)
+    .neq('status', 'deleted');
+  if (res.error) throw res.error;
+  const rows = Array.isArray(res.data) ? res.data : [];
+  let total = 0;
+  for (const row of rows as any[]) {
+    const n = Number(row?.size_bytes ?? 0);
+    if (Number.isFinite(n) && n > 0) total += n;
+  }
+  return total;
+}
+
+export async function getAiCreditsUsedThisMonth(
+  db: PlanDbClient,
+  workspaceId: string,
+  now: Date = new Date()
+): Promise<number> {
+  // No dedicated AI credit ledger yet; return 0 so usage UI is honest.
+  // Credit enforcement is applied at request time when ledger is introduced.
+  void db;
+  void workspaceId;
+  void now;
+  return 0;
+}
+
 /**
  * Fetches current plan status, limits, and resource usage for a workspace.
  */
@@ -533,7 +722,7 @@ export async function getWorkspaceUsageSummary(
   const { monthKey, monthStart } = getUtcMonthWindow(now);
   const rateKey = `ws:${workspaceId}:month:${monthKey}`;
 
-  const [seats, socialAccounts, dailyRes, apiKeys, monthlyRes] = await Promise.all([
+  const [seats, socialAccounts, dailyRes, apiKeys, monthlyRes, workspacesOwned, publicationsThisMonth, activeScheduledPublications, storageBytesUsed, aiCreditsUsedThisMonth] = await Promise.all([
     countWorkspaceSeats(db, workspaceId, now),
     countActiveSocialAccounts(db, workspaceId),
     db
@@ -549,15 +738,18 @@ export async function getWorkspaceUsageSummary(
       .eq('rate_key', rateKey)
       .eq('window_start', monthStart)
       .maybeSingle(),
+    wsRow.owner_user_id ? countOwnedWorkspaces(db, wsRow.owner_user_id) : Promise.resolve(1),
+    countPublicationsThisMonth(db, workspaceId, now).catch(() => 0),
+    countActiveScheduledPublications(db, workspaceId).catch(() => 0),
+    getStorageBytesUsed(db, workspaceId).catch(() => 0),
+    getAiCreditsUsedThisMonth(db, workspaceId, now).catch(() => 0),
   ]);
 
   if (dailyRes.error) throw dailyRes.error;
   if (monthlyRes.error) throw monthlyRes.error;
 
   const users = seats.total;
-
   const postsToday = Number((dailyRes.data as any)?.post_count ?? 0);
-
   const apiRequestsThisMonth = Number((monthlyRes.data as any)?.request_count ?? 0);
 
   const effective = resolveEffectivePlan(wsRow, now);
@@ -586,10 +778,15 @@ export async function getWorkspaceUsageSummary(
     usage: {
       users,
       socialAccounts,
+      workspaces: workspacesOwned,
       postsToday,
       postsTodayDate: todayDate,
+      publicationsThisMonth,
+      activeScheduledPublications,
       timezone: effectiveTimezone,
       apiKeys,
+      aiCreditsUsedThisMonth,
+      storageBytesUsed,
       apiRequestsThisMonth,
       apiRequestsLimit,
       month: monthKey,

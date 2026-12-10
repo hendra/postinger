@@ -216,12 +216,17 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
     expect(summary.usage).toEqual({
       users: 1,
       socialAccounts: 0,
+      workspaces: 1,
       postsToday: 6,
       postsTodayDate: '2026-12-07',
+      publicationsThisMonth: 0,
+      activeScheduledPublications: 0,
       timezone: 'Asia/Jakarta',
       apiKeys: 1,
+      aiCreditsUsedThisMonth: 0,
+      storageBytesUsed: 0,
       apiRequestsThisMonth: 42,
-      apiRequestsLimit: 1000,
+      apiRequestsLimit: 5000,
       month: '2026-12',
     });
   });
@@ -248,19 +253,19 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
             id: WS_ID,
             name: 'Agency WS',
             owner_user_id: USER_ID,
-            plan: 'standard',
+            plan: 'plus',
             plan_status: 'trialing',
             trial_started_at: '2026-12-01T00:00:00.000Z',
             trial_ends_at: futureTrialEnd,
             plan_expires_at: null,
-            trial_used_plans: ['standard'],
+            trial_used_plans: ['plus'],
           },
           error: null,
         });
       }
       if (table === 'profiles') {
         return createBuilder({
-          data: { id: USER_ID, timezone: 'Asia/Makassar', trial_used_plans: ['standard'] },
+          data: { id: USER_ID, timezone: 'Asia/Makassar', trial_used_plans: ['plus'] },
           error: null,
         });
       }
@@ -312,10 +317,10 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as any;
     expect(body.workspaceId).toBe(WS_ID);
-    expect(body.plan).toBe('standard');
+    expect(body.plan).toBe('plus');
     expect(body.planStatus).toBe('trialing');
-    expect(body.trialUsedPlans).toEqual(['standard']);
-    expect(body.limits).toEqual(PLAN_DEFINITIONS.standard);
+    expect(body.trialUsedPlans).toEqual(['plus']);
+    expect(body.limits).toEqual(PLAN_DEFINITIONS.plus);
     expect(body.usage).toMatchObject({
       users: 3, // 2 active members + 1 non-expired pending invitation
       socialAccounts: 4,
@@ -323,7 +328,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
       timezone: 'Asia/Makassar',
       apiKeys: 2, // 2 non-expired, non-revoked tokens
       apiRequestsThisMonth: 345,
-      apiRequestsLimit: 12000, // 3000 * 4 active accounts
+      apiRequestsLimit: 30000, // fixed monthly API quota for Plus
     });
   });
 
@@ -442,19 +447,19 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
             id: WS_ID,
             name: 'My Workspace',
             owner_user_id: USER_ID,
-            plan: 'standard',
+            plan: 'plus',
             plan_status: 'trialing',
             trial_started_at: '2026-11-01T00:00:00.000Z',
             trial_ends_at: '2026-11-15T00:00:00.000Z', // expired
             plan_expires_at: null,
-            trial_used_plans: ['standard'],
+            trial_used_plans: ['plus'],
           },
           error: null,
         });
       }
       if (table === 'profiles') {
         return createBuilder({
-          data: { id: USER_ID, trial_used_plans: ['standard'] },
+          data: { id: USER_ID, trial_used_plans: ['plus'] },
           error: null,
         });
       }
@@ -469,7 +474,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
           Authorization: 'Bearer valid-jwt',
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ plan: 'standard' }),
+        body: JSON.stringify({ plan: 'plus' }),
       },
       TEST_ENV
     );
@@ -540,7 +545,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
             id: WS_ID,
             name: 'Paid Workspace',
             owner_user_id: USER_ID,
-            plan: 'standard',
+            plan: 'plus',
             plan_status: 'active',
             trial_started_at: null,
             trial_ends_at: null,
@@ -591,7 +596,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
             Authorization: 'Bearer valid-jwt',
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ plan: 'standard' }),
+          body: JSON.stringify({ plan: 'plus' }),
         },
         TEST_ENV
       );
@@ -718,11 +723,11 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
           data: {
             id: WS_ID,
             name: 'Expired Trial WS',
-            plan: 'standard',
+            plan: 'plus',
             plan_status: 'trialing',
             trial_ends_at: '2026-01-01T00:00:00.000Z',
             plan_expires_at: null,
-            trial_used_plans: ['standard'],
+            trial_used_plans: ['plus'],
           },
           error: null,
         });
@@ -749,11 +754,11 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
       name: 'Expired Trial WS',
       role: 'owner',
       plan: 'free',
-      rawPlan: 'standard',
+      rawPlan: 'plus',
       planStatus: 'expired',
       trialEndsAt: '2026-01-01T00:00:00.000Z',
       planExpiresAt: null,
-      trialUsedPlans: ['standard'],
+      trialUsedPlans: ['plus'],
     });
 
     const res = await app.request(
@@ -765,7 +770,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
     expect(res.status).toBe(200);
   });
 
-  it('POST /v1/workspaces/:id/trial supports standard plan and allows pro trial after expired standard trial', async () => {
+  it('POST /v1/workspaces/:id/trial supports plus plan and allows pro trial after expired standard trial', async () => {
     const wsUpdatePayloads: any[] = [];
     mockFrom.mockImplementation((table: string) => {
       if (table === 'workspace_members') {
@@ -777,12 +782,12 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
             id: WS_ID,
             name: 'Expired Standard WS',
             owner_user_id: USER_ID,
-            plan: 'standard',
+            plan: 'plus',
             plan_status: 'trialing',
             trial_started_at: '2026-01-01T00:00:00.000Z',
             trial_ends_at: '2026-01-15T00:00:00.000Z',
             plan_expires_at: null,
-            trial_used_plans: ['standard'],
+            trial_used_plans: ['plus'],
           },
           error: null,
         });
@@ -794,7 +799,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
         return builder;
       }
       if (table === 'profiles') {
-        return createBuilder({ data: { id: USER_ID, trial_used_plans: ['standard'] }, error: null });
+        return createBuilder({ data: { id: USER_ID, trial_used_plans: ['plus'] }, error: null });
       }
       return createBuilder({ data: null, error: null });
     });
@@ -815,8 +820,8 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as any;
     expect(body.workspace.plan).toBe('pro');
-    expect(body.workspace.trialUsedPlans).toEqual(['standard', 'pro']);
-    expect(wsUpdatePayloads[0].trial_used_plans).toEqual(['standard', 'pro']);
+    expect(body.workspace.trialUsedPlans).toEqual(['plus', 'pro']);
+    expect(wsUpdatePayloads[0].trial_used_plans).toEqual(['plus', 'pro']);
   });
 
   it('POST /v1/workspaces/:id/trial fails closed with 404 when owner profile is missing', async () => {
@@ -862,7 +867,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
           Authorization: 'Bearer valid-jwt',
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ plan: 'standard' }),
+        body: JSON.stringify({ plan: 'plus' }),
       },
       TEST_ENV
     );
@@ -924,7 +929,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
           Authorization: 'Bearer valid-jwt',
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ plan: 'standard' }),
+        body: JSON.stringify({ plan: 'plus' }),
       },
       TEST_ENV
     );
@@ -951,7 +956,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
     const res = await app.request(`http://localhost/v1/workspaces/${WS_ID}/trial`, {
       method: 'POST',
       headers: { Authorization: 'Bearer valid-jwt', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan: 'standard' }),
+      body: JSON.stringify({ plan: 'plus' }),
     }, TEST_ENV);
     expect(res.status).toBe(409);
     expect((await res.json() as { error: string }).error).toBe(MESSAGES_ID.TRIAL_NOT_ELIGIBLE);
