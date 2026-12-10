@@ -1075,6 +1075,14 @@ export async function updateWorkspacePost(params: {
   if (targetsError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
 
   const targetList = (targets ?? []) as any[];
+  if (
+    status === 'scheduled' &&
+    parsed.data.targetAccountIds !== undefined &&
+    new Set(parsed.data.targetAccountIds).size !== targetList.length
+  ) {
+    return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
+  }
+
   const existingMediaIds: string[] = Array.isArray((existing as any).media_asset_ids)
     ? (existing as any).media_asset_ids
     : [];

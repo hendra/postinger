@@ -537,7 +537,9 @@ describe('apps/api core routes', () => {
         });
       }
       if (table === 'post_targets') {
-        return createBuilder({ data: null, error: { message: 'insert failed' } });
+        const query = createBuilder({ data: null, error: null });
+        query.insert = mock(() => createBuilder({ data: null, error: { message: 'insert failed' } }));
+        return query;
       }
       return createBuilder({ data: null, error: null });
     });
