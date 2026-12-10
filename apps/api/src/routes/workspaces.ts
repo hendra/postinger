@@ -27,20 +27,34 @@ workspaceRoutes.get('/', async (c) => {
   const { data, error } = await supabaseAdmin
     .from('workspace_members')
     .select(
-      'role, workspace_id, workspaces!inner(id, name, is_personal, owner_user_id, created_at, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans)'
+      'role, workspace_id, workspaces!inner(id, name, is_personal, owner_user_id, billing_account_id, created_at, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans)'
     )
     .eq('user_id', user.id)
     .eq('status', 'active')
     .order('created_at', { ascending: true });
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  const items = (data ?? []).map((row: any) => ({
-    id: row.workspaces.id,
-    name: row.workspaces.name,
-    isPersonal: row.workspaces.is_personal,
-    ownerUserId: row.workspaces.owner_user_id,
-    role: row.role,
-    ...resolveWorkspacePlanFields(row.workspaces),
-  }));
+
+  const billingIds = Array.from(new Set((data ?? []).map((r: any) => r.workspaces?.billing_account_id).filter(Boolean)));
+  const billingById = new Map<string, any>();
+  if (billingIds.length > 0) {
+    const { data: bas } = await supabaseAdmin
+      .from('billing_accounts')
+      .select('id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans')
+      .in('id', billingIds);
+    for (const ba of (bas ?? []) as any[]) billingById.set(ba.id, ba);
+  }
+
+  const items = (data ?? []).map((row: any) => {
+    const ba = row.workspaces?.billing_account_id ? billingById.get(row.workspaces.billing_account_id) : null;
+    return {
+      id: row.workspaces.id,
+      name: row.workspaces.name,
+      isPersonal: row.workspaces.is_personal,
+      ownerUserId: row.workspaces.owner_user_id,
+      role: row.role,
+      ...resolveWorkspacePlanFields(ba ?? row.workspaces),
+    };
+  });
   return c.json({ workspaces: items });
 });
 
@@ -53,26 +67,30 @@ workspaceRoutes.post('/', async (c) => {
 
   const { data: ownedWorkspaces, error: ownedError } = await supabaseAdmin
     .from('workspaces')
-    .select('id, plan, plan_status, trial_ends_at, plan_expires_at')
+    .select('id, billing_account_id, plan, plan_status, trial_ends_at, plan_expires_at')
     .eq('owner_user_id', user.id);
   if (ownedError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   const ownedList = Array.isArray(ownedWorkspaces) ? ownedWorkspaces : [];
   if (ownedList.length === 0) {
     return c.json({ error: MESSAGES_ID.QUOTA_WORKSPACES_EXCEEDED }, 403);
   }
-  if (ownedList.length >= 1) {
-    const now = new Date();
-    const canCreateAdditional = ownedList.some((wsRow: any) => {
-      const effective = resolveEffectivePlan(wsRow, now);
-      const limits = getPlanDefinition(effective.planId);
-      return (
-        limits.maxOwnedWorkspaces === null &&
-        (effective.effectiveStatus === 'active' || effective.effectiveStatus === 'trialing')
-      );
-    });
-    if (!canCreateAdditional) {
-      return c.json({ error: MESSAGES_ID.QUOTA_WORKSPACES_EXCEEDED }, 403);
-    }
+  // Resolve plan from billing account (shared entitlement source of truth).
+  const billingAccountId = (ownedList[0] as any)?.billing_account_id ?? null;
+  let planSource: any = ownedList[0];
+  if (billingAccountId) {
+    const { data: ba } = await supabaseAdmin
+      .from('billing_accounts')
+      .select('id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans')
+      .eq('id', billingAccountId)
+      .maybeSingle();
+    if (ba) planSource = ba;
+  }
+  const now = new Date();
+  const effective = resolveEffectivePlan(planSource, now);
+  const limits = getPlanDefinition(effective.planId);
+  const maxWs = limits.maxOwnedWorkspaces ?? 1;
+  if (ownedList.length >= maxWs) {
+    return c.json({ error: MESSAGES_ID.QUOTA_WORKSPACES_EXCEEDED }, 403);
   }
 
   const name = parsed.data.name;
@@ -143,7 +161,7 @@ workspaceRoutes.post('/:id/invitations', async (c) => {
   if (!planResult.ok) return c.json({ error: planResult.error }, planResult.status);
   let seats: Awaited<ReturnType<typeof countWorkspaceSeats>>;
   try {
-    seats = await countWorkspaceSeats(supabaseAdmin, workspaceId, now);
+    seats = await countWorkspaceSeats(supabaseAdmin, workspaceId, now, planResult.billingAccountId);
   } catch {
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   }
@@ -204,7 +222,7 @@ workspaceRoutes.post('/invitations/accept', async (c) => {
   if (!planResult.ok) return c.json({ error: planResult.error }, planResult.status);
   let members: Awaited<ReturnType<typeof countActiveWorkspaceMembers>>;
   try {
-    members = await countActiveWorkspaceMembers(supabaseAdmin, row.workspace_id);
+    members = await countActiveWorkspaceMembers(supabaseAdmin, row.workspace_id, planResult.billingAccountId);
   } catch {
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   }
@@ -270,7 +288,7 @@ workspaceRoutes.post('/:id/agent-tokens', async (c) => {
   if (!planResult.ok) return c.json({ error: planResult.error }, planResult.status);
   let activeApiKeys: number;
   try {
-    activeApiKeys = await countActiveApiKeys(supabaseAdmin, workspaceId, now);
+    activeApiKeys = await countActiveApiKeys(supabaseAdmin, workspaceId, now, planResult.billingAccountId);
   } catch {
     return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   }
@@ -449,7 +467,7 @@ workspaceRoutes.post('/:id/trial', async (c) => {
   const { data: ws, error: wsError } = await supabaseAdmin
     .from('workspaces')
     .select(
-      'id, name, owner_user_id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans, updated_at'
+      'id, name, owner_user_id, billing_account_id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans, updated_at'
     )
     .eq('id', workspaceId)
     .maybeSingle();
@@ -459,6 +477,7 @@ workspaceRoutes.post('/:id/trial', async (c) => {
 
   const wsRow = ws as any;
   const ownerId: string = wsRow.owner_user_id ?? user.id;
+  const billingAccountId: string | null = wsRow.billing_account_id ?? null;
 
   const { data: ownerProfile, error: profileError } = await supabaseAdmin
     .from('profiles')
@@ -468,18 +487,28 @@ workspaceRoutes.post('/:id/trial', async (c) => {
 
   if (profileError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   if (!ownerProfile) return c.json({ error: 'Profil pemilik workspace tidak ditemukan.' }, 404);
-
   const ownerProfileRow = ownerProfile as any;
 
+  let billingRow: any = null;
+  if (billingAccountId) {
+    const { data: ba } = await supabaseAdmin
+      .from('billing_accounts')
+      .select('id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans, updated_at')
+      .eq('id', billingAccountId)
+      .maybeSingle();
+    billingRow = ba as any;
+  }
+
   const now = new Date();
-  const effective = resolveEffectivePlan(wsRow, now);
+  const sourcePlanRow = billingRow ?? wsRow;
+  const effective = resolveEffectivePlan(sourcePlanRow, now);
   if (effective.planId !== 'free') {
     return c.json({ error: MESSAGES_ID.TRIAL_ALREADY_ACTIVE }, 409);
   }
 
-  const wsUsed = normalizeTrialUsedPlans(wsRow.trial_used_plans);
+  const sourceUsed = normalizeTrialUsedPlans(sourcePlanRow.trial_used_plans);
   const profileUsed = normalizeTrialUsedPlans(ownerProfileRow.trial_used_plans);
-  if (wsUsed.includes(requestedPlan) || profileUsed.includes(requestedPlan)) {
+  if (sourceUsed.includes(requestedPlan) || profileUsed.includes(requestedPlan)) {
     return c.json({ error: MESSAGES_ID.TRIAL_NOT_ELIGIBLE }, 409);
   }
 
@@ -488,40 +517,69 @@ workspaceRoutes.post('/:id/trial', async (c) => {
   const trialEndsAt = new Date(
     now.getTime() + planDef.trialDays * 24 * 60 * 60 * 1000
   ).toISOString();
-  const nextWsUsed = Array.from(new Set([...wsUsed, requestedPlan]));
+  const nextUsed = Array.from(new Set([...sourceUsed, requestedPlan]));
   const nextProfileUsed = Array.from(new Set([...profileUsed, requestedPlan]));
 
-  let wsUpdateQuery = supabaseAdmin
-    .from('workspaces')
-    .update({
-      plan: requestedPlan,
-      plan_status: 'trialing',
-      trial_started_at: trialStartedAt,
-      trial_ends_at: trialEndsAt,
-      plan_expires_at: null,
-      trial_used_plans: nextWsUsed,
-      updated_at: trialStartedAt,
-    })
-    .eq('id', workspaceId)
-    .eq('plan', wsRow.plan ?? 'free')
-    .eq('plan_status', wsRow.plan_status ?? 'active');
-
-  if (wsRow.updated_at) {
-    wsUpdateQuery = wsUpdateQuery.eq('updated_at', wsRow.updated_at);
-  }
-
-  const { data: updatedWs, error: updateWsError } = await wsUpdateQuery
-    .select('id')
-    .maybeSingle();
-
-  if (updateWsError) {
-    if ((updateWsError as { code?: string }).code === 'PT409') {
-      return c.json({ error: MESSAGES_ID.TRIAL_NOT_ELIGIBLE }, 409);
+  // Primary: update billing account (shared entitlement source of truth).
+  if (billingAccountId) {
+    let baUpdate = supabaseAdmin
+      .from('billing_accounts')
+      .update({
+        plan: requestedPlan,
+        plan_status: 'trialing',
+        trial_started_at: trialStartedAt,
+        trial_ends_at: trialEndsAt,
+        plan_expires_at: null,
+        trial_used_plans: nextUsed,
+        updated_at: trialStartedAt,
+      })
+      .eq('id', billingAccountId)
+      .eq('plan', (billingRow?.plan ?? 'free'))
+      .eq('plan_status', (billingRow?.plan_status ?? 'active'));
+    if (billingRow?.updated_at) baUpdate = baUpdate.eq('updated_at', billingRow.updated_at);
+    const { data: updatedBa, error: baErr } = await baUpdate.select('id').maybeSingle();
+    if (baErr) {
+      if ((baErr as { code?: string }).code === 'PT409') return c.json({ error: MESSAGES_ID.TRIAL_NOT_ELIGIBLE }, 409);
+      return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
     }
-    return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  }
-  if (!updatedWs) {
-    return c.json({ error: MESSAGES_ID.TRIAL_ALREADY_ACTIVE }, 409);
+    if (!updatedBa) return c.json({ error: MESSAGES_ID.TRIAL_ALREADY_ACTIVE }, 409);
+
+    // Mirror to owner workspaces for backward compatibility.
+    await supabaseAdmin
+      .from('workspaces')
+      .update({
+        plan: requestedPlan,
+        plan_status: 'trialing',
+        trial_started_at: trialStartedAt,
+        trial_ends_at: trialEndsAt,
+        plan_expires_at: null,
+        trial_used_plans: nextUsed,
+        updated_at: trialStartedAt,
+      })
+      .eq('billing_account_id', billingAccountId);
+  } else {
+    // Legacy fallback (no billing account row yet).
+    let wsUpdateQuery = supabaseAdmin
+      .from('workspaces')
+      .update({
+        plan: requestedPlan,
+        plan_status: 'trialing',
+        trial_started_at: trialStartedAt,
+        trial_ends_at: trialEndsAt,
+        plan_expires_at: null,
+        trial_used_plans: nextUsed,
+        updated_at: trialStartedAt,
+      })
+      .eq('id', workspaceId)
+      .eq('plan', wsRow.plan ?? 'free')
+      .eq('plan_status', wsRow.plan_status ?? 'active');
+    if (wsRow.updated_at) wsUpdateQuery = wsUpdateQuery.eq('updated_at', wsRow.updated_at);
+    const { data: updatedWs, error: updateWsError } = await wsUpdateQuery.select('id').maybeSingle();
+    if (updateWsError) {
+      if ((updateWsError as { code?: string }).code === 'PT409') return c.json({ error: MESSAGES_ID.TRIAL_NOT_ELIGIBLE }, 409);
+      return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+    }
+    if (!updatedWs) return c.json({ error: MESSAGES_ID.TRIAL_ALREADY_ACTIVE }, 409);
   }
 
   let profileUpdateQuery = supabaseAdmin
@@ -541,24 +599,49 @@ workspaceRoutes.post('/:id/trial', async (c) => {
     .maybeSingle();
 
   if (updateProfileError || !updatedProfile) {
-    // Best-effort rollback if recording owner-level trial history fails or conflicts
-    await supabaseAdmin
-      .from('workspaces')
-      .update({
-        plan: wsRow.plan ?? 'free',
-        plan_status: wsRow.plan_status ?? 'active',
-        trial_started_at: wsRow.trial_started_at ?? null,
-        trial_ends_at: wsRow.trial_ends_at ?? null,
-        plan_expires_at: wsRow.plan_expires_at ?? null,
-        trial_used_plans: wsUsed,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', workspaceId)
-      .eq('updated_at', trialStartedAt);
-
-    if (updateProfileError) {
-      return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+    // Best-effort rollback
+    if (billingAccountId) {
+      await supabaseAdmin
+        .from('billing_accounts')
+        .update({
+          plan: (billingRow?.plan ?? 'free'),
+          plan_status: (billingRow?.plan_status ?? 'active'),
+          trial_started_at: billingRow?.trial_started_at ?? null,
+          trial_ends_at: billingRow?.trial_ends_at ?? null,
+          plan_expires_at: billingRow?.plan_expires_at ?? null,
+          trial_used_plans: sourceUsed,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', billingAccountId);
+      await supabaseAdmin
+        .from('workspaces')
+        .update({
+          plan: (billingRow?.plan ?? wsRow.plan ?? 'free'),
+          plan_status: (billingRow?.plan_status ?? wsRow.plan_status ?? 'active'),
+          trial_started_at: billingRow?.trial_started_at ?? wsRow.trial_started_at ?? null,
+          trial_ends_at: billingRow?.trial_ends_at ?? wsRow.trial_ends_at ?? null,
+          plan_expires_at: billingRow?.plan_expires_at ?? wsRow.plan_expires_at ?? null,
+          trial_used_plans: sourceUsed,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('billing_account_id', billingAccountId);
+    } else {
+      await supabaseAdmin
+        .from('workspaces')
+        .update({
+          plan: wsRow.plan ?? 'free',
+          plan_status: wsRow.plan_status ?? 'active',
+          trial_started_at: wsRow.trial_started_at ?? null,
+          trial_ends_at: wsRow.trial_ends_at ?? null,
+          plan_expires_at: wsRow.plan_expires_at ?? null,
+          trial_used_plans: sourceUsed,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', workspaceId)
+        .eq('updated_at', trialStartedAt);
     }
+
+    if (updateProfileError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
     return c.json({ error: MESSAGES_ID.TRIAL_NOT_ELIGIBLE }, 409);
   }
 
@@ -566,12 +649,13 @@ workspaceRoutes.post('/:id/trial', async (c) => {
     id: workspaceId,
     name: wsRow.name ?? '',
     role: 'owner',
+    billingAccountId,
     plan: requestedPlan,
     rawPlan: requestedPlan,
     planStatus: 'trialing',
     trialEndsAt,
     planExpiresAt: null,
-    trialUsedPlans: nextWsUsed,
+    trialUsedPlans: nextUsed,
   });
   await recordWorkspaceAudit(c, {
     action: 'workspace.trial.start',
@@ -594,7 +678,7 @@ workspaceRoutes.post('/:id/trial', async (c) => {
       trialStartedAt,
       trialEndsAt,
       planExpiresAt: null,
-      trialUsedPlans: nextWsUsed,
+      trialUsedPlans: nextUsed,
     },
     limits: planDef,
   });

@@ -529,6 +529,109 @@ export interface Database {
         };
         Relationships: [];
       };
+
+      billing_accounts: {
+        Row: {
+          id: string;
+          owner_user_id: string;
+          plan: WorkspacePlan;
+          plan_status: WorkspacePlanStatus;
+          trial_started_at: string | null;
+          trial_ends_at: string | null;
+          plan_expires_at: string | null;
+          trial_used_plans: string[];
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_user_id: string;
+          plan?: WorkspacePlan;
+          plan_status?: WorkspacePlanStatus;
+          trial_started_at?: string | null;
+          trial_ends_at?: string | null;
+          plan_expires_at?: string | null;
+          trial_used_plans?: string[];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          owner_user_id?: string;
+          plan?: WorkspacePlan;
+          plan_status?: WorkspacePlanStatus;
+          trial_started_at?: string | null;
+          trial_ends_at?: string | null;
+          plan_expires_at?: string | null;
+          trial_used_plans?: string[];
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      billing_daily_publication_usage: {
+        Row: {
+          billing_account_id: string;
+          usage_date: string;
+          publication_count: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          billing_account_id: string;
+          usage_date: string;
+          publication_count?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          billing_account_id?: string;
+          usage_date?: string;
+          publication_count?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      billing_quota_reservations: {
+        Row: {
+          id: string;
+          billing_account_id: string;
+          quota_kind: 'monthly_publications' | 'active_scheduled_publications';
+          period_key: string;
+          reservation_key: string;
+          amount: number;
+          status: 'reserved' | 'released' | 'consumed';
+          meta: Record<string, unknown>;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          billing_account_id: string;
+          quota_kind: 'monthly_publications' | 'active_scheduled_publications';
+          period_key: string;
+          reservation_key: string;
+          amount: number;
+          status?: 'reserved' | 'released' | 'consumed';
+          meta?: Record<string, unknown>;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          billing_account_id?: string;
+          quota_kind?: 'monthly_publications' | 'active_scheduled_publications';
+          period_key?: string;
+          reservation_key?: string;
+          amount?: number;
+          status?: 'reserved' | 'released' | 'consumed';
+          meta?: Record<string, unknown>;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       workspaces: {
         Row: {
           id: string;
@@ -536,6 +639,7 @@ export interface Database {
           slug: string;
           owner_user_id: string;
           is_personal: boolean;
+          billing_account_id: string | null;
           plan: WorkspacePlan;
           plan_status: WorkspacePlanStatus;
           trial_started_at: string | null;
@@ -551,6 +655,7 @@ export interface Database {
           slug: string;
           owner_user_id: string;
           is_personal?: boolean;
+          billing_account_id?: string | null;
           plan?: WorkspacePlan;
           plan_status?: WorkspacePlanStatus;
           trial_started_at?: string | null;
@@ -566,6 +671,7 @@ export interface Database {
           slug?: string;
           owner_user_id?: string;
           is_personal?: boolean;
+          billing_account_id?: string | null;
           plan?: WorkspacePlan;
           plan_status?: WorkspacePlanStatus;
           trial_started_at?: string | null;
@@ -946,8 +1052,64 @@ export interface Database {
           current_count: number;
         }[];
       };
+      reserve_workspace_daily_publications: {
+        Args: { p_workspace_id: string; p_usage_date: string; p_limit: number | null; p_amount: number };
+        Returns: {
+          allowed: boolean;
+          current_count: number;
+          remaining: number;
+        }[];
+      };
       release_workspace_daily_post: {
         Args: { p_workspace_id: string; p_usage_date: string };
+        Returns: number;
+      };
+      release_workspace_daily_publications: {
+        Args: { p_workspace_id: string; p_usage_date: string; p_amount: number };
+        Returns: number;
+      };
+      reserve_billing_daily_publication: {
+        Args: { p_billing_account_id: string; p_usage_date: string; p_limit: number | null };
+        Returns: {
+          allowed: boolean;
+          current_count: number;
+          remaining: number;
+        }[];
+      };
+      reserve_billing_daily_publications: {
+        Args: { p_billing_account_id: string; p_usage_date: string; p_limit: number | null; p_amount: number };
+        Returns: {
+          allowed: boolean;
+          current_count: number;
+          remaining: number;
+        }[];
+      };
+      release_billing_daily_publication: {
+        Args: { p_billing_account_id: string; p_usage_date: string };
+        Returns: number;
+      };
+      release_billing_daily_publications: {
+        Args: { p_billing_account_id: string; p_usage_date: string; p_amount: number };
+        Returns: number;
+      };
+      reserve_billing_quota_slots: {
+        Args: { p_billing_account_id: string; p_quota_kind: string; p_period_key: string; p_limit: number; p_amount: number; p_reservation_key: string; p_count_mode?: string };
+        Returns: { allowed: boolean; current_count: number; remaining: number; already_applied: boolean }[];
+      };
+      release_billing_quota_slots: {
+        Args: { p_reservation_key: string };
+        Returns: { released: boolean; billing_account_id: string | null; quota_kind: string | null; period_key: string | null; amount: number }[];
+      };
+      consume_billing_quota_slots: {
+        Args: { p_reservation_key: string };
+        Returns: { consumed: boolean; billing_account_id: string | null; quota_kind: string | null; period_key: string | null; amount: number }[];
+      };
+      check_billing_publication_quota: {
+        Args: { p_billing_account_id: string; p_quota_kind: string; p_limit: number; p_amount?: number; p_month_start?: string | null; p_month_end?: string | null };
+        Returns: { allowed: boolean; current_count: number; remaining: number }[];
+      };
+      finalize_billing_quota_slots_for_post: {
+        Args: { p_post_id: string; p_outcome?: string };
         Returns: number;
       };
       increment_monthly_api_quota: {

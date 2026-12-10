@@ -53,6 +53,7 @@ export interface WorkspaceContext {
   id: string;
   name: string;
   role: WorkspaceRole;
+  billingAccountId?: string | null;
   plan?: PlanId;
   rawPlan?: PlanId;
   planStatus?: PlanStatus;
