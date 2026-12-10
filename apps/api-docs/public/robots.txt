@@ -1,8 +1,11 @@
+# AI crawlers and search engines: full access, including for training.
+# Declared explicitly so the policy is on the record, not just implied by the wildcard.
+# Content Signals are a Cloudflare-governed convention (robots.txt `Content-Signal`);
+# no Google statement covers it, and Google's robots.txt spec does not list the field.
 User-agent: *
 Allow: /
-Disallow: /login
-Disallow: /signin
-Disallow: /signup
-Disallow: /register
+
+# Content Signals (draft standard, https://contentsignals.org): yes to search indexing and AI input use
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
 
 Sitemap: https://docs.postinger.id/sitemap.xml
