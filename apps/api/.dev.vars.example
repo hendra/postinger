@@ -37,3 +37,11 @@ SLACK_BOT_TOKEN=
 SLACK_CHANNEL_ID=
 # Secret used to authenticate Supabase Database Webhook POSTs to /v1/internal/notifications/signup.
 SUPABASE_SIGNUP_WEBHOOK_SECRET=
+
+# Payment gateway (Midtrans sandbox-first)
+PAYMENT_PROVIDER=midtrans
+PAYMENT_ENVIRONMENT=sandbox
+MIDTRANS_SERVER_KEY=
+MIDTRANS_CLIENT_KEY=
+MIDTRANS_SIGNATURE_SECRET_KEY=
+MIDTRANS_IS_PRODUCTION=false

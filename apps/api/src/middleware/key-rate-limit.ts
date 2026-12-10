@@ -97,7 +97,7 @@ export function keyRateLimitMiddleware(
 
     let activeAccountsCount: number;
     try {
-      activeAccountsCount = await countActiveSocialAccounts(supabaseAdmin, workspace.id);
+      activeAccountsCount = await countActiveSocialAccounts(supabaseAdmin, workspace.id, (workspace as any).billingAccountId ?? null);
     } catch {
       return quotaUnavailableResponse(c);
     }
@@ -106,9 +106,39 @@ export function keyRateLimitMiddleware(
     const monthlyLimit = computeMonthlyApiLimit(planId, activeAccountsCount);
     const { monthKey, monthStart, monthEnd } = getUtcMonthWindow();
 
+    const billingAccountId = (workspace as any).billingAccountId as string | null | undefined;
+    const quotaKey = billingAccountId
+      ? `billing:${billingAccountId}:month:${monthKey}`
+      : `ws:${workspace.id}:month:${monthKey}`;
+
+    let effectiveMonthlyLimit = monthlyLimit;
+    if (billingAccountId) {
+      // Migration-window safety: include legacy per-workspace counters from the same month.
+      // Legacy keys are no longer incremented after deploy, so this sum is stable.
+      try {
+        const wsRes = await supabaseAdmin.from('workspaces').select('id').eq('billing_account_id', billingAccountId);
+        const wsIds = Array.isArray(wsRes.data) ? wsRes.data.map((r: any) => r.id).filter(Boolean) : [];
+        if (wsIds.length > 0) {
+          const legacyKeys = wsIds.map((id: string) => `ws:${id}:month:${monthKey}`);
+          const legacyRes = await supabaseAdmin
+            .from('api_rate_limits')
+            .select('request_count')
+            .in('rate_key', legacyKeys)
+            .eq('window_start', monthStart);
+          if (legacyRes.error) return quotaUnavailableResponse(c);
+          const legacySum = Array.isArray(legacyRes.data)
+            ? legacyRes.data.reduce((sum: number, row: any) => sum + Number(row?.request_count ?? 0), 0)
+            : 0;
+          effectiveMonthlyLimit = Math.max(0, monthlyLimit - legacySum);
+        }
+      } catch {
+        return quotaUnavailableResponse(c);
+      }
+    }
+
     const monthlyResult = await supabaseAdmin.rpc('increment_monthly_api_quota', {
-      p_rate_key: `ws:${workspace.id}:month:${monthKey}`,
-      p_limit: monthlyLimit,
+      p_rate_key: quotaKey,
+      p_limit: effectiveMonthlyLimit,
       p_month_start: monthStart,
       p_month_end: monthEnd,
     });

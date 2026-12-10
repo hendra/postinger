@@ -167,7 +167,7 @@ describe('social account routes', () => {
     expect(((await resFull.json()) as any).error).toBe(MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED);
   });
 
-  it('GET /connect/youtube allows 20th account and rejects 21st on Pro workspace', async () => {
+  it('GET /connect/youtube allows 25th account and rejects 26th on Pro workspace', async () => {
     const makeAccounts = (count: number) =>
       Array.from({ length: count }, (_, i) => ({
         id: `acc-${i + 1}`,
@@ -175,21 +175,21 @@ describe('social account routes', () => {
         status: 'connected',
       }));
 
-    // 19 accounts -> 200
+    // 24 accounts -> 200
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Pro', is_personal: true, plan: 'pro', plan_status: 'active', created_at: '2026-01-01T00:00:00Z' } }, error: null });
-      if (table === 'social_accounts') return createBuilder({ data: makeAccounts(19), error: null });
+      if (table === 'social_accounts') return createBuilder({ data: makeAccounts(24), error: null });
       return createBuilder({ data: null, error: null });
     });
     const resOk = await app.request('http://localhost/v1/social-accounts/connect/youtube', { headers: authHeaders() }, TEST_ENV);
     expect(resOk.status).toBe(200);
 
-    // 20 accounts -> 409
+    // 25 accounts -> 409
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Pro', is_personal: true, plan: 'pro', plan_status: 'active', created_at: '2026-01-01T00:00:00Z' } }, error: null });
-      if (table === 'social_accounts') return createBuilder({ data: makeAccounts(20), error: null });
+      if (table === 'social_accounts') return createBuilder({ data: makeAccounts(25), error: null });
       return createBuilder({ data: null, error: null });
     });
     const resFull = await app.request('http://localhost/v1/social-accounts/connect/youtube', { headers: authHeaders() }, TEST_ENV);
@@ -287,24 +287,16 @@ describe('social account routes', () => {
 
   it('POST /:id/activate returns 409 when workspace total account limit reached', async () => {
     let filteredByPlatform = false;
+    let socialAccountQuery = 0;
     mockFrom.mockImplementation((table: string) => {
       if (table === 'profiles') return createBuilder({ data: { id: USER_ID, role: 'user' }, error: null });
       if (table === 'workspace_members') return createBuilder({ data: { role: 'owner', workspace_id: 'ws-test', workspaces: { id: 'ws-test', name: 'Personal', is_personal: true, plan: 'free', plan_status: 'active', created_at: '2026-01-01T00:00:00Z' } }, error: null });
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', name: 'Personal', is_personal: true }, error: null });
       if (table === 'social_accounts') {
-        const b: any = createBuilder({ data: { id: 'acc-1', user_id: USER_ID, platform: 'youtube', pending_group_id: 'g1', status: 'pending' }, error: null });
-        b.maybeSingle = mock()
-          .mockResolvedValueOnce({ data: { id: 'acc-1', user_id: USER_ID, platform: 'youtube', pending_group_id: 'g1', status: 'pending' }, error: null });
-        b.then = undefined;
-        const origEq = b.eq;
-        b.eq = mock((col: string, val: unknown) => {
-          if (col === 'platform') filteredByPlatform = true;
-          return origEq(col, val);
-        });
-        b.in = mock().mockReturnValue({
-          ...b,
-          then: (resolve: any) =>
-            resolve({
+        socialAccountQuery += 1;
+        const b: any = createBuilder(socialAccountQuery === 1
+          ? { data: { id: 'acc-1', user_id: USER_ID, platform: 'youtube', pending_group_id: 'g1', status: 'pending' }, error: null }
+          : {
               data: [
                 { id: 'a1', status: 'connected' },
                 { id: 'a2', status: 'connected' },
@@ -313,7 +305,12 @@ describe('social account routes', () => {
                 { id: 'a5', status: 'error' },
               ],
               error: null,
-            }),
+              count: 5,
+            });
+        const origEq = b.eq;
+        b.eq = mock((col: string, val: unknown) => {
+          if (col === 'platform') filteredByPlatform = true;
+          return origEq(col, val);
         });
         return b;
       }
@@ -427,7 +424,7 @@ describe('social account routes', () => {
     expect(res.headers.get('location')).toContain('connected=youtube');
   });
 
-  it('callback enforces Free (5), Standard (10), and Pro (20) total account limits across platforms', async () => {
+  it('callback enforces Free (5), Plus (10), and Pro (25) total account limits across platforms', async () => {
     const makeActive = (count: number) =>
       Array.from({ length: count }, (_, i) => ({
         id: `acc-${i + 1}`,
@@ -479,11 +476,11 @@ describe('social account routes', () => {
     expect(stdFull.status).toBe(302);
     expect(stdFull.headers.get('location')).toContain('error=quota_exceeded');
 
-    // Pro: 20th allowed, 21st rejected
+    // Pro: 25th allowed, 26th rejected
     mockDiscover.mockResolvedValueOnce([{ platformAccountId: 'yt-new', accountName: 'New', avatarUrl: null, accessToken: 'at', refreshToken: 'rt', expiresAt: null as any }]);
     mockFrom.mockImplementation((table: string) => {
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', plan: 'pro', plan_status: 'active' }, error: null });
-      if (table === 'social_accounts') return createBuilder({ data: makeActive(19), error: null });
+      if (table === 'social_accounts') return createBuilder({ data: makeActive(24), error: null });
       return createBuilder({ data: null, error: null });
     });
     const proOk = await app.request('http://localhost/v1/social-accounts/callback/youtube?state=ok&code=x', {}, TEST_ENV);
@@ -493,7 +490,7 @@ describe('social account routes', () => {
     mockDiscover.mockResolvedValueOnce([{ platformAccountId: 'yt-new', accountName: 'New', avatarUrl: null, accessToken: 'at', refreshToken: 'rt', expiresAt: null as any }]);
     mockFrom.mockImplementation((table: string) => {
       if (table === 'workspaces') return createBuilder({ data: { id: 'ws-test', plan: 'pro', plan_status: 'active' }, error: null });
-      if (table === 'social_accounts') return createBuilder({ data: makeActive(20), error: null });
+      if (table === 'social_accounts') return createBuilder({ data: makeActive(25), error: null });
       return createBuilder({ data: null, error: null });
     });
     const proFull = await app.request('http://localhost/v1/social-accounts/callback/youtube?state=ok&code=x', {}, TEST_ENV);

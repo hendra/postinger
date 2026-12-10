@@ -22,7 +22,9 @@ import { oauthApiRoutes, oauthRoutes, wellKnownRoutes } from './routes/oauth';
 import { workspaceRoutes } from './routes/workspaces';
 import { analyticsRoutes } from './routes/analytics';
 import { apiV1Routes } from './routes/api-v1';
+import { billingRoutes } from './routes/billing';
 import { runScheduledPublisher } from './cron/publisher';
+import { applyDueBillingPlanChanges, reconcilePendingBillingPayments } from './cron/billing-reconcile';
 import { syncWorkspaceAnalytics } from './cron/analytics-sync';
 import type { AppEnv, Env } from './types';
 
@@ -143,6 +145,7 @@ function createApp(): Hono<AppEnv> {
   app.route('/v1/workspaces', workspaceRoutes);
   app.route('/v1/analytics', analyticsRoutes);
   app.route('/v1/api', apiV1Routes);
+  app.route('/v1/billing', billingRoutes);
 
   app.notFound((c) => {
     if (c.req.path.startsWith('/v1/api')) {
@@ -226,6 +229,20 @@ export default {
     ctx.waitUntil(runScheduledPublisher(env));
     ctx.waitUntil(syncWorkspaceAnalytics(env, { limit: 20 }).catch((error) => {
       console.error('Scheduled analytics sync failed:', error instanceof Error ? error.message : 'unknown error');
+    }));
+    ctx.waitUntil(applyDueBillingPlanChanges(env).then((stats) => {
+      if (stats.applied > 0) {
+        console.log(JSON.stringify({ event: 'billing.plan_changes.applied', ...stats }));
+      }
+    }).catch((error) => {
+      console.error('Scheduled billing plan activation failed:', error instanceof Error ? error.message : 'unknown error');
+    }));
+    ctx.waitUntil(reconcilePendingBillingPayments(env).then((stats) => {
+      if (stats.checked > 0 || stats.updated > 0 || stats.failed > 0) {
+        console.log(JSON.stringify({ event: 'billing.reconcile.end', ...stats }));
+      }
+    }).catch((error) => {
+      console.error('Scheduled billing reconcile failed:', error instanceof Error ? error.message : 'unknown error');
     }));
   },
 };

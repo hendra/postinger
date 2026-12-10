@@ -8,6 +8,8 @@ function createBuilder(result: { data: any; error: any; count?: number | null })
     update: () => b,
     delete: () => b,
     eq: () => b,
+    gte: () => b,
+    lt: () => b,
     in: () => b,
     is: () => b,
     single: async () => result,

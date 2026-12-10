@@ -1636,6 +1636,48 @@ describe('posts draft and approval service', () => {
       expect(db.tables.post_targets[0]?.status).toBe('pending');
     });
 
+    it('rejects scheduled target-count changes so publication reservations cannot be bypassed', async () => {
+      const db = createInMemoryDb({
+        posts: [
+          {
+            id: POST_1_ID,
+            workspace_id: WS_ID,
+            user_id: OWNER_ID,
+            caption: 'Scheduled post',
+            media_asset_ids: [],
+            scheduled_at: '2026-12-20T10:00:00.000Z',
+            status: 'scheduled',
+            platform_options: {},
+          },
+        ],
+        post_targets: [
+          {
+            id: '55555555-5555-4555-8555-555555555551',
+            post_id: POST_1_ID,
+            workspace_id: WS_ID,
+            social_account_id: FB_ACC_ID,
+            platform: 'facebook',
+            platform_options: {},
+          },
+        ],
+      });
+
+      const res = await updateWorkspacePost({
+        db,
+        adminDb: db,
+        env: TEST_ENV,
+        workspaceId: WS_ID,
+        postId: POST_1_ID,
+        userId: OWNER_ID,
+        role: 'owner',
+        input: { targetAccountIds: [FB_ACC_ID, YT_ACC_ID] },
+      });
+
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.status).toBe(409);
+      expect(db.tables.post_targets).toHaveLength(1);
+    });
+
     it('validates mediaMetadataList on metadata-only edits of scheduled posts when mediaAssetIds and targetAccountIds are omitted', async () => {
       const db = createInMemoryDb({
         media_assets: [

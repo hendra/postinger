@@ -702,7 +702,7 @@ async function handleToolCall(c: any, name: string, args: any) {
           await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: postId, status: 'success' });
           return { post: upd.post };
         }
-        const { planId, timezone } = await resolveWorkspacePlanAndTimezone(supabaseAdmin, workspace.id, {
+        const { planId, timezone, billingAccountId } = await resolveWorkspacePlanAndTimezone(supabaseAdmin, workspace.id, {
           planId: getWorkspacePlan(workspace),
         });
         const oldUsageDate = (existing as any).scheduled_at
@@ -715,6 +715,7 @@ async function handleToolCall(c: any, name: string, args: any) {
             workspaceId: workspace.id,
             planId,
             usageDate: newUsageDate,
+            billingAccountId,
           });
           if (!reserveRes.ok) {
             throw Object.assign(new Error(reserveRes.message), {
@@ -738,18 +739,18 @@ async function handleToolCall(c: any, name: string, args: any) {
           .maybeSingle();
         if (error) {
           if (movedDate) {
-            await releaseDailyPostSlot(supabaseAdmin, { workspaceId: workspace.id, usageDate: newUsageDate });
+            await releaseDailyPostSlot(supabaseAdmin, { workspaceId: workspace.id, usageDate: newUsageDate, billingAccountId });
           }
           throw new Error(MESSAGES_ID.INTERNAL_ERROR);
         }
         if (!updated) {
           if (movedDate) {
-            await releaseDailyPostSlot(supabaseAdmin, { workspaceId: workspace.id, usageDate: newUsageDate });
+            await releaseDailyPostSlot(supabaseAdmin, { workspaceId: workspace.id, usageDate: newUsageDate, billingAccountId });
           }
           throw Object.assign(new Error('Only scheduled/draft posts can be rescheduled'), { code: 'INVALID_STATE' });
         }
         if (movedDate && oldUsageDate) {
-          await releaseDailyPostSlot(supabaseAdmin, { workspaceId: workspace.id, usageDate: oldUsageDate });
+          await releaseDailyPostSlot(supabaseAdmin, { workspaceId: workspace.id, usageDate: oldUsageDate, billingAccountId });
         }
         await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: postId, status: 'success' });
         return { post: updated };

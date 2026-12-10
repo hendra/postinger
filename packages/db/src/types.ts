@@ -529,6 +529,242 @@ export interface Database {
         };
         Relationships: [];
       };
+
+      billing_accounts: {
+        Row: {
+          id: string;
+          owner_user_id: string;
+          plan: WorkspacePlan;
+          plan_status: WorkspacePlanStatus;
+          trial_started_at: string | null;
+          trial_ends_at: string | null;
+          plan_expires_at: string | null;
+          trial_used_plans: string[];
+          billing_mode: 'manual' | 'automatic';
+          billing_interval: 'monthly' | 'yearly' | null;
+          current_period_start: string | null;
+          current_period_end: string | null;
+          next_billing_at: string | null;
+          cancel_at_period_end: boolean;
+          grace_period_ends_at: string | null;
+          pending_downgrade_plan: WorkspacePlan | null;
+          scheduled_plan_id: 'free' | 'plus' | 'pro' | null;
+          provider: string | null;
+          provider_customer_id: string | null;
+          provider_subscription_id: string | null;
+          last_payment_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_user_id: string;
+          plan?: WorkspacePlan;
+          plan_status?: WorkspacePlanStatus;
+          trial_started_at?: string | null;
+          trial_ends_at?: string | null;
+          plan_expires_at?: string | null;
+          trial_used_plans?: string[];
+          billing_mode?: 'manual' | 'automatic';
+          billing_interval?: 'monthly' | 'yearly' | null;
+          current_period_start?: string | null;
+          current_period_end?: string | null;
+          next_billing_at?: string | null;
+          cancel_at_period_end?: boolean;
+          grace_period_ends_at?: string | null;
+          pending_downgrade_plan?: WorkspacePlan | null;
+          scheduled_plan_id?: 'free' | 'plus' | 'pro' | null;
+          provider?: string | null;
+          provider_customer_id?: string | null;
+          provider_subscription_id?: string | null;
+          last_payment_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          owner_user_id?: string;
+          plan?: WorkspacePlan;
+          plan_status?: WorkspacePlanStatus;
+          trial_started_at?: string | null;
+          trial_ends_at?: string | null;
+          plan_expires_at?: string | null;
+          trial_used_plans?: string[];
+          billing_mode?: 'manual' | 'automatic';
+          billing_interval?: 'monthly' | 'yearly' | null;
+          current_period_start?: string | null;
+          current_period_end?: string | null;
+          next_billing_at?: string | null;
+          cancel_at_period_end?: boolean;
+          grace_period_ends_at?: string | null;
+          pending_downgrade_plan?: WorkspacePlan | null;
+          scheduled_plan_id?: 'free' | 'plus' | 'pro' | null;
+          provider?: string | null;
+          provider_customer_id?: string | null;
+          provider_subscription_id?: string | null;
+          last_payment_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      billing_payments: {
+        Row: {
+          id: string;
+          billing_account_id: string;
+          workspace_id: string | null;
+          created_by_user_id: string | null;
+          provider: string;
+          provider_order_id: string;
+          provider_transaction_id: string | null;
+          provider_payment_type: string | null;
+          provider_subscription_id: string | null;
+          idempotency_key: string | null;
+          plan_id: 'plus' | 'pro';
+          billing_interval: 'monthly' | 'yearly';
+          billing_mode: 'manual' | 'automatic';
+          amount_idr: number;
+          currency: 'IDR';
+          status: 'pending' | 'processing' | 'succeeded' | 'failed' | 'expired' | 'canceled' | 'refunded' | 'partially_refunded';
+          checkout_url: string | null;
+          snap_token: string | null;
+          snap_redirect_url: string | null;
+          expires_at: string | null;
+          paid_at: string | null;
+          period_start: string | null;
+          period_end: string | null;
+          failure_reason: string | null;
+          raw_provider_response: Record<string, unknown>;
+          metadata: Record<string, unknown>;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          billing_account_id: string;
+          workspace_id?: string | null;
+          created_by_user_id?: string | null;
+          provider?: string;
+          provider_order_id: string;
+          provider_transaction_id?: string | null;
+          provider_payment_type?: string | null;
+          provider_subscription_id?: string | null;
+          idempotency_key?: string | null;
+          plan_id: 'plus' | 'pro';
+          billing_interval: 'monthly' | 'yearly';
+          billing_mode: 'manual' | 'automatic';
+          amount_idr: number;
+          currency?: 'IDR';
+          status?: 'pending' | 'processing' | 'succeeded' | 'failed' | 'expired' | 'canceled' | 'refunded' | 'partially_refunded';
+          checkout_url?: string | null;
+          snap_token?: string | null;
+          snap_redirect_url?: string | null;
+          expires_at?: string | null;
+          paid_at?: string | null;
+          period_start?: string | null;
+          period_end?: string | null;
+          failure_reason?: string | null;
+          raw_provider_response?: Record<string, unknown>;
+          metadata?: Record<string, unknown>;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['billing_payments']['Insert']>;
+        Relationships: [];
+      };
+      billing_webhook_events: {
+        Row: {
+          id: string;
+          provider: string;
+          event_key: string;
+          provider_order_id: string | null;
+          provider_transaction_id: string | null;
+          payment_id: string | null;
+          payload: Record<string, unknown>;
+          processing_status: 'received' | 'processing' | 'processed' | 'ignored' | 'failed';
+          error_message: string | null;
+          received_at: string;
+          processed_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          provider: string;
+          event_key: string;
+          provider_order_id?: string | null;
+          provider_transaction_id?: string | null;
+          payment_id?: string | null;
+          payload?: Record<string, unknown>;
+          processing_status?: 'received' | 'processing' | 'processed' | 'ignored' | 'failed';
+          error_message?: string | null;
+          received_at?: string;
+          processed_at?: string | null;
+        };
+        Update: Partial<Database['public']['Tables']['billing_webhook_events']['Insert']>;
+        Relationships: [];
+      };
+      billing_daily_publication_usage: {
+        Row: {
+          billing_account_id: string;
+          usage_date: string;
+          publication_count: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          billing_account_id: string;
+          usage_date: string;
+          publication_count?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          billing_account_id?: string;
+          usage_date?: string;
+          publication_count?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      billing_quota_reservations: {
+        Row: {
+          id: string;
+          billing_account_id: string;
+          quota_kind: 'monthly_publications' | 'active_scheduled_publications';
+          period_key: string;
+          reservation_key: string;
+          amount: number;
+          status: 'reserved' | 'released' | 'consumed';
+          meta: Record<string, unknown>;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          billing_account_id: string;
+          quota_kind: 'monthly_publications' | 'active_scheduled_publications';
+          period_key: string;
+          reservation_key: string;
+          amount: number;
+          status?: 'reserved' | 'released' | 'consumed';
+          meta?: Record<string, unknown>;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          billing_account_id?: string;
+          quota_kind?: 'monthly_publications' | 'active_scheduled_publications';
+          period_key?: string;
+          reservation_key?: string;
+          amount?: number;
+          status?: 'reserved' | 'released' | 'consumed';
+          meta?: Record<string, unknown>;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       workspaces: {
         Row: {
           id: string;
@@ -536,6 +772,7 @@ export interface Database {
           slug: string;
           owner_user_id: string;
           is_personal: boolean;
+          billing_account_id: string | null;
           plan: WorkspacePlan;
           plan_status: WorkspacePlanStatus;
           trial_started_at: string | null;
@@ -551,6 +788,7 @@ export interface Database {
           slug: string;
           owner_user_id: string;
           is_personal?: boolean;
+          billing_account_id?: string | null;
           plan?: WorkspacePlan;
           plan_status?: WorkspacePlanStatus;
           trial_started_at?: string | null;
@@ -566,6 +804,7 @@ export interface Database {
           slug?: string;
           owner_user_id?: string;
           is_personal?: boolean;
+          billing_account_id?: string | null;
           plan?: WorkspacePlan;
           plan_status?: WorkspacePlanStatus;
           trial_started_at?: string | null;
@@ -946,9 +1185,81 @@ export interface Database {
           current_count: number;
         }[];
       };
+      reserve_workspace_daily_publications: {
+        Args: { p_workspace_id: string; p_usage_date: string; p_limit: number | null; p_amount: number };
+        Returns: {
+          allowed: boolean;
+          current_count: number;
+          remaining: number;
+        }[];
+      };
       release_workspace_daily_post: {
         Args: { p_workspace_id: string; p_usage_date: string };
         Returns: number;
+      };
+      release_workspace_daily_publications: {
+        Args: { p_workspace_id: string; p_usage_date: string; p_amount: number };
+        Returns: number;
+      };
+      reserve_billing_daily_publication: {
+        Args: { p_billing_account_id: string; p_usage_date: string; p_limit: number | null };
+        Returns: {
+          allowed: boolean;
+          current_count: number;
+          remaining: number;
+        }[];
+      };
+      reserve_billing_daily_publications: {
+        Args: { p_billing_account_id: string; p_usage_date: string; p_limit: number | null; p_amount: number };
+        Returns: {
+          allowed: boolean;
+          current_count: number;
+          remaining: number;
+        }[];
+      };
+      release_billing_daily_publication: {
+        Args: { p_billing_account_id: string; p_usage_date: string };
+        Returns: number;
+      };
+      release_billing_daily_publications: {
+        Args: { p_billing_account_id: string; p_usage_date: string; p_amount: number };
+        Returns: number;
+      };
+      reserve_billing_quota_slots: {
+        Args: { p_billing_account_id: string; p_quota_kind: string; p_period_key: string; p_limit: number; p_amount: number; p_reservation_key: string; p_count_mode?: string };
+        Returns: { allowed: boolean; current_count: number; remaining: number; already_applied: boolean }[];
+      };
+      release_billing_quota_slots: {
+        Args: { p_reservation_key: string };
+        Returns: { released: boolean; billing_account_id: string | null; quota_kind: string | null; period_key: string | null; amount: number }[];
+      };
+      consume_billing_quota_slots: {
+        Args: { p_reservation_key: string };
+        Returns: { consumed: boolean; billing_account_id: string | null; quota_kind: string | null; period_key: string | null; amount: number }[];
+      };
+      check_billing_publication_quota: {
+        Args: { p_billing_account_id: string; p_quota_kind: string; p_limit: number; p_amount?: number; p_month_start?: string | null; p_month_end?: string | null };
+        Returns: { allowed: boolean; current_count: number; remaining: number }[];
+      };
+      finalize_billing_quota_slots_for_post: {
+        Args: { p_post_id: string; p_outcome?: string };
+        Returns: number;
+      };
+      apply_billing_payment_success: {
+        Args: {
+          p_payment_id: string;
+          p_provider_transaction_id: string | null;
+          p_provider_payment_type: string | null;
+          p_paid_at: string | null;
+          p_period_start: string | null;
+          p_period_end: string | null;
+          p_raw?: Record<string, unknown>;
+        };
+        Returns: { applied: boolean; billing_account_id: string; plan_id: string; billing_interval: string; billing_mode: string }[];
+      };
+      apply_due_billing_plan_changes: {
+        Args: { p_limit?: number };
+        Returns: { applied: boolean; billing_account_id: string; plan_id: string; effective_at: string }[];
       };
       increment_monthly_api_quota: {
         Args: {

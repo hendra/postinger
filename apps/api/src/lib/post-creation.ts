@@ -15,7 +15,9 @@ import { decryptToken } from './crypto';
 import {
   checkPublicationScheduleQuotas,
   releaseDailyPostSlot,
+  releasePublicationQuotaSlots,
   reserveDailyPostSlot,
+  reservePublicationQuotaSlots,
   resolveWorkspacePlanAndTimezone,
   resolveWorkspaceUsageDate,
 } from './plans';
@@ -593,38 +595,44 @@ export async function createScheduledPost(params: {
 
   const { accounts, uniqueMediaIds } = validated;
 
-  const { planId, timezone } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
+  const { planId, timezone, billingAccountId } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
     planId: params.planId,
     timezone: params.timezone,
   });
   const plan = getPlanDefinition(planId);
   const publicationCount = accounts.length;
 
-  const quotaCheck = await checkPublicationScheduleQuotas(adminDb, {
-    workspaceId,
-    planId,
-    publicationCount,
-  });
-  if (!quotaCheck.ok) {
-    return {
-      ok: false,
-      status: quotaCheck.status,
-      error: quotaCheck.message,
-      code: quotaCheck.status === 429 ? 'QUOTA_EXCEEDED' : undefined,
-    };
-  }
-
+  const postId = crypto.randomUUID();
   const usageDate = resolveWorkspaceUsageDate(
     parsed.data.publishNow ? null : scheduledAt,
     timezone
   );
+
+  const quotaReservation = await reservePublicationQuotaSlots(adminDb, {
+    workspaceId,
+    planId,
+    publicationCount,
+    billingAccountId,
+    reservationKeyPrefix: `post:${postId}`,
+  });
+  if (!quotaReservation.ok) {
+    return {
+      ok: false,
+      status: quotaReservation.status,
+      error: quotaReservation.message,
+      code: quotaReservation.status === 429 ? 'QUOTA_EXCEEDED' : undefined,
+    };
+  }
+
   const reserveRes = await reserveDailyPostSlot(adminDb, {
     workspaceId,
     planId,
     usageDate,
     amount: publicationCount,
+    billingAccountId,
   });
   if (!reserveRes.ok) {
+    await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
     return {
       ok: false,
       status: reserveRes.status,
@@ -636,6 +644,7 @@ export async function createScheduledPost(params: {
   const { data: post, error: postError } = await db
     .from('posts')
     .insert({
+      id: postId,
       user_id: userId,
       workspace_id: workspaceId,
       caption,
@@ -650,8 +659,9 @@ export async function createScheduledPost(params: {
 
   if (postError || !post) {
     if ((plan.maxPublicationsPerDay ?? plan.maxPostsPerDay) !== null) {
-      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount });
+      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount, billingAccountId });
     }
+    await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
     console.error('post-creation insert failed:', {
       code: (postError as any)?.code,
       message: (postError as any)?.message,
@@ -671,8 +681,9 @@ export async function createScheduledPost(params: {
     if (!attachRes.ok) {
       await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
       if ((plan.maxPublicationsPerDay ?? plan.maxPostsPerDay) !== null) {
-        await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount });
+        await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount, billingAccountId });
       }
+      await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
       return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
     }
     attachedIds = attachRes.attachedIds;
@@ -702,8 +713,9 @@ export async function createScheduledPost(params: {
     await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedIds });
     await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
     if ((plan.maxPublicationsPerDay ?? plan.maxPostsPerDay) !== null) {
-      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount });
+      await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount, billingAccountId });
     }
+    await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
     return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
   }
 

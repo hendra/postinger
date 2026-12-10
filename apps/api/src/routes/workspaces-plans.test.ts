@@ -139,7 +139,7 @@ describe('workspace plan enforcement routes', () => {
       expect(body.error).toBe(MESSAGES_ID.QUOTA_WORKSPACES_EXCEEDED);
     });
 
-    it('allows a Standard/Pro user who owns an active or trialing workspace to create a 2nd workspace (201)', async () => {
+    it('allows a Plus billing account on trial to create a 2nd workspace (201)', async () => {
       const futureTrialEnd = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
       let wsCall = 0;
       mockFrom.mockImplementation((table: string) => {
@@ -147,15 +147,18 @@ describe('workspace plan enforcement routes', () => {
           wsCall += 1;
           if (wsCall === 1) {
             return createBuilder({
-              data: [
-                { id: 'ws-free', plan: 'free', plan_status: 'active' },
-                { id: WS_ID, plan: 'standard', plan_status: 'trialing', trial_ends_at: futureTrialEnd },
-              ],
+              data: [{ id: WS_ID, billing_account_id: 'ba-test', plan: 'plus', plan_status: 'trialing', trial_ends_at: futureTrialEnd }],
               error: null,
             });
           }
           return createBuilder({
             data: { id: 'ws-second', name: 'Agency Client', is_personal: false, owner_user_id: USER_ID },
+            error: null,
+          });
+        }
+        if (table === 'billing_accounts') {
+          return createBuilder({
+            data: { id: 'ba-test', plan: 'plus', plan_status: 'trialing', trial_ends_at: futureTrialEnd },
             error: null,
           });
         }
@@ -424,13 +427,13 @@ describe('workspace plan enforcement routes', () => {
       expect(body.error).toBe(MESSAGES_ID.QUOTA_USERS_EXCEEDED);
     });
 
-    it('enforces max 5 seats on Pro (blocks 6th with 409)', async () => {
+    it('enforces max 10 seats on Pro (blocks 11th with 409)', async () => {
       const futureExpiry = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
       mockFrom.mockImplementation((table: string) => {
         if (table === 'workspace_members') {
           const b: any = createBuilder({
-            data: [{ user_id: USER_ID }, { user_id: 'u-2' }, { user_id: 'u-3' }],
-            count: 3,
+            data: Array.from({ length: 8 }, (_, i) => ({ user_id: i === 0 ? USER_ID : `u-${i + 1}` })),
+            count: 8,
             error: null,
           });
           b.maybeSingle = mock().mockResolvedValue({ data: { role: 'owner' }, error: null });
@@ -720,7 +723,7 @@ describe('workspace plan enforcement routes', () => {
   });
 
   describe('POST /v1/workspaces/:id/agent-tokens (API key count limit)', () => {
-    it('blocks creating a 6th active API key (409)', async () => {
+    it('blocks creating an 11th active API key on Pro (409)', async () => {
       const futureExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
       let tokenInserted = false;
 
@@ -737,13 +740,9 @@ describe('workspace plan enforcement routes', () => {
         if (table === 'workspace_agent_tokens') {
           const b: any = createBuilder({
             data: [
-              { id: 't1', expires_at: null, revoked_at: null },
-              { id: 't2', expires_at: futureExpiry, revoked_at: null },
-              { id: 't3', expires_at: null, revoked_at: null },
-              { id: 't4', expires_at: null, revoked_at: null },
-              { id: 't5', expires_at: null, revoked_at: null },
+              ...Array.from({ length: 10 }, (_, i) => ({ id: `t${i + 1}`, expires_at: i === 1 ? futureExpiry : null, revoked_at: null })),
             ],
-            count: 5,
+            count: 10,
             error: null,
           });
           b.insert = mock(() => {
@@ -771,7 +770,7 @@ describe('workspace plan enforcement routes', () => {
       expect(tokenInserted).toBe(false);
     });
 
-    it('ignores revoked and expired tokens when counting active API keys and allows creating the 5th active key (201)', async () => {
+    it('ignores revoked and expired tokens when counting active API keys (201)', async () => {
       const pastExpiry = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       const futureExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
       let tokenCall = 0;
