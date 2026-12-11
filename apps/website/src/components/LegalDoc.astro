@@ -23,8 +23,11 @@ const { title, description, jsonLd, badge, heading, introHtml, toc } = Astro.pro
     <main id="konten-utama" class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-20">
       <div class="legal-shell">
         <aside class="legal-toc-wrap" aria-label="Daftar isi">
-          <nav class="legal-toc" aria-label="Daftar isi">
-            <p class="legal-toc-label">Daftar isi</p>
+          <nav class="legal-toc legal-doc-toc" aria-label="Daftar isi">
+            <div class="legal-toc-heading">
+              <p class="legal-toc-label">Daftar isi</p>
+              <span class="legal-toc-count">{String(toc.length).padStart(2, '0')}</span>
+            </div>
             <ol class="legal-toc-list">
               {toc.map((item) => (
                 <li><a class="legal-toc-link" href={`#${item.id}`}>{item.label}</a></li>
@@ -47,28 +50,26 @@ const { title, description, jsonLd, badge, heading, introHtml, toc } = Astro.pro
   </div>
   <script is:inline>
     (() => {
-      const toc = document.querySelector('.legal-toc');
-      const wrap = document.querySelector('.legal-toc-wrap');
-      const footer = document.querySelector('footer');
-      if (!toc || !wrap || !footer) return;
-      const mq = window.matchMedia('(min-width: 1360px)');
-      const place = () => {
-        if (!mq.matches) { toc.style.position=''; toc.style.top=''; toc.style.left=''; toc.style.width=''; toc.style.maxHeight=''; toc.style.overflowY=''; return; }
-        const r = wrap.getBoundingClientRect();
-        const footerTop = footer.getBoundingClientRect().top;
-        const top = 88;
-        const maxH = Math.max(160, Math.min(window.innerHeight - top - 16, footerTop - top - 16));
-        toc.style.position = 'fixed';
-        toc.style.top = top + 'px';
-        toc.style.left = r.left + 'px';
-        toc.style.width = r.width + 'px';
-        toc.style.maxHeight = maxH + 'px';
-        toc.style.overflowY = 'auto';
-      };
-      window.addEventListener('scroll', place, { passive: true });
-      window.addEventListener('resize', place);
-      window.addEventListener('load', place);
-      place();
+      const nav = document.querySelector('.legal-doc-toc');
+      if (!nav || !('IntersectionObserver' in window)) return;
+      const links = Array.from(nav.querySelectorAll('.legal-toc-link'));
+      const sections = links
+        .map((link) => document.getElementById(link.hash.slice(1)))
+        .filter(Boolean);
+      const linkById = new Map(links.map((link) => [link.hash.slice(1), link]));
+      const observer = new IntersectionObserver((entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (!visible) return;
+        links.forEach((link) => {
+          const active = link === linkById.get(visible.target.id);
+          link.classList.toggle('is-active', active);
+          if (active) link.setAttribute('aria-current', 'location');
+          else link.removeAttribute('aria-current');
+        });
+      }, { rootMargin: '-96px 0px -68% 0px', threshold: 0 });
+      sections.forEach((section) => observer.observe(section));
     })();
   </script>
 </Layout>
