@@ -2,7 +2,6 @@ import { useEffect, useState } from 'preact/hooks';
 import useSWR, { useSWRConfig } from 'swr';
 import { CAPTION_MAX_LENGTH, DEFAULT_TIMEZONE, TEMPLATE_HASHTAGS_MAX_LENGTH, TEMPLATE_TITLE_MAX_LENGTH, TIMEZONES, TIMEZONE_IDS, type TimezoneId } from '@postinger/shared';
 import { Layout } from '../components/Layout';
-import { Icon } from '../components/Icon';
 import { api, ApiError, cancelBillingRenewal, createBillingCheckout, formatPlanPriceIdr, formatRemainingDays, getBillingPayments, getBillingSummary, getPlanStatusLabel, getWorkspaceUsage, PLAN_DEFINITIONS, reconcileBillingPayment, startWorkspaceTrial, UPGRADE_CTA_URL, type BillingPayment, type BillingSummary } from '../lib/api';
 import type { CaptionTemplate, MeResponse, Profile } from '../lib/types';
 
@@ -13,6 +12,7 @@ const emptyDraft: TemplateDraft = { title: '', caption: '', hashtags: '' };
 export function Settings() {
   const { data, error, isLoading, mutate } = useSWR('/v1/me', (p) => api<{ profile: Profile }>(p));
   const profile = data?.profile;
+  const savedTimezone = (profile?.timezone && profile.timezone in TIMEZONES ? profile.timezone : DEFAULT_TIMEZONE) as TimezoneId;
   const { data: tplData, error: tplError, isLoading: tplLoading, mutate: mutateTpl } = useSWR('/v1/templates', (p) => api<{ items: CaptionTemplate[] }>(p));
   const templates = tplData?.items ?? [];
 
@@ -147,23 +147,31 @@ export function Settings() {
 
   return (
     <Layout>
-      <div class="page-header">
+      <div class="page-header settings-page-header">
         <div>
-          <h1><span class="heading-icon"><Icon name="settings" size={24} /></span>Pengaturan</h1>
-          <p class="muted">Kelola profil, zona waktu, dan template caption.</p>
+          <p class="section-kicker">Akun dan workspace</p>
+          <h1>Pengaturan</h1>
+          <p class="muted">Kelola profil, cara kerja tim, paket, dan koneksi aplikasi dari satu tempat.</p>
         </div>
       </div>
 
       {error && <div class="alert error" style="margin-bottom:16px">{(error as any).message}</div>}
 
-      <div class="settings-grid">
-        <PlanUsageSection />
-        <BillingSection />
+      <nav class="settings-jump-nav" aria-label="Bagian pengaturan">
+        <a href="#profil">Profil</a>
+        <a href="#template-caption">Template</a>
+        <a href="#paket-penggunaan">Paket dan penggunaan</a>
+        <a href="#paket-tagihan">Tagihan</a>
+        <a href="#workspace-tim">Workspace dan tim</a>
+        <a href="#integrasi-agen">Token agen</a>
+        <a href="#aplikasi-terhubung">Aplikasi terhubung</a>
+      </nav>
 
-        <form class="card stack" onSubmit={onSubmit}>
+      <div class="settings-grid settings-page-grid">
+        <form id="profil" class="card stack settings-profile-card" onSubmit={onSubmit}>
           <div>
             <h2>Profil</h2>
-            <p class="muted small">Nama ini dipakai untuk personalisasi akunmu.</p>
+            <p class="muted small">Atur nama yang tampil dan zona waktu untuk penjadwalan.</p>
           </div>
 
           {err && <div class="alert error">{err}</div>}
@@ -195,9 +203,7 @@ export function Settings() {
               ))}
             </select>
           </label>
-          <p class="small muted" style="margin-top:-4px">
-            Zona waktu dipakai saat kamu menjadwalkan posting. Default: WIB (Asia/Jakarta).
-          </p>
+          <p class="small muted" style="margin-top:-4px">Jadwal postingan mengikuti zona waktu ini. Default: WIB (Asia/Jakarta).</p>
 
           <div class="row">
             <button class="btn primary" type="submit" disabled={isLoading || saving}>
@@ -206,25 +212,22 @@ export function Settings() {
           </div>
         </form>
 
-        <div class="card stack">
+        <aside class="card stack settings-timezone-card">
           <div>
-            <h2>Info zona waktu</h2>
-            <p class="muted small">Semua jadwal disimpan secara aman dan ditampilkan sesuai zona waktu pilihanmu.</p>
+            <h2>Zona waktu aktif</h2>
+            <p class="muted small">Periksa zona waktu sebelum menjadwalkan postingan untuk tim Anda.</p>
           </div>
-          <div class="tz-list">
-            {TIMEZONE_IDS.map((id) => (
-              <div class={`tz-item ${timezone === id ? 'active' : ''}`} key={id}>
-                <span class="tz-badge">{TIMEZONES[id].label}</span>
-                <span class="muted">{TIMEZONES[id].name}</span>
-              </div>
-            ))}
+          <div class="settings-timezone-current">
+            <span class="tz-badge">{TIMEZONES[savedTimezone].label}</span>
+            <strong>{TIMEZONES[savedTimezone].name}</strong>
           </div>
-        </div>
+          <p class="small muted">Perubahan zona waktu berlaku setelah Anda menyimpan profil.</p>
+        </aside>
 
-        <form class="card stack settings-templates" onSubmit={saveTemplate} style="grid-column: 1 / -1;">
+        <form id="template-caption" class="card stack settings-templates" onSubmit={saveTemplate} style="grid-column: 1 / -1;">
           <div>
-            <h2>Template Caption</h2>
-            <p class="muted small">Simpan caption/hashtag yang sering dipakai. Template hanya milik akunmu.</p>
+            <h2>Template caption</h2>
+            <p class="muted small">Simpan tulisan yang sering dipakai agar posting berikutnya lebih cepat dibuat.</p>
           </div>
 
           {tplErr && <div class="alert error">{tplErr}</div>}
@@ -319,17 +322,20 @@ export function Settings() {
             </div>
 
             <div class="settings-template-list">
-              <h3 style="margin:0 0 8px;font-size:15px">Template tersimpan</h3>
+              <div class="settings-template-list-head">
+                <h3>Template tersimpan</h3>
+                <span class="small muted">{templates.length} template</span>
+              </div>
               {tplLoading ? <p class="muted small">Memuat template...</p> : tplError ? <p class="small" style="color:#b91c1c">Gagal memuat template.</p> : templates.length === 0 ? <p class="muted small">Belum ada template.</p> : (
-                <div class="stack" style="gap:10px;max-height:280px;overflow:auto;padding-right:4px">
+                <div class="settings-template-items">
                   {templates.map((t) => (
-                    <div key={t.id} class="tz-item" style="align-items:flex-start;justify-content:space-between;gap:12px">
-                      <div style="min-width:0">
-                        <div style="font-weight:700">{t.title}</div>
-                        <div class="small muted" style="white-space:pre-wrap;margin-top:4px">{t.caption.length > 120 ? t.caption.slice(0, 120) + '…' : t.caption}</div>
-                        {t.hashtags && <div class="small muted" style="margin-top:4px">{t.hashtags}</div>}
+                    <div key={t.id} class="settings-template-item">
+                      <div class="settings-template-copy">
+                        <strong>{t.title}</strong>
+                        <p class="small muted">{t.caption.length > 120 ? t.caption.slice(0, 120) + '…' : t.caption}</p>
+                        {t.hashtags && <p class="small muted">{t.hashtags}</p>}
                       </div>
-                      <div class="row" style="flex-shrink:0">
+                      <div class="settings-template-actions">
                         <button class="btn" type="button" onClick={() => startEdit(t)}>Edit</button>
                         <button class="btn danger" type="button" onClick={() => void deleteTemplate(t.id)}>Hapus</button>
                       </div>
@@ -341,6 +347,8 @@ export function Settings() {
           </div>
         </form>
 
+        <PlanUsageSection />
+        <BillingSection />
         <WorkspaceSection />
         <AgentTokensSection />
         <OAuthGrantsSection />
@@ -937,7 +945,7 @@ function WorkspaceSection() {
   }
 
   return (
-    <div class="card stack settings-templates" style="grid-column: 1 / -1;">
+    <div id="workspace-tim" class="card stack settings-templates" style="grid-column: 1 / -1;">
       <div>
         <h2>Workspace & Tim</h2>
         <p class="muted small">Workspace memisahkan akun sosial, posting, media, dan token agen. Akses selalu dicek di server.</p>
@@ -1089,7 +1097,7 @@ function AgentTokensSection() {
   }
 
   return (
-    <div class="card stack settings-templates" style="grid-column: 1 / -1;">
+    <div id="integrasi-agen" class="card stack settings-templates" style="grid-column: 1 / -1;">
       <div>
         <h2>Token Akses Agen (MCP)</h2>
         <p class="muted small">Token ini dipakai agen eksternal (ChatGPT/Claude/Gemini/n8n/dll) untuk mengakses Postinger lewat MCP. Perlakukan seperti password. Token hanya ditampilkan sekali saat dibuat.</p>
@@ -1182,7 +1190,7 @@ function OAuthGrantsSection() {
   }
 
   return (
-    <div class="card stack settings-templates" style="grid-column: 1 / -1;">
+    <div id="aplikasi-terhubung" class="card stack settings-templates" style="grid-column: 1 / -1;">
       <div>
         <h2>Aplikasi MCP Terhubung (OAuth)</h2>
         <p class="muted small">Aplikasi eksternal yang diberi akses ke workspace melalui OAuth 2.1. Pencabutan akses langsung membatalkan token aktif aplikasi tersebut.</p>

@@ -52,10 +52,11 @@ export function Analytics() {
 
   return (
     <Layout>
-      <div class="page-header">
+      <div class="page-header workspace-page-header">
         <div>
+          <p class="section-kicker">Wawasan</p>
           <h1>Analitik</h1>
-          <p class="muted">Ringkasan performa postingan yang sudah terbit.</p>
+          <p class="muted">Pantau jangkauan dan interaksi postingan yang sudah terbit.</p>
         </div>
         <button class="btn primary" type="button" onClick={refresh} disabled={syncing}>
           <span class="icon"><Icon name="analytics" size={16} /></span>
@@ -70,19 +71,19 @@ export function Analytics() {
         </div>
       ) : null}
 
-      <div class="analytics-filters">
-        <div class="segmented">
+      <div class="analytics-filters workspace-panel" role="group" aria-label="Filter analitik">
+        <div class="segmented" role="group" aria-label="Rentang waktu">
           {(['7d', '30d', '90d'] as const).map((item) => (
             <button key={item} class={`seg${range === item ? ' active' : ''}`} type="button" onClick={() => setRange(item)}>
               {item === '7d' ? '7 Hari' : item === '30d' ? '30 Hari' : '90 Hari'}
             </button>
           ))}
         </div>
-        <select value={platform} onChange={(event) => setPlatform((event.currentTarget as HTMLSelectElement).value)}>
+        <select aria-label="Filter platform" value={platform} onChange={(event) => setPlatform((event.currentTarget as HTMLSelectElement).value)}>
           <option value="">Semua platform</option>
           {Object.entries(platformLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
-        <select value={accountId} onChange={(event) => setAccountId((event.currentTarget as HTMLSelectElement).value)}>
+        <select aria-label="Filter akun" value={accountId} onChange={(event) => setAccountId((event.currentTarget as HTMLSelectElement).value)}>
           <option value="">Semua akun</option>
           {(accountsData?.accounts ?? []).map((account) => (
             <option key={account.id} value={account.id}>{account.account_name || account.platform_account_id}</option>
@@ -119,7 +120,7 @@ export function Analytics() {
             </div>
           ) : (
             <div class="ops-grid">
-              <div class="card">
+              <div class="card workspace-panel">
                 <div class="panel-head">
                   <h2>Performa per platform</h2>
                 </div>
@@ -157,7 +158,7 @@ export function Analytics() {
                 </div>
               </div>
 
-              <div class="card">
+              <div class="card workspace-panel">
                 <div class="panel-head">
                   <h2>Post dengan performa terbaik</h2>
                 </div>
