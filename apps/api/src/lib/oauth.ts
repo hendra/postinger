@@ -6,15 +6,17 @@ import type { Platform } from '@postinger/db';
 
 export type { Platform };
 
-export const META_GRAPH_VERSION = 'v21.0';
+export const META_GRAPH_VERSION = 'v27.0';
+export const META_GRAPH_API = `https://graph.facebook.com/${META_GRAPH_VERSION}`;
 
 export const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 export const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 export const YOUTUBE_CHANNELS_ENDPOINT = 'https://www.googleapis.com/youtube/v3/channels';
 
 export const META_OAUTH_ENDPOINT = `https://www.facebook.com/${META_GRAPH_VERSION}/dialog/oauth`;
-export const META_TOKEN_ENDPOINT = `https://graph.facebook.com/${META_GRAPH_VERSION}/oauth/access_token`;
-export const META_ME_ACCOUNTS_ENDPOINT = `https://graph.facebook.com/${META_GRAPH_VERSION}/me/accounts`;
+export const META_TOKEN_ENDPOINT = `${META_GRAPH_API}/oauth/access_token`;
+export const META_ME_ENDPOINT = `${META_GRAPH_API}/me`;
+export const META_ME_ACCOUNTS_ENDPOINT = `${META_GRAPH_API}/me/accounts`;
 
 export const TIKTOK_AUTHORIZE_ENDPOINT = 'https://www.tiktok.com/v2/auth/authorize/';
 export const TIKTOK_TOKEN_ENDPOINT = 'https://open.tiktokapis.com/v2/oauth/token/';
@@ -59,7 +61,7 @@ export const PINTEREST_SCOPES = [
 export const META_ACCOUNTS_FIELDS =
   'id,name,access_token,picture,instagram_business_account{id,username,profile_picture_url}';
 
-export const META_IG_ACCOUNTS_ENDPOINT = `https://graph.facebook.com/${META_GRAPH_VERSION}/me/assigned_instagram_accounts`;
+export const META_IG_ACCOUNTS_ENDPOINT = `${META_GRAPH_API}/me/assigned_instagram_accounts`;
 export const META_IG_ACCOUNTS_FIELDS = 'id,username,profile_picture_url';
 
 export const TIKTOK_USER_INFO_FIELDS = 'open_id,union_id,avatar_url,display_name';
@@ -72,6 +74,7 @@ export interface OAuthProviderEnv {
   GOOGLE_CLIENT_SECRET?: string;
   META_APP_ID?: string;
   META_APP_SECRET?: string;
+  META_FACEBOOK_LOGIN_CONFIG_ID?: string;
   META_INSTAGRAM_LOGIN_CONFIG_ID?: string;
   TIKTOK_CLIENT_KEY?: string;
   TIKTOK_CLIENT_SECRET?: string;
@@ -258,8 +261,15 @@ export function buildOAuthUrl(
       return `${GOOGLE_AUTH_ENDPOINT}?${params.toString()}`;
     }
     case 'facebook': {
+      // Optional FB Login for Business config. When set, the config owns permissions/assets;
+      // otherwise fall back to the legacy Page OAuth scope flow.
+      const facebookConfigId = env.META_FACEBOOK_LOGIN_CONFIG_ID;
       params.set('client_id', env.META_APP_ID ?? '');
-      params.set('scope', META_FACEBOOK_SCOPES.join(','));
+      if (facebookConfigId) {
+        params.set('config_id', facebookConfigId);
+      } else {
+        params.set('scope', META_FACEBOOK_SCOPES.join(','));
+      }
       return `${META_OAUTH_ENDPOINT}?${params.toString()}`;
     }
     case 'instagram': {
@@ -830,6 +840,118 @@ function readPinterestProfileImage(value: unknown): string | null {
 export interface PinterestBoard {
   id: string;
   name: string;
+}
+
+export interface MetaDiscoveryDiagnostics {
+  userIdPresent: boolean;
+  permissions: Array<{ permission: string; status: string }>;
+  granularScopes: Array<{ scope: string; targetIdsCount: number }>;
+  candidatesReturned: number;
+  candidatesUsable: number;
+  candidatesMissingId: number;
+  candidatesMissingToken: number;
+}
+
+function readStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((v): v is string => typeof v === 'string' && v.length > 0);
+}
+
+/**
+ * Sanitized diagnostics for Meta account discovery. NEVER returns or logs tokens.
+ * Used to explain no_accounts / missing Page assets without exposing secrets.
+ */
+export async function diagnoseMetaAccountDiscovery(
+  platform: 'facebook' | 'instagram',
+  tokens: OAuthTokens,
+  env: OAuthProviderEnv
+): Promise<MetaDiscoveryDiagnostics> {
+  const authHeader = { Authorization: `Bearer ${tokens.accessToken}` };
+  const diagnostics: MetaDiscoveryDiagnostics = {
+    userIdPresent: false,
+    permissions: [],
+    granularScopes: [],
+    candidatesReturned: 0,
+    candidatesUsable: 0,
+    candidatesMissingId: 0,
+    candidatesMissingToken: 0,
+  };
+
+  try {
+    const me = await getJson(`${META_ME_ENDPOINT}?fields=id`, authHeader, 'oauth_exchange_failed');
+    diagnostics.userIdPresent = isRecord(me) && typeof me.id === 'string' && me.id.length > 0;
+  } catch {
+    // keep partial diagnostics
+  }
+
+  try {
+    const perms = await getJson(`${META_ME_ENDPOINT}/permissions`, authHeader, 'oauth_exchange_failed');
+    const data = isRecord(perms) && Array.isArray(perms.data) ? perms.data : [];
+    diagnostics.permissions = data
+      .filter(isRecord)
+      .map((p) => ({
+        permission: readString(p.permission) ?? '',
+        status: readString(p.status) ?? '',
+      }))
+      .filter((p) => p.permission.length > 0);
+  } catch {
+    // keep partial diagnostics
+  }
+
+  // debug_token provides granular scopes (selected page/IG assets) when available.
+  if (env.META_APP_ID && env.META_APP_SECRET) {
+    try {
+      const appAccessToken = `${env.META_APP_ID}|${env.META_APP_SECRET}`;
+      const params = new URLSearchParams({
+        input_token: tokens.accessToken,
+        access_token: appAccessToken,
+      });
+      const debug = await getJson(`${META_GRAPH_API}/debug_token?${params.toString()}`, {}, 'oauth_exchange_failed');
+      const data = isRecord(debug) && isRecord(debug.data) ? debug.data : null;
+      const granular = data && Array.isArray(data.granular_scopes) ? data.granular_scopes : [];
+      diagnostics.granularScopes = granular
+        .filter(isRecord)
+        .map((g) => ({
+          scope: readString(g.scope) ?? '',
+          targetIdsCount: readStringArray(g.target_ids).length,
+        }))
+        .filter((g) => g.scope.length > 0);
+    } catch {
+      // keep partial diagnostics
+    }
+  }
+
+  try {
+    if (platform === 'facebook') {
+      const params = new URLSearchParams({ fields: META_ACCOUNTS_FIELDS });
+      const body = await getJson(`${META_ME_ACCOUNTS_ENDPOINT}?${params.toString()}`, authHeader, 'oauth_exchange_failed');
+      const pages = isRecord(body) && Array.isArray(body.data) ? body.data : [];
+      diagnostics.candidatesReturned = pages.length;
+      for (const page of pages) {
+        if (!isRecord(page)) continue;
+        const hasId = typeof page.id === 'string' && page.id.length > 0;
+        const hasToken = typeof page.access_token === 'string' && page.access_token.length > 0;
+        if (!hasId) diagnostics.candidatesMissingId += 1;
+        if (!hasToken) diagnostics.candidatesMissingToken += 1;
+        if (hasId && hasToken) diagnostics.candidatesUsable += 1;
+      }
+    } else {
+      const params = new URLSearchParams({ fields: META_IG_ACCOUNTS_FIELDS });
+      const body = await getJson(`${META_IG_ACCOUNTS_ENDPOINT}?${params.toString()}`, authHeader, 'oauth_exchange_failed');
+      const accounts = isRecord(body) && Array.isArray(body.data) ? body.data : [];
+      diagnostics.candidatesReturned = accounts.length;
+      for (const account of accounts) {
+        if (!isRecord(account)) continue;
+        const hasId = typeof account.id === 'string' && account.id.length > 0;
+        if (!hasId) diagnostics.candidatesMissingId += 1;
+        else diagnostics.candidatesUsable += 1;
+      }
+    }
+  } catch {
+    // keep partial diagnostics
+  }
+
+  return diagnostics;
 }
 
 export async function listPinterestBoards(accessToken: string): Promise<PinterestBoard[]> {

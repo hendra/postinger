@@ -10,9 +10,11 @@ import {
   buildOAuthUrl,
   exchangeOAuthCode,
   discoverAccounts,
+  diagnoseMetaAccountDiscovery,
   generateCodeVerifier,
   codeChallengeS256,
   listPinterestBoards,
+  META_ME_ENDPOINT,
   type OAuthTokens,
 } from '../lib/oauth';
 import { fetchTikTokCreatorInfo } from '../lib/tiktok-creator-info';
@@ -176,6 +178,24 @@ socialAccountRoutes.get('/callback/:platform', async (c) => {
   }
 
   if (!candidates || candidates.length === 0) {
+    if (platform === 'facebook' || platform === 'instagram') {
+      try {
+        const diagnostics = await diagnoseMetaAccountDiscovery(platform, tokens, env as unknown as Record<string, string>);
+        console.warn('[oauth][meta] no_accounts', {
+          platform,
+          workspaceId: state.workspaceId ?? null,
+          userIdPresent: diagnostics.userIdPresent,
+          permissions: diagnostics.permissions,
+          granularScopes: diagnostics.granularScopes,
+          candidatesReturned: diagnostics.candidatesReturned,
+          candidatesUsable: diagnostics.candidatesUsable,
+          candidatesMissingId: diagnostics.candidatesMissingId,
+          candidatesMissingToken: diagnostics.candidatesMissingToken,
+        });
+      } catch {
+        console.warn('[oauth][meta] no_accounts diagnostics failed', { platform });
+      }
+    }
     return appRedirect(env, { error: 'no_accounts' });
   }
 
@@ -196,7 +216,7 @@ socialAccountRoutes.get('/callback/:platform', async (c) => {
   if (platform === 'facebook' || platform === 'instagram') {
     providerApp = 'meta';
     try {
-      const meRes = await fetch(`https://graph.facebook.com/v21.0/me?fields=id&access_token=${encodeURIComponent(tokens.accessToken)}`);
+      const meRes = await fetch(`${META_ME_ENDPOINT}?fields=id&access_token=${encodeURIComponent(tokens.accessToken)}`);
       const meBody = await meRes.json().catch(() => null) as any;
       if (meRes.ok && meBody && typeof meBody.id === 'string') providerAuthorizingUserId = meBody.id;
     } catch {

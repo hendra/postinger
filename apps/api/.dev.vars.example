@@ -10,6 +10,8 @@ GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 META_APP_ID=
 META_APP_SECRET=
+# Optional: Facebook Login for Business config id for Page connect (fallback: legacy Page OAuth scopes)
+META_FACEBOOK_LOGIN_CONFIG_ID=
 # Instagram API with Unified Login (FB Login for Business config id)
 META_INSTAGRAM_LOGIN_CONFIG_ID=
 TIKTOK_CLIENT_KEY=

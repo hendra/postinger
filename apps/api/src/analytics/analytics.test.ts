@@ -84,7 +84,7 @@ describe('analytics providers', () => {
     const result = await getAnalyticsFetcher('instagram')({ platform: 'instagram', accessToken: 'token', platformAccountId: 'ig', externalPostId: 'media-1', publishedAt: null });
 
     expect(fetchMock.mock.calls[0]?.[0]).toContain('like_count%2Ccomments_count');
-    expect(fetchMock.mock.calls[1]?.[0]).toContain('/insights?metric=impressions,reach,saved,shares,views');
+    expect(fetchMock.mock.calls[1]?.[0]).toContain('/insights?metric=reach,saved,shares,views');
     expect(result.metrics).toEqual({ views: 450, impressions: 300, reach: 210, likes: 11, comments: 2, shares: 7, saves: 5 });
   });
 

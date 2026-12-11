@@ -1,9 +1,10 @@
 import type { Platform } from '@postinger/shared';
+import { META_GRAPH_API } from '../lib/oauth';
 import { AnalyticsFetchError, emptyMetrics, type AnalyticsFetchInput, type AnalyticsFetchResult, type AnalyticsFetcher } from './types';
 
 export * from './types';
 
-const GRAPH = 'https://graph.facebook.com/v21.0';
+const GRAPH = META_GRAPH_API;
 
 async function readBody(response: Response): Promise<Record<string, any>> {
   return await response.json().catch(() => ({})) as Record<string, any>;
@@ -91,12 +92,14 @@ async function meta(input: AnalyticsFetchInput): Promise<AnalyticsFetchResult> {
   });
   const metrics = { ...emptyMetrics(), likes: numberOrNull(body.like_count ?? body.reactions?.summary?.total_count), comments: numberOrNull(body.comments_count ?? body.comments?.summary?.total_count), shares: numberOrNull(body.shares?.count ?? body.shares?.data?.length) };
   try {
-    const metric = input.platform === 'instagram' ? 'impressions,reach,saved,shares,views' : 'post_impressions,post_impressions_unique';
+    // IG: "impressions" was deprecated for v22+ (and errors for newer media); "views" is the replacement.
+    // FB: keep legacy post_impressions metrics and also accept newer media-view names defensively.
+    const metric = input.platform === 'instagram' ? 'reach,saved,shares,views' : 'post_impressions,post_impressions_unique';
     const insights = await request(`${GRAPH}/${encodeURIComponent(input.externalPostId)}/insights?metric=${metric}`, { headers: { Authorization: `Bearer ${input.accessToken}` } });
     for (const row of insights.data ?? []) {
       const value = numberOrNull(row.values?.[0]?.value);
-      if (row.name === 'impressions' || row.name === 'post_impressions') metrics.impressions = value;
-      if (row.name === 'reach' || row.name === 'post_impressions_unique') metrics.reach = value;
+      if (row.name === 'impressions' || row.name === 'post_impressions' || row.name === 'post_media_view') metrics.impressions = value;
+      if (row.name === 'reach' || row.name === 'post_impressions_unique' || row.name === 'post_total_media_view_unique') metrics.reach = value;
       if (row.name === 'saved') metrics.saves = value;
       if (row.name === 'shares') metrics.shares = value;
       if (row.name === 'views') metrics.views = value;
