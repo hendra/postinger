@@ -116,6 +116,7 @@ jobs:
           META_APP_ID: ${{ secrets.META_APP_ID }}
           META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
           META_INSTAGRAM_LOGIN_CONFIG_ID: ${{ secrets.META_INSTAGRAM_LOGIN_CONFIG_ID }}
+          META_FACEBOOK_LOGIN_CONFIG_ID: ${{ secrets.META_FACEBOOK_LOGIN_CONFIG_ID }}
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           THREADS_APP_ID: ${{ secrets.THREADS_APP_ID }}
@@ -142,6 +143,7 @@ jobs:
             --arg META_APP_ID "$META_APP_ID" \
             --arg META_APP_SECRET "$META_APP_SECRET" \
             --arg META_INSTAGRAM_LOGIN_CONFIG_ID "$META_INSTAGRAM_LOGIN_CONFIG_ID" \
+            --arg META_FACEBOOK_LOGIN_CONFIG_ID "$META_FACEBOOK_LOGIN_CONFIG_ID" \
             --arg TIKTOK_CLIENT_KEY "$TIKTOK_CLIENT_KEY" \
             --arg TIKTOK_CLIENT_SECRET "$TIKTOK_CLIENT_SECRET" \
             --arg THREADS_APP_ID "$THREADS_APP_ID" \
