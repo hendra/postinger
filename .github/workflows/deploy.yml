@@ -15,6 +15,10 @@ on:
         type: choice
         options: [all, api, website, app, admin, api-docs]
         default: all
+      run_migrations:
+        description: Run Supabase migrations before deploy
+        type: boolean
+        default: true
       health_check:
         description: Run health checks after deploy
         type: boolean
@@ -37,6 +41,7 @@ jobs:
   migrate:
     name: Run migrations
     runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_migrations == true }}
     # Secrets and vars are defined on the `production` GitHub environment for both
     # staging and production deploys.
     environment: production
@@ -84,7 +89,7 @@ jobs:
     name: Deploy API
     runs-on: ubuntu-latest
     needs: [migrate]
-    if: ${{ always() && needs.migrate.result == 'success' && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'api') }}
+    if: ${{ always() && (needs.migrate.result == 'success' || (needs.migrate.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.run_migrations != true)) && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'api') }}
     # Secrets and vars are defined on the `production` GitHub environment for both
     # staging and production deploys.
     environment: production
@@ -160,7 +165,7 @@ jobs:
     name: Deploy Website
     runs-on: ubuntu-latest
     needs: [migrate]
-    if: ${{ always() && needs.migrate.result == 'success' && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'website') }}
+    if: ${{ always() && (needs.migrate.result == 'success' || (needs.migrate.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.run_migrations != true)) && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'website') }}
     environment: production
     steps:
       - uses: actions/checkout@v7
@@ -195,7 +200,7 @@ jobs:
     name: Deploy App
     runs-on: ubuntu-latest
     needs: [migrate]
-    if: ${{ always() && needs.migrate.result == 'success' && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'app') }}
+    if: ${{ always() && (needs.migrate.result == 'success' || (needs.migrate.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.run_migrations != true)) && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'app') }}
     environment: production
     steps:
       - uses: actions/checkout@v7
@@ -213,7 +218,7 @@ jobs:
     name: Deploy Admin
     runs-on: ubuntu-latest
     needs: [migrate]
-    if: ${{ always() && needs.migrate.result == 'success' && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'admin') }}
+    if: ${{ always() && (needs.migrate.result == 'success' || (needs.migrate.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.run_migrations != true)) && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'admin') }}
     environment: production
     steps:
       - uses: actions/checkout@v7
@@ -231,7 +236,7 @@ jobs:
     name: Deploy API Docs
     runs-on: ubuntu-latest
     needs: [migrate]
-    if: ${{ always() && needs.migrate.result == 'success' && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'api-docs') }}
+    if: ${{ always() && (needs.migrate.result == 'success' || (needs.migrate.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.run_migrations != true)) && ((github.event.inputs.target || 'all') == 'all' || (github.event.inputs.target || 'all') == 'api-docs') }}
     environment: production
     steps:
       - uses: actions/checkout@v7
