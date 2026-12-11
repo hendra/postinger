@@ -95,10 +95,11 @@ export function Dashboard() {
 
   return (
     <Layout>
-      <div class="page-header queue-page-header">
+      <div class="page-header queue-page-header workspace-page-header">
         <div>
+          <p class="section-kicker">Ruang kerja publikasi</p>
           <h1>Antrian Posting</h1>
-          <p class="muted">Pantau jadwal, tujuan platform, dan hasil publikasi postingan kamu.</p>
+          <p class="muted">Lihat progres postingan, jadwal berikutnya, dan hal yang perlu ditangani.</p>
         </div>
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <Link href="/bulk" class="btn"><span class="icon"><Icon name="upload" size={16} /></span>Impor CSV</Link>
@@ -169,7 +170,7 @@ export function Dashboard() {
           </section>
 
           <div class="ops-grid">
-            <section class="card" aria-label="Daftar antrian posting">
+            <section class="card workspace-panel" aria-label="Daftar antrian posting">
               <div class="panel-head">
                 <h2>Daftar Antrian</h2>
                 {isValidating && !isLoading ? (
@@ -370,7 +371,7 @@ export function Dashboard() {
               )}
             </section>
 
-            <aside class="card" aria-label="Jadwal publikasi mendatang">
+            <aside class="card workspace-panel" aria-label="Jadwal publikasi mendatang">
               <div class="panel-head">
                 <h2>Jadwal Mendatang</h2>
                 <Link href="/calendar" class="panel-link">Lihat Semua</Link>

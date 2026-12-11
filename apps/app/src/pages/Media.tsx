@@ -35,17 +35,20 @@ export function Media() {
 
   return (
     <Layout>
-      <div class="page-header">
+      <div class="page-header workspace-page-header">
         <div>
-          <h1><span class="heading-icon"><Icon name="media" size={24} /></span>Media</h1>
-          <p class="muted">Lihat media yang pernah kamu unggah. Media yang belum dipakai bisa dihapus atau dipilih saat membuat posting.</p>
+          <p class="section-kicker">Pustaka konten</p>
+          <h1>Media</h1>
+          <p class="muted">Temukan gambar dan video yang pernah diunggah untuk postingan Anda.</p>
         </div>
+        <Link href="/composer" class="btn primary">Buat postingan</Link>
       </div>
 
       {msg && <div class="alert ok" style="margin-bottom:16px">{msg}</div>}
       {err && <div class="alert error" style="margin-bottom:16px">{err}</div>}
       {error && <div class="alert error" style="margin-bottom:16px">{(error as any)?.message || 'Gagal memuat media.'}</div>}
 
+      {!isLoading && items.length > 0 && <p class="media-count">{items.length} media tersimpan</p>}
       {isLoading ? <div class="card"><p class="muted">Memuat media...</p></div> : items.length === 0 ? (
         <div class="card">
           <div class="empty-panel">
@@ -78,7 +81,7 @@ export function Media() {
                   <div class="small muted">{fmtBytes(m.size_bytes)} · {new Date(m.created_at).toLocaleString('id-ID')}</div>
                   <div class="small muted" style="word-break:break-all;margin-top:4px">{m.object_key.split('/').pop()}</div>
                 </div>
-                <div class="row" style="margin-top:10px">
+                <div class="row media-card-actions">
                   {!attached && (m.status === 'pending' || m.status === 'deleting') && (
                     <button class="btn danger" type="button" disabled={busy === m.id} onClick={() => void remove(m.id)}>
                       {busy === m.id ? 'Menghapus...' : m.status === 'deleting' ? 'Coba hapus lagi' : 'Hapus'}

@@ -117,10 +117,11 @@ export function Accounts() {
 
   return (
     <Layout>
-      <div class="page-header">
+      <div class="page-header workspace-page-header">
         <div>
-          <h1><span class="heading-icon"><Icon name="accounts" size={24} /></span>Akun sosial</h1>
-          <p class="muted">Hubungkan akun tujuan agar bisa menjadwalkan dan menerbitkan posting.</p>
+          <p class="section-kicker">Koneksi</p>
+          <h1>Akun sosial</h1>
+          <p class="muted">Hubungkan akun yang ingin Anda gunakan untuk menjadwalkan dan menerbitkan postingan.</p>
         </div>
       </div>
 
@@ -129,7 +130,7 @@ export function Accounts() {
       {error && <div class="alert error" style="margin-bottom:16px" role="alert">{(error as any).message || 'Gagal memuat akun sosial.'}</div>}
 
       {pending.length > 0 && (
-        <div class="card" style="margin-bottom:16px">
+        <div class="card workspace-panel" style="margin-bottom:16px">
           <div class="section-head">
             <div>
               <h2>Pilih akun yang akan dihubungkan</h2>
@@ -154,7 +155,7 @@ export function Accounts() {
         </div>
       )}
 
-      <div class="card" style="margin-bottom:16px">
+      <div class="card workspace-panel" style="margin-bottom:16px">
         <div class="section-head">
           <div>
             <h2>Hubungkan platform</h2>
@@ -223,7 +224,7 @@ export function Accounts() {
         </div>
       </div>
 
-      <div class="card">
+      <div class="card workspace-panel">
         <div class="section-head">
           <div>
             <h2>Akun terhubung</h2>
