@@ -481,6 +481,30 @@ function PlanUsageSection() {
               limit={usageData.usage.apiRequestsLimit}
               formatNumber
             />
+            <UsageMeter
+              label="Publikasi Bulan Ini"
+              used={usageData.usage.publicationsThisMonth ?? 0}
+              limit={usageData.limits.maxPublicationsPerMonth}
+              formatNumber
+            />
+            <UsageMeter
+              label="Jadwal Aktif"
+              used={usageData.usage.activeScheduledPublications ?? 0}
+              limit={usageData.limits.maxActiveScheduledPublications}
+              formatNumber
+            />
+            <UsageMeter
+              label="Kredit AI Bulan Ini"
+              used={usageData.usage.aiCreditsUsedThisMonth ?? 0}
+              limit={usageData.limits.maxAiCreditsPerMonth}
+              formatNumber
+            />
+            <UsageMeter
+              label="Penyimpanan Media"
+              used={usageData.usage.storageBytesUsed ?? 0}
+              limit={usageData.limits.maxStorageBytes}
+              formatBytes
+            />
           </div>
 
           <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:4px">
@@ -526,18 +550,38 @@ function PlanUsageSection() {
   );
 }
 
+function formatBytesLabel(bytes: number): string {
+  const value = Number(bytes) || 0;
+  if (value < 1024) return `${value} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let v = value / 1024;
+  let unit = 0;
+  while (v >= 1024 && unit < units.length - 1) {
+    v /= 1024;
+    unit++;
+  }
+  return `${v.toFixed(v >= 10 ? 0 : 1)} ${units[unit]}`;
+}
+
 function UsageMeter({
   label,
   used,
   limit,
   formatNumber = false,
+  formatBytes = false,
 }: {
   label: string;
   used: number;
   limit: number | null;
   formatNumber?: boolean;
+  formatBytes?: boolean;
 }) {
-  const fmt = (v: number) => (formatNumber ? v.toLocaleString('id-ID') : String(v));
+  const fmt = (v: number) =>
+    formatBytes
+      ? formatBytesLabel(v)
+      : formatNumber
+        ? v.toLocaleString('id-ID')
+        : String(v);
   const pct = limit && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   const barColor =
     limit !== null && used >= limit

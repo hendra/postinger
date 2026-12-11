@@ -141,13 +141,14 @@ describe('apps/api core routes', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       profile: { id: string; role: string };
-      workspace: { id: string; name: string; role: string };
+      workspace: { id: string; name: string; role: string; isReadOnly: boolean };
     };
     expect(body.profile.id).toBe(USER_ID);
     expect(body.workspace).toEqual({
       id: 'ws-team',
       name: 'Tim Marketing',
       role: 'member',
+      isReadOnly: false,
     });
   });
 

@@ -71,6 +71,8 @@ export interface ComposerValidationInput {
   threadsReplyControl?: string;
   threadsTopicTag?: string;
   altTexts?: Partial<Record<Phase1Platform, string>>;
+  instagramMode?: 'feed' | 'reel' | 'story';
+  facebookMode?: 'post' | 'reel' | 'story';
 }
 
 export interface ComposerValidation {
@@ -106,8 +108,13 @@ export const SCHEDULE_LEAD_ERROR = `Waktu jadwal minimal ${SCHEDULE_LEAD_MINUTES
 export function validateComposerInput(input: ComposerValidationInput): ComposerValidation {
   const errors: Partial<Record<ComposerField, string>> = {};
 
+  const storyOnly =
+    input.platforms.length > 0 &&
+    input.platforms.every((p) => (p === 'instagram' && input.instagramMode === 'story') || (p === 'facebook' && input.facebookMode === 'story'));
   const captionError = validateCaption(input.caption);
-  if (captionError) errors.caption = captionError;
+  if (captionError && !(storyOnly && captionError === MESSAGES_ID.CAPTION_REQUIRED)) {
+    errors.caption = captionError;
+  }
 
   // Per-platform caption rules (override or base caption)
   for (const platform of input.platforms) {
@@ -337,6 +344,8 @@ export interface PlatformOptionsFormState {
   pinterestTitle: string;
   pinterestAltText: string;
   instagramAltText: string;
+  instagramMode?: 'feed' | 'reel' | 'story';
+  facebookMode?: 'post' | 'reel' | 'story';
 }
 
 function isValidHttpsUrl(raw: string): boolean {
@@ -463,8 +472,9 @@ export function buildPlatformOptionsPayload(
       override && (strict || override.length <= PLATFORM_RULES.instagram.captionMaxLength)
         ? override
         : undefined;
-    if (strict || includeEmptyOptional || altText || validOverride) {
+    if (strict || includeEmptyOptional || altText || validOverride || (state.instagramMode ?? 'feed') !== 'feed') {
       out.instagram = {
+        mode: state.instagramMode ?? 'feed',
         ...(altText ? { altText: altText.slice(0, 1000) } : {}),
         ...(validOverride ? { captionOverride: validOverride } : {}),
       };
@@ -477,8 +487,9 @@ export function buildPlatformOptionsPayload(
       override && (strict || override.length <= PLATFORM_RULES.facebook.captionMaxLength)
         ? override
         : undefined;
-    if (strict || includeEmptyOptional || validOverride) {
+    if (strict || includeEmptyOptional || validOverride || (state.facebookMode ?? 'post') !== 'post') {
       out.facebook = {
+        mode: state.facebookMode ?? 'post',
         ...(validOverride ? { captionOverride: validOverride } : {}),
       };
     }

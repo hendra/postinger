@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { Link, useLocation, useSearch } from 'wouter-preact';
-import { CAPTION_MAX_LENGTH, MAX_CAROUSEL_ITEMS, PLATFORM_RULES, resolvePlatformCaption, validateMediaFile } from '@postinger/shared';
+import { CAPTION_MAX_LENGTH, MAX_CAROUSEL_ITEMS, PLATFORM_RULES, isPlatformAvailable, resolvePlatformCaption, validateMediaFile } from '@postinger/shared';
 import { Layout } from '../components/Layout';
 import { SocialIcon } from '../components/SocialIcon';
 import { Field, RequiredMark } from '../components/Field';
@@ -87,7 +87,7 @@ export function Composer() {
   const tzLabel = tzConfig(tz).label;
   const workspaceRole = meData?.workspace?.role;
   const isApprover = canDirectPublishOrSchedule(workspaceRole);
-  const accounts = (data?.accounts ?? []).filter((a) => a.status === 'connected');
+  const accounts = (data?.accounts ?? []).filter((a) => a.status === 'connected' && isPlatformAvailable(a.platform));
 
   const [editingPost, setEditingPost] = useState<Post | null>(null);
   const [editLoading, setEditLoading] = useState(false);
@@ -191,6 +191,8 @@ export function Composer() {
   const [threadsTopicTag, setThreadsTopicTag] = useState('');
   const [threadsAltText, setThreadsAltText] = useState('');
   const [instagramAltText, setInstagramAltText] = useState('');
+  const [instagramMode, setInstagramMode] = useState<'feed' | 'reel' | 'story'>('feed');
+  const [facebookMode, setFacebookMode] = useState<'post' | 'reel' | 'story'>('post');
   const [activePlatformTab, setActivePlatformTab] = useState<Platform | 'base'>('base');
 
   const mediaSlidesRef = useRef<ComposerSlide[]>(mediaSlides);
@@ -251,6 +253,8 @@ export function Composer() {
     setThreadsTopicTag('');
     setThreadsAltText('');
     setInstagramAltText('');
+    setInstagramMode('feed');
+    setFacebookMode('post');
     setActivePlatformTab('base');
   }
 
@@ -355,6 +359,8 @@ export function Composer() {
     setPinterestAltText(opts.pinterest?.altText ?? '');
 
     setInstagramAltText(opts.instagram?.altText ?? '');
+    setInstagramMode(opts.instagram?.mode ?? 'feed');
+    setFacebookMode(opts.facebook?.mode ?? 'post');
 
     const nextPlatformCaptions: Partial<Record<Platform, string>> = {};
     for (const p of ['youtube', 'tiktok', 'instagram', 'facebook', 'threads', 'pinterest'] as Platform[]) {
@@ -560,6 +566,8 @@ export function Composer() {
     threadsReplyControl,
     threadsTopicTag,
     altTexts: { instagram: instagramAltText, threads: threadsAltText, pinterest: pinterestAltText },
+    instagramMode,
+    facebookMode,
   });
 
   function fieldError(field: ComposerField) {
@@ -751,10 +759,18 @@ export function Composer() {
         if (String(e?.message || '').includes('Kuota upload tercapai')) setHasPendingUploads(true);
         throw e;
       }
-      await uploadWithProgress(presign.uploadUrl, slide.file, (pct) => {
-        const total = Math.max(1, fileSlides.length);
-        setProgress(Math.round(((uploadedCount * 100 + pct) / (total * 100)) * 100));
-      });
+      try {
+        await uploadWithProgress(presign.uploadUrl, slide.file, (pct) => {
+          const total = Math.max(1, fileSlides.length);
+          setProgress(Math.round(((uploadedCount * 100 + pct) / (total * 100)) * 100));
+        });
+      } catch (uploadError) {
+        await Promise.allSettled(
+          [...mediaAssetIds, presign.asset.id].map((assetId) => api(`/v1/media/${assetId}`, { method: 'DELETE' }))
+        );
+        setHasPendingUploads(false);
+        throw uploadError;
+      }
       uploadedCount++;
       mediaAssetIds.push(presign.asset.id);
       setHasPendingUploads(false);
@@ -813,6 +829,8 @@ export function Composer() {
         pinterestTitle,
         pinterestAltText,
         instagramAltText,
+        instagramMode,
+        facebookMode,
       },
       { strict, includeEmptyOptional: Boolean(editingPost) }
     );
@@ -886,6 +904,8 @@ export function Composer() {
         threadsReplyControl,
         threadsTopicTag,
         altTexts: { instagram: instagramAltText, threads: threadsAltText, pinterest: pinterestAltText },
+        instagramMode,
+        facebookMode,
       });
       if (actionValidation.firstError) {
         setErr(actionValidation.firstError);
@@ -1027,7 +1047,8 @@ export function Composer() {
 
   const atCaptionLimit = caption.length >= CAPTION_MAX_LENGTH;
   const hasInstagram = platforms.includes('instagram');
-  const hasPlatformOptions = hasYouTube || hasTikTok || hasPinterest || hasThreads || hasInstagram;
+  const hasFacebook = platforms.includes('facebook');
+  const hasPlatformOptions = hasYouTube || hasTikTok || hasPinterest || hasThreads || hasInstagram || hasFacebook;
   const selectedMediaLabel = mediaSlides.length === 0
     ? 'Belum ada media'
     : mediaSlides.length === 1
@@ -1761,8 +1782,33 @@ export function Composer() {
                         <span class="composer-disclosure-meta">Opsional</span>
                       </summary>
                       <div class="composer-disclosure-body">
+                        <Field label="Jenis postingan" hint="Feed: gambar atau carousel. Reel: satu video. Story: satu foto/video, caption opsional.">
+                          <select value={instagramMode} onChange={(e) => setInstagramMode((e.target as HTMLSelectElement).value as 'feed' | 'reel' | 'story')}>
+                            <option value="feed">Feed</option>
+                            <option value="reel">Reel</option>
+                            <option value="story">Story</option>
+                          </select>
+                        </Field>
                         <Field label="Alt text (opsional)" hint="Deskripsi gambar untuk aksesibilitas. Maks. 1.000 karakter.">
                           <input value={instagramAltText} onInput={(e) => setInstagramAltText((e.target as HTMLInputElement).value)} maxLength={1000} placeholder="Deskripsi gambar" />
+                        </Field>
+                      </div>
+                    </details>
+                  )}
+
+                  {hasFacebook && (
+                    <details class="composer-disclosure">
+                      <summary class="composer-disclosure-summary">
+                        <span class="composer-disclosure-title row" style="gap:8px"><SocialIcon platform="facebook" size={16} />Facebook</span>
+                        <span class="composer-disclosure-meta">Opsional</span>
+                      </summary>
+                      <div class="composer-disclosure-body">
+                        <Field label="Jenis postingan" hint="Post: teks/gambar/video. Reel: satu video. Story: satu foto/video tanpa tautan.">
+                          <select value={facebookMode} onChange={(e) => setFacebookMode((e.target as HTMLSelectElement).value as 'post' | 'reel' | 'story')}>
+                            <option value="post">Post</option>
+                            <option value="reel">Reel</option>
+                            <option value="story">Story</option>
+                          </select>
                         </Field>
                       </div>
                     </details>

@@ -3,7 +3,8 @@ import { decryptToken, encryptToken } from '../lib/crypto';
 import { getPublisher, PublisherError } from '../publishers';
 import { createPresignedGetUrl, deleteTigrisObject } from '../lib/tigris';
 import { sendBrevoEmail } from '../lib/brevo';
-import { MESSAGES_ID, getDailyPublishLimit, type Phase1Platform } from '@postinger/shared';
+import { MESSAGES_ID, getDailyPublishLimit, isPlatformAvailable, type Phase1Platform } from '@postinger/shared';
+import { getBillingPublishableAccountIds } from '../lib/plans';
 import { nextPacificMidnight } from './time';
 import type { Env } from '../types';
 
@@ -57,12 +58,45 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
     const { data: assets } = allAssetIds.length ? await db.from('media_assets').select('id, object_key, content_type, size_bytes, status').in('id', allAssetIds) : { data: [] as any[] };
     const assetMap = new Map((assets ?? []).map((a: any) => [a.id, a]));
 
+    // D13: precompute publishable accounts per workspace for this run.
+    const allowedByWorkspace = new Map<string, Set<string> | null>();
+    for (const workspaceId of new Set(rows.map((r) => r.workspace_id))) {
+      allowedByWorkspace.set(workspaceId, await getBillingPublishableAccountIds(db, workspaceId));
+    }
+
     await mapWithConcurrency(rows, 4, async (row) => {
       const post = row.posts;
       const acc = row.social_accounts;
       if (!post || !acc) {
         await abandonTarget(db, row, 'Akun sosial media atau postingan terkait tidak ditemukan.');
         stats.failed++;
+        return;
+      }
+
+      if (!isPlatformAvailable(String(row.platform))) {
+        await db.from('post_targets').update({
+          status: 'pending',
+          next_retry_at: null,
+          locked_at: null,
+          last_error: MESSAGES_ID.PLATFORM_UNAVAILABLE,
+          updated_at: new Date().toISOString(),
+        }).eq('id', row.id);
+        await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: null, error_message: MESSAGES_ID.PLATFORM_UNAVAILABLE });
+        stats.deferred++;
+        return;
+      }
+
+      const allowedAccounts = allowedByWorkspace.get(row.workspace_id);
+      if (allowedAccounts && !allowedAccounts.has(row.social_account_id)) {
+        await db.from('post_targets').update({
+          status: 'pending',
+          next_retry_at: null,
+          locked_at: null,
+          last_error: MESSAGES_ID.QUOTA_SOCIAL_PLATFORM_EXCEEDED,
+          updated_at: new Date().toISOString(),
+        }).eq('id', row.id);
+        await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: null, error_message: MESSAGES_ID.QUOTA_SOCIAL_PLATFORM_EXCEEDED });
+        stats.deferred++;
         return;
       }
 
@@ -273,8 +307,32 @@ async function reconcileAndSweep(db: any, env: Env, stats: any) {
     }
   }
 
-  // prune pending social accounts and media > 24h
+  // prune pending social accounts and media > 24h. Delete the object before
+  // releasing its reservation so failed storage cleanup is retried next run.
   const cutoff = new Date(Date.now() - 24 * 3600000).toISOString();
   await db.from('social_accounts').delete().eq('status', 'pending').lt('created_at', cutoff);
-  await db.from('media_assets').delete().eq('status', 'pending').lt('created_at', cutoff);
+  const { data: staleMedia } = await db
+    .from('media_assets')
+    .select('id, object_key')
+    .in('status', ['pending', 'deleting'])
+    .lt('created_at', cutoff)
+    .limit(100);
+  for (const media of staleMedia ?? []) {
+    const { data: claimed, error: claimError } = await db
+      .from('media_assets')
+      .update({ status: 'deleting' })
+      .eq('id', media.id)
+      .in('status', ['pending', 'deleting'])
+      .select('id, object_key')
+      .maybeSingle();
+    if (claimError || !claimed) continue;
+    try {
+      await deleteTigrisObject({ accessKeyId: env.TIGRIS_ACCESS_KEY_ID, secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY, bucket: env.TIGRIS_BUCKET, endpoint: env.TIGRIS_ENDPOINT, region: env.TIGRIS_REGION, objectKey: claimed.object_key });
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'publisher.pending_media.cleanup_failed', mediaId: media.id, error: error instanceof Error ? error.message : String(error) }));
+      continue;
+    }
+    const { error: deleteError } = await db.from('media_assets').delete().eq('id', media.id).eq('status', 'deleting');
+    if (!deleteError) stats.cleaned++;
+  }
 }

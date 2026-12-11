@@ -8,7 +8,7 @@ export type WorkspacePlanStatus = 'active' | 'trialing' | 'expired';
 
 export type SocialAccountStatus = 'connected' | 'expired' | 'revoked' | 'error' | 'pending';
 
-export type MediaAssetStatus = 'pending' | 'attached' | 'deleted';
+export type MediaAssetStatus = 'pending' | 'attached' | 'deleting' | 'deleted';
 
 export type PostStatus =
   | 'draft'
@@ -20,7 +20,7 @@ export type PostStatus =
   | 'failed'
   | 'cancelled';
 
-export type PostTargetStatus = 'pending' | 'processing' | 'published' | 'failed' | 'cancelled';
+export type PostTargetStatus = 'pending' | 'processing' | 'published' | 'failed' | 'cancelled' | 'paused';
 
 export interface AdminStats {
   total_users: number;
@@ -1150,6 +1150,10 @@ export interface Database {
       get_admin_publisher_health: {
         Args: Record<string, never>;
         Returns: AdminPublisherHealth;
+      };
+      admin_update_workspace_plan: {
+        Args: { p_workspace_id: string; p_plan: string; p_plan_status: string; p_update_payload: Record<string, unknown> };
+        Returns: boolean;
       };
       admin_list_post_ids: {
         Args: {

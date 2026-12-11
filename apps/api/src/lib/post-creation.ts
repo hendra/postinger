@@ -4,9 +4,11 @@ import {
   CreatePostSchema,
   PlatformOptionsSchema,
   getPlanDefinition,
+  isPlatformAvailable,
   mediaRequirementError,
   validateMediaMetadataList,
   validatePlatformOptionsForPost,
+  validatePublishingModeMedia,
   type MediaMetadata,
   type PlanId,
   type Platform,
@@ -14,6 +16,7 @@ import {
 import { decryptToken } from './crypto';
 import {
   checkPublicationScheduleQuotas,
+  getBillingPublishableAccountIds,
   releaseDailyPostSlot,
   releasePublicationQuotaSlots,
   reserveDailyPostSlot,
@@ -190,7 +193,7 @@ export async function validatePublishablePost(params: {
   } = params;
 
   if (!caption.trim()) {
-    return { ok: false, status: 400, error: MESSAGES_ID.CAPTION_REQUIRED, code: 'INVALID_INPUT' };
+    // Story captions are optional; validated after target platforms are known.
   }
 
   const uniqueTargetIds = [...new Set(targetAccountIds)];
@@ -230,6 +233,33 @@ export async function validatePublishablePost(params: {
   }
 
   const platforms = (accounts as any[]).map((a) => a.platform as Platform);
+
+  for (const platform of platforms) {
+    if (!isPlatformAvailable(platform)) {
+      return { ok: false, status: 409, error: MESSAGES_ID.PLATFORM_UNAVAILABLE, code: 'PLATFORM_UNAVAILABLE' };
+    }
+  }
+
+  // D13: accounts above the current total/per-platform entitlement cannot publish.
+  const publishableAccountIds = await getBillingPublishableAccountIds(accountClient, workspaceId);
+  if (publishableAccountIds) {
+    for (const account of accounts as any[]) {
+      if (!publishableAccountIds.has(account.id)) {
+        return {
+          ok: false,
+          status: 409,
+          error: MESSAGES_ID.QUOTA_SOCIAL_PLATFORM_EXCEEDED,
+          code: 'ENTITLEMENT_EXCEEDED',
+        };
+      }
+    }
+  }
+
+  const rawOptions = (normalizedOptions as Record<string, any>) ?? {};
+  const allStoryMode = platforms.length > 0 && platforms.every((p) => rawOptions[p]?.mode === 'story');
+  if (!caption.trim() && !allStoryMode) {
+    return { ok: false, status: 400, error: MESSAGES_ID.CAPTION_REQUIRED, code: 'INVALID_INPUT' };
+  }
 
   if (!allowExtraPlatformOptions) {
     const optKeys = Object.keys(normalizedOptions);
@@ -328,16 +358,19 @@ export async function validatePublishablePost(params: {
     if (metaErr) return { ok: false, status: 400, error: metaErr, code: 'INVALID_INPUT' };
 
     for (const asset of resolvedAssets) {
-      let exists: boolean | null;
+      let head: Awaited<ReturnType<typeof headTigrisObject>> | boolean;
       try {
-        exists = await headTigrisObject({
-          accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
-          secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
-          bucket: env.TIGRIS_BUCKET,
-          endpoint: env.TIGRIS_ENDPOINT,
-          region: env.TIGRIS_REGION,
-          objectKey: asset.objectKey,
-        });
+        head = await headTigrisObject(
+          {
+            accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
+            secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
+            bucket: env.TIGRIS_BUCKET,
+            endpoint: env.TIGRIS_ENDPOINT,
+            region: env.TIGRIS_REGION,
+            objectKey: asset.objectKey,
+          },
+          { withMetadata: true }
+        );
       } catch (error) {
         console.error('post-creation Tigris media check failed:', {
           endpoint: env.TIGRIS_ENDPOINT,
@@ -346,17 +379,43 @@ export async function validatePublishablePost(params: {
           objectKey: asset.objectKey,
           error: error instanceof Error ? error.message : String(error),
         });
-        exists = null;
+        head = null as any;
       }
-      if (exists === null) return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
-      if (exists === false) {
+      if (head === null || head === undefined) return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+      const exists = typeof head === 'boolean' ? head : head.exists;
+      if (!exists) {
         return { ok: false, status: 400, error: MESSAGES_ID.MEDIA_UPLOAD_INCOMPLETE, code: 'INVALID_INPUT' };
+      }
+
+      // D10: trust the stored object's real size, not the client-declared size.
+      const actualSize = typeof head === 'boolean' ? null : head.contentLength;
+      if (actualSize !== null && actualSize !== asset.sizeBytes) {
+        const { error: sizeError } = await (adminDb ?? db)
+          .from('media_assets')
+          .update({ size_bytes: actualSize, updated_at: new Date().toISOString() })
+          .eq('id', asset.id)
+          .eq('workspace_id', workspaceId);
+        if (sizeError) {
+          const code = String((sizeError as any)?.code ?? '');
+          if (code === 'PT429') {
+            return { ok: false, status: 429, error: MESSAGES_ID.QUOTA_STORAGE_EXCEEDED, code: 'QUOTA_EXCEEDED' };
+          }
+          return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+        }
+        asset.sizeBytes = actualSize;
       }
     }
   } else {
     const mediaErr = mediaRequirementError(platforms, null);
     if (mediaErr) return { ok: false, status: 400, error: mediaErr, code: 'INVALID_INPUT' };
   }
+
+  const modeMediaErr = validatePublishingModeMedia(
+    platforms,
+    rawOptions as any,
+    resolvedAssets.map((a) => a.contentType)
+  );
+  if (modeMediaErr) return { ok: false, status: 400, error: modeMediaErr, code: 'INVALID_INPUT' };
 
   if (platforms.includes('tiktok')) {
     const ttOpts = ((normalizedOptions as any)?.tiktok ?? {}) as {
@@ -595,7 +654,7 @@ export async function createScheduledPost(params: {
 
   const { accounts, uniqueMediaIds } = validated;
 
-  const { planId, timezone, billingAccountId } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
+  const { planId, timezone, billingAccountId, quotaTimezone } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
     planId: params.planId,
     timezone: params.timezone,
   });
@@ -605,7 +664,7 @@ export async function createScheduledPost(params: {
   const postId = crypto.randomUUID();
   const usageDate = resolveWorkspaceUsageDate(
     parsed.data.publishNow ? null : scheduledAt,
-    timezone
+    quotaTimezone ?? timezone
   );
 
   const quotaReservation = await reservePublicationQuotaSlots(adminDb, {
@@ -614,6 +673,7 @@ export async function createScheduledPost(params: {
     publicationCount,
     billingAccountId,
     reservationKeyPrefix: `post:${postId}`,
+    timezone: quotaTimezone ?? timezone,
   });
   if (!quotaReservation.ok) {
     return {

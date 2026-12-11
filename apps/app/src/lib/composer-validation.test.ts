@@ -325,7 +325,7 @@ describe('draft & approval composer helpers', () => {
     expect(complete.youtube).toMatchObject({ title: 'Judul Video' });
     expect(complete.tiktok).toMatchObject({ privacyLevel: 'PUBLIC_TO_EVERYONE', musicConsent: true });
     expect(complete.pinterest).toMatchObject({ boardId: 'board-1', link: 'https://postinger.id' });
-    expect(complete.facebook).toEqual({ captionOverride: 'Halo FB' });
+    expect(complete.facebook).toEqual({ mode: 'post', captionOverride: 'Halo FB' });
   });
 
   it('merges post-level platform_options and target-level platform_options when hydrating edit state', () => {
@@ -449,8 +449,8 @@ describe('draft & approval composer helpers', () => {
     );
 
     expect(edited.threads).toEqual({ replyControl: 'everyone' });
-    expect(edited.instagram).toEqual({});
-    expect(edited.facebook).toEqual({});
+    expect(edited.instagram).toEqual({ mode: 'feed' });
+    expect(edited.facebook).toEqual({ mode: 'post' });
     expect(edited.youtube).toEqual({
       title: 'My Video',
       description: 'Desc',

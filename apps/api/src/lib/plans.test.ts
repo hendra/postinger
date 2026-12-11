@@ -216,6 +216,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
     expect(summary.usage).toEqual({
       users: 1,
       socialAccounts: 0,
+      socialAccountsPerPlatform: {},
       workspaces: 1,
       postsToday: 6,
       postsTodayDate: '2026-12-07',
@@ -681,6 +682,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
       id: WS_ID,
       name: 'Pro Trial WS',
       role: 'owner',
+      isReadOnly: false,
     });
     expect(body.plan).toEqual({
       id: 'pro',

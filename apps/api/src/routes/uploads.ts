@@ -1,10 +1,9 @@
 import { Hono } from 'hono';
 import { MESSAGES_ID } from '@postinger/shared';
-import { deleteTigrisObject } from '../lib/tigris';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
-import { importWorkspaceMediaFromUrl, presignWorkspaceUpload } from '../services/media';
+import { deleteWorkspaceMedia, importWorkspaceMediaFromUrl, presignWorkspaceUpload } from '../services/media';
 import type { AppEnv } from '../types';
 
 export const uploadRoutes = new Hono<AppEnv>();
@@ -73,32 +72,22 @@ uploadRoutes.delete('/pending', async (c) => {
     .from('media_assets')
     .select('id, object_key')
     .eq('workspace_id', workspace.id)
-    .eq('status', 'pending');
+    .in('status', ['pending', 'deleting']);
 
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   const items = data ?? [];
   if (items.length === 0) return c.json({ deleted: 0 });
 
-  // Best-effort object cleanup; DB cleanup is the source of truth for quota.
-  await Promise.allSettled(
-    items.map((item) =>
-      deleteTigrisObject({
-        accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
-        secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
-        bucket: env.TIGRIS_BUCKET,
-        endpoint: env.TIGRIS_ENDPOINT,
-        region: env.TIGRIS_REGION,
-        objectKey: item.object_key,
-      })
-    )
-  );
-
-  const { error: delError } = await supabaseUser
-    .from('media_assets')
-    .delete()
-    .eq('workspace_id', workspace.id)
-    .eq('status', 'pending');
-
-  if (delError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
-  return c.json({ deleted: items.length });
+  let deletedCount = 0;
+  for (const item of items) {
+    const result = await deleteWorkspaceMedia({
+      db: supabaseUser,
+      env,
+      workspaceId: workspace.id,
+      mediaId: item.id,
+    });
+    if (!result.ok) return c.json({ error: result.message, deleted: deletedCount }, result.status as any);
+    deletedCount++;
+  }
+  return c.json({ deleted: deletedCount });
 });

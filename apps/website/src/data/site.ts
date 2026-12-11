@@ -96,6 +96,7 @@ export const planComparison: PlanComparisonRow[] = [
   { feature: "Uji coba gratis", free: "Gratis selamanya", plus: "14 hari", pro: "14 hari" },
   { feature: "Anggota tim (termasuk owner)", free: "1", plus: "3", pro: "10" },
   { feature: "Akun media sosial", free: "5", plus: "10", pro: "25" },
+  { feature: "Akun per platform", free: "3", plus: "5", pro: "10" },
   { feature: "Workspace", free: "1", plus: "3", pro: "10" },
   { feature: "Publikasi harian", free: "10", plus: "100", pro: "300" },
   { feature: "Publikasi bulanan", free: "100", plus: "3.000", pro: "9.000" },
@@ -105,16 +106,16 @@ export const planComparison: PlanComparisonRow[] = [
   { feature: "API key", free: "5", plus: "5", pro: "10" },
   { feature: "Permintaan API / bulan", free: "5.000", plus: "30.000", pro: "100.000" },
   { feature: "Akses REST API & MCP", free: "✓", plus: "✓", pro: "✓" },
-  { feature: "6 platform sosial media", free: "✓", plus: "✓", pro: "✓" },
+  { feature: "4 platform aktif (Threads & Pinterest segera)", free: "✓", plus: "✓", pro: "✓" },
   { feature: "Analitik dasar", free: "✓", plus: "✓", pro: "✓" },
 ];
 
 export const features = [
   {
     icon: Layers,
-    title: "6 Platform dalam Satu Alur",
-    desc: "Kelola posting ke YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest dari satu dashboard.",
-    visual: "YT • IG • FB • TikTok • Threads • Pinterest",
+    title: "4 Platform Aktif dalam Satu Alur",
+    desc: "Kelola posting ke YouTube, Instagram, Facebook, dan TikTok dari satu dashboard. Threads dan Pinterest segera hadir setelah persetujuan platform.",
+    visual: "YT • IG • FB • TikTok • Threads (soon) • Pinterest (soon)",
     color: "#0B0B1A",
   },
   {
@@ -231,7 +232,7 @@ export const faqs = [
   { q: "Apakah Postinger gratis?", a: "Ya. Paket Free gratis selamanya tanpa kartu kredit. Anda bisa mengelola 5 akun media sosial dengan kuota 10 publikasi per hari dan 100 publikasi per bulan. Untuk kuota lebih besar dan fitur tim, tersedia paket Plus dan Pro dengan uji coba gratis 14 hari." },
   { q: "Apa bedanya publikasi dengan posting?", a: "Satu publikasi dihitung per akun media sosial tujuan. Contoh: satu konten yang dipublikasikan ke Instagram, Facebook, TikTok, dan YouTube dihitung sebagai 4 publikasi." },
   { q: "AI client dan agent apa saja yang didukung?", a: "Postinger mendukung integrasi melalui MCP Server (OAuth 2.1) dan Workspace REST API untuk Claude, ChatGPT, Cursor, Hermes, n8n, serta AI agent atau workflow automation lainnya." },
-  { q: "Platform sosial media apa saja yang bisa dihubungkan?", a: "Saat ini mendukung 6 platform: YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest. Paket Free mendukung hingga 5 akun, Plus 10 akun, dan Pro 25 akun." },
+  { q: "Platform sosial media apa saja yang bisa dihubungkan?", a: "Saat ini tersedia YouTube, Instagram, Facebook, dan TikTok. Threads dan Pinterest sudah didukung secara teknis tetapi belum dibuka untuk koneksi baru sampai persetujuan provider selesai. Paket Free mendukung hingga 5 akun (maks. 3 per platform), Plus 10 akun (maks. 5 per platform), dan Pro 25 akun (maks. 10 per platform)." },
   { q: "Bagaimana cara kerja uji coba gratis?", a: "Uji coba Plus atau Pro berlaku 14 hari tanpa kartu kredit. Saat uji coba berakhir tanpa langganan berbayar, akun Anda kembali ke paket Free tanpa kehilangan data." },
   { q: "Bagaimana jika kuota saya habis?", a: "Anda tetap bisa mengelola konten yang sudah ada. Untuk menambah kuota publikasi, AI, API, atau penyimpanan, Anda bisa upgrade paket kapan saja dari halaman Pengaturan." },
   { q: "Apakah akun sosial media dan koneksi AI saya aman?", a: "Ya. Koneksi platform memakai OAuth resmi dengan token terenkripsi, sedangkan koneksi AI MCP & CLI memakai OAuth 2.1 (PKCE) dengan layar persetujuan yang bisa dicabut kapan saja." },
@@ -264,7 +265,7 @@ export const navLinks: [label: string, href: string][] = [
 ];
 
 export const stats = [
-  { value: 6, suffix: "", label: "platform didukung (termasuk Threads & Pinterest)", decimals: 0 },
+  { value: 4, suffix: "", label: "platform aktif saat ini (Threads & Pinterest segera hadir)", decimals: 0 },
   { value: 5, suffix: "", label: "akun sosial media di paket Free (hingga 20 di Pro)", decimals: 0 },
   { value: 14, suffix: " hari", label: "uji coba gratis untuk paket Plus & Pro", decimals: 0 },
   { value: 13, suffix: "+", label: "tools MCP & AI untuk automasi konten", decimals: 0 },

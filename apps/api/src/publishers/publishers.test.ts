@@ -73,6 +73,59 @@ describe('publishers', () => {
     expect(r.externalPostId).toBe('fb1');
   });
 
+  it('publishes Facebook Reels through the resumable video_reels flow', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    stubFetch(mock(async (url: string, init?: RequestInit) => {
+      const value = String(url);
+      calls.push({ url: value, init });
+      if (value.includes('/video_reels')) {
+        const body = new URLSearchParams(String(init?.body));
+        if (body.get('upload_phase') === 'start') return jsonRes({ video_id: 'fb-reel-id', upload_url: 'https://upload.local/reel' });
+        expect(body.get('upload_phase')).toBe('finish');
+        expect(body.get('video_state')).toBe('PUBLISHED');
+        expect(body.get('description')).toBe('cap');
+        return jsonRes({ post_id: 'fb-reel-post' });
+      }
+      if (value === 'https://m/reel.mp4') return new Response('video-bytes');
+      if (value === 'https://upload.local/reel') {
+        expect(init?.method).toBe('POST');
+        expect(new Headers(init?.headers).get('Authorization')).toBe('OAuth tok');
+        expect(new Headers(init?.headers).get('offset')).toBe('0');
+        return new Response(null, { status: 200 });
+      }
+      return jsonRes({}, 404);
+    }));
+    const result = await facebookPublisher.publish({
+      ...base,
+      platform: 'facebook',
+      options: { mode: 'reel' },
+      media: { url: 'https://m/reel.mp4', contentType: 'video/mp4', sizeBytes: 11 },
+    } as any);
+    expect(result.externalPostId).toBe('fb-reel-post');
+    expect(calls.some(({ url }) => url.endsWith('/video_reels'))).toBe(true);
+  });
+
+  it('publishes Facebook photo Stories as an unpublished photo followed by a story', async () => {
+    const calls: Array<{ url: string; body: URLSearchParams }> = [];
+    stubFetch(mock(async (url: string, init?: RequestInit) => {
+      const body = new URLSearchParams(String(init?.body));
+      calls.push({ url: String(url), body });
+      if (String(url).endsWith('/photos')) return jsonRes({ id: 'fb-story-photo' });
+      if (String(url).endsWith('/photo_stories')) return jsonRes({ post_id: 'fb-story-post' });
+      return jsonRes({}, 404);
+    }));
+    const result = await facebookPublisher.publish({
+      ...base,
+      platform: 'facebook',
+      options: { mode: 'story' },
+      media: { url: 'https://m/story.jpg', contentType: 'image/jpeg', sizeBytes: 1 },
+    } as any);
+    expect(result.externalPostId).toBe('fb-story-post');
+    expect(calls[0].url).toContain('/photos');
+    expect(calls[0].body.get('published')).toBe('false');
+    expect(calls[1].url).toContain('/fb-story-photo/photo_stories');
+  });
+
   it('instagram publishes image', async () => {
     let step = 0;
     stubFetch(mock(async (url: string) => {
@@ -82,6 +135,28 @@ describe('publishers', () => {
     }));
     const r = await instagramPublisher.publish({ ...base, platform:'instagram', media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
     expect(r.externalPostId).toBe('ig1');
+  });
+
+  it('publishes Instagram Story as a STORIES container and publishes it', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    stubFetch(mock(async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), init });
+      if (String(url).endsWith('/media')) return jsonRes({ id: 'ig-story-container' });
+      if (String(url).includes('/media_publish')) return jsonRes({ id: 'ig-story-1' });
+      return jsonRes({ status_code: 'FINISHED' });
+    }));
+    const result = await instagramPublisher.publish({
+      ...base,
+      platform: 'instagram',
+      options: { mode: 'story' },
+      media: { url: 'https://m/story.jpg', contentType: 'image/jpeg', sizeBytes: 1 },
+    } as any);
+    expect(result.externalPostId).toBe('ig-story-1');
+    const create = calls.find(({ url }) => url.endsWith('/media'));
+    const params = new URLSearchParams(String(create?.init?.body));
+    expect(params.get('media_type')).toBe('STORIES');
+    expect(params.get('image_url')).toBe('https://m/story.jpg');
+    expect(calls.some(({ url }) => url.includes('/media_publish'))).toBe(true);
   });
 
   it('instagram publishes video after container polling', async () => {

@@ -4,7 +4,9 @@ import { MESSAGES_ID, PHASE1_PLATFORMS } from '@postinger/shared';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
-import { generateCaptionWithGroq, generateTemplateWithGroq } from '../lib/ai-caption';
+import { generateTemplateWithGroq } from '../lib/ai-caption';
+import { finalizeAiCredit, getWorkspacePlan, reserveAiCredit, resolveBillingQuotaTimezone } from '../lib/plans';
+import { generateCaptionWithCredits } from '../lib/ai-generation';
 import type { AppEnv } from '../types';
 
 export const aiRoutes = new Hono<AppEnv>();
@@ -27,7 +29,18 @@ aiRoutes.post('/caption', userRateLimit('ai:caption', 10, 60_000), async (c) => 
     return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
   }
 
-  const result = await generateCaptionWithGroq(c.env, parsed.data);
+  const workspace = c.get('workspace');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const idempotencyKey = c.req.header('Idempotency-Key') ?? null;
+
+  const result = await generateCaptionWithCredits({
+    db: supabaseAdmin,
+    env: c.env,
+    billingAccountId: workspace.billingAccountId,
+    planId: getWorkspacePlan(workspace),
+    idempotencyKey,
+    input: parsed.data,
+  });
   if (!result.ok) {
     return c.json({ error: result.error }, result.status as any);
   }
@@ -53,10 +66,28 @@ aiRoutes.post('/template', userRateLimit('ai:template', 10, 60_000), async (c) =
     return c.json({ error: parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT }, 400);
   }
 
+  const workspace = c.get('workspace');
+  const supabaseAdmin = c.get('supabaseAdmin');
+  const idempotencyKey = c.req.header('Idempotency-Key') ?? null;
+
+  const quotaTimezone = await resolveBillingQuotaTimezone(supabaseAdmin, workspace.billingAccountId);
+  const reservation = await reserveAiCredit(supabaseAdmin, {
+    billingAccountId: workspace.billingAccountId,
+    planId: getWorkspacePlan(workspace),
+    idempotencyKey,
+    timezone: quotaTimezone,
+  });
+  if (!reservation.ok) {
+    return c.json({ error: reservation.message }, reservation.status as any);
+  }
+
   const result = await generateTemplateWithGroq(c.env, parsed.data);
   if (!result.ok) {
+    await finalizeAiCredit(supabaseAdmin, reservation.reservation, 'released');
     return c.json({ error: result.error }, result.status as any);
   }
+
+  await finalizeAiCredit(supabaseAdmin, reservation.reservation, 'consumed');
 
   return c.json({
     title: result.title,

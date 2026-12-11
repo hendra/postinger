@@ -819,13 +819,17 @@ describe('apps/api admin routes & singleton c.env', () => {
     );
 
     expect(proRes.status).toBe(200);
-    expect(proBuilder.update).toHaveBeenCalledWith(
-      expect.objectContaining({
+    const proUpdateCall = mockRpc.mock.calls.find(([name]) => name === 'admin_update_workspace_plan');
+    expect(proUpdateCall?.[1]).toMatchObject({
+      p_workspace_id: wsId,
+      p_plan: 'pro',
+      p_plan_status: 'active',
+      p_update_payload: expect.objectContaining({
         plan: 'pro',
         plan_status: 'active',
         plan_expires_at: '2027-06-01T00:00:00Z',
-      })
-    );
+      }),
+    });
     const proBody = (await proRes.json()) as { workspace: { plan: string; effective_plan: string } };
     expect(proBody.workspace.plan).toBe('pro');
     expect(proBody.workspace.effective_plan).toBe('pro');
@@ -864,14 +868,18 @@ describe('apps/api admin routes & singleton c.env', () => {
     );
 
     expect(freeRes.status).toBe(200);
-    expect(freeBuilder.update).toHaveBeenCalledWith(
-      expect.objectContaining({
+    const freeUpdateCall = mockRpc.mock.calls.filter(([name]) => name === 'admin_update_workspace_plan').at(-1);
+    expect(freeUpdateCall?.[1]).toMatchObject({
+      p_workspace_id: wsId,
+      p_plan: 'free',
+      p_plan_status: 'active',
+      p_update_payload: expect.objectContaining({
         plan: 'free',
         plan_status: 'active',
         trial_ends_at: null,
         plan_expires_at: null,
-      })
-    );
+      }),
+    });
   });
 
   it('PATCH /v1/admin/workspaces/:id/plan defaults trial_ends_at to +14 days and sets trial_started_at when trialing without trial_ends_at', async () => {
@@ -925,14 +933,14 @@ describe('apps/api admin routes & singleton c.env', () => {
     );
 
     expect(res.status).toBe(200);
-    const updateCalls = (trialBuilder.update as ReturnType<typeof mock>).mock.calls;
-    expect(updateCalls).toHaveLength(1);
-    const updateArg = updateCalls[0][0] as {
+    const updateCall = mockRpc.mock.calls.find(([name]) => name === 'admin_update_workspace_plan');
+    expect(updateCall).toBeTruthy();
+    const updateArg = (updateCall?.[1] as { p_update_payload: {
       plan: string;
       plan_status: string;
       trial_started_at: string;
       trial_ends_at: string;
-    };
+    } }).p_update_payload;
     expect(updateArg.plan).toBe('plus');
     expect(updateArg.plan_status).toBe('trialing');
     expect(Date.parse(updateArg.trial_started_at)).not.toBeNaN();

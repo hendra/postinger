@@ -52,8 +52,14 @@ export function validateTikTokCreatorConstraints(
   if (creator.stitchDisabled && opts.disableStitch !== true) {
     return MESSAGES_ID.INVALID_INPUT;
   }
-  if (typeof mediaDurationSeconds === 'number' && mediaDurationSeconds > creator.maxVideoPostDurationSec) {
-    return MESSAGES_ID.TIKTOK_VIDEO_DURATION_INVALID;
+  if (typeof mediaDurationSeconds === 'number') {
+    // Approved product scope caps TikTok at 10 minutes even when the creator
+    // account allows longer uploads. Use the stricter of the two limits.
+    const productMax = 600;
+    const effectiveMax = Math.min(creator.maxVideoPostDurationSec, productMax);
+    if (mediaDurationSeconds > effectiveMax) {
+      return MESSAGES_ID.TIKTOK_VIDEO_DURATION_INVALID;
+    }
   }
   return null;
 }

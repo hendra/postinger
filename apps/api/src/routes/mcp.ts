@@ -5,7 +5,7 @@ import type { AppEnv, AgentTokenScope, WorkspaceRole } from '../types';
 import { agentTokenAuthMiddleware } from '../middleware/agent-token-auth';
 import { keyRateLimitMiddleware } from '../middleware/key-rate-limit';
 import { recordWorkspaceAudit } from '../lib/audit';
-import { generateCaptionWithGroq } from '../lib/ai-caption';
+import { generateCaptionWithCredits } from '../lib/ai-generation';
 import {
   getWorkspacePlan,
   releaseDailyPostSlot,
@@ -582,17 +582,30 @@ async function handleToolCall(c: any, name: string, args: any) {
       santai: 'santai',
     };
 
-    const result = await generateCaptionWithGroq(c.env, {
-      topic: prompt,
-      language: 'id',
-      tone: toneMap[toneRaw] ?? 'santai',
-      platforms: platform ? [platform] : [],
-      keywords: '',
-      outputSize: 'medium',
+    const { planId, billingAccountId } = await resolveWorkspacePlanAndTimezone(supabaseAdmin, workspace.id, {
+      planId: getWorkspacePlan(workspace),
+    });
+    const result = await generateCaptionWithCredits({
+      db: supabaseAdmin,
+      env: c.env,
+      billingAccountId: billingAccountId ?? workspace.billingAccountId,
+      planId,
+      idempotencyKey: c.req.header('Idempotency-Key') ?? null,
+      input: {
+        topic: prompt,
+        language: 'id',
+        tone: toneMap[toneRaw] ?? 'santai',
+        platforms: platform ? [platform] : [],
+        keywords: '',
+        outputSize: 'medium',
+      },
     });
 
     if (!result.ok) {
-      if (!result.configured) return { configured: false, error: result.error };
+      if (result.configured === false) return { configured: false, error: result.error };
+      if (result.status === 429) {
+        throw Object.assign(new Error(result.error), { code: 'QUOTA_EXCEEDED' });
+      }
       throw new Error(result.error);
     }
     return { caption: result.caption };
@@ -702,13 +715,13 @@ async function handleToolCall(c: any, name: string, args: any) {
           await recordWorkspaceAudit(c, { action: 'mcp.schedule_post', targetType: 'post', targetId: postId, status: 'success' });
           return { post: upd.post };
         }
-        const { planId, timezone, billingAccountId } = await resolveWorkspacePlanAndTimezone(supabaseAdmin, workspace.id, {
+        const { planId, timezone, billingAccountId, quotaTimezone } = await resolveWorkspacePlanAndTimezone(supabaseAdmin, workspace.id, {
           planId: getWorkspacePlan(workspace),
         });
         const oldUsageDate = (existing as any).scheduled_at
-          ? resolveWorkspaceUsageDate((existing as any).scheduled_at, timezone)
+          ? resolveWorkspaceUsageDate((existing as any).scheduled_at, quotaTimezone ?? timezone)
           : null;
-        const newUsageDate = resolveWorkspaceUsageDate(scheduledAt, timezone);
+        const newUsageDate = resolveWorkspaceUsageDate(scheduledAt, quotaTimezone ?? timezone);
         const movedDate = oldUsageDate !== newUsageDate;
         if (movedDate) {
           const reserveRes = await reserveDailyPostSlot(supabaseAdmin, {

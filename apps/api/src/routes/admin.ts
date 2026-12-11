@@ -247,14 +247,22 @@ adminRoutes.patch('/workspaces/:id/plan', async (c) => {
   }
 
   const db = c.get('supabaseAdmin');
-  const { data, error } = await db
-    .from('workspaces')
-    .update(updatePayload)
-    .eq('id', idParsed.data)
-    .select(WORKSPACE_ADMIN_SELECT)
-    .maybeSingle();
+  const { data: updated, error } = await db.rpc('admin_update_workspace_plan', {
+    p_workspace_id: idParsed.data,
+    p_plan: updatePayload.plan,
+    p_plan_status: updatePayload.plan_status,
+    p_update_payload: updatePayload,
+  });
 
   if (error) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!updated) return c.json({ error: 'Workspace tidak ditemukan.' }, 404);
+
+  const { data, error: loadError } = await db
+    .from('workspaces')
+    .select(WORKSPACE_ADMIN_SELECT)
+    .eq('id', idParsed.data)
+    .maybeSingle();
+  if (loadError) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   if (!data) return c.json({ error: 'Workspace tidak ditemukan.' }, 404);
 
   return c.json({

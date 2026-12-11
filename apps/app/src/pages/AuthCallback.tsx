@@ -7,9 +7,11 @@ export function AuthCallback() {
   const [, setLocation] = useLocation();
   useEffect(() => {
     const target = sanitizeRelativeRedirect(new URLSearchParams(window.location.search).get('redirect'));
+    const recovery = new URLSearchParams(window.location.search).get('type') === 'recovery'
+      || new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) {
-        setLocation(target, { replace: true });
+        setLocation(recovery ? '/update-password' : target, { replace: true });
       } else {
         const signInUrl = target !== '/' ? `/signin?redirect=${encodeURIComponent(target)}` : '/signin';
         setLocation(signInUrl, { replace: true });

@@ -87,6 +87,7 @@ export const MESSAGES_ID = {
   ANALYTICS_PERMISSION_REQUIRED: 'Hubungkan ulang akun sosial media di menu Akun Sosial untuk mengaktifkan izin analitik.',
   INVALID_EMAIL: 'Format alamat email tidak valid.',
   INVALID_SCHEDULED_AT: 'Format waktu jadwal harus berupa tanggal ISO 8601 yang valid.',
+  RESUME_REQUIRES_RESCHEDULE: 'Target yang sudah lewat jadwal harus dijadwalkan ulang sebelum dilanjutkan.',
   TARGET_ACCOUNTS_REQUIRED: 'Pilih minimal satu akun sosial media tujuan.',
   UNSUPPORTED_MIME_TYPE:
     'Format file tidak didukung. Gunakan JPG, PNG, WebP, MP4, MOV, atau WebM.',
@@ -96,10 +97,28 @@ export const MESSAGES_ID = {
     'Kuota upload tercapai. Hapus media yang tidak terpakai atau buat postingan dahulu.',
   QUOTA_ACCOUNTS_EXCEEDED:
     'Batas akun media sosial pada paket Anda sudah tercapai. Upgrade paket untuk menghubungkan lebih banyak akun.',
+  QUOTA_SOCIAL_PLATFORM_EXCEEDED:
+    'Batas akun untuk platform ini pada paket Anda sudah tercapai. Putuskan akun lain atau upgrade paket.',
+  PLATFORM_UNAVAILABLE:
+    'Platform ini belum tersedia untuk koneksi atau publikasi baru.',
+  PUBLISHING_MODE_INVALID:
+    'Mode publikasi untuk platform ini tidak didukung atau tidak sesuai dengan media yang dipilih.',
+  INSTAGRAM_STORY_MEDIA_INVALID:
+    'Instagram Story membutuhkan tepat satu foto atau satu video.',
+  FACEBOOK_STORY_MEDIA_INVALID:
+    'Facebook Story membutuhkan tepat satu foto atau satu video tanpa tautan.',
+  FACEBOOK_REEL_VIDEO_REQUIRED:
+    'Facebook Reel membutuhkan tepat satu video.',
+  YOUTUBE_SHORTS_ORIENTATION_INVALID:
+    'YouTube Shorts membutuhkan video berorientasi vertikal atau persegi.',
+  YOUTUBE_SHORTS_DURATION_INVALID:
+    'Durasi video YouTube Shorts maksimal 3 menit.',
   QUOTA_USERS_EXCEEDED:
     'Batas anggota tim pada paket Anda sudah tercapai. Upgrade paket untuk menambah anggota tim.',
   QUOTA_WORKSPACES_EXCEEDED:
     'Batas workspace pada paket Anda sudah tercapai. Upgrade paket untuk membuat workspace tambahan.',
+  WORKSPACE_READ_ONLY:
+    'Workspace ini melebihi batas paket dan hanya dapat dibaca. Upgrade paket atau hapus workspace berlebih untuk mengaktifkan kembali.',
   QUOTA_POSTS_DAILY_EXCEEDED:
     'Kuota publikasi harian pada paket Anda sudah tercapai. Upgrade paket untuk mendapatkan kuota publikasi lebih banyak.',
   QUOTA_POSTS_MONTHLY_EXCEEDED:

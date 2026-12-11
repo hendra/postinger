@@ -36,7 +36,8 @@ describe('upload presign failure', () => {
       if (table === 'media_assets') {
         mediaCalls += 1;
         if (mediaCalls === 1) return createBuilder({ count: 0, data: null, error: null });
-        if (mediaCalls === 2) {
+        if (mediaCalls === 2) return createBuilder({ data: [], error: null }); // storage usage sum
+        if (mediaCalls === 3) {
           return createBuilder({
             data: {
               id: ASSET,
@@ -69,7 +70,7 @@ describe('upload presign failure', () => {
 
       expect(res.status).toBe(500);
       expect((await res.json() as any).error).toBe(MESSAGES_ID.INTERNAL_ERROR);
-      expect(mediaCalls).toBe(3);
+      expect(mediaCalls).toBe(4);
       // Only the row created by this request is removed.
       expect(deleteChain.delete).toHaveBeenCalledTimes(1);
       expect(deleteChain.eq).toHaveBeenCalledWith('id', ASSET);

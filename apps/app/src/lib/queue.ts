@@ -54,6 +54,7 @@ export const TARGET_STATUS: Record<PostTarget['status'], { label: string; tone: 
   published: { label: 'Terbit', tone: 'ok' },
   failed: { label: 'Gagal', tone: 'err' },
   cancelled: { label: 'Dibatalkan', tone: 'muted' },
+  paused: { label: 'Dijeda', tone: 'warn' },
 };
 
 export function postMatchesFilter(post: Post, filter: QueueFilter): boolean {

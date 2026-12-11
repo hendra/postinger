@@ -12,12 +12,17 @@ insert into public.profiles (id, email, full_name)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'draft-test@postinger.id', 'Draft Test')
 on conflict (id) do nothing;
 
-insert into public.workspaces (id, name, slug, owner_user_id, is_personal)
+insert into public.billing_accounts (id, owner_user_id)
+values ('cccccccc-cccc-4ccc-8ccc-cccccccccc17', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+on conflict (id) do nothing;
+
+insert into public.workspaces (id, name, slug, owner_user_id, billing_account_id, is_personal)
 values (
   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   'Draft Test Workspace',
   'draft-test-ws-0017',
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'cccccccc-cccc-4ccc-8ccc-cccccccccc17',
   true
 )
 on conflict (id) do nothing;

@@ -1166,13 +1166,13 @@ export async function updateWorkspacePost(params: {
   let quotaMoveAmount = Math.max(1, targetList.length);
   let quotaBillingAccountId: string | null = null;
   if (status === 'scheduled' && parsed.data.scheduledAt !== undefined) {
-    const { planId, timezone, billingAccountId } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
+    const { planId, timezone, billingAccountId, quotaTimezone } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
       planId: params.planId,
       timezone: params.timezone,
     });
     quotaBillingAccountId = billingAccountId;
     const oldUsageDate = (existing as any).daily_quota_usage_date as string | null;
-    const newUsageDate = resolveWorkspaceUsageDate(parsed.data.scheduledAt, timezone);
+    const newUsageDate = resolveWorkspaceUsageDate(parsed.data.scheduledAt, quotaTimezone ?? timezone);
     if (oldUsageDate !== newUsageDate) {
       const reserveRes = await reserveDailyPostSlot(adminDb, {
         workspaceId,
@@ -1448,18 +1448,19 @@ export async function scheduleWorkspaceDraft(params: {
     return serviceErr(validation.status, statusToProblemCode(validation.status), validation.error);
   }
 
-  const { planId, timezone, billingAccountId } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
+  const { planId, timezone, billingAccountId, quotaTimezone } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
     planId: params.planId,
     timezone: params.timezone,
   });
   const publicationCount = candidateTargetIds.length;
-  const usageDate = resolveWorkspaceUsageDate(scheduledAt, timezone);
+  const usageDate = resolveWorkspaceUsageDate(scheduledAt, quotaTimezone ?? timezone);
   const quotaReservation = await reservePublicationQuotaSlots(adminDb, {
     workspaceId,
     planId,
     publicationCount,
     billingAccountId,
     reservationKeyPrefix: `post:${postId}:schedule`,
+    timezone: quotaTimezone ?? timezone,
   });
   if (!quotaReservation.ok) {
     return serviceErr(
@@ -1787,13 +1788,13 @@ export async function approveWorkspacePost(params: {
   if (!check.ok) return check;
   const publicationCount = check.publicationCount;
 
-  const { planId, timezone, billingAccountId } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
+  const { planId, timezone, billingAccountId, quotaTimezone } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
     planId: params.planId,
     timezone: params.timezone,
   });
   const usageDate = resolveWorkspaceUsageDate(
     parsed.data.publishNow ? null : targetScheduledAt,
-    timezone
+    quotaTimezone ?? timezone
   );
   const quotaReservation = await reservePublicationQuotaSlots(adminDb, {
     workspaceId,
@@ -1801,6 +1802,7 @@ export async function approveWorkspacePost(params: {
     publicationCount,
     billingAccountId,
     reservationKeyPrefix: `post:${postId}:approve`,
+    timezone: quotaTimezone ?? timezone,
   });
   if (!quotaReservation.ok) {
     return serviceErr(
@@ -2105,7 +2107,7 @@ export async function publishWorkspacePostNow(params: {
   }
 
   const adminDb = resolveAdminDb({ db, adminDb: params.adminDb, env });
-  const { planId, timezone, billingAccountId } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
+  const { planId, timezone, billingAccountId, quotaTimezone } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
     planId: params.planId,
     timezone: params.timezone,
   });
@@ -2117,7 +2119,7 @@ export async function publishWorkspacePostNow(params: {
   const publicationCount = Array.isArray(targetRows) && targetRows.length > 0 ? targetRows.length : 1;
   const now = new Date().toISOString();
   const oldUsageDate = (existing as any).daily_quota_usage_date as string | null;
-  const newUsageDate = resolveWorkspaceUsageDate(now, timezone);
+  const newUsageDate = resolveWorkspaceUsageDate(now, quotaTimezone ?? timezone);
 
   let reservedNewSlot = false;
   if (oldUsageDate !== newUsageDate) {

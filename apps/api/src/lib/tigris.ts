@@ -69,13 +69,28 @@ export async function deleteTigrisObject(params: DeleteObjectParams): Promise<vo
 }
 
 /**
- * HEAD an object in Tigris. Returns true if exists, false if 404.
+ * Object existence/metadata returned by {@link headTigrisObject} when
+ * `withMetadata` is requested.
  */
-export async function headTigrisObject(params: DeleteObjectParams): Promise<boolean> {
+export interface TigrisObjectMetadata {
+  exists: boolean;
+  contentLength: number | null;
+  contentType: string | null;
+}
+
+export async function headTigrisObject(
+  params: DeleteObjectParams,
+  options?: { withMetadata?: boolean }
+): Promise<boolean | TigrisObjectMetadata> {
+  const withMetadata = options?.withMetadata === true;
+  const notFound = () => (withMetadata ? { exists: false, contentLength: null, contentType: null } : false);
+  const found = (contentLength: number | null, contentType: string | null) =>
+    withMetadata ? { exists: true, contentLength, contentType } : true;
+
   const client = createTigrisClient(params);
   const url = buildObjectUrl(params, params.objectKey);
   const res = await client.fetch(url, { method: 'HEAD' });
-  if (res.status === 404) return false;
+  if (res.status === 404) return notFound();
   // Some Tigris credentials/bucket policies reject HEAD while allowing object
   // reads. Probe a single byte with a signed GET before reporting failure.
   if (res.status === 403 || res.status === 405 || res.status === 501) {
@@ -84,12 +99,15 @@ export async function headTigrisObject(params: DeleteObjectParams): Promise<bool
       headers: { Range: 'bytes=0-0' },
     });
     if (probe.body) await probe.body.cancel().catch(() => undefined);
-    if (probe.status === 404) return false;
+    if (probe.status === 404) return notFound();
     if (!probe.ok) throw new Error(`Tigris GET probe failed with status ${probe.status}`);
-    return true;
+    const range = probe.headers?.get?.('content-range') ?? '';
+    const total = Number(range.split('/')[1]);
+    return found(Number.isFinite(total) ? total : null, probe.headers?.get?.('content-type') ?? null);
   }
   if (!res.ok) throw new Error(`Tigris HEAD failed with status ${res.status}`);
-  return true;
+  const length = Number(res.headers?.get?.('content-length'));
+  return found(Number.isFinite(length) && length >= 0 ? length : null, res.headers?.get?.('content-type') ?? null);
 }
 
 /**

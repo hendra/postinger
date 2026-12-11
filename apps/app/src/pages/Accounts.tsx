@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { Link, useSearch } from 'wouter-preact';
+import { PLATFORM_AVAILABILITY } from '@postinger/shared';
 import { Layout } from '../components/Layout';
 import { Icon } from '../components/Icon';
 import { SocialIcon } from '../components/SocialIcon';
@@ -109,6 +110,7 @@ export function Accounts() {
   const accounts = data?.accounts ?? [];
   const activeAccountCount = usageData?.usage.socialAccounts ?? accounts.filter((a) => a.status !== 'revoked').length;
   const maxSocialAccounts = usageData?.limits.maxSocialAccounts ?? PLAN_DEFINITIONS.free.maxSocialAccounts;
+  const maxPerPlatform = usageData?.limits.maxSocialAccountsPerPlatform ?? PLAN_DEFINITIONS.free.maxSocialAccountsPerPlatform;
   const currentPlanName = usageData ? PLAN_DEFINITIONS[usageData.plan].name : PLAN_DEFINITIONS.free.name;
   const atCapacity = activeAccountCount >= maxSocialAccounts;
 
@@ -181,14 +183,21 @@ export function Accounts() {
             const platformAccounts = accounts.filter((a) => a.platform === p.id);
             const count = platformAccounts.length;
             const hasReconnectable = platformAccounts.some((a) => a.status === 'expired' || a.status === 'error');
-            const isDisabled = atCapacity && !hasReconnectable;
+            const platformAtCapacity = count >= maxPerPlatform;
+            const unavailable = PLATFORM_AVAILABILITY[p.id]?.available === false;
+            const isDisabled = unavailable || (atCapacity && !hasReconnectable) || (platformAtCapacity && !hasReconnectable);
+            const disabledReason = unavailable
+              ? PLATFORM_AVAILABILITY[p.id]?.reason ?? 'Platform belum tersedia.'
+              : platformAtCapacity
+                ? `Batas ${maxPerPlatform} akun ${p.label} pada paket ${currentPlanName} sudah tercapai.`
+                : 'Batas akun sosial media paket ini sudah tercapai.';
             return (
               <div class={`platform-card ${count > 0 ? 'connected' : ''}`} key={p.id}>
                 <div class="platform-card-head">
                   <SocialIcon platform={p.id} size={20} variant="badge" />
                   <div class="platform-meta">
                     <div class="platform-name">{p.label}</div>
-                    <div class="small muted">{count} akun terhubung · {p.hint}</div>
+                    <div class="small muted">{count} / {maxPerPlatform} akun · {p.hint}</div>
                   </div>
                 </div>
                 <button
@@ -196,9 +205,17 @@ export function Accounts() {
                   type="button"
                   onClick={() => connect(p.id)}
                   disabled={isDisabled}
-                  title={isDisabled ? 'Batas akun sosial media paket ini sudah tercapai.' : undefined}
+                  title={isDisabled ? disabledReason : undefined}
                 >
-                  {hasReconnectable ? 'Hubungkan ulang' : atCapacity ? 'Batas tercapai' : count > 0 ? 'Tambah akun' : 'Hubungkan'}
+                  {unavailable
+                    ? 'Segera hadir'
+                    : hasReconnectable
+                      ? 'Hubungkan ulang'
+                      : isDisabled
+                        ? 'Batas tercapai'
+                        : count > 0
+                          ? 'Tambah akun'
+                          : 'Hubungkan'}
                 </button>
               </div>
             );

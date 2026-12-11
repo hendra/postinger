@@ -59,6 +59,23 @@ export const instagramPublisher: SocialPublisher = {
 
     const caption = resolvePlatformCaption(input.caption, input.options as any);
     const altText = typeof (input.options as any)?.altText === 'string' ? (input.options as any).altText.trim() : '';
+    const mode = (input.options as any)?.mode as string | undefined;
+
+    if (mode === 'story') {
+      if (items.length !== 1) {
+        throw new PublisherError('IG Story requires exactly one item', { retryable: false });
+      }
+      const single = items[0]!;
+      const isVideo = single.contentType.startsWith('video/');
+      const storyParams = new URLSearchParams({ access_token: input.accessToken, media_type: 'STORIES' });
+      if (isVideo) storyParams.set('video_url', single.url);
+      else storyParams.set('image_url', single.url);
+      if (caption) storyParams.set('caption', caption);
+      const storyContainer = await createIgMediaContainer(input.platformAccountId, storyParams);
+      if (isVideo) await pollContainer(storyContainer, input.accessToken);
+      const storyId = await publishIgContainer(input.platformAccountId, storyContainer, input.accessToken);
+      return { externalPostId: storyId };
+    }
 
     if (items.length > 1) {
       if (items.length < 2 || items.length > 10) {

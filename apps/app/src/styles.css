@@ -40,6 +40,7 @@ textarea { min-height:110px; resize:vertical; }
 .alert { padding:12px 14px; border-radius:10px; font-size:14px; line-height:1.5; }
 .alert.error { background:#FEF2F2; color:#991B1B; border:1px solid #FECACA; }
 .alert.ok { background:#F0FDF4; color:#166534; border:1px solid #BBF7D0; }
+.alert.warn { background:#FFFBEB; color:#92400E; border:1px solid #FDE68A; }
 .shell { min-height:100vh; display:grid; grid-template-columns:252px minmax(0,1fr); }
 .sidebar { background:rgba(255,255,255,.92); backdrop-filter:saturate(120%) blur(6px); border-right:1px solid var(--line); padding:24px 16px; display:flex; flex-direction:column; gap:18px; position:sticky; top:0; align-self:start; min-height:100vh; }
 .brand { font-size:26px; font-weight:800; letter-spacing:-0.02em; } .brand span { color:var(--primary); }
