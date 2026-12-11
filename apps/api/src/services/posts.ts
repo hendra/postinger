@@ -401,7 +401,7 @@ async function applyMediaDiff(params: {
   return {
     ok: true,
     rollback: async () => {
-      await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedNewIds });
+      await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedNewIds, excludePostId: postId });
       await restoreDetachedMediaAssets({ adminDb, workspaceId, snapshot: detachedSnapshot });
     },
   };

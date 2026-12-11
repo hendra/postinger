@@ -364,18 +364,120 @@ async function reconcileAndSweep(db: any, env: Env, stats: any) {
     if (allTerminal) await db.rpc('finalize_post', { p_post_id: p.id });
   }
 
-  // cleanup media on terminal posts
-  const { data: terminal } = await db.from('posts').select('id, status, finalized_at, failure_notified_at').in('status', ['published','failed','partial_failed','cancelled']).limit(50);
+  // cleanup media on terminal posts (safe for media reused across posts)
+  const { data: terminal } = await db
+    .from('posts')
+    .select('id, workspace_id, status, finalized_at, failure_notified_at, media_asset_ids')
+    .in('status', ['published', 'failed', 'partial_failed', 'cancelled'])
+    .limit(50);
   for (const p of terminal ?? []) {
-    const { data: mediaAssets } = await db.from('media_assets').select('id, object_key, status').eq('attached_post_id', p.id).eq('status', 'attached');
-    for (const m of mediaAssets ?? []) {
+    const mediaIds: string[] = Array.isArray((p as any).media_asset_ids) ? (p as any).media_asset_ids : [];
+    if (mediaIds.length > 0) {
       const fin = p.finalized_at ? new Date(p.finalized_at).getTime() : 0;
       const age7d = fin && (Date.now() - fin > 7 * 24 * 3600000);
-      const shouldDelete = p.status === 'published' || p.status === 'cancelled' || ((p.status === 'failed' || p.status === 'partial_failed') && age7d);
-      if (shouldDelete) {
-        await deleteTigrisObject({ accessKeyId: env.TIGRIS_ACCESS_KEY_ID, secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY, bucket: env.TIGRIS_BUCKET, endpoint: env.TIGRIS_ENDPOINT, region: env.TIGRIS_REGION, objectKey: m.object_key }).catch(() => {});
-        await db.from('media_assets').update({ status: 'deleted' }).eq('id', m.id);
-        stats.cleaned++;
+      const postEligibleForMediaCleanup =
+        p.status === 'published' ||
+        p.status === 'cancelled' ||
+        ((p.status === 'failed' || p.status === 'partial_failed') && age7d);
+      if (postEligibleForMediaCleanup) {
+        for (const mediaId of mediaIds) {
+          const { data: refs, error: refsError } = await db
+            .from('posts')
+            .select('id, status, finalized_at')
+            .eq('workspace_id', (p as any).workspace_id)
+            .contains('media_asset_ids', [mediaId])
+            .limit(21);
+          if (refsError) continue;
+          const refRows = (refs ?? []) as any[];
+
+          const hasBlockingRef = refRows.some((r: any) => {
+            const st = r.status as string;
+            if (st === 'published' || st === 'cancelled') return false;
+            if (st === 'failed' || st === 'partial_failed') {
+              const refFin = r.finalized_at ? new Date(r.finalized_at).getTime() : 0;
+              const refAge7d = refFin && (Date.now() - refFin > 7 * 24 * 3600000);
+              return !refAge7d;
+            }
+            return true; // draft/scheduled/pending_approval/processing or unknown
+          });
+          if (hasBlockingRef) continue;
+          // Fail closed if the result window may be truncated.
+          if (refRows.length > 20) continue;
+
+          const { data: media, error: mediaError } = await db
+            .from('media_assets')
+            .select('id, object_key, status')
+            .eq('id', mediaId)
+            .eq('workspace_id', (p as any).workspace_id)
+            .maybeSingle();
+          if (mediaError || !media || (media as any).status !== 'attached') continue;
+
+          const { data: claimed } = await db
+            .from('media_assets')
+            .update({ status: 'deleting' })
+            .eq('id', mediaId)
+            .eq('workspace_id', (p as any).workspace_id)
+            .eq('status', 'attached')
+            .select('id, object_key')
+            .maybeSingle();
+          if (!claimed) continue;
+
+          const { data: refsAfterClaim, error: refsAfterClaimError } = await db
+            .from('posts')
+            .select('id, status, finalized_at')
+            .eq('workspace_id', (p as any).workspace_id)
+            .contains('media_asset_ids', [mediaId])
+            .limit(21);
+          if (refsAfterClaimError) {
+            await db
+              .from('media_assets')
+              .update({ status: 'attached' })
+              .eq('id', mediaId)
+              .eq('workspace_id', (p as any).workspace_id)
+              .eq('status', 'deleting');
+            continue;
+          }
+          const refsAfterClaimRows = (refsAfterClaim ?? []) as any[];
+          const blockedAfterClaim = refsAfterClaimRows.some((r: any) => {
+            const st = r.status as string;
+            if (st === 'published' || st === 'cancelled') return false;
+            if (st === 'failed' || st === 'partial_failed') {
+              const refFin = r.finalized_at ? new Date(r.finalized_at).getTime() : 0;
+              const refAge7d = refFin && (Date.now() - refFin > 7 * 24 * 3600000);
+              return !refAge7d;
+            }
+            return true;
+          });
+          if (blockedAfterClaim || refsAfterClaimRows.length > 20) {
+            await db
+              .from('media_assets')
+              .update({ status: 'attached' })
+              .eq('id', mediaId)
+              .eq('workspace_id', (p as any).workspace_id)
+              .eq('status', 'deleting');
+            continue;
+          }
+
+          try {
+            await deleteTigrisObject({
+              accessKeyId: env.TIGRIS_ACCESS_KEY_ID,
+              secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY,
+              bucket: env.TIGRIS_BUCKET,
+              endpoint: env.TIGRIS_ENDPOINT,
+              region: env.TIGRIS_REGION,
+              objectKey: (claimed as any).object_key,
+            });
+          } catch {
+            continue;
+          }
+          await db
+            .from('media_assets')
+            .update({ status: 'deleted' })
+            .eq('id', mediaId)
+            .eq('workspace_id', (p as any).workspace_id)
+            .eq('status', 'deleting');
+          stats.cleaned++;
+        }
       }
     }
     // failure email once
@@ -407,9 +509,27 @@ async function reconcileAndSweep(db: any, env: Env, stats: any) {
       .update({ status: 'deleting' })
       .eq('id', media.id)
       .in('status', ['pending', 'deleting'])
-      .select('id, object_key')
+      .select('id, object_key, workspace_id')
       .maybeSingle();
     if (claimError || !claimed) continue;
+
+    // Never delete an object still referenced by any post.
+    const { data: refs, error: refsError } = await db
+      .from('posts')
+      .select('id')
+      .eq('workspace_id', (claimed as any).workspace_id)
+      .contains('media_asset_ids', [(claimed as any).id])
+      .limit(1);
+    if (refsError) continue;
+    if ((refs ?? []).length > 0) {
+      await db
+        .from('media_assets')
+        .update({ status: 'attached' })
+        .eq('id', (claimed as any).id)
+        .eq('status', 'deleting');
+      continue;
+    }
+
     try {
       await deleteTigrisObject({ accessKeyId: env.TIGRIS_ACCESS_KEY_ID, secretAccessKey: env.TIGRIS_SECRET_ACCESS_KEY, bucket: env.TIGRIS_BUCKET, endpoint: env.TIGRIS_ENDPOINT, region: env.TIGRIS_REGION, objectKey: claimed.object_key });
     } catch (error) {

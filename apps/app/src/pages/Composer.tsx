@@ -82,7 +82,7 @@ export function Composer() {
   const templates = tplData?.items ?? [];
   const { data: mediaData } = useSWR('/v1/media', (p) => api<{ items: MediaAsset[] }>(p));
   const allMedia = mediaData?.items ?? [];
-  const pendingMedia = allMedia.filter((m) => m.status === 'pending');
+  const libraryMedia = allMedia.filter((m) => m.status === 'pending' || m.status === 'attached');
   const tz = meData?.profile?.timezone;
   const tzLabel = tzConfig(tz).label;
   const workspaceRole = meData?.workspace?.role;
@@ -684,7 +684,7 @@ export function Composer() {
       return;
     }
     if (mediaSlides.some((s) => s.kind === 'asset' && s.asset.id === id)) return;
-    const found = pendingMedia.find((m) => m.id === id);
+    const found = libraryMedia.find((m) => m.id === id);
     if (!found) return;
     markTouched('media');
     setMediaSlides((prev) => [
@@ -972,7 +972,9 @@ export function Composer() {
         } else {
           await createPost({ status: 'draft', ...buildPostBody(optionalScheduledIso) });
         }
-        setMsg('Draf postingan berhasil disimpan.');
+        const successMsg = 'Draf postingan berhasil disimpan.';
+        if (!editingPost) resetComposerFields(workspaceRole === 'member' ? '' : defaultScheduledLocal(tz));
+        setMsg(successMsg);
         setTimeout(() => setLocation('/?filter=draft'), 900);
         return;
       }
@@ -984,7 +986,9 @@ export function Composer() {
         } else {
           await createPost({ status: 'pending_approval', ...buildPostBody(optionalScheduledIso) });
         }
-        setMsg('Postingan berhasil diajukan untuk persetujuan.');
+        const successMsg = 'Postingan berhasil diajukan untuk persetujuan.';
+        if (!editingPost) resetComposerFields(workspaceRole === 'member' ? '' : defaultScheduledLocal(tz));
+        setMsg(successMsg);
         setTimeout(() => setLocation('/?filter=pending_approval'), 900);
         return;
       }
@@ -1039,7 +1043,9 @@ export function Composer() {
         ...buildPostBody(scheduledAt),
         publishNow: effectivePublishNow,
       });
-      setMsg(formatDispatchMsg(result.dispatch, false));
+      const successMsg = formatDispatchMsg(result.dispatch, false);
+      resetComposerFields(workspaceRole === 'member' ? '' : defaultScheduledLocal(tz));
+      setMsg(successMsg);
       setTimeout(() => setLocation('/'), 900);
     } catch (e: any) {
       const quotaHit = isQuotaExceededError(e);
@@ -1426,7 +1432,7 @@ export function Composer() {
                   </div>
                   {mediaUrlErr && <div class="field-error" role="alert">{mediaUrlErr}</div>}
 
-                  {pendingMedia.length > 0 && (
+                  {libraryMedia.length > 0 && (
                     <label>
                       Atau pilih dari pustaka media
                       <select value="" onChange={(e) => {
@@ -1435,8 +1441,8 @@ export function Composer() {
                         sel.value = '';
                       }}>
                         <option value="">Pilih media...</option>
-                        {pendingMedia.map((m) => (
-                          <option key={m.id} value={m.id}>{m.content_type} · {(m.size_bytes / (1024 * 1024)).toFixed(1)} MB · {new Date(m.created_at).toLocaleDateString('id-ID')}</option>
+                        {libraryMedia.map((m) => (
+                          <option key={m.id} value={m.id}>{m.status === 'attached' ? 'Dipakai' : 'Siap'} · {m.content_type} · {(m.size_bytes / (1024 * 1024)).toFixed(1)} MB · {new Date(m.created_at).toLocaleDateString('id-ID')}</option>
                         ))}
                       </select>
                     </label>

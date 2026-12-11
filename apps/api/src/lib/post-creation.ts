@@ -111,7 +111,10 @@ export async function validatePendingMediaAssets(params: {
     if (!asset) {
       return { ok: false, status: 400, error: MESSAGES_ID.MEDIA_OWNERSHIP_INVALID, code: 'INVALID_INPUT' };
     }
-    if ((asset as any).status !== 'pending') {
+    const status = (asset as any).status as string;
+    // Reuse is allowed: attached media may be referenced by multiple posts in the same workspace.
+    // Only pending/attached assets are attachable; deleting/deleted are not.
+    if (status !== 'pending' && status !== 'attached') {
       return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
     }
   }
@@ -122,14 +125,40 @@ export async function rollbackAttachedMediaAssets(params: {
   adminDb: DbClient;
   workspaceId: string;
   assetIds: string[];
+  excludePostId?: string;
 }): Promise<void> {
-  const { adminDb, workspaceId, assetIds } = params;
-  for (const rollbackId of assetIds) {
+  const { adminDb, workspaceId, assetIds, excludePostId } = params;
+  const uniqueIds = [...new Set(assetIds)];
+  if (uniqueIds.length === 0) return;
+
+  // Only revert assets that are no longer referenced by any post.
+  // Reused media (referenced by another post) must remain attached.
+  const filterExpr = uniqueIds.map((id) => `media_asset_ids.cs.{${id}}`).join(',');
+  const { data: refs, error: refsError } = await adminDb
+    .from('posts')
+    .select('id, media_asset_ids')
+    .eq('workspace_id', workspaceId)
+    .or(filterExpr);
+
+  if (refsError) {
+    console.error('rollbackAttachedMediaAssets ref lookup failed; skipping revert to avoid detaching reused media:', refsError);
+    return;
+  }
+
+  const referenced = new Set<string>();
+  for (const row of (refs ?? []) as Array<{ id?: string; media_asset_ids?: string[] }>) {
+    if (excludePostId && row.id === excludePostId) continue;
+    for (const id of row.media_asset_ids ?? []) referenced.add(id);
+  }
+
+  for (const assetId of uniqueIds) {
+    if (referenced.has(assetId)) continue;
     await adminDb
       .from('media_assets')
       .update({ status: 'pending', attached_post_id: null })
-      .eq('id', rollbackId)
-      .eq('workspace_id', workspaceId);
+      .eq('id', assetId)
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'attached');
   }
 }
 
@@ -140,7 +169,7 @@ export async function attachMediaAssets(params: {
   assetIds: string[];
 }): Promise<{ ok: true; attachedIds: string[] } | { ok: false }> {
   const { adminDb, workspaceId, postId, assetIds } = params;
-  const attachedIds: string[] = [];
+  const claimedPendingIds: string[] = [];
   for (const assetId of assetIds) {
     const { data: attached } = await adminDb
       .from('media_assets')
@@ -150,13 +179,27 @@ export async function attachMediaAssets(params: {
       .eq('status', 'pending')
       .select('id')
       .maybeSingle();
-    if (!attached) {
-      await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedIds });
+    if (attached) {
+      claimedPendingIds.push(assetId);
+      continue;
+    }
+
+    // Reuse path: media already attached/referenced by another post in same workspace.
+    const { data: existingRaw } = await adminDb
+      .from('media_assets')
+      .select('id, status')
+      .eq('id', assetId)
+      .eq('workspace_id', workspaceId)
+      .maybeSingle();
+    const existing = Array.isArray(existingRaw) ? existingRaw[0] : existingRaw;
+    if (!existing || (existing as any).status !== 'attached') {
+      await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: claimedPendingIds, excludePostId: postId });
       return { ok: false };
     }
-    attachedIds.push(assetId);
+    // Already attached (reused) - keep its current state.
   }
-  return { ok: true, attachedIds };
+  // Return only IDs we transitioned pending->attached so callers can roll back safely.
+  return { ok: true, attachedIds: claimedPendingIds };
 }
 
 /**
@@ -322,13 +365,10 @@ export async function validatePublishablePost(params: {
       if (!asset) {
         return { ok: false, status: 400, error: MESSAGES_ID.MEDIA_OWNERSHIP_INVALID, code: 'INVALID_INPUT' };
       }
-      const isPending = (asset as any).status === 'pending';
-      const isOwnedByExistingPost =
-        Boolean(existingPostId) &&
-        (asset as any).status === 'attached' &&
-        ((asset as any).attached_post_id === existingPostId ||
-          (!(asset as any).attached_post_id && existingMediaSet.has(assetId)));
-      if (!isPending && !isOwnedByExistingPost) {
+      const status = (asset as any).status as string;
+      // Reuse is allowed: attached media may be referenced by multiple posts in the same workspace.
+      // Only pending/attached assets are usable; deleting/deleted are not.
+      if (status !== 'pending' && status !== 'attached') {
         return { ok: false, status: 409, error: MESSAGES_ID.MEDIA_ALREADY_ATTACHED, code: 'INVALID_INPUT' };
       }
       resolvedAssets.push({
@@ -594,7 +634,7 @@ export async function createDraftPost(params: {
         message: (targetsError as any).message,
         postId: (post as any).id,
       });
-      await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedIds });
+      await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedIds, excludePostId: (post as any).id });
       await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
       return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
     }
@@ -826,7 +866,7 @@ export async function createScheduledPost(params: {
       message: (targetsError as any).message,
       postId: (post as any).id,
     });
-    await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedIds });
+    await rollbackAttachedMediaAssets({ adminDb, workspaceId, assetIds: attachedIds, excludePostId: (post as any).id });
     await db.from('posts').delete().eq('id', (post as any).id).eq('workspace_id', workspaceId);
     if ((plan.maxPublicationsPerDay ?? plan.maxPostsPerDay) !== null) {
       await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount, billingAccountId });

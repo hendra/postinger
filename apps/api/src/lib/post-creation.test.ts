@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { createScheduledPost } from './post-creation';
+import { attachMediaAssets, createScheduledPost, rollbackAttachedMediaAssets, validatePendingMediaAssets } from './post-creation';
 
 function createBuilder(result: { data: any; error: any; count?: number | null }) {
   const b: any = {
@@ -108,5 +108,180 @@ describe('createScheduledPost', () => {
     expect(result.ok).toBe(true);
     expect(adminTablesCalled).toContain('social_accounts');
     expect(dbTablesCalled).not.toContain('social_accounts');
+  });
+});
+
+describe('media reuse', () => {
+  it('allows attached media to be reused in the same workspace', async () => {
+    const db: any = {
+      from: (table: string) => {
+        if (table === 'media_assets') {
+          return createBuilder({ data: { id: 'asset-1', status: 'attached' }, error: null });
+        }
+        return createBuilder({ data: null, error: null });
+      },
+    };
+
+    const res = await validatePendingMediaAssets({
+      db,
+      workspaceId: 'ws-1',
+      assetIds: ['asset-1'],
+    });
+
+    expect(res).toEqual({ ok: true });
+  });
+
+  it('rejects deleting media assets', async () => {
+    const db: any = {
+      from: (table: string) => {
+        if (table === 'media_assets') {
+          return createBuilder({ data: { id: 'asset-1', status: 'deleting' }, error: null });
+        }
+        return createBuilder({ data: null, error: null });
+      },
+    };
+
+    const res = await validatePendingMediaAssets({
+      db,
+      workspaceId: 'ws-1',
+      assetIds: ['asset-1'],
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.status).toBe(409);
+  });
+
+  it('attachMediaAssets succeeds when media is already attached (reuse) without rollback', async () => {
+    const calls: Array<{ table: string; op: string }> = [];
+    let mediaMaybeSingleCount = 0;
+    const adminDb: any = {
+      from: (table: string) => {
+        const b: any = {
+          select: () => { calls.push({ table, op: 'select' }); return b; },
+          update: () => { calls.push({ table, op: 'update' }); return b; },
+          eq: () => b,
+          in: () => b,
+          or: () => b,
+          maybeSingle: async () => {
+            if (table === 'media_assets') {
+              mediaMaybeSingleCount++;
+              // 1st: pending->attached claim returns null (already attached)
+              if (mediaMaybeSingleCount === 1) return { data: null, error: null };
+              // 2nd: reuse check sees attached
+              return { data: { id: 'asset-1', status: 'attached' }, error: null };
+            }
+            return { data: null, error: null };
+          },
+          then: (resolve: any) => Promise.resolve({ data: [], error: null }).then(resolve),
+        };
+        return b;
+      },
+    };
+
+    const res = await attachMediaAssets({
+      adminDb,
+      workspaceId: 'ws-1',
+      postId: 'post-2',
+      assetIds: ['asset-1'],
+    });
+
+    expect(res).toEqual({ ok: true, attachedIds: [] });
+    // no rollback to pending should happen
+    expect(calls.filter((c) => c.table === 'posts')).toHaveLength(0);
+  });
+
+  it('rollbackAttachedMediaAssets does not detach media still referenced by another post', async () => {
+    const updates: any[] = [];
+    const adminDb: any = {
+      from: (table: string) => {
+        const b: any = {
+          select: () => b,
+          update: (payload: any) => { updates.push({ table, payload }); return b; },
+          eq: () => b,
+          in: () => b,
+          or: () => b,
+          maybeSingle: async () => ({ data: null, error: null }),
+          then: (resolve: any) => {
+            if (table === 'posts') {
+              return Promise.resolve({ data: [{ id: 'post-other', media_asset_ids: ['asset-1'] }], error: null }).then(resolve);
+            }
+            return Promise.resolve({ data: null, error: null }).then(resolve);
+          },
+        };
+        return b;
+      },
+    };
+
+    await rollbackAttachedMediaAssets({
+      adminDb,
+      workspaceId: 'ws-1',
+      assetIds: ['asset-1'],
+    });
+
+    // referenced by another post => no status revert
+    expect(updates).toHaveLength(0);
+  });
+
+  it('rollbackAttachedMediaAssets reverts when only the excluded (rolled-back) post references the media', async () => {
+    const updates: any[] = [];
+    const adminDb: any = {
+      from: (table: string) => {
+        const b: any = {
+          select: () => b,
+          update: (payload: any) => { updates.push({ table, payload }); return b; },
+          eq: () => b,
+          in: () => b,
+          or: () => b,
+          maybeSingle: async () => ({ data: null, error: null }),
+          then: (resolve: any) => {
+            if (table === 'posts') {
+              return Promise.resolve({ data: [{ id: 'post-being-created', media_asset_ids: ['asset-1'] }], error: null }).then(resolve);
+            }
+            return Promise.resolve({ data: null, error: null }).then(resolve);
+          },
+        };
+        return b;
+      },
+    };
+
+    await rollbackAttachedMediaAssets({
+      adminDb,
+      workspaceId: 'ws-1',
+      assetIds: ['asset-1'],
+      excludePostId: 'post-being-created',
+    });
+
+    expect(updates).toContainEqual({ table: 'media_assets', payload: { status: 'pending', attached_post_id: null } });
+  });
+
+  it('rollbackAttachedMediaAssets fails closed when ref lookup errors', async () => {
+    const updates: any[] = [];
+    const adminDb: any = {
+      from: (table: string) => {
+        const b: any = {
+          select: () => b,
+          update: (payload: any) => { updates.push({ table, payload }); return b; },
+          eq: () => b,
+          in: () => b,
+          or: () => b,
+          maybeSingle: async () => ({ data: null, error: null }),
+          then: (resolve: any) => {
+            if (table === 'posts') {
+              return Promise.resolve({ data: null, error: { message: 'db down' } }).then(resolve);
+            }
+            return Promise.resolve({ data: null, error: null }).then(resolve);
+          },
+        };
+        return b;
+      },
+    };
+
+    await rollbackAttachedMediaAssets({
+      adminDb,
+      workspaceId: 'ws-1',
+      assetIds: ['asset-1'],
+    });
+
+    expect(updates).toHaveLength(0);
   });
 });
