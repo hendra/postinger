@@ -134,40 +134,76 @@ export function BulkImport() {
 
   return (
     <Layout>
-      <div class="page-header">
+      <div class="page-header bulk-page-header">
         <div>
-          <h1>Impor CSV (Bulk)</h1>
-          <p class="muted">{BULK_IMPORT_GUIDANCE}</p>
+          <p class="section-kicker">Buat banyak postingan</p>
+          <h1>Impor postingan dari CSV</h1>
+          <p class="muted">Siapkan beberapa postingan sekaligus. Kami akan memeriksa file Anda sebelum mengimpor apa pun.</p>
         </div>
         <Link href="/" class="btn">Kembali ke Antrian</Link>
       </div>
 
       {err && <div class="alert error" style="margin-bottom:16px" role="alert">{err}</div>}
-      {msg && <div class="alert ok" style="margin-bottom:16px" role="status">{msg}</div>}
+      {msg && <div class={`alert ${dryRun && !dryRun.ok && !result ? 'warn' : 'ok'}`} style="margin-bottom:16px" role="status">{msg}</div>}
 
-      <div class="card stack" style="margin-bottom:16px">
-        <h2>1. Template & file</h2>
-        <p class="small muted">Format: UTF-8 CSV. Kolom wajib: caption, scheduled_at, timezone, target_accounts, media_filename, youtube_title, youtube_privacy, tiktok_privacy, tiktok_music_consent. Kolom opsional: <code>status</code> (<code>draft</code>, <code>pending_approval</code>, <code>scheduled</code>) dan <code>media_urls</code>. Untuk baris <code>draft</code> (atau saat <code>status</code> &amp; <code>scheduled_at</code> kosong), <code>scheduled_at</code>, <code>timezone</code>, dan <code>target_accounts</code> bersifat opsional. <code>target_accounts</code> dipisah dengan <code>;</code> (contoh: <code>instagram:nama_akun</code> atau UUID akun).</p>
-        <div class="row" style="gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn" onClick={() => void downloadTemplate()}>Unduh template CSV</button>
-        </div>
-        <label>File CSV
-          <input type="file" accept=".csv,text/csv" onChange={(e) => void onFile(e)} />
-        </label>
-        {fileName && (
-          <p class="small muted">
-            File: {fileName}
-            {previewRows.length > 0 ? ` (${previewRows.length} baris data)` : ''}
-          </p>
-        )}
-        <div class="row" style="gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn primary" disabled={!canSubmitDryRun(csv, loading)} onClick={() => void runDryRun()}>{loading ? 'Memeriksa...' : 'Dry-run (cek tanpa membuat post)'}</button>
-        </div>
+      <div class="bulk-start">
+        <section class="card bulk-upload-card" aria-labelledby="bulk-upload-heading">
+          <div class="bulk-step-heading">
+            <span class="bulk-step-number">1</span>
+            <div>
+              <h2 id="bulk-upload-heading">Siapkan file CSV</h2>
+              <p class="muted">Gunakan template agar kolomnya sesuai, lalu pilih file yang sudah Anda isi.</p>
+            </div>
+          </div>
+          <div class="bulk-template-action">
+            <div>
+              <strong>Belum punya file?</strong>
+              <p class="small muted">Mulai dari template Postinger.</p>
+            </div>
+            <button type="button" class="btn" onClick={() => void downloadTemplate()}>Unduh template CSV</button>
+          </div>
+          <label class="bulk-file-picker">Pilih file CSV
+            <input type="file" accept=".csv,text/csv" onChange={(e) => void onFile(e)} />
+            <span class="small muted">Maksimal 256 KB. Pemeriksaan akan mengirim isi file untuk divalidasi.</span>
+          </label>
+          {fileName && csv && (
+            <div class="bulk-selected-file" role="status">
+              <Icon name="check" size={18} />
+              <span><strong>{fileName}</strong>{previewRows.length > 0 ? ` · ${previewRows.length} baris data` : ''}</span>
+            </div>
+          )}
+          <button type="button" class="btn primary bulk-check-button" disabled={!canSubmitDryRun(csv, loading)} onClick={() => void runDryRun()}>
+            {loading ? 'Memeriksa file...' : 'Periksa file'}
+          </button>
+          <p class="small muted">Pemeriksaan tidak membuat postingan.</p>
+        </section>
+        <aside class="card bulk-help-card" aria-label="Panduan impor CSV">
+          <h2>Cara kerjanya</h2>
+          <ol>
+            <li><strong>Unduh template</strong><span>Isi satu baris untuk setiap postingan.</span></li>
+            <li><strong>Periksa file</strong><span>Lihat baris yang siap diimpor atau perlu diperbaiki.</span></li>
+            <li><strong>Konfirmasi</strong><span>Postingan dibuat setelah Anda menyetujui hasil pemeriksaan.</span></li>
+          </ol>
+          <details class="bulk-rules">
+            <summary>Format dan aturan CSV</summary>
+            <div class="small muted">
+              <p>{BULK_IMPORT_GUIDANCE}</p>
+              <p>Gunakan CSV UTF-8. Kolom template: <code>caption</code>, <code>scheduled_at</code>, <code>timezone</code>, <code>target_accounts</code>, <code>media_filename</code>, <code>youtube_title</code>, <code>youtube_privacy</code>, <code>tiktok_privacy</code>, dan <code>tiktok_music_consent</code>. Kolom tambahan: <code>status</code> dan <code>media_urls</code>.</p>
+              <p>Untuk draf, waktu dan akun boleh kosong. Pisahkan beberapa akun dalam <code>target_accounts</code> dengan titik koma, misalnya <code>instagram:nama_akun</code>.</p>
+            </div>
+          </details>
+        </aside>
       </div>
 
       {dryRun && (
-        <div class="card stack" style="margin-bottom:16px">
-          <h2>2. Hasil dry-run</h2>
+        <section class="card stack bulk-result-card" aria-labelledby="bulk-review-heading">
+          <div class="bulk-step-heading">
+            <span class="bulk-step-number">2</span>
+            <div>
+              <h2 id="bulk-review-heading">Periksa hasil</h2>
+              <p class="muted">Tinjau baris yang valid dan perbaiki masalah sebelum mengimpor.</p>
+            </div>
+          </div>
           <div class="kpi-grid kpi-grid-3">
             <div class="kpi-card">
               <div class="kpi-top"><span class="kpi-label">Total Baris</span></div>
@@ -182,8 +218,7 @@ export function BulkImport() {
               <strong class="kpi-value">{dryRun.summary.invalid}</strong>
             </div>
           </div>
-          <p class="small muted">Dry-run tidak membuat posting atau upload.</p>
-          <div style="overflow:auto">
+          <div class="bulk-table-scroll">
             <table class="simple-table">
               <thead><tr><th>Baris</th><th>Status Post</th><th>Jadwal</th><th>Hasil</th><th>Error</th></tr></thead>
               <tbody>
@@ -204,20 +239,26 @@ export function BulkImport() {
               </tbody>
             </table>
           </div>
-          <div class="row" style="gap:8px;flex-wrap:wrap">
+          {!result && <div class="row" style="gap:8px;flex-wrap:wrap">
             <button type="button" class="btn primary" disabled={!dryRun.ok || importing} onClick={() => void doImport()}>
-              {importing ? 'Mengimpor...' : 'Konfirmasi impor baris valid'}
+              {importing ? 'Mengimpor...' : `Impor ${dryRun.summary.valid} postingan`}
             </button>
             {!dryRun.ok && <span class="small muted">Perbaiki CSV lalu dry-run ulang sebelum impor.</span>}
-          </div>
-        </div>
+          </div>}
+        </section>
       )}
 
       {result && (
-        <div class="card stack">
-          <h2>3. Hasil impor</h2>
+        <section class="card stack bulk-result-card" aria-labelledby="bulk-complete-heading">
+          <div class="bulk-step-heading">
+            <span class="bulk-step-number">3</span>
+            <div>
+              <h2 id="bulk-complete-heading">Hasil impor</h2>
+              <p class="muted">Lihat postingan yang berhasil dibuat dan baris yang perlu diperiksa.</p>
+            </div>
+          </div>
           <p class="small muted">Status: <strong>{result.import?.status ?? '-'}</strong>{result.duplicateImport ? ' (duplikat/idempotent)' : ''}. Dibuat: {result.import?.created_count ?? 0}. Gagal/ditolak: {result.import?.failed_count ?? 0}.</p>
-          <div style="overflow:auto">
+          <div class="bulk-table-scroll">
             <table class="simple-table">
               <thead><tr><th>Baris</th><th>Status Post</th><th>Status Impor</th><th>Post ID</th><th>Pesan</th></tr></thead>
               <tbody>
@@ -237,7 +278,7 @@ export function BulkImport() {
             </table>
           </div>
           <Link href="/" class="btn">Lihat Antrian</Link>
-        </div>
+        </section>
       )}
     </Layout>
   );

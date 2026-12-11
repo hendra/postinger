@@ -1125,9 +1125,6 @@ export function Composer() {
     threads: 'Caption Threads',
     threadsTopicTag: 'Topic tag Threads',
   };
-  const visibleValidationErrors = (Object.keys(validation.errors) as ComposerField[])
-    .filter((k) => validation.errors[k])
-    .map((k) => invalidFieldLabels[k]);
   const youtubeHasError = !!fieldError('youtubeTitle');
   const tiktokHasError = !!fieldError('tiktokPrivacy') || !!fieldError('tiktokMusicConsent');
   const pinterestHasError = !!fieldError('pinterestBoard') || !!fieldError('pinterestLink');
@@ -1142,6 +1139,23 @@ export function Composer() {
   const captionFor = (p: Platform) => resolvePlatformCaption(caption, platformCaptions[p] ? { captionOverride: platformCaptions[p] } : undefined);
   const captionLimitFor = (p: Platform) => PLATFORM_RULES[p].captionMaxLength;
   const captionOverLimit = (p: Platform) => captionFor(p).length > captionLimitFor(p);
+  const invalidOverridePlatform = platformTabs.find((p) => platformCaptions[p] && captionOverLimit(p));
+  const captionRequiredForPublish = !(
+    platforms.length > 0 &&
+    platforms.every((p) =>
+      (p === 'instagram' && instagramMode === 'story') ||
+      (p === 'facebook' && facebookMode === 'story')
+    )
+  );
+  const visibleValidationErrors = (Object.keys(validation.errors) as ComposerField[])
+    .filter((k) => validation.errors[k])
+    .map((k) => k === 'caption' && invalidOverridePlatform
+      ? `Caption ${PLATFORM_LABEL[invalidOverridePlatform]}`
+      : invalidFieldLabels[k]);
+
+  useEffect(() => {
+    if (submitted && invalidOverridePlatform) setActivePlatformTab(invalidOverridePlatform);
+  }, [submitted, invalidOverridePlatform]);
 
   const pageHeading = editingPost
     ? editingStatus === 'draft'
@@ -1163,12 +1177,7 @@ export function Composer() {
               </span>
             )}
           </div>
-          <p class="muted">
-            {isApprover
-              ? 'Tulis caption, simpan sebagai draf, atau jadwalkan/terbitkan ke akun sosial.'
-              : 'Tulis caption, simpan sebagai draf, atau ajukan untuk persetujuan tim.'}{' '}
-            <a href="/bulk">Impor CSV</a>
-          </p>
+          <p class="muted">Siapkan postingan Anda dalam beberapa langkah sederhana. <a href="/bulk">Impor CSV</a></p>
         </div>
         {editId && (
           <Link href="/" class="btn">Kembali ke Antrian</Link>
@@ -1229,7 +1238,7 @@ export function Composer() {
         </div>
       )}
 
-      <form class="card composer-form composer-workspace-form" onSubmit={onSubmit}>
+      <form class="composer-form composer-workspace-form" onSubmit={onSubmit}>
         <div class="composer-alerts">
           <div aria-live="assertive">
             {err && (
@@ -1250,10 +1259,7 @@ export function Composer() {
           </div>
         </div>
 
-        <p class="form-note composer-form-note">
-          Kolom bertanda <span class="req" aria-hidden="true">*</span>
-          <span class="sr-only">wajib diisi</span> wajib diisi sebelum mengajukan persetujuan atau menjadwalkan. Untuk <strong>Simpan sebagai Draf</strong>, cukup isi caption atau unggah media.
-        </p>
+        <p class="composer-form-note">Baru mulai? Tulis caption atau tambahkan media, lalu simpan sebagai draf kapan saja. Tanda <span class="req" aria-hidden="true">*</span><span class="sr-only">wajib diisi</span> diperlukan sebelum mengirim.</p>
 
         <div class="composer-workspace">
           <div class="composer-main">
@@ -1262,12 +1268,27 @@ export function Composer() {
                 <div>
                   <p class="section-kicker">Langkah 1</p>
                   <h2 id="composer-content-heading">Konten</h2>
-                  <p class="muted small">Caption untuk semua platform tujuan.</p>
+                  <p class="muted small">Mulai dengan pesan utama. Caption ini dipakai di akun yang Anda pilih.</p>
                 </div>
                 <span class={`counter${atCaptionLimit ? ' limit' : ''}`} aria-live="polite">
                   {caption.length}/{CAPTION_MAX_LENGTH}
                 </span>
               </div>
+
+                <Field
+                  label="Caption"
+                  required={captionRequiredForPublish}
+                  hint={`Maksimal ${CAPTION_MAX_LENGTH} karakter. Anda bisa menyesuaikannya per platform nanti.`}
+                  error={fieldError('caption')}
+                >
+                  <textarea
+                    class="caption-input"
+                    value={caption}
+                    onInput={(e) => setCaption((e.target as HTMLTextAreaElement).value)}
+                    onBlur={() => markTouched('caption')}
+                    placeholder="Apa yang ingin Anda bagikan? Tulis pesan dengan bahasa Anda sendiri..."
+                  />
+                </Field>
 
               {templates.length > 0 && (
                 <label>
@@ -1321,55 +1342,47 @@ export function Composer() {
               </details>
 
               {platformTabs.length > 0 && (
-                <div class="composer-platform-tabs" role="tablist" aria-label="Caption per platform">
-                  <button type="button" role="tab" aria-selected={activePlatformTab === 'base'} class={activePlatformTab === 'base' ? 'seg active' : 'seg'} onClick={() => setActivePlatformTab('base')}>
-                    Semua platform
-                  </button>
-                  {platformTabs.map((p) => (
-                    <button key={p} type="button" role="tab" aria-selected={activePlatformTab === p} class={activePlatformTab === p ? 'seg active' : 'seg'} onClick={() => setActivePlatformTab(p)}>
-                      <span class="row" style="gap:6px;flex-wrap:nowrap">
-                        <SocialIcon platform={p} size={14} />
-                        <span>{PLATFORM_LABEL[p]}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {activePlatformTab === 'base' ? (
-                <Field
-                  label="Caption"
-                  required
-                  hint={`Maksimal ${CAPTION_MAX_LENGTH} karakter. Caption ini dipakai untuk semua platform (kecuali override per platform).`}
-                  error={fieldError('caption')}
-                >
-                  <textarea
-                    class="caption-input"
-                    value={caption}
-                    onInput={(e) => setCaption((e.target as HTMLTextAreaElement).value)}
-                    onBlur={() => markTouched('caption')}
-                    placeholder="Tulis caption postingan..."
-                  />
-                </Field>
-              ) : (
-                <Field
-                  label={`Caption ${PLATFORM_LABEL[activePlatformTab]}`}
-                  hint={`Opsional. Kosongkan untuk memakai caption utama. Maksimal ${captionLimitFor(activePlatformTab)} karakter.`}
-                  error={captionOverLimit(activePlatformTab) ? `Caption ${PLATFORM_LABEL[activePlatformTab]} melebihi batas ${captionLimitFor(activePlatformTab)} karakter.` : undefined}
-                >
-                  <textarea
-                    class="caption-input"
-                    value={platformCaptions[activePlatformTab] ?? ''}
-                    onInput={(e) => {
-                      const v = (e.target as HTMLTextAreaElement).value;
-                      setPlatformCaptions((prev) => ({ ...prev, [activePlatformTab]: v }));
-                    }}
-                    placeholder={`Override caption untuk ${PLATFORM_LABEL[activePlatformTab]} (opsional)...`}
-                  />
-                  <p class="small muted" style="margin-top:6px">
-                    Pratinjau dipakai: {captionFor(activePlatformTab).length}/{captionLimitFor(activePlatformTab)}
-                  </p>
-                </Field>
+                <details class="composer-disclosure composer-caption-more" open={submitted && Boolean(invalidOverridePlatform)}>
+                  <summary class="composer-disclosure-summary">
+                    <span><span class="composer-disclosure-title">Sesuaikan caption per platform</span><span class="small muted composer-disclosure-sub">Opsional. Gunakan hanya jika tiap platform perlu pesan berbeda.</span></span>
+                    {submitted && invalidOverridePlatform && <span class="composer-disclosure-meta error">Periksa {PLATFORM_LABEL[invalidOverridePlatform]}</span>}
+                  </summary>
+                  <div class="composer-disclosure-body">
+                    <div class="composer-platform-tabs" role="tablist" aria-label="Caption per platform">
+                      <button type="button" role="tab" aria-selected={activePlatformTab === 'base'} class={activePlatformTab === 'base' ? 'seg active' : 'seg'} onClick={() => setActivePlatformTab('base')}>
+                        Semua platform
+                      </button>
+                      {platformTabs.map((p) => (
+                        <button key={p} type="button" role="tab" aria-selected={activePlatformTab === p} class={activePlatformTab === p ? 'seg active' : 'seg'} onClick={() => setActivePlatformTab(p)}>
+                          <span class="row" style="gap:6px;flex-wrap:nowrap">
+                            <SocialIcon platform={p} size={14} />
+                            <span>{PLATFORM_LABEL[p]}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    {activePlatformTab !== 'base' && (
+                      <Field
+                        label={`Caption ${PLATFORM_LABEL[activePlatformTab]}`}
+                        hint={`Opsional. Kosongkan untuk memakai caption utama. Maksimal ${captionLimitFor(activePlatformTab)} karakter.`}
+                        error={captionOverLimit(activePlatformTab) ? `Caption ${PLATFORM_LABEL[activePlatformTab]} melebihi batas ${captionLimitFor(activePlatformTab)} karakter.` : undefined}
+                      >
+                        <textarea
+                          class="caption-input"
+                          value={platformCaptions[activePlatformTab] ?? ''}
+                          onInput={(e) => {
+                            const v = (e.target as HTMLTextAreaElement).value;
+                            setPlatformCaptions((prev) => ({ ...prev, [activePlatformTab]: v }));
+                          }}
+                          placeholder={`Override caption untuk ${PLATFORM_LABEL[activePlatformTab]} (opsional)...`}
+                        />
+                        <p class="small muted" style="margin-top:6px">
+                          Pratinjau dipakai: {captionFor(activePlatformTab).length}/{captionLimitFor(activePlatformTab)}
+                        </p>
+                      </Field>
+                    )}
+                  </div>
+                </details>
               )}
             </section>
 
@@ -1378,7 +1391,7 @@ export function Composer() {
                 <div>
                   <p class="section-kicker">Langkah 2</p>
                   <h2 id="composer-media-heading">Media {mediaSlides.length > 1 ? `· Carousel (${mediaSlides.length}/${MAX_CAROUSEL_ITEMS})` : ''}</h2>
-                  <p class="muted small">Unggah file, impor dari tautan HTTPS, atau pilih dari Pustaka Media. Instagram mendukung 2–10 item; Pinterest mendukung 2–5 gambar.</p>
+                  <p class="muted small">Tambahkan foto atau video jika diperlukan.</p>
                 </div>
               </div>
 
@@ -1388,43 +1401,48 @@ export function Composer() {
                 error={fieldError('media')}
               >
                 <input type="file" multiple accept={MEDIA_ACCEPT} onChange={onFileChange} disabled={mediaSlides.length >= MAX_CAROUSEL_ITEMS} />
-
-                <div class="composer-url-row" style="margin-top:8px">
-                  <input
-                    type="url"
-                    aria-label="Tautan media HTTPS"
-                    value={mediaUrlInput}
-                    placeholder="Atau tempel tautan gambar/video (https://...)"
-                    onInput={(e) => setMediaUrlInput((e.target as HTMLInputElement).value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        void importFromUrl();
-                      }
-                    }}
-                  />
-                  <button type="button" class="btn" disabled={mediaUrlLoading || mediaSlides.length >= MAX_CAROUSEL_ITEMS} onClick={() => void importFromUrl()}>
-                    {mediaUrlLoading ? 'Mengimpor...' : 'Tambah tautan'}
-                  </button>
-                </div>
-                {mediaUrlErr && <div class="field-error" role="alert" style="margin-top:4px">{mediaUrlErr}</div>}
-
-                {pendingMedia.length > 0 && (
-                  <label style="margin-top:8px;display:block">
-                    Atau tambah dari media tertunda
-                    <select value="" onChange={(e) => {
-                      const sel = e.target as HTMLSelectElement;
-                      addLibraryAsset(sel.value);
-                      sel.value = '';
-                    }}>
-                      <option value="">Pilih media dari library...</option>
-                      {pendingMedia.map((m) => (
-                        <option key={m.id} value={m.id}>{m.content_type} · {(m.size_bytes / (1024 * 1024)).toFixed(1)} MB · {new Date(m.created_at).toLocaleDateString('id-ID')}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
               </Field>
+
+              <details class="composer-disclosure composer-media-more">
+                <summary class="composer-disclosure-summary">Cara lain menambahkan media</summary>
+                <div class="composer-disclosure-body">
+                  <div class="composer-url-row">
+                    <input
+                      type="url"
+                      aria-label="Tautan media HTTPS"
+                      value={mediaUrlInput}
+                      placeholder="Tempel tautan gambar atau video (https://...)"
+                      onInput={(e) => setMediaUrlInput((e.target as HTMLInputElement).value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void importFromUrl();
+                        }
+                      }}
+                    />
+                    <button type="button" class="btn" disabled={mediaUrlLoading || mediaSlides.length >= MAX_CAROUSEL_ITEMS} onClick={() => void importFromUrl()}>
+                      {mediaUrlLoading ? 'Mengimpor...' : 'Tambah tautan'}
+                    </button>
+                  </div>
+                  {mediaUrlErr && <div class="field-error" role="alert">{mediaUrlErr}</div>}
+
+                  {pendingMedia.length > 0 && (
+                    <label>
+                      Atau pilih dari pustaka media
+                      <select value="" onChange={(e) => {
+                        const sel = e.target as HTMLSelectElement;
+                        addLibraryAsset(sel.value);
+                        sel.value = '';
+                      }}>
+                        <option value="">Pilih media...</option>
+                        {pendingMedia.map((m) => (
+                          <option key={m.id} value={m.id}>{m.content_type} · {(m.size_bytes / (1024 * 1024)).toFixed(1)} MB · {new Date(m.created_at).toLocaleDateString('id-ID')}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+              </details>
 
               {mediaSlides.length > 0 ? (
                 <div class="composer-carousel-tray" aria-label="Daftar slide media">
@@ -1479,7 +1497,7 @@ export function Composer() {
                 <div>
                   <p class="section-kicker">Langkah 3</p>
                   <h2 id="composer-destination-heading">{publishNow ? 'Tujuan & Publikasi' : 'Tujuan & Jadwal'}</h2>
-                  <p class="muted small">Pilih akun, lalu tentukan kapan postingan dikirim.</p>
+                  <p class="muted small">Pilih tempat posting dan kapan akan dikirim.</p>
                 </div>
               </div>
 
@@ -1533,9 +1551,6 @@ export function Composer() {
 
                 {!effectivePublishNow ? (
                   <>
-                    {isApprover && (
-                      <div class="hint-box">Postingan akan diproses pada waktu yang dipilih (opsional saat menyimpan draf).</div>
-                    )}
                     <Field
                       label={`Waktu (${tzLabel})`}
                       required={isApprover}

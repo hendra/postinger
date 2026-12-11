@@ -104,18 +104,28 @@ export function Layout({ children }: { children: ComponentChildren }) {
 
         <div class="sidebar-footer">
           {pwa.canInstall ? (
-            <button type="button" class="btn" onClick={() => void pwa.promptInstall()}>
-              <span class="icon"><Icon name="plus" size={16} /></span>Pasang aplikasi
+            <button type="button" class="sidebar-install" onClick={() => void pwa.promptInstall()}>
+              <span class="sidebar-install-icon"><Icon name="plus" size={17} /></span>
+              <span class="sidebar-install-copy">
+                <strong>Pasang aplikasi</strong>
+                <small>Akses cepat dari perangkat Anda</small>
+              </span>
+              <Icon name="chevron-right" size={16} />
             </button>
           ) : null}
-          <div class="sidebar-user">
-            <div class="sidebar-user-name">{identity.userName}</div>
-            {identity.userEmail ? <div class="sidebar-user-email">{identity.userEmail}</div> : null}
+          <div class="sidebar-account">
+            <div class="sidebar-user">
+              <span class="sidebar-user-avatar" aria-hidden="true">{identity.userName.charAt(0).toLocaleUpperCase()}</span>
+              <span class="sidebar-user-details">
+                <span class="sidebar-user-name">{identity.userName}</span>
+                {identity.userEmail ? <span class="sidebar-user-email">{identity.userEmail}</span> : null}
+              </span>
+            </div>
+            <button type="button" class="btn ghost sidebar-logout" onClick={logout}>
+              <span class="icon"><Icon name="logout" size={16} /></span>
+              <span>Keluar akun</span>
+            </button>
           </div>
-          <button type="button" class="btn ghost sidebar-logout" onClick={logout}>
-            <span class="icon"><Icon name="logout" size={16} /></span>
-            <span>Keluar</span>
-          </button>
         </div>
       </aside>
 
