@@ -14,7 +14,7 @@ export const blogPosts: BlogPost[] = [
   {
     slug: 'cara-hubungkan-claude-chatgpt-cursor-mcp-sosmed',
     title: 'Cara Menghubungkan Claude, ChatGPT & Cursor ke Media Sosial via MCP (OAuth 2.1)',
-    description: 'Panduan lengkap menghubungkan Claude, ChatGPT, Cursor, dan Hermes ke Postinger via MCP OAuth 2.1 untuk riset kalender, buat draft, approval tim, dan jadwalkan posting ke 6 platform.',
+    description: 'Panduan menghubungkan Claude, ChatGPT, Cursor, dan Hermes ke Postinger via MCP OAuth 2.1 untuk riset kalender, draf, dan approval tim. Publikasi saat ini tersedia untuk Instagram dan Facebook.',
     datePublished: '2026-12-07',
     dateModified: '2026-12-07',
     readTime: '10 menit',
@@ -25,7 +25,7 @@ export const blogPosts: BlogPost[] = [
   {
     slug: 'otomasi-sosmed-n8n-hermes-rest-api',
     title: 'Otomasi Jadwal Posting Media Sosial dengan n8n, Hermes & REST API',
-    description: 'Cara mengotomasi jadwal posting YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest menggunakan n8n, Hermes, dan Workspace REST API Postinger.',
+    description: 'Cara menyiapkan draf dan mengotomasi jadwal Instagram serta Facebook menggunakan n8n, Hermes, dan Workspace REST API Postinger. Publikasi platform lain belum tersedia.',
     datePublished: '2026-12-07',
     dateModified: '2026-12-07',
     readTime: '10 menit',
@@ -58,7 +58,7 @@ export const blogPosts: BlogPost[] = [
   {
     slug: 'workflow-draft-approval-konten-tim-agensi',
     title: 'Alur Draft & Approval Konten Media Sosial untuk Tim, Agensi & UMKM',
-    description: 'Cara membangun workflow Draft → Pending Approval → Scheduled agar tim media sosial, klien, dan UMKM bebas salah posting di 6 platform.',
+    description: 'Cara membangun alur draf, persetujuan, dan jadwal agar tim media sosial meninjau konten sebelum publikasi Instagram dan Facebook.',
     datePublished: '2026-12-07',
     dateModified: '2026-12-07',
     readTime: '9 menit',
@@ -158,7 +158,7 @@ export const blogPosts: BlogPost[] = [
   {
     slug: 'cara-jadwalkan-youtube-shorts',
     title: 'Cara Menjadwalkan YouTube Shorts & Video Panjang (YouTube Studio vs Postinger)',
-    description: 'Panduan cara menjadwalkan YouTube Shorts dan video panjang via YouTube Studio atau Postinger. Langkah, perbandingan, checklist, dan FAQ.',
+    description: 'Panduan menjadwalkan YouTube Shorts dan video panjang melalui YouTube Studio, beserta perbandingan alur. Publikasi YouTube melalui Postinger belum tersedia.',
     datePublished: '2026-12-07',
     dateModified: '2026-12-07',
     readTime: '10 menit',
@@ -346,7 +346,7 @@ export const blogPosts: BlogPost[] = [
   {
     slug: 'cara-jadwalkan-tiktok',
     title: 'Cara Jadwalkan TikTok di Laptop & HP (Panduan 2026)',
-    description: 'Cara jadwalkan TikTok lewat TikTok Studio atau Postinger. Langkah lengkap, tabel perbandingan, template 7 hari, dan tips agar tidak gagal tayang.',
+    description: 'Cara menjadwalkan TikTok melalui TikTok Studio beserta perbandingan alur. Publikasi TikTok melalui Postinger belum tersedia.',
     datePublished: '2026-12-03',
     dateModified: '2026-12-06',
     readTime: '9 menit',
@@ -376,7 +376,7 @@ export const blogPosts: BlogPost[] = [
   {
     slug: 'ai-caption-bahasa-indonesia',
     title: 'AI Caption Bahasa Indonesia: Generator Bawaan + Template Siap Pakai',
-    description: 'Cara pakai AI Caption & Template Generator di Postinger (Bahasa Indonesia & Inggris, 4 gaya bahasa) plus 4 formula dan prompt siap pakai untuk 6 platform.',
+    description: 'Cara memakai AI Caption dan Template Generator di Postinger dalam bahasa Indonesia dan Inggris, termasuk formula serta prompt untuk menyiapkan konten.',
     datePublished: '2026-11-28',
     dateModified: '2026-12-07',
     readTime: '8 menit',

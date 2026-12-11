@@ -26,6 +26,7 @@ import {
 } from './plans';
 import { headTigrisObject } from './tigris';
 import { fetchTikTokCreatorInfo, validateTikTokCreatorConstraints } from './tiktok-creator-info';
+import { computePublishingConsentFingerprint, platformsRequiringPublishingConsent, readConsentMediaVersions, validatePublishingConsentPayload, type PublishingConsentMap } from './publishing-consent';
 
 export type DbClient = {
   from: (table: string) => any;
@@ -56,6 +57,9 @@ export type CreateScheduledPostInput = {
   publishNow?: boolean;
   mediaMetadata?: MediaMetadataItemInput;
   mediaMetadataList?: MediaMetadataItemInput[];
+  publishingConsent?: unknown;
+  publishingConsentTrusted?: boolean;
+  publishingConsentUserId?: string | null;
 };
 
 export type CreateDraftPostInput = {
@@ -233,12 +237,6 @@ export async function validatePublishablePost(params: {
   }
 
   const platforms = (accounts as any[]).map((a) => a.platform as Platform);
-
-  for (const platform of platforms) {
-    if (!isPlatformAvailable(platform)) {
-      return { ok: false, status: 409, error: MESSAGES_ID.PLATFORM_UNAVAILABLE, code: 'PLATFORM_UNAVAILABLE' };
-    }
-  }
 
   // D13: accounts above the current total/per-platform entitlement cannot publish.
   const publishableAccountIds = await getBillingPublishableAccountIds(accountClient, workspaceId);
@@ -453,6 +451,12 @@ export async function validatePublishablePost(params: {
     }
   }
 
+  for (const platform of platforms) {
+    if (!isPlatformAvailable(platform)) {
+      return { ok: false, status: 409, error: MESSAGES_ID.PLATFORM_UNAVAILABLE, code: 'PLATFORM_UNAVAILABLE' };
+    }
+  }
+
   return {
     ok: true,
     accounts: accounts as any[],
@@ -654,6 +658,40 @@ export async function createScheduledPost(params: {
 
   const { accounts, uniqueMediaIds } = validated;
 
+  const requiredConsentPlatforms = platformsRequiringPublishingConsent(validated.platforms);
+  let consentMap: PublishingConsentMap = {};
+  if (requiredConsentPlatforms.length > 0) {
+    // Only trusted interactive dashboard/user-session flows may record mandatory platform consent.
+    if (!input.publishingConsentTrusted) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'Persetujuan publikasi platform wajib dikonfirmasi oleh pengguna di dashboard sebelum menjadwalkan/mempublikasikan konten ini.',
+        code: 'PUBLISHING_CONSENT_REQUIRED',
+      };
+    }
+    const consentCheck = validatePublishingConsentPayload({ platforms: validated.platforms, consent: input.publishingConsent });
+    if (!consentCheck.ok) return { ok: false, status: 400, error: consentCheck.error, code: 'PUBLISHING_CONSENT_INVALID' };
+    consentMap = consentCheck.normalized;
+  }
+
+  let consentMediaVersions: string[] = [];
+  if (requiredConsentPlatforms.length > 0) {
+    const { data: consentAssets, error: consentAssetsError } = await adminDb
+      .from('media_assets')
+      .select('id, object_key')
+      .eq('workspace_id', workspaceId)
+      .in('id', uniqueMediaIds);
+    if (consentAssetsError) return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+    try {
+      const versions = await readConsentMediaVersions({ assets: consentAssets ?? [], mediaAssetIds: uniqueMediaIds, storage: env });
+      if (!versions) return { ok: false, status: 409, error: 'Identitas media tidak dapat diverifikasi. Unggah ulang media sebelum mengizinkan publikasi.', code: 'PUBLISHING_CONSENT_INVALID' };
+      consentMediaVersions = versions;
+    } catch {
+      return { ok: false, status: 503, error: 'Identitas media tidak dapat diverifikasi saat ini.', code: 'PUBLISHING_CONSENT_INVALID' };
+    }
+  }
+
   const { planId, timezone, billingAccountId, quotaTimezone } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
     planId: params.planId,
     timezone: params.timezone,
@@ -749,14 +787,32 @@ export async function createScheduledPost(params: {
     attachedIds = attachRes.attachedIds;
   }
 
-  const targetInserts = accounts.map((acc) => ({
-    post_id: (post as any).id,
-    user_id: userId,
-    workspace_id: workspaceId,
-    social_account_id: acc.id,
-    platform: acc.platform,
-    status: 'pending' as const,
-    platform_options: (platformOptions as any)?.[acc.platform] ?? {},
+  const targetInserts = await Promise.all(accounts.map(async (acc) => {
+    const consent = consentMap[acc.platform as keyof PublishingConsentMap];
+    const fingerprint = consent ? await computePublishingConsentFingerprint({
+      workspaceId,
+      platform: acc.platform,
+      socialAccountId: acc.id,
+      caption,
+      mediaAssetIds: uniqueMediaIds,
+      mediaVersions: consentMediaVersions,
+      platformOptions: (platformOptions as any)?.[acc.platform] ?? {},
+      scheduledAt,
+    }) : null;
+    return {
+      post_id: (post as any).id,
+      user_id: userId,
+      workspace_id: workspaceId,
+      social_account_id: acc.id,
+      platform: acc.platform,
+      status: 'pending' as const,
+      platform_options: (platformOptions as any)?.[acc.platform] ?? {},
+      consent_fingerprint: fingerprint,
+      consent_accepted_at: consent ? new Date().toISOString() : null,
+      consent_notice_version: consent?.noticeVersion ?? null,
+      consent_user_id: consent ? (input.publishingConsentUserId ?? null) : null,
+      consent_payload: consent ?? {},
+    };
   }));
 
   const { data: targets, error: targetsError } = await db

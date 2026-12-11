@@ -13,7 +13,7 @@ interface Props {
 
 const {
   title = "Postinger: Jadwalkan Konten Sosial Media dengan AI",
-  description = "Jadwalkan dan terbitkan konten ke YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest dengan AI Caption, approval tim, MCP, dan REST API.",
+  description = "Siapkan konten dengan AI Caption, approval tim, MCP, dan REST API. Publikasi tersedia untuk Instagram dan Facebook.",
   jsonLd,
   image = "/og-image.jpg",
   canonical: canonicalProp,
@@ -21,7 +21,7 @@ const {
   noindex = false,
 } = Astro.props;
 
-const site = Astro.site?.toString().replace(/\/$/, "") || import.meta.env.PUBLIC_SITE_URL || "https://postinger.id";
+const site = Astro.site?.toString().replace(/\/$/, "") || import.meta.env.PUBLIC_SITE_URL || "https://postinger-website.nicholash3ndra.workers.dev";
 const canonical = canonicalProp || new URL(Astro.url.pathname, site).toString();
 const imageUrl = new URL(image, site).toString();
 const defaultLd = noindex

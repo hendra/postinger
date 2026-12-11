@@ -111,6 +111,9 @@ details summary::-webkit-details-marker { display: none; }
 .legal-intro { margin:16px 0 0; font-size:16px; line-height:1.8; color:#4A4A62; max-width:68ch; }
 .legal-body { margin-top:8px; max-width:72ch; }
 .legal-body .legal-h2 { margin-top:40px; scroll-margin-top:92px; font-family:var(--font-display); font-size:1.6rem; line-height:1.25; font-weight:700; color:#0B0B1A; }
+.legal-body .legal-h3 { margin-top:22px; scroll-margin-top:92px; font-size:1.05rem; line-height:1.4; font-weight:800; color:#0B0B1A; }
+.legal-body .legal-note { margin-top:16px; border:1px solid #E7E4FF; background:#F7F6FF; border-radius:16px; padding:14px 16px; color:#3B3B55; font-size:14px; line-height:1.75; }
+.legal-body .legal-meta { margin-top:18px; display:grid; gap:8px; padding:14px 16px; border:1px solid #ECEAF7; background:#FAFAFF; border-radius:16px; color:#3B3B55; font-size:14px; line-height:1.75; }
 .legal-body p, .legal-body li { overflow-wrap:anywhere; }
 .legal-body a { word-break:break-word; }
 @media (min-width: 1360px) {

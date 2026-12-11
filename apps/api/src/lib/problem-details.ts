@@ -11,6 +11,9 @@ export type ProblemCode =
   | 'IDEMPOTENCY_MISMATCH'
   | 'QUOTA_EXCEEDED'
   | 'INVALID_STATE'
+  | 'PLATFORM_UNAVAILABLE'
+  | 'PUBLISHING_CONSENT_REQUIRED'
+  | 'PUBLISHING_CONSENT_INVALID'
   | 'INTERNAL_ERROR';
 
 export interface ProblemErrorItem {
@@ -39,6 +42,9 @@ const PROBLEM_TYPE_SLUGS: Record<ProblemCode, string> = {
   IDEMPOTENCY_MISMATCH: 'idempotency-mismatch',
   QUOTA_EXCEEDED: 'quota-exceeded',
   INVALID_STATE: 'invalid-state',
+  PLATFORM_UNAVAILABLE: 'platform-unavailable',
+  PUBLISHING_CONSENT_REQUIRED: 'publishing-consent-required',
+  PUBLISHING_CONSENT_INVALID: 'publishing-consent-invalid',
   INTERNAL_ERROR: 'internal-error',
 };
 

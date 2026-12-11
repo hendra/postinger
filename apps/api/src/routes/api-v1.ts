@@ -57,6 +57,9 @@ const PROBLEM_TITLES: Record<ProblemCode, string> = {
   IDEMPOTENCY_MISMATCH: 'Idempotency Key Mismatch',
   QUOTA_EXCEEDED: 'Quota Exceeded',
   INVALID_STATE: 'Invalid State',
+  PLATFORM_UNAVAILABLE: 'Platform Unavailable',
+  PUBLISHING_CONSENT_REQUIRED: 'Publishing Consent Required',
+  PUBLISHING_CONSENT_INVALID: 'Publishing Consent Invalid',
   INTERNAL_ERROR: 'Internal Server Error',
 };
 
@@ -332,6 +335,7 @@ apiV1Routes.post('/posts', async (c) => {
   }
 
   const scheduledAt = publishNow ? new Date().toISOString() : requestedScheduledAt!;
+  const publishingConsent = (rawBody as any)?.publishingConsent;
 
   const created = await createScheduledPost({
     db: supabaseAdmin,
@@ -347,12 +351,14 @@ apiV1Routes.post('/posts', async (c) => {
       mediaAssetIds,
       platformOptions,
       publishNow,
+      publishingConsent,
+      publishingConsentTrusted: false,
+      publishingConsentUserId: null,
     },
   });
 
   if (!created.ok) {
-    const code =
-      created.code === 'QUOTA_EXCEEDED' ? 'QUOTA_EXCEEDED' : statusToProblemCode(created.status);
+    const code = (created.code as any) ?? statusToProblemCode(created.status);
     return serviceErrorResponse(c, {
       status: created.status,
       code,

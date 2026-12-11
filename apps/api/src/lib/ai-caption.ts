@@ -120,6 +120,20 @@ async function callGroqJson(
   }
   const apiUrl = env.GROQ_API_URL?.trim() || DEFAULT_GROQ_URL;
   const model = env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL;
+  const requestBody: Record<string, unknown> = {
+    model,
+    temperature: 0.7,
+    max_tokens: 550,
+    response_format: { type: 'json_object' },
+    messages: [
+      { role: 'system', content: prompt.system },
+      { role: 'user', content: prompt.user },
+    ],
+  };
+  if (model.startsWith('openai/gpt-oss-')) {
+    requestBody.reasoning_effort = 'low';
+    requestBody.include_reasoning = false;
+  }
 
   let providerRes: Response;
   try {
@@ -129,16 +143,7 @@ async function callGroqJson(
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({
-        model,
-        temperature: 0.7,
-        max_tokens: 550,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: prompt.system },
-          { role: 'user', content: prompt.user },
-        ],
-      }),
+      body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(15000),
     });
   } catch (e: unknown) {

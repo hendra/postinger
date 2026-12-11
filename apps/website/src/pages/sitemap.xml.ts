@@ -1,14 +1,14 @@
 export const prerender = true;
 import { blogPosts } from '../data/blog';
 
-const site = 'https://postinger.id';
+const site = (import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || 'https://postinger-website.nicholash3ndra.workers.dev').replace(/\/$/, '');
 const staticRoutes = ['', '/harga', '/blog', '/kebijakan-privasi', '/syarat-ketentuan', '/penghapusan-data'];
 
 export async function GET() {
   const urls = [
     ...staticRoutes.map((r) => ({
       loc: `${site}${r || '/'}`,
-      lastmod: '2026-12-03',
+      lastmod: r === '/kebijakan-privasi' || r === '/syarat-ketentuan' || r === '/penghapusan-data' ? '2026-12-11' : '2026-12-03',
       changefreq: 'weekly',
       priority: r === '' ? '1.0' : '0.8',
     })),

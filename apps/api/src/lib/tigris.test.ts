@@ -17,6 +17,19 @@ describe('headTigrisObject', () => {
     mockFetch.mockResolvedValue({ ok: true, status: 200 });
     await expect(headTigrisObject(cfg)).resolves.toBe(true);
   });
+  it('returns the object version evidence required for publishing consent', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ etag: '"version-2"', 'content-length': '123', 'content-type': 'video/mp4' }),
+    });
+    await expect(headTigrisObject(cfg, { withMetadata: true })).resolves.toEqual({
+      exists: true,
+      contentLength: 123,
+      contentType: 'video/mp4',
+      etag: '"version-2"',
+    });
+  });
   it('returns false for 404', async () => {
     mockFetch.mockResolvedValue({ ok: false, status: 404 });
     await expect(headTigrisObject(cfg)).resolves.toBe(false);

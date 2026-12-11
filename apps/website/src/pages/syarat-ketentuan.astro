@@ -4,63 +4,244 @@ const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
   name: 'Syarat & Ketentuan — Postinger.id',
-  description: 'Syarat & Ketentuan penggunaan Postinger.id.',
+  description: 'Syarat & Ketentuan penggunaan Postinger.id, termasuk integrasi Facebook, Instagram, Threads, TikTok, YouTube, dan Pinterest.',
 };
 const toc = [
-  { id: 'layanan', label: '1. Layanan' },
-  { id: 'akun', label: '2. Akun' },
-  { id: 'langganan-pembayaran', label: '3. Langganan & Pembayaran' },
-  { id: 'konten-kamu', label: '4. Konten Kamu' },
-  { id: 'penggunaan-yang-dilarang', label: '5. Penggunaan yang Dilarang' },
-  { id: 'platform-pihak-ketiga', label: '6. Platform Pihak Ketiga' },
-  { id: 'batasan-tanggung-jawab', label: '7. Batasan Tanggung Jawab' },
-  { id: 'penghentian', label: '8. Penghentian' },
-  { id: 'hukum-yang-berlaku', label: '9. Hukum yang Berlaku' },
-  { id: 'kontak', label: '10. Kontak' },
+  { id: 'ketentuan-umum', label: '1. Ketentuan Umum' },
+  { id: 'identitas-layanan', label: '2. Identitas & Ruang Lingkup Layanan' },
+  { id: 'kelayakan-akun', label: '3. Kelayakan & Pendaftaran Akun' },
+  { id: 'keamanan-otorisasi', label: '4. Keamanan Akun & Otorisasi' },
+  { id: 'integrasi-platform', label: '5. Integrasi Akun Media Sosial' },
+  { id: 'persetujuan-publikasi', label: '6. Persetujuan & Publikasi Konten' },
+  { id: 'penjadwalan-otomatisasi', label: '7. Penjadwalan & Otomatisasi' },
+  { id: 'hak-kekayaan-intelektual', label: '8. Hak Kekayaan Intelektual' },
+  { id: 'penggunaan-dilarang', label: '9. Penggunaan yang Dilarang' },
+  { id: 'ketentuan-facebook', label: '10. Ketentuan Facebook' },
+  { id: 'ketentuan-instagram', label: '11. Ketentuan Instagram' },
+  { id: 'ketentuan-threads', label: '12. Ketentuan Threads' },
+  { id: 'ketentuan-tiktok', label: '13. Ketentuan TikTok' },
+  { id: 'ketentuan-youtube-google', label: '14. Ketentuan YouTube & Google' },
+  { id: 'ketentuan-pinterest', label: '15. Ketentuan Pinterest' },
+  { id: 'ai', label: '16. Kecerdasan Buatan (AI)' },
+  { id: 'api-mcp', label: '17. API, MCP, & Integrasi Eksternal' },
+  { id: 'workspace-tim', label: '18. Workspace & Persetujuan Tim' },
+  { id: 'privasi-data', label: '19. Privasi & Penggunaan Data' },
+  { id: 'pencabutan-penghapusan', label: '20. Pencabutan Akses & Penghapusan Data' },
+  { id: 'langganan-pembayaran', label: '21. Langganan, Pembayaran, & Pembatalan' },
+  { id: 'ketersediaan-perubahan', label: '22. Ketersediaan & Perubahan Layanan' },
+  { id: 'penangguhan-penghentian', label: '23. Penangguhan & Penghentian Akun' },
+  { id: 'batasan-tanggung-jawab', label: '24. Batasan Tanggung Jawab' },
+  { id: 'perubahan-syarat', label: '25. Perubahan Syarat' },
+  { id: 'hukum-sengketa', label: '26. Hukum yang Berlaku & Sengketa' },
+  { id: 'kontak', label: '27. Kontak' },
 ];
 ---
 <LegalDoc
   title="Syarat & Ketentuan — Postinger.id"
-  description="Syarat & Ketentuan penggunaan Postinger.id: akun, langganan, konten, platform pihak ketiga, dan hukum yang berlaku."
+  description="Syarat & Ketentuan penggunaan Postinger.id, termasuk integrasi Facebook, Instagram, Threads, TikTok, YouTube, dan Pinterest, OAuth, publikasi, AI, API, dan MCP."
   jsonLd={jsonLd}
-  badge="LEGAL • TERAKHIR DIPERBARUI: 3 DESEMBER 2026"
+  badge="LEGAL • TERAKHIR DIPERBARUI: 11 DESEMBER 2026"
   heading="Syarat & Ketentuan"
-  introHtml={`Dengan membuat akun atau menggunakan Postinger.id, kamu setuju pada Syarat ini. Kontak: <a href="mailto:halo@postinger.id" class="font-bold text-[#7C5CFF]"><b>halo@postinger.id</b></a>.`}
+  introHtml={`Dokumen ini mengatur penggunaan Postinger.id. Dengan membuat akun, menghubungkan akun media sosial, atau menggunakan layanan kami, Anda menyatakan telah membaca, memahami, dan menyetujui Syarat & Ketentuan ini. Jika Anda menggunakan layanan untuk organisasi atau klien, Anda menyatakan memiliki kewenangan yang sah untuk bertindak atas nama pihak tersebut. Kontak: <a href="mailto:halo@postinger.id" class="font-bold text-[#7C5CFF]"><b>halo@postinger.id</b></a>.`}
   toc={toc}
 >
-<h2 id="layanan" class="legal-h2">1. Layanan</h2>
-<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Postinger.id menyediakan layanan penjadwalan dan publikasi media sosial. Fitur dapat berubah seiring pengembangan. Kami berusaha menjaga layanan tersedia, tetapi tidak menjamin layanan bebas gangguan 100%.</p>
+<h2 id="ketentuan-umum" class="legal-h2">1. Ketentuan Umum dan Penerimaan Syarat</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Syarat &amp; Ketentuan ini ("Syarat") adalah perjanjian antara Anda ("Pengguna") dan pengelola Postinger.id ("kami", "Postinger") terkait akses dan penggunaan situs web, aplikasi, API, MCP, fitur AI, integrasi platform media sosial, dan layanan terkait ("Layanan").</p>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Jika ada ketentuan platform pihak ketiga, kebijakan developer, atau persyaratan API yang berlaku pada integrasi tertentu, ketentuan tersebut juga berlaku bagi penggunaan Anda atas integrasi tersebut. Jika terdapat konflik antara Syarat ini dan kewajiban hukum atau ketentuan platform yang wajib, ketentuan yang wajib tersebut berlaku sepanjang relevan.</p>
 
-<h2 id="akun" class="legal-h2">2. Akun</h2>
-<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kamu wajib memberi informasi akurat, menjaga keamanan akun, dan bertanggung jawab atas aktivitas di akunmu. Kamu tidak boleh menggunakan layanan untuk akun pihak lain tanpa izin.</p>
+<h2 id="identitas-layanan" class="legal-h2">2. Identitas dan Ruang Lingkup Layanan</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Postinger.id adalah layanan manajemen media sosial yang membantu Pengguna menghubungkan akun media sosial, menyusun konten, menjadwalkan, dan mempublikasikan konten atas perintah Pengguna. Postinger saat ini mendukung atau menyiapkan integrasi untuk Facebook, Instagram, Threads, TikTok, YouTube, dan Pinterest, sesuai ketersediaan fitur, izin API, dan status persetujuan platform.</p>
+<div class="legal-note"><b>Penting:</b> Postinger adalah layanan independen. Postinger tidak dioperasikan oleh, disponsori oleh, didukung oleh, atau berafiliasi secara resmi dengan Meta, Facebook, Instagram, Threads, TikTok, YouTube, Google, atau Pinterest. Semua merek dagang adalah milik pemiliknya masing-masing.</div>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Fitur tertentu dapat tersedia terbatas, dalam tahap pengembangan, atau menunggu persetujuan API/platform. Kami dapat menambah, mengubah, membatasi, atau menghentikan fitur untuk alasan keamanan, kepatuhan, pemeliharaan, atau perubahan kebijakan platform.</p>
 
-<h2 id="langganan-pembayaran" class="legal-h2">3. Langganan &amp; Pembayaran</h2>
-<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Paket dan batas penggunaan dapat berubah. Ketentuan harga, pembayaran, pembatalan, dan refund yang berlaku akan ditampilkan di produk atau halaman harga saat fitur pembayaran aktif.</p>
-
-<h2 id="konten-kamu" class="legal-h2">4. Konten Kamu</h2>
-<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kamu tetap pemilik kontenmu. Dengan menjadwalkan konten, kamu memberi Postinger lisensi terbatas untuk menyimpan, memproses, dan meneruskan konten ke platform yang kamu hubungkan sesuai instruksi kamu. Kamu menjamin konten tidak melanggar hukum, hak cipta, atau kebijakan platform.</p>
-
-<h2 id="penggunaan-yang-dilarang" class="legal-h2">5. Penggunaan yang Dilarang</h2>
-<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5"><li>Spam, penipuan, ujaran kebencian, atau konten ilegal.</li><li>Mengakali batas penggunaan, menyerang infrastruktur, atau menyalahgunakan API.</li><li>Memposting ke akun yang bukan milikmu atau tanpa izin yang sah.</li></ul>
-
-<h2 id="platform-pihak-ketiga" class="legal-h2">6. Platform Pihak Ketiga</h2>
-<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Posting bergantung pada API platform pihak ketiga. Jika platform mengubah API, kebijakan, atau membatasi akses, jadwal dapat gagal atau tertunda. Postinger bukan afiliasi resmi YouTube, Google, Meta, Facebook, Instagram, atau TikTok.</p>
-<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Dengan menghubungkan dan menggunakan integrasi platform, kamu juga setuju mematuhi ketentuan platform yang berlaku:</p>
+<h2 id="kelayakan-akun" class="legal-h2">3. Kelayakan Pengguna dan Pendaftaran Akun</h2>
 <ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
-  <li><b>YouTube/Google:</b> <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">YouTube Terms of Service</a>, <a href="http://www.google.com/policies/privacy" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Google Privacy Policy</a>, dan akses dapat dicabut melalui <a href="https://security.google.com/settings/security/permissions" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Google Security Settings</a>.</li>
-  <li><b>Meta/Facebook/Instagram:</b> <a href="https://developers.facebook.com/terms/" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Meta Platform Terms</a> dan kebijakan Meta yang berlaku.</li>
-  <li><b>TikTok:</b> <a href="https://developers.tiktok.com/doc/tiktok-developer-terms-of-service" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">TikTok Developer Terms of Service</a> dan kebijakan TikTok yang berlaku.</li>
+  <li>Anda harus memiliki kapasitas hukum untuk menyetujui Syarat ini dan menggunakan layanan digital terkait.</li>
+  <li>Anda wajib memberikan informasi pendaftaran yang akurat, lengkap, dan terkini.</li>
+  <li>Anda bertanggung jawab atas seluruh aktivitas yang terjadi melalui akun Postinger Anda, termasuk tindakan oleh anggota workspace yang Anda undang atau beri akses.</li>
+  <li>Anda tidak boleh menggunakan Layanan atas nama pihak lain tanpa izin yang sah.</li>
+  <li>Jika Anda menghubungkan akun media sosial milik bisnis, klien, atau organisasi, Anda menjamin bahwa Anda memiliki kewenangan yang sah untuk mengelola dan mempublikasikan konten pada akun tersebut.</li>
 </ul>
 
-<h2 id="batasan-tanggung-jawab" class="legal-h2">7. Batasan Tanggung Jawab</h2>
-<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Layanan disediakan “sebagaimana adanya”. Sejauh diizinkan hukum, tanggung jawab maksimum kami terbatas pada biaya yang kamu bayar kepada Postinger dalam periode 3 bulan terakhir. Kami tidak bertanggung jawab atas kehilangan reach/followers akibat kebijakan platform.</p>
+<h2 id="keamanan-otorisasi" class="legal-h2">4. Keamanan Akun dan Otorisasi</h2>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Anda wajib menjaga kerahasiaan kredensial akun, perangkat, token API, dan akses workspace.</li>
+  <li>Anda harus segera memberi tahu kami jika mengetahui akses tidak sah, kebocoran kredensial, atau penyalahgunaan akun.</li>
+  <li>Otorisasi OAuth memberikan izin terbatas sesuai scope/izin yang Anda setujui pada platform terkait. Otorisasi OAuth <b>bukan</b> persetujuan tanpa batas untuk mempublikasikan konten apa pun, kapan pun, ke akun mana pun, atau tanpa kendali Anda.</li>
+  <li>Anda dapat mencabut akses OAuth dari pengaturan platform terkait dan/atau memutus koneksi dari dashboard Postinger.</li>
+  <li>Kami dapat menerapkan langkah keamanan tambahan, pembatasan akses, atau verifikasi jika diperlukan untuk melindungi Layanan dan Pengguna.</li>
+</ul>
 
-<h2 id="penghentian" class="legal-h2">8. Penghentian</h2>
-<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kamu dapat berhenti menggunakan layanan dan meminta penghapusan akun melalui kontak kami. Kami dapat menangguhkan atau menghentikan akun yang melanggar Syarat ini.</p>
+<h2 id="integrasi-platform" class="legal-h2">5. Integrasi Akun Media Sosial</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Saat Anda menghubungkan akun media sosial, Postinger akan meminta izin melalui mekanisme resmi platform (misalnya OAuth). Data dan tindakan yang dapat dilakukan Postinger dibatasi oleh izin yang Anda berikan, pengaturan akun Anda, kebijakan platform, dan kemampuan teknis API yang tersedia.</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Kami hanya meminta akses yang dibutuhkan untuk fitur yang Anda gunakan, seperti autentikasi, menampilkan akun/tujuan publikasi yang sah, publikasi terjadwal, atau pembacaan status publikasi yang relevan.</li>
+  <li>Anda bertanggung jawab memastikan akun yang dihubungkan adalah akun yang Anda miliki atau Anda kelola secara sah.</li>
+  <li>Ketersediaan integrasi dapat bergantung pada persetujuan aplikasi, verifikasi developer, batas API, wilayah, jenis akun, atau kebijakan platform.</li>
+  <li>Platform pihak ketiga dapat mengubah API, scope, batasan, atau persyaratan sewaktu-waktu. Akibatnya, fitur tertentu dapat gagal, tertunda, dibatasi, atau tidak tersedia.</li>
+</ul>
 
-<h2 id="hukum-yang-berlaku" class="legal-h2">9. Hukum yang Berlaku</h2>
-<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Syarat ini diatur oleh hukum Republik Indonesia. Sengketa diselesaikan secara musyawarah; jika gagal, melalui pengadilan yang berwenang di Bandung, Indonesia.</p>
+<h2 id="persetujuan-publikasi" class="legal-h2">6. Persetujuan dan Publikasi Konten</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Postinger hanya boleh mempublikasikan atau menjadwalkan konten berdasarkan instruksi dan otorisasi yang sah dari Pengguna. Sebelum publikasi, Anda bertanggung jawab meninjau konten, akun tujuan, media, caption, pengaturan privasi/visibilitas, waktu publikasi, serta pengaturan khusus platform.</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li><b>Persetujuan eksplisit:</b> tindakan "Publish now", "Schedule", atau tindakan setara melalui API/MCP/integrasi yang Anda otorisasi dianggap sebagai instruksi publikasi dari Anda, sepanjang dilakukan sesuai izin workspace dan kontrol yang tersedia.</li>
+  <li><b>Bukan izin tanpa batas:</b> token API, grant OAuth, atau koneksi akun tidak memberi Postinger hak untuk mempublikasikan konten di luar instruksi yang Anda berikan.</li>
+  <li><b>Tanggung jawab konten:</b> Anda tetap bertanggung jawab atas keakuratan, legalitas, kepemilikan hak, dan kepatuhan konten terhadap hukum serta kebijakan platform.</li>
+  <li><b>Konten sensitif/terbatas:</b> Anda wajib mematuhi aturan platform terkait musik, hak cipta, konten berbayar/komersial, konten buatan AI, konten anak/remaja, dan kategori konten yang dibatasi.</li>
+  <li><b>Kegagalan publikasi:</b> publikasi dapat gagal atau tertunda karena batas API, error platform, token kedaluwarsa, validasi platform, kebijakan komunitas, gangguan jaringan, atau pengaturan akun.</li>
+</ul>
 
-<h2 id="kontak" class="legal-h2">10. Kontak</h2>
-<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Postinger.id • Bandung, Indonesia • <a href="mailto:halo@postinger.id" class="font-bold text-[#7C5CFF]"><b>halo@postinger.id</b></a></p>
+<h2 id="penjadwalan-otomatisasi" class="legal-h2">7. Penjadwalan dan Otomatisasi</h2>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Fitur penjadwalan menjalankan publikasi pada waktu yang Anda tentukan, bergantung pada ketersediaan sistem dan platform pihak ketiga.</li>
+  <li>Anda bertanggung jawab memeriksa zona waktu, akun tujuan, media, dan pengaturan platform sebelum menjadwalkan.</li>
+  <li>Jika Anda mencabut akses, memutus koneksi akun, mengubah izin, atau menghapus data yang diperlukan, jadwal terkait dapat gagal atau tidak dapat diproses.</li>
+  <li>Penggunaan otomatisasi melalui worker, API, atau MCP wajib mematuhi batas rate limit, kebijakan platform, persetujuan pengguna, dan izin workspace.</li>
+  <li>Kami dapat membatasi, menunda, atau menolak otomatisasi yang terindikasi menyalahgunakan API, melewati kontrol keamanan, atau melanggar kebijakan platform.</li>
+</ul>
+
+<h2 id="hak-kekayaan-intelektual" class="legal-h2">8. Hak Kekayaan Intelektual dan Konten Pengguna</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Anda tetap memiliki hak atas konten yang Anda unggah atau kirim ke Postinger ("Konten Pengguna"), sejauh hak tersebut dimiliki oleh Anda atau pemberi lisensi Anda.</p>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Anda memberikan Postinger lisensi terbatas, non-eksklusif, dapat dicabut, di seluruh dunia, dan hanya seperlunya untuk meng-host, menyimpan, memproses, menyalin secara teknis, memformat, mengirimkan, menampilkan kembali kepada Anda, dan mempublikasikan Konten Pengguna sesuai instruksi Anda demi penyediaan Layanan. Lisensi ini tidak memberi kami hak untuk menjual Konten Pengguna Anda atau menggunakannya untuk iklan pihak ketiga di luar kebutuhan operasional Layanan.</p>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Anda menjamin bahwa Konten Pengguna dan penggunaan Layanan oleh Anda tidak melanggar hak cipta, merek, privasi, hak publisitas, kerahasiaan, atau hak hukum lainnya.</p>
+
+<h2 id="penggunaan-dilarang" class="legal-h2">9. Penggunaan yang Dilarang</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Anda dilarang menggunakan Postinger untuk:</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Spam, penipuan, phishing, malware, ujaran kebencian, pelecehan, atau konten ilegal.</li>
+  <li>Manipulasi engagement palsu, follower palsu, view palsu, atau perilaku tidak autentik.</li>
+  <li>Publikasi tanpa izin pada akun yang bukan milik Anda atau tidak Anda kelola secara sah.</li>
+  <li>Penyamaran identitas, misrepresentasi afiliasi, atau klaim palsu sebagai pihak/platform lain.</li>
+  <li>Pengambilan data platform secara tidak sah (scraping), pengumpulan data berlebihan, atau akses di luar izin API.</li>
+  <li>Menjual, menyewakan, mentransfer, atau membagikan data platform secara tidak sah.</li>
+  <li>Pelanggaran hak cipta, merek dagang, atau hak kekayaan intelektual lainnya.</li>
+  <li>Melewati batas rate limit, kontrol keamanan, persetujuan publikasi, atau pembatasan platform.</li>
+  <li>Menggunakan data platform untuk profiling terlarang, surveillance tidak sah, atau pelatihan AI/model yang dilarang oleh kebijakan platform.</li>
+  <li>Menyalahgunakan kredensial OAuth, token API, webhook, atau endpoint internal.</li>
+  <li>Menggunakan API/MCP/otomatisasi eksternal untuk melewati persetujuan pengguna atau pembatasan platform.</li>
+</ul>
+
+<h2 id="ketentuan-facebook" class="legal-h2">10. Ketentuan Facebook</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Integrasi Facebook hanya boleh digunakan untuk Page/aset yang secara sah Anda kelola dan untuk tindakan yang diizinkan oleh izin Meta yang Anda berikan. Anda wajib mematuhi <a href="https://developers.facebook.com/terms/" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Meta Platform Terms</a>, <a href="https://developers.facebook.com/devpolicy/" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Meta Developer Policies</a>, serta kebijakan Meta yang berlaku.</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Postinger hanya meminta izin Facebook/Meta yang diperlukan untuk fitur yang diimplementasikan.</li>
+  <li>Anda bertanggung jawab memastikan Anda memiliki hak untuk mempublikasikan konten ke Page/aset Facebook yang dipilih.</li>
+  <li>Anda dapat memutus koneksi akun dari Postinger dan/atau mencabut izin dari pengaturan Meta/Facebook.</li>
+  <li>Data yang diperoleh melalui Meta harus diproses sesuai kebijakan Meta, izin pengguna, dan kebijakan privasi Postinger.</li>
+</ul>
+
+<h2 id="ketentuan-instagram" class="legal-h2">11. Ketentuan Instagram</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Integrasi Instagram hanya tersedia untuk akun yang memenuhi persyaratan teknis dan kebijakan Meta/Instagram yang berlaku. Anda wajib mematuhi <a href="https://help.instagram.com/581066165581870" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Instagram Terms of Use</a>, <a href="https://developers.facebook.com/devpolicy/" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Meta Developer Policies</a>, dan <a href="https://developers.facebook.com/terms/" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Meta Platform Terms</a>.</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Anda wajib memastikan akun Instagram yang dihubungkan memenuhi syarat untuk fitur publikasi yang digunakan.</li>
+  <li>Konten, media, caption, dan hashtag harus mematuhi hukum, hak kekayaan intelektual, dan aturan Instagram/Meta.</li>
+  <li>Postinger tidak boleh digunakan untuk mengakses atau mempublikasikan ke akun Instagram yang tidak Anda otorisasi secara sah.</li>
+  <li>Ketersediaan fitur Instagram dapat berubah sesuai API, jenis akun, dan persetujuan platform.</li>
+</ul>
+
+<h2 id="ketentuan-threads" class="legal-h2">12. Ketentuan Threads</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Integrasi Threads dapat tersedia hanya untuk akun dan workspace yang memenuhi syarat serta setelah izin/platform access yang diperlukan disetujui. Penggunaan Threads tunduk pada <a href="https://developers.facebook.com/terms/" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Meta Platform Terms</a>, <a href="https://developers.facebook.com/devpolicy/" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Meta Developer Policies</a>, <a href="https://help.instagram.com/515230437301944" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Threads Terms of Use</a>, dan dokumentasi resmi <a href="https://developers.facebook.com/docs/threads" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Threads API</a>.</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Postinger hanya akan meminta izin Threads yang diperlukan untuk fitur yang benar-benar diimplementasikan (misalnya autentikasi dasar dan publikasi konten, jika tersedia).</li>
+  <li>Pengguna tetap bertanggung jawab meninjau konten sebelum dipublikasikan ke Threads.</li>
+  <li>Jika konten dibuat atau dibantu AI, Pengguna bertanggung jawab memastikan kepatuhan terhadap pengungkapan atau aturan platform yang berlaku.</li>
+  <li>Jika fitur Threads belum aktif pada akun Anda, ketentuan ini berlaku saat fitur tersebut tersedia dan Anda memilih menggunakannya.</li>
+</ul>
+
+<h2 id="ketentuan-tiktok" class="legal-h2">13. Ketentuan TikTok</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Integrasi TikTok tunduk pada <a href="https://developers.tiktok.com/doc/tiktok-developer-terms-of-service" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">TikTok Developer Terms of Service</a>, <a href="https://developers.tiktok.com/doc/content-sharing-guidelines" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">TikTok Content Sharing Guidelines</a>, dan kebijakan TikTok yang berlaku.</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Postinger hanya mempublikasikan konten TikTok sesuai instruksi Pengguna dan pengaturan yang diizinkan.</li>
+  <li>Pengguna wajib memilih/meninjau pengaturan yang relevan (misalnya akun tujuan, visibilitas/privasi, dan pengaturan interaksi yang tersedia) sebelum publikasi.</li>
+  <li>Pengguna bertanggung jawab atas kepatuhan musik, hak cipta, deklarasi konten komersial, dan pengungkapan yang diwajibkan TikTok.</li>
+  <li>Postinger tidak boleh digunakan untuk mem-bypass persetujuan creator, pembatasan usia/privasi, atau kontrol TikTok.</li>
+  <li>Ketersediaan mode publikasi TikTok dapat bergantung pada persetujuan aplikasi, audit, jenis akun, dan kebijakan TikTok.</li>
+</ul>
+
+<h2 id="ketentuan-youtube-google" class="legal-h2">14. Ketentuan YouTube dan Google</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Dengan menggunakan fitur integrasi YouTube pada Postinger, pengguna setuju untuk terikat oleh <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">YouTube Terms of Service</a>.</p>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Postinger menggunakan YouTube API Services untuk fitur yang diminta pengguna, seperti autentikasi akun Google/YouTube, menampilkan akun/channel yang terhubung, serta upload/publikasi konten sesuai instruksi pengguna. Penggunaan data Google juga tunduk pada <a href="http://www.google.com/policies/privacy" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Google Privacy Policy</a> dan <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Google API Services User Data Policy</a> (termasuk persyaratan Limited Use).</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Anda bertanggung jawab memastikan Anda memiliki hak untuk mengunggah dan mempublikasikan video/materi ke YouTube.</li>
+  <li>Anda dapat mencabut akses Postinger ke akun Google melalui <a href="https://security.google.com/settings/security/permissions" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Google Security Settings</a> dan/atau memutus koneksi dari dashboard Postinger.</li>
+  <li>Postinger akan memproses permintaan pencabutan/penghapusan data Google sesuai kebijakan yang berlaku, termasuk kewajiban penghapusan yang relevan setelah pencabutan akses.</li>
+  <li>Selain YouTube Terms of Service, penggunaan YouTube juga tunduk pada <a href="https://policies.google.com/terms" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Google Terms of Service</a> dan kebijakan YouTube/Google yang berlaku.</li>
+</ul>
+
+<h2 id="ketentuan-pinterest" class="legal-h2">15. Ketentuan Pinterest</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Integrasi Pinterest tunduk pada <a href="https://developers.pinterest.com/terms/" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Pinterest Developer Terms</a>, <a href="https://policy.pinterest.com/en/developer-guidelines" target="_blank" rel="noopener" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Pinterest Developer Guidelines</a>, dan kebijakan Pinterest yang berlaku.</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Pengguna harus memilih akun/board tujuan yang sah dan memberikan konten serta tautan tujuan yang sesuai.</li>
+  <li>Konten harus mematuhi hak cipta, aturan komunitas, dan kebijakan spam/keamanan Pinterest.</li>
+  <li>Postinger tidak boleh digunakan untuk publikasi massal yang menyesatkan, spam, atau manipulasi distribusi.</li>
+  <li>Jika fitur Pinterest belum aktif pada akun Anda, ketentuan ini berlaku saat fitur tersebut tersedia dan Anda memilih menggunakannya.</li>
+</ul>
+
+<h2 id="ai" class="legal-h2">16. Penggunaan Kecerdasan Buatan (AI)</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Postinger menyediakan fitur AI untuk membantu menyusun draf caption/template berdasarkan input yang Anda berikan (misalnya topik, nada, bahasa, kata kunci, dan pilihan platform tujuan).</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li><b>Bantuan, bukan pengganti review:</b> output AI dapat tidak akurat, tidak lengkap, atau tidak sesuai. Anda wajib meninjau dan menyunting sebelum mempublikasikan.</li>
+  <li><b>Tanggung jawab pengguna:</b> Anda tetap bertanggung jawab atas konten akhir yang dipublikasikan, termasuk kepatuhan hukum dan kebijakan platform.</li>
+  <li><b>Batasan data:</b> jangan memasukkan data rahasia, kredensial, atau data pribadi sensitif yang tidak diperlukan ke prompt AI.</li>
+  <li><b>Data platform:</b> data yang diperoleh dari API platform media sosial tidak boleh digunakan untuk melatih model AI, profiling terlarang, atau tujuan yang dilarang oleh kebijakan platform. Postinger tidak mengirim data platform secara otomatis ke AI kecuali Anda secara aktif memasukkan konten tersebut ke fitur AI.</li>
+  <li><b>Pengungkapan AI:</b> Anda bertanggung jawab memenuhi kewajiban pengungkapan konten buatan AI yang diwajibkan oleh platform atau hukum yang berlaku.</li>
+</ul>
+
+<h2 id="api-mcp" class="legal-h2">17. API, MCP, dan Integrasi Eksternal</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Postinger dapat menyediakan REST API, token akses workspace, dan endpoint MCP untuk otomatisasi yang sah.</p>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Akses eksternal hanya boleh digunakan sesuai izin workspace, scope token, dan peran pengguna.</li>
+  <li>Token API/MCP bukan izin tanpa batas untuk mempublikasikan konten. Instruksi publikasi tetap harus sah, terotorisasi, dan mematuhi batasan platform.</li>
+  <li>Integrasi eksternal/agen AI tidak boleh melewati kontrol persetujuan publikasi, validasi platform, atau pembatasan keamanan.</li>
+  <li>Administrator workspace bertanggung jawab mengelola token, mencabut akses yang tidak lagi diperlukan, dan meninjau aktivitas integrasi.</li>
+  <li>Kami dapat membatasi atau menonaktifkan akses API/MCP jika terdeteksi penyalahgunaan, risiko keamanan, atau pelanggaran kebijakan.</li>
+</ul>
+
+<h2 id="workspace-tim" class="legal-h2">18. Workspace dan Persetujuan Tim</h2>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Pemilik/admin workspace bertanggung jawab atas pengelolaan anggota, peran, token, dan koneksi akun sosial.</li>
+  <li>Setiap anggota hanya boleh bertindak sesuai peran dan izin yang diberikan.</li>
+  <li>Persetujuan atau tindakan publikasi oleh anggota yang berwenang dapat dianggap sebagai instruksi atas nama workspace.</li>
+  <li>Anda wajib memastikan anggota tim dan agen eksternal yang diberi akses memahami kewajiban kepatuhan platform dan privasi.</li>
+</ul>
+
+<h2 id="privasi-data" class="legal-h2">19. Privasi dan Penggunaan Data</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Penggunaan data pribadi dan data platform diatur dalam <a href="/kebijakan-privasi" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Kebijakan Privasi</a>. Dengan menggunakan Layanan, Anda memahami bahwa Postinger akan memproses data sesuai Kebijakan Privasi dan izin yang Anda berikan.</p>
+
+<h2 id="pencabutan-penghapusan" class="legal-h2">20. Pencabutan Akses dan Penghapusan Data</h2>
+<ul class="mt-3 grid gap-2 text-[15px] leading-relaxed text-[#3B3B55] list-disc pl-5">
+  <li>Anda dapat memutus koneksi akun sosial dari dashboard Postinger.</li>
+  <li>Anda dapat mencabut izin OAuth langsung dari pengaturan platform pihak ketiga (Google, Meta/Facebook, TikTok, Pinterest, dll.).</li>
+  <li>Anda dapat meminta penghapusan data melalui prosedur di <a href="/penghapusan-data" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Instruksi Penghapusan Data</a>.</li>
+  <li>Pencabutan akses atau penghapusan data Postinger tidak secara otomatis menghapus konten yang sudah berhasil dipublikasikan ke platform pihak ketiga.</li>
+</ul>
+
+<h2 id="langganan-pembayaran" class="legal-h2">21. Langganan, Pembayaran, dan Pembatalan</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Paket, kuota, harga, periode penagihan, pajak, dan fitur yang tersedia ditampilkan pada halaman harga/produk yang berlaku. Ketentuan pembayaran, pembatalan, dan pengembalian dana (jika ada) akan mengikuti informasi yang ditampilkan saat transaksi atau kebijakan komersial yang berlaku saat itu.</p>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kecuali diwajibkan oleh hukum, biaya yang sudah dibayarkan dapat bersifat tidak dapat dikembalikan. Hak konsumen yang wajib berdasarkan hukum tetap berlaku.</p>
+
+<h2 id="ketersediaan-perubahan" class="legal-h2">22. Ketersediaan dan Perubahan Layanan</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kami berupaya menjaga Layanan tetap tersedia, namun tidak menjamin Layanan bebas gangguan, bebas error, atau selalu tersedia. Gangguan dapat terjadi karena pemeliharaan, perubahan API platform, batas penyedia pihak ketiga, atau faktor di luar kendali kami.</p>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kami dapat mengubah, menangguhkan, atau menghentikan bagian dari Layanan, termasuk integrasi platform tertentu, untuk alasan keamanan, kepatuhan, teknis, atau bisnis.</p>
+
+<h2 id="penangguhan-penghentian" class="legal-h2">23. Penangguhan dan Penghentian Akun</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kami dapat menangguhkan atau menghentikan akses jika Anda melanggar Syarat ini, melanggar hukum, melanggar kebijakan platform, menimbulkan risiko keamanan, atau menyalahgunakan Layanan. Anda dapat berhenti menggunakan Layanan kapan saja dan dapat meminta penghapusan akun/data sesuai prosedur yang tersedia.</p>
+
+<h2 id="batasan-tanggung-jawab" class="legal-h2">24. Batasan Tanggung Jawab</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Layanan disediakan "sebagaimana adanya" dan "sebagaimana tersedia" sejauh diizinkan hukum. Kami tidak bertanggung jawab atas kerugian tidak langsung, insidental, konsekuensial, kehilangan keuntungan, kehilangan data bisnis, atau kehilangan peluang akibat gangguan platform pihak ketiga, perubahan API, penolakan platform, tindakan moderasi platform, atau penggunaan Layanan oleh Anda.</p>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Sejauh diizinkan hukum, total tanggung jawab kami terkait klaim yang timbul dari atau berkaitan dengan Layanan dibatasi pada jumlah biaya yang Anda bayarkan kepada Postinger dalam periode 3 (tiga) bulan terakhir sebelum peristiwa yang menimbulkan klaim. Pembatasan ini tidak mengurangi hak yang tidak dapat dikecualikan berdasarkan hukum yang berlaku.</p>
+
+<h2 id="perubahan-syarat" class="legal-h2">25. Perubahan Syarat dan Ketentuan</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Kami dapat memperbarui Syarat ini dari waktu ke waktu. Versi terbaru akan dipublikasikan di halaman ini dengan tanggal pembaruan terakhir. Jika perubahan bersifat material, kami dapat memberikan pemberitahuan tambahan melalui email atau pemberitahuan di produk. Penggunaan Layanan setelah perubahan berlaku berarti Anda menerima Syarat yang diperbarui.</p>
+
+<h2 id="hukum-sengketa" class="legal-h2">26. Hukum yang Berlaku dan Penyelesaian Sengketa</h2>
+<p class="mt-3 text-[15px] leading-relaxed text-[#3B3B55]">Syarat ini diatur oleh hukum Republik Indonesia. Para pihak akan terlebih dahulu berupaya menyelesaikan sengketa secara musyawarah. Jika musyawarah tidak berhasil, sengketa akan diselesaikan melalui mekanisme yang berwenang sesuai hukum yang berlaku, dengan domisili hukum di Bandung, Indonesia, kecuali ditentukan lain secara wajib oleh hukum.</p>
+
+<h2 id="kontak" class="legal-h2">27. Informasi Kontak</h2>
+<div class="legal-meta">
+  <p><b>Postinger.id</b></p>
+  <p>Email: <a href="mailto:halo@postinger.id" class="font-bold text-[#7C5CFF]">halo@postinger.id</a></p>
+  <p>Lokasi operasional: Bandung, Indonesia</p>
+  <p>Dokumen terkait: <a href="/kebijakan-privasi" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Kebijakan Privasi</a> · <a href="/penghapusan-data" class="font-bold text-[#7C5CFF] underline-offset-2 hover:underline">Instruksi Penghapusan Data</a></p>
+</div>
 </LegalDoc>

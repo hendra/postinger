@@ -86,6 +86,13 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
         return;
       }
 
+      if (acc.status !== 'connected') {
+        await abandonTarget(db, row, MESSAGES_ID.OAUTH_FAILED);
+        await db.rpc('finalize_post', { p_post_id: row.post_id });
+        stats.failed++;
+        return;
+      }
+
       const allowedAccounts = allowedByWorkspace.get(row.workspace_id);
       if (allowedAccounts && !allowedAccounts.has(row.social_account_id)) {
         await db.from('post_targets').update({
@@ -98,6 +105,45 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
         await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: null, error_message: MESSAGES_ID.QUOTA_SOCIAL_PLATFORM_EXCEEDED });
         stats.deferred++;
         return;
+      }
+
+      // Enforce stored publishing consent for platforms that require explicit notice/consent.
+      if (['tiktok', 'youtube'].includes(String(row.platform))) {
+        const { computePublishingConsentFingerprint, readConsentMediaVersions } = await import('../lib/publishing-consent');
+        const mediaIds = Array.isArray(post.media_asset_ids) ? post.media_asset_ids : [];
+        let mediaVersions: string[] | null = null;
+        try {
+          mediaVersions = await readConsentMediaVersions({
+            assets: (assets ?? []) as Array<{ id: string; object_key: string }>,
+            mediaAssetIds: mediaIds,
+            storage: env,
+          });
+        } catch {
+          mediaVersions = null;
+        }
+        const expected = mediaVersions && await computePublishingConsentFingerprint({
+          workspaceId: row.workspace_id,
+          platform: row.platform,
+          socialAccountId: row.social_account_id,
+          caption: post.caption ?? '',
+          mediaAssetIds: mediaIds,
+          mediaVersions,
+          platformOptions: row.platform_options ?? {},
+          scheduledAt: post.scheduled_at ?? null,
+        });
+        if (!row.consent_user_id || !row.consent_fingerprint || !row.consent_accepted_at || row.consent_fingerprint !== expected) {
+          await db.from('post_targets').update({
+            status: 'failed',
+            next_retry_at: null,
+            locked_at: null,
+            last_error: 'Persetujuan publikasi diperlukan/ tidak valid. Tinjau kembali konten dan beri persetujuan di dashboard.',
+            updated_at: new Date().toISOString(),
+          }).eq('id', row.id);
+          await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'failed', attempt: row.attempts + 1, response_code: null, error_message: 'Persetujuan publikasi diperlukan/ tidak valid. Tinjau kembali konten dan beri persetujuan di dashboard.' });
+          await db.rpc('finalize_post', { p_post_id: row.post_id });
+          stats.failed++;
+          return;
+        }
       }
 
       // resolve media (single or carousel)
@@ -132,9 +178,47 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
             updated_at: new Date().toISOString(),
           }).eq('id', acc.id);
         } catch (e) {
-          await db.from('social_accounts').update({ status: 'expired', encrypted_access_token: null, updated_at: new Date().toISOString() }).eq('id', acc.id);
-          await failTarget(db, row, 'Token kedaluwarsa. Silakan hubungkan ulang akun.', false);
-          stats.failed++;
+          const code = e && typeof e === 'object' && 'code' in e ? String((e as any).code) : '';
+          const status = e && typeof e === 'object' && 'status' in e ? Number((e as any).status) : 0;
+          const permanentUserAuthFailure = code === 'oauth_invalid_grant';
+          const appConfigFailure = code === 'oauth_invalid_client';
+          if (permanentUserAuthFailure) {
+            await db.from('social_accounts').update({
+              status: 'expired',
+              encrypted_access_token: null,
+              encrypted_refresh_token: null,
+              token_expires_at: null,
+              updated_at: new Date().toISOString(),
+            }).eq('id', acc.id);
+            await failTarget(db, row, 'Akses akun dicabut/kedaluwarsa. Silakan hubungkan ulang akun.', false);
+            stats.failed++;
+            return;
+          }
+          if (appConfigFailure || status === 401 || status === 403) {
+            // Could be app config or ambiguous auth response; do not destroy user credentials.
+            const retryAt = new Date(Date.now() + 15 * 60_000).toISOString();
+            await db.from('post_targets').update({
+              status: 'pending',
+              next_retry_at: retryAt,
+              locked_at: null,
+              last_error: 'Autentikasi platform gagal. Cek konfigurasi OAuth atau hubungkan ulang akun jika masalah berlanjut.',
+              updated_at: new Date().toISOString(),
+            }).eq('id', row.id);
+            await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: status || null, error_message: 'Autentikasi platform gagal. Cek konfigurasi OAuth atau hubungkan ulang akun jika masalah berlanjut.' });
+            stats.deferred++;
+            return;
+          }
+          // Transient refresh failure (network/429/5xx/unknown): keep credentials and retry.
+          const retryAt = new Date(Date.now() + 5 * 60_000).toISOString();
+          await db.from('post_targets').update({
+            status: 'pending',
+            next_retry_at: retryAt,
+            locked_at: null,
+            last_error: 'Pembaruan token sementara gagal. Akan dicoba lagi.',
+            updated_at: new Date().toISOString(),
+          }).eq('id', row.id);
+          await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: status || null, error_message: 'Pembaruan token sementara gagal. Akan dicoba lagi.' });
+          stats.deferred++;
           return;
         }
       }

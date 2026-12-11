@@ -23,7 +23,9 @@ import { workspaceRoutes } from './routes/workspaces';
 import { analyticsRoutes } from './routes/analytics';
 import { apiV1Routes } from './routes/api-v1';
 import { billingRoutes } from './routes/billing';
+import { metaWebhookRoutes } from './routes/webhooks-meta';
 import { runScheduledPublisher } from './cron/publisher';
+import { processPendingYouTubeDeletions, verifyYouTubeAuthorizations } from './cron/youtube-auth';
 import { applyDueBillingPlanChanges, reconcilePendingBillingPayments } from './cron/billing-reconcile';
 import { syncWorkspaceAnalytics } from './cron/analytics-sync';
 import type { AppEnv, Env } from './types';
@@ -146,6 +148,7 @@ function createApp(): Hono<AppEnv> {
   app.route('/v1/analytics', analyticsRoutes);
   app.route('/v1/api', apiV1Routes);
   app.route('/v1/billing', billingRoutes);
+  app.route('/v1/webhooks', metaWebhookRoutes);
 
   app.notFound((c) => {
     if (c.req.path.startsWith('/v1/api')) {
@@ -227,6 +230,12 @@ export default {
 
   async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(runScheduledPublisher(env));
+    ctx.waitUntil(verifyYouTubeAuthorizations(env, 25).catch((error) => {
+      console.error('YouTube auth verification failed:', error instanceof Error ? error.message : 'unknown error');
+    }));
+    ctx.waitUntil(processPendingYouTubeDeletions(env, 25).catch((error) => {
+      console.error('YouTube deletion processing failed:', error instanceof Error ? error.message : 'unknown error');
+    }));
     ctx.waitUntil(syncWorkspaceAnalytics(env, { limit: 20 }).catch((error) => {
       console.error('Scheduled analytics sync failed:', error instanceof Error ? error.message : 'unknown error');
     }));

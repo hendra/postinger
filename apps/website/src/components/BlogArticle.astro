@@ -19,8 +19,9 @@ interface Props {
   ctaHref?: string;
   ctaLabel?: string;
 }
-const { post, tldr, toc, faqs, howTo, ctaTitle, ctaText, ctaHref, ctaLabel } = Astro.props;
-const canonical = `https://postinger.id/blog/${post.slug}`;
+const { post, tldr, toc, faqs, howTo, ctaHref, ctaLabel } = Astro.props;
+const site = (import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || 'https://postinger-website.nicholash3ndra.workers.dev').replace(/\/$/, '');
+const canonical = `${site}/blog/${post.slug}`;
 const articleLd = {
   '@context': 'https://schema.org',
   '@type': 'Article',
@@ -29,16 +30,16 @@ const articleLd = {
   datePublished: post.datePublished,
   dateModified: post.dateModified || post.datePublished,
   author: { '@type': 'Organization', name: post.author },
-  publisher: { '@type': 'Organization', name: 'Postinger.id', logo: { '@type': 'ImageObject', url: 'https://postinger.id/og-image.png' } },
+  publisher: { '@type': 'Organization', name: 'Postinger.id', logo: { '@type': 'ImageObject', url: `${site}/og-image.png` } },
   mainEntityOfPage: canonical,
-  image: 'https://postinger.id/og-image.png',
+  image: `${site}/og-image.png`,
 };
 const breadcrumbLd = {
   '@context': 'https://schema.org',
   '@type': 'BreadcrumbList',
   itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'Beranda', item: 'https://postinger.id/' },
-    { '@type': 'ListItem', position: 2, name: 'Blog', item: 'https://postinger.id/blog' },
+    { '@type': 'ListItem', position: 1, name: 'Beranda', item: `${site}/` },
+    { '@type': 'ListItem', position: 2, name: 'Blog', item: `${site}/blog` },
     { '@type': 'ListItem', position: 3, name: post.title, item: canonical },
   ],
 };
@@ -90,6 +91,7 @@ const related = [prev, next].filter(Boolean) as BlogPost[];
           <p class="legal-badge">{post.category} • {formatBlogDate(post.datePublished)} • {post.readTime} baca</p>
           <h1 class="legal-title blog-title">{post.title}</h1>
           <p class="legal-intro">{post.description}</p>
+          <p role="note" class="blog-tldr">Status layanan saat ini: publikasi melalui Postinger tersedia untuk Instagram dan Facebook. YouTube, TikTok, Threads, dan Pinterest belum tersedia untuk publikasi. Panduan dalam artikel ini dapat membahas alur yang belum diaktifkan di Postinger.</p>
 
           <div class="blog-byline">
             <span class="blog-avatar" aria-hidden="true">P</span>
@@ -118,8 +120,8 @@ const related = [prev, next].filter(Boolean) as BlogPost[];
 
           <section class="blog-cta" aria-labelledby="blog-cta-title">
             <p class="blog-cta-kicker">Coba Postinger</p>
-            <h2 id="blog-cta-title" class="blog-cta-title">{ctaTitle || 'Coba jadwalkan posting sekarang'}</h2>
-            <p class="blog-cta-text">{ctaText || 'Mulai dari paket Free. Jadwalkan posting dan pantau statusnya dari satu dashboard.'}</p>
+            <h2 id="blog-cta-title" class="blog-cta-title">Siapkan konten dengan AI</h2>
+            <p class="blog-cta-text">Mulai dari paket Free. Publikasi melalui Postinger saat ini tersedia untuk Instagram dan Facebook.</p>
             <a href={ctaHref || 'https://app.postinger.id/signup'} class="blog-cta-btn">{ctaLabel || 'Mulai Gratis →'}</a>
           </section>
 

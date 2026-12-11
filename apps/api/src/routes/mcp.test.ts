@@ -810,6 +810,20 @@ describe('MCP server', () => {
       expect(body.result.content[0].text).toBe(MESSAGES_ID.APPROVAL_REQUIRED);
     });
 
+    it('schedule_post rejects a disabled platform before dispatch', async () => {
+      setupMcpRoleMocks({ scopes: ['schedule'], role: 'owner' }, (table) => {
+        if (table === 'posts') return createBuilder({ data: { id: POST_ID, user_id: USER_ID, status: 'draft', caption: 'Ready', media_asset_ids: [], platform_options: {} }, error: null });
+        if (table === 'post_targets') return createBuilder({ data: [{ id: 'tgt-disabled', social_account_id: ACCOUNT_ID, platform: 'threads', platform_options: {} }], error: null });
+        if (table === 'social_accounts') return createBuilder({ data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected' }], error: null });
+        return null;
+      });
+      const res = await callTool('schedule_post', { postId: POST_ID, scheduledAt: FUTURE_ISO });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as any;
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toContain(MESSAGES_ID.PLATFORM_UNAVAILABLE);
+    });
+
     it('schedule_post promotes an existing valid draft to scheduled for owner', async () => {
       setupMcpRoleMocks({ scopes: ['schedule'], role: 'owner' }, (table, callIdx) => {
         if (table === 'posts') {
