@@ -183,6 +183,9 @@ describe('posts task5', () => {
     const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], platformOptions:{ threads:{} } }) }, TEST_ENV);
     expect(res.status).toBe(409);
     expect((await res.json() as any).error).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
+    const immediate = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], platformOptions:{ threads:{} }, publishNow: true }) }, TEST_ENV);
+    expect(immediate.status).toBe(409);
+    expect((await immediate.json() as any).error).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
   });
 
   it('allows Facebook with no media', async () => {
@@ -249,8 +252,8 @@ describe('posts task5', () => {
     });
     const longCaption = 'a'.repeat(600);
     const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption: longCaption, scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], platformOptions:{ threads:{} } }) }, TEST_ENV);
-    expect(res.status).toBe(409);
-    expect((await res.json() as any).error).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
+    expect(res.status).toBe(400);
+    expect((await res.json() as any).error).toContain('500');
 
     const res2 = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption: longCaption, scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], platformOptions:{ threads:{ captionOverride: 'short' } } }) }, TEST_ENV);
     expect(res2.status).toBe(409);

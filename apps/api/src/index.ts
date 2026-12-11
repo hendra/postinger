@@ -25,6 +25,7 @@ import { apiV1Routes } from './routes/api-v1';
 import { billingRoutes } from './routes/billing';
 import { metaWebhookRoutes } from './routes/webhooks-meta';
 import { runScheduledPublisher } from './cron/publisher';
+import { processPendingYouTubeDeletions, verifyYouTubeAuthorizations } from './cron/youtube-auth';
 import { applyDueBillingPlanChanges, reconcilePendingBillingPayments } from './cron/billing-reconcile';
 import { syncWorkspaceAnalytics } from './cron/analytics-sync';
 import type { AppEnv, Env } from './types';
@@ -229,6 +230,12 @@ export default {
 
   async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(runScheduledPublisher(env));
+    ctx.waitUntil(verifyYouTubeAuthorizations(env, 25).catch((error) => {
+      console.error('YouTube auth verification failed:', error instanceof Error ? error.message : 'unknown error');
+    }));
+    ctx.waitUntil(processPendingYouTubeDeletions(env, 25).catch((error) => {
+      console.error('YouTube deletion processing failed:', error instanceof Error ? error.message : 'unknown error');
+    }));
     ctx.waitUntil(syncWorkspaceAnalytics(env, { limit: 20 }).catch((error) => {
       console.error('Scheduled analytics sync failed:', error instanceof Error ? error.message : 'unknown error');
     }));

@@ -83,6 +83,33 @@ describe('scheduled publisher relation failures', () => {
     mock.restore();
   });
 
+  for (const platform of ['tiktok', 'youtube', 'threads', 'pinterest']) {
+    it(`defers a claimed ${platform} target without contacting its publishing endpoint`, async () => {
+      const captured = { updates: [] as Row[], logs: [] as Row[], rpc: [] as Array<[string, any]> };
+      const row = {
+        id: `target-${platform}`,
+        post_id: `post-${platform}`,
+        workspace_id: 'workspace-disabled',
+        social_account_id: `account-${platform}`,
+        platform,
+        attempts: 0,
+        platform_options: {},
+        posts: { id: `post-${platform}`, caption: 'Scheduled content', media_asset_ids: [] },
+        social_accounts: { id: `account-${platform}`, platform, status: 'connected', encrypted_access_token: 'still-connected' },
+      };
+      makeDb(row, captured);
+      const fetchSpy = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Provider publishing endpoint must not be called'));
+
+      const stats = await runScheduledPublisher(TEST_ENV);
+
+      expect(stats.deferred).toBe(1);
+      expect(stats.published).toBe(0);
+      expect(captured.updates[0]).toMatchObject({ status: 'pending', locked_at: null, last_error: expect.any(String) });
+      expect(captured.logs[0]).toMatchObject({ platform, status: 'deferred' });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+  }
+
   it('fails a claimed target instead of abandoning it in processing when the account is missing', async () => {
     const captured = { updates: [] as Row[], logs: [] as Row[], rpc: [] as Array<[string, any]> };
     const row = {

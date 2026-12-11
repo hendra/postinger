@@ -192,7 +192,7 @@ describe('bulk import', () => {
     expect(body.rows[0].errors.join(' ')).toContain('musik TikTok');
   });
 
-  it('dry-run and import accept TikTok row with explicit affirmative music consent', async () => {
+  it('validates TikTok music consent in dry-run but blocks scheduled import while publishing is disabled', async () => {
     const cryptoMod = await import('../lib/crypto');
     spyOn(cryptoMod, 'decryptToken').mockImplementation((async () => 'access-token') as any);
     const originalFetch = globalThis.fetch;
@@ -215,7 +215,7 @@ describe('bulk import', () => {
         bulkImportsCall++;
         if (bulkImportsCall === 1) return createBuilder({ data: null, error: null });
         if (bulkImportsCall === 2) return createBuilder({ data: { id: 'imp-tt' }, error: null });
-        return createBuilder({ data: { id: 'imp-tt', status: 'completed', total_rows: 1, created_count: 1, failed_count: 0, duplicate_count: 0, error_summary: null }, error: null });
+        return createBuilder({ data: { id: 'imp-tt', status: 'failed', total_rows: 1, created_count: 0, failed_count: 1, duplicate_count: 0, error_summary: '1 baris gagal/ditolak.' }, error: null });
       }
       if (table === 'bulk_import_rows') return createBuilder({ data: [], error: null });
       return createBuilder({ data: null, error: null });
@@ -232,8 +232,10 @@ describe('bulk import', () => {
       const imp = await app.request('http://localhost/v1/bulk/import', { method: 'POST', headers: auth, body: JSON.stringify({ csv, fileName: 't.csv', idempotencyKey: 'idem-tiktok-consent-1' }) }, TEST_ENV);
       expect(imp.status).toBe(200);
       const impBody = await imp.json() as any;
-      expect(impBody.import.created_count).toBe(1);
-      expect(impBody.rows[0].status).toBe('created');
+      expect(impBody.import.created_count).toBe(0);
+      expect(impBody.import.failed_count).toBe(1);
+      expect(impBody.rows[0].status).toBe('failed');
+      expect(impBody.rows[0].error_message).toContain(MESSAGES_ID.PLATFORM_UNAVAILABLE);
     } finally {
       globalThis.fetch = originalFetch;
     }

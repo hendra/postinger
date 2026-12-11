@@ -50,6 +50,10 @@ Authorization: Bearer pst_<your-token-here>
 
 ## Safety / Limits
 
+- MCP cannot create mandatory TikTok or YouTube publishing consent, even if a client sends `publishingConsent.accepted=true`.
+- TikTok and YouTube publishing are currently disabled pending completion of interactive reauthorization and provider-specific upload controls. Draft preparation remains available.
+- `PUBLISHING_CONSENT_REQUIRED` means interactive authorization is missing; `PUBLISHING_CONSENT_INVALID` means authorization or media identity is invalid. Material changes require a new dashboard authorization.
+
 - Tokens are workspace-scoped; cross-workspace resource IDs are rejected.
 - No direct "publish now" MCP tool.
 - No social account credential management via MCP.

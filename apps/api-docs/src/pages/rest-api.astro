@@ -38,6 +38,7 @@ import DocsLayout from "../layouts/DocsLayout.astro";
 
   <h2 id="posts">Posts</h2>
   <p>Post adalah resource utama untuk publishing. Satu post bisa menargetkan satu atau lebih akun sosial yang terhubung.</p>
+  <p>Publikasi TikTok dan YouTube sementara tidak tersedia. Persetujuan publikasi untuk kedua platform hanya dapat diberikan oleh pengguna melalui sesi dashboard interaktif. Workspace API token tidak dapat membuat persetujuan tersebut, termasuk dengan mengirim <code>publishingConsent.accepted=true</code>. Otomasi dapat menyiapkan draf; konten atau pengaturan yang berubah perlu ditinjau dan diizinkan ulang sebelum publikasi. Error <code>PUBLISHING_CONSENT_REQUIRED</code> berarti persetujuan belum ada; <code>PUBLISHING_CONSENT_INVALID</code> berarti bukti persetujuan atau identitas media tidak valid.</p>
 
   <div class="section-card" style="padding:0.25rem 1rem;">
     <div class="endpoint">

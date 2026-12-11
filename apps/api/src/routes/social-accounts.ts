@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { MESSAGES_ID, PHASE1_PLATFORMS, getPlanDefinition, isPlatformAvailable, type Phase1Platform } from '@postinger/shared';
 import { encryptToken, decryptToken } from '../lib/crypto';
 import { authMiddleware } from '../middleware/auth';
+import { createYouTubeUserInitiatedDeletion } from '../cron/youtube-auth';
 import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
 import { createSupabaseAdmin } from '@postinger/db';
@@ -58,7 +59,7 @@ socialAccountRoutes.get('/', authMiddleware, workspaceMiddleware, async (c) => {
 socialAccountRoutes.get('/connect/:platform', authMiddleware, workspaceMiddleware, userRateLimit('oauth:connect', 10, 60_000), async (c) => {
   const platform = parsePlatform(c);
   if (!platform) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-  if (!isPlatformAvailable(platform)) {
+  if (!['youtube', 'tiktok'].includes(platform) && !isPlatformAvailable(platform)) {
     return c.json({ error: MESSAGES_ID.PLATFORM_UNAVAILABLE }, 409);
   }
   const user = c.get('user');
@@ -139,7 +140,7 @@ function appRedirect(env: AppEnv['Bindings'], params: Record<string, string>): R
 socialAccountRoutes.get('/callback/:platform', async (c) => {
   const platform = parsePlatform(c);
   if (!platform) return appRedirect(c.env, { error: 'oauth_state_invalid' });
-  if (!isPlatformAvailable(platform)) return appRedirect(c.env, { error: 'platform_unavailable' });
+  if (!['youtube', 'tiktok'].includes(platform) && !isPlatformAvailable(platform)) return appRedirect(c.env, { error: 'platform_unavailable' });
   const env = c.env;
   const errorParam = c.req.query('error');
   if (errorParam) {
@@ -190,6 +191,23 @@ socialAccountRoutes.get('/callback/:platform', async (c) => {
   }
   if (!workspaceId) return appRedirect(env, { error: 'oauth_exchange_failed' });
 
+  let providerAuthorizingUserId: string | null = null;
+  let providerApp: string | null = null;
+  if (platform === 'facebook' || platform === 'instagram') {
+    providerApp = 'meta';
+    try {
+      const meRes = await fetch(`https://graph.facebook.com/v21.0/me?fields=id&access_token=${encodeURIComponent(tokens.accessToken)}`);
+      const meBody = await meRes.json().catch(() => null) as any;
+      if (meRes.ok && meBody && typeof meBody.id === 'string') providerAuthorizingUserId = meBody.id;
+    } catch {
+      // Leave null for legacy-safe handling; callback can still proceed.
+    }
+  } else if (platform === 'threads') {
+    providerApp = 'threads';
+    // Threads /me id is the authorizing Threads user id; candidates already contain it.
+    providerAuthorizingUserId = candidates[0]?.platformAccountId ?? null;
+  }
+
   const now = new Date().toISOString();
   const rows = await Promise.all(candidates.map(async (cand) => ({
     user_id: state.userId,
@@ -203,6 +221,8 @@ socialAccountRoutes.get('/callback/:platform', async (c) => {
     encrypted_access_token: await encryptToken(cand.accessToken, env.TOKEN_ENCRYPTION_KEY),
     encrypted_refresh_token: cand.refreshToken ? await encryptToken(cand.refreshToken, env.TOKEN_ENCRYPTION_KEY) : null,
     token_expires_at: cand.expiresAt,
+    provider_app: providerApp,
+    provider_authorizing_user_id: providerAuthorizingUserId,
     updated_at: now,
   })));
 
@@ -406,12 +426,23 @@ socialAccountRoutes.delete('/:id', authMiddleware, workspaceMiddleware, async (c
 
   const { data: account } = await supabaseAdmin
     .from('social_accounts')
-    .select('id, user_id, platform, encrypted_access_token, encrypted_refresh_token')
+    .select('id, user_id, platform, platform_account_id, encrypted_access_token, encrypted_refresh_token, token_expires_at')
     .eq('id', id)
     .eq('workspace_id', workspace.id)
     .maybeSingle();
 
   if (!account) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+
+  if (account.platform === 'youtube') {
+    await createYouTubeUserInitiatedDeletion(supabaseAdmin as any, c.env as any, {
+      id: account.id,
+      platform_account_id: account.platform_account_id,
+      encrypted_access_token: account.encrypted_access_token,
+      encrypted_refresh_token: account.encrypted_refresh_token,
+      token_expires_at: account.token_expires_at,
+    });
+    return c.json({ ok: true });
+  }
 
   const { data: busy, error: busyErr } = await supabaseAdmin
     .from('post_targets')

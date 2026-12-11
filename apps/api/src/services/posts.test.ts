@@ -11,6 +11,7 @@ import {
   deleteOrCancelWorkspacePost,
   listWorkspacePosts,
   rejectWorkspacePost,
+  scheduleWorkspaceDraft,
   submitWorkspacePost,
   updateWorkspacePost,
   withdrawWorkspacePost,
@@ -26,6 +27,7 @@ const MEMBER_B_ID = '11111111-1111-4111-8111-111111111114';
 const FB_ACC_ID = '22222222-2222-4222-8222-222222222221';
 const YT_ACC_ID = '22222222-2222-4222-8222-222222222222';
 const TT_ACC_ID = '22222222-2222-4222-8222-222222222223';
+const IG_ACC_ID = '22222222-2222-4222-8222-222222222224';
 
 const MEDIA_1_ID = '33333333-3333-4333-8333-333333333331';
 const MEDIA_2_ID = '33333333-3333-4333-8333-333333333332';
@@ -738,6 +740,42 @@ describe('posts draft and approval service', () => {
   });
 
   describe('submit validation gate, approve, and reject', () => {
+    it('rejects rescheduling a disabled platform without changing the scheduled time', async () => {
+      const original = new Date(Date.now() + 24 * 3600_000).toISOString();
+      const changed = new Date(Date.now() + 48 * 3600_000).toISOString();
+      const db = createInMemoryDb({
+        posts: [{ id: POST_1_ID, workspace_id: WS_ID, user_id: MEMBER_A_ID, caption: 'Ready', media_asset_ids: [], scheduled_at: original, status: 'scheduled', platform_options: {} }],
+        post_targets: [{ id: '55555555-5555-4555-8555-555555555563', post_id: POST_1_ID, workspace_id: WS_ID, social_account_id: YT_ACC_ID, platform: 'youtube', platform_options: {} }],
+      });
+      const result = await updateWorkspacePost({ db, adminDb: db, env: TEST_ENV, workspaceId: WS_ID, postId: POST_1_ID, userId: OWNER_ID, role: 'owner', input: { scheduledAt: changed } });
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.message).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
+      expect(db.tables.posts[0]?.scheduled_at).toBe(original);
+    });
+
+    it('blocks approval and draft scheduling for a disabled platform without changing post status', async () => {
+      const future = new Date(Date.now() + 24 * 3600_000).toISOString();
+      const db = createInMemoryDb({
+        social_accounts: [{ id: TT_ACC_ID, workspace_id: WS_ID, platform: 'threads', status: 'connected' }],
+        posts: [
+          { id: POST_1_ID, workspace_id: WS_ID, user_id: MEMBER_A_ID, caption: 'Pending review', media_asset_ids: [], scheduled_at: future, status: 'pending_approval', platform_options: { threads: {} } },
+          { id: POST_2_ID, workspace_id: WS_ID, user_id: MEMBER_A_ID, caption: 'Draft review', media_asset_ids: [], scheduled_at: null, status: 'draft', platform_options: { threads: {} } },
+        ],
+        post_targets: [
+          { id: '55555555-5555-4555-8555-555555555561', post_id: POST_1_ID, workspace_id: WS_ID, social_account_id: TT_ACC_ID, platform: 'threads', platform_options: {} },
+          { id: '55555555-5555-4555-8555-555555555562', post_id: POST_2_ID, workspace_id: WS_ID, social_account_id: TT_ACC_ID, platform: 'threads', platform_options: {} },
+        ],
+      });
+      const approved = await approveWorkspacePost({ db, adminDb: db, env: TEST_ENV, workspaceId: WS_ID, postId: POST_1_ID, userId: OWNER_ID, role: 'owner', input: { scheduledAt: future } });
+      expect(approved.ok).toBe(false);
+      if (!approved.ok) expect(approved.message).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
+
+      const scheduled = await scheduleWorkspaceDraft({ db, adminDb: db, env: TEST_ENV, workspaceId: WS_ID, postId: POST_2_ID, userId: OWNER_ID, role: 'owner', scheduledAt: future });
+      expect(scheduled.ok).toBe(false);
+      if (!scheduled.ok) expect(scheduled.message).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
+      expect(db.tables.posts.find((post) => post.id === POST_1_ID)?.status).toBe('pending_approval');
+      expect(db.tables.posts.find((post) => post.id === POST_2_ID)?.status).toBe('draft');
+    });
     it('enforces full target, media, and TikTok creator validation on submitWorkspacePost', async () => {
       spyOn(cryptoModule, 'decryptToken').mockResolvedValue('tok');
       spyOn(tiktokCreatorModule, 'fetchTikTokCreatorInfo').mockResolvedValue({
@@ -1111,7 +1149,7 @@ describe('posts draft and approval service', () => {
     it('syncs draft platform_options to newly attached targets, swaps media safely, and allows admin removing target on pending_approval', async () => {
       const db = createInMemoryDb({
         social_accounts: [
-          { id: YT_ACC_ID, workspace_id: WS_ID, platform: 'youtube', status: 'connected' },
+          { id: IG_ACC_ID, workspace_id: WS_ID, platform: 'instagram', status: 'connected' },
           { id: FB_ACC_ID, workspace_id: WS_ID, platform: 'facebook', status: 'connected' },
         ],
         media_assets: [
@@ -1141,12 +1179,12 @@ describe('posts draft and approval service', () => {
             id: POST_1_ID,
             workspace_id: WS_ID,
             user_id: MEMBER_A_ID,
-            caption: 'YouTube draft',
+            caption: 'Instagram draft',
             media_asset_ids: [MEDIA_1_ID],
             scheduled_at: null,
             status: 'draft',
             platform_options: {
-              youtube: { title: 'Saved YT Title', privacyStatus: 'private', selfDeclaredMadeForKids: false },
+              instagram: { mode: 'reel', altText: 'Saved alt text' },
             },
           },
         ],
@@ -1163,18 +1201,17 @@ describe('posts draft and approval service', () => {
         userId: MEMBER_A_ID,
         role: 'member',
         input: {
-          targetAccountIds: [YT_ACC_ID, FB_ACC_ID],
+          targetAccountIds: [IG_ACC_ID, FB_ACC_ID],
           mediaAssetIds: [MEDIA_2_ID],
         },
       });
       expect(editDraft.ok).toBe(true);
       expect(db.tables.media_assets.find((m) => m.id === MEDIA_1_ID)?.status).toBe('pending');
       expect(db.tables.media_assets.find((m) => m.id === MEDIA_2_ID)?.status).toBe('attached');
-      const ytTarget = db.tables.post_targets.find((t) => t.social_account_id === YT_ACC_ID);
-      expect(ytTarget?.platform_options).toEqual({
-        title: 'Saved YT Title',
-        privacyStatus: 'private',
-        selfDeclaredMadeForKids: false,
+      const igTarget = db.tables.post_targets.find((t) => t.social_account_id === IG_ACC_ID);
+      expect(igTarget?.platform_options).toEqual({
+        mode: 'reel',
+        altText: 'Saved alt text',
       });
 
       // Submit for approval
@@ -1189,8 +1226,8 @@ describe('posts draft and approval service', () => {
       });
       expect(sub.ok).toBe(true);
 
-      // Admin edits pending_approval to drop YouTube target despite posts.platform_options having youtube
-      const adminDropYt = await updateWorkspacePost({
+      // Admin edits pending_approval to drop Instagram target despite posts.platform_options having instagram
+      const adminDropIg = await updateWorkspacePost({
         db,
         adminDb: db,
         env: TEST_ENV,
@@ -1200,7 +1237,7 @@ describe('posts draft and approval service', () => {
         role: 'admin',
         input: { targetAccountIds: [FB_ACC_ID] },
       });
-      expect(adminDropYt.ok).toBe(true);
+      expect(adminDropIg.ok).toBe(true);
       expect(db.tables.post_targets.map((t) => t.social_account_id)).toEqual([FB_ACC_ID]);
     });
   });

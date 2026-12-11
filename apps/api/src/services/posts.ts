@@ -7,6 +7,7 @@ import {
   SubmitForApprovalSchema,
   UpdateDraftSchema,
   getPlanDefinition,
+  isPlatformAvailable,
   validateMediaMetadataList,
   validatePlatformOptionsForPost,
   type MediaMetadata,
@@ -1075,6 +1076,10 @@ export async function updateWorkspacePost(params: {
   if (targetsError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
 
   const targetList = (targets ?? []) as any[];
+  if (status === 'scheduled' && parsed.data.scheduledAt !== undefined &&
+      targetList.some((target) => !isPlatformAvailable(String(target.platform)))) {
+    return serviceErr(409, 'PLATFORM_UNAVAILABLE', MESSAGES_ID.PLATFORM_UNAVAILABLE);
+  }
   if (
     status === 'scheduled' &&
     parsed.data.targetAccountIds !== undefined &&
@@ -2111,12 +2116,19 @@ export async function publishWorkspacePostNow(params: {
     planId: params.planId,
     timezone: params.timezone,
   });
-  const { data: targetRows } = await db
+  const { data: targetRows, error: targetError } = await db
     .from('post_targets')
-    .select('id')
+    .select('id, platform')
     .eq('post_id', postId)
     .eq('workspace_id', workspaceId);
-  const publicationCount = Array.isArray(targetRows) && targetRows.length > 0 ? targetRows.length : 1;
+  if (targetError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  if (!Array.isArray(targetRows) || targetRows.length === 0) {
+    return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.TARGET_ACCOUNTS_REQUIRED);
+  }
+  if (targetRows.some((target: any) => !isPlatformAvailable(String(target.platform)))) {
+    return serviceErr(409, 'PLATFORM_UNAVAILABLE', MESSAGES_ID.PLATFORM_UNAVAILABLE);
+  }
+  const publicationCount = targetRows.length;
   const now = new Date().toISOString();
   const oldUsageDate = (existing as any).daily_quota_usage_date as string | null;
   const newUsageDate = resolveWorkspaceUsageDate(now, quotaTimezone ?? timezone);

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { Link, useLocation, useSearch } from 'wouter-preact';
-import { CAPTION_MAX_LENGTH, MAX_CAROUSEL_ITEMS, PLATFORM_RULES, isPlatformAvailable, resolvePlatformCaption, validateMediaFile } from '@postinger/shared';
+import { CAPTION_MAX_LENGTH, MAX_CAROUSEL_ITEMS, PLATFORM_RULES, resolvePlatformCaption, validateMediaFile } from '@postinger/shared';
 import { Layout } from '../components/Layout';
 import { SocialIcon } from '../components/SocialIcon';
 import { Field, RequiredMark } from '../components/Field';
@@ -87,7 +87,7 @@ export function Composer() {
   const tzLabel = tzConfig(tz).label;
   const workspaceRole = meData?.workspace?.role;
   const isApprover = canDirectPublishOrSchedule(workspaceRole);
-  const accounts = (data?.accounts ?? []).filter((a) => a.status === 'connected' && isPlatformAvailable(a.platform));
+  const accounts = (data?.accounts ?? []).filter((a) => a.status === 'connected');
 
   const [editingPost, setEditingPost] = useState<Post | null>(null);
   const [editLoading, setEditLoading] = useState(false);
@@ -173,6 +173,8 @@ export function Composer() {
   const [ttStitch, setTtStitch] = useState(false);
   const [ttCommercial, setTtCommercial] = useState<'none' | 'your_brand' | 'branded_content' | 'both'>('none');
   const [ttMusicConsent, setTtMusicConsent] = useState(false);
+  const [tiktokPublishConsent, setTiktokPublishConsent] = useState(false);
+  const [youtubePublishConsent, setYoutubePublishConsent] = useState(false);
   const [tiktokCreatorInfo, setTiktokCreatorInfo] = useState<TikTokCreatorInfo | null>(null);
   const [tiktokCreatorInfoError, setTiktokCreatorInfoError] = useState('');
   const [tiktokCreatorInfoLoading, setTiktokCreatorInfoLoading] = useState(false);
@@ -484,6 +486,8 @@ export function Composer() {
   const platforms = useMemo(() => [...new Set(selectedAccounts.map((a) => a.platform))], [selectedAccounts]);
   const hasYouTube = platforms.includes('youtube');
   const hasTikTok = platforms.includes('tiktok');
+  const needsTikTokConsent = hasTikTok;
+  const needsYouTubeConsent = hasYouTube;
   const hasPinterest = platforms.includes('pinterest');
   const hasThreads = platforms.includes('threads');
   const selectedPinterestAccount = useMemo(() => accounts.find((a) => selected.includes(a.id) && a.platform === 'pinterest') ?? null, [accounts, selected]);
@@ -919,12 +923,17 @@ export function Composer() {
       const { mediaAssetIds, mediaMetadataList } = await uploadPendingMediaSlides();
       const platformOptions = buildOptions(intent !== 'draft');
       const optionalScheduledIso = scheduledLocal ? datetimeLocalToIso(scheduledLocal, tz) : null;
+      const publishingConsent = {
+        ...(needsTikTokConsent ? { tiktok: { accepted: tiktokPublishConsent, noticeVersion: 'tiktok-content-posting-v1' } } : {}),
+        ...(needsYouTubeConsent ? { youtube: { accepted: youtubePublishConsent, noticeVersion: 'youtube-upload-v1' } } : {}),
+      };
       const buildPostBody = (scheduledAt: string | null) => ({
         caption: caption.trim(),
         scheduledAt,
         targetAccountIds: selected,
         mediaAssetIds,
         platformOptions,
+        ...(Object.keys(publishingConsent).length > 0 ? { publishingConsent } : {}),
         ...(mediaMetadataList.length > 0 ? { mediaMetadataList } : {}),
       });
       const patchEditingPost = async (scheduledAt: string | null) => {
@@ -944,6 +953,18 @@ export function Composer() {
           ? 'Postingan disetujui dan sedang diproses sekarang di latar belakang.'
           : 'Postingan diterima dan sedang diproses sekarang di latar belakang.';
       };
+
+      const requiresConsentNow = intent === 'schedule' || intent === 'approve' || intent === 'save_scheduled';
+      if (requiresConsentNow) {
+        if (needsTikTokConsent && !tiktokPublishConsent) {
+          setErr('Konfirmasi persetujuan publikasi TikTok wajib dicentang sebelum menjadwalkan/mempublikasikan.');
+          return;
+        }
+        if (needsYouTubeConsent && !youtubePublishConsent) {
+          setErr('Konfirmasi pemberitahuan upload YouTube wajib dicentang sebelum menjadwalkan/mempublikasikan.');
+          return;
+        }
+      }
 
       if (intent === 'draft') {
         if (editingPost) {
@@ -1870,6 +1891,27 @@ export function Composer() {
                 <p class="small muted">
                   Pilih akun tujuan untuk {isApprover ? 'menjadwalkan atau mengajukan persetujuan' : 'mengajukan persetujuan'}. Untuk simpan draf, akun belum wajib dipilih.
                 </p>
+              )}
+
+              {(needsTikTokConsent || needsYouTubeConsent) && (
+                <div class="composer-consent-box" style={{ display: 'grid', gap: 12, marginBottom: 12 }}>
+                  {needsTikTokConsent && (
+                    <label class="composer-check" style={{ alignItems: 'flex-start', gap: 10 }}>
+                      <input type="checkbox" checked={tiktokPublishConsent} onChange={(e) => setTiktokPublishConsent((e.target as HTMLInputElement).checked)} />
+                      <span class="small">
+                        <b>Konfirmasi TikTok:</b> Saya meninjau konten, akun tujuan, privasi, dan pengaturan TikTok yang dipilih. Jika konten komersial/musik berlaku, saya bertanggung jawab atas pengungkapan dan kepatuhan kebijakan TikTok. Saya memberi instruksi kepada Postinger untuk memproses/mempublikasikan konten ini sesuai pengaturan yang saya pilih.
+                      </span>
+                    </label>
+                  )}
+                  {needsYouTubeConsent && (
+                    <label class="composer-check" style={{ alignItems: 'flex-start', gap: 10 }}>
+                      <input type="checkbox" checked={youtubePublishConsent} onChange={(e) => setYoutubePublishConsent((e.target as HTMLInputElement).checked)} />
+                      <span class="small">
+                        <b>Pemberitahuan YouTube:</b> Dengan melanjutkan, Anda memberi instruksi kepada Postinger untuk mengunggah/menjadwalkan video ini ke YouTube sesuai pengaturan Anda. Anda menyatakan memiliki hak yang diperlukan atas konten. Konten akan diproses sesuai <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube Terms of Service</a> dan <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a>.
+                      </span>
+                    </label>
+                  )}
+                </div>
               )}
 
               <div class="form-actions composer-actions">

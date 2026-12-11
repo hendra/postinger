@@ -106,16 +106,16 @@ export const planComparison: PlanComparisonRow[] = [
   { feature: "API key", free: "5", plus: "5", pro: "10" },
   { feature: "Permintaan API / bulan", free: "5.000", plus: "30.000", pro: "100.000" },
   { feature: "Akses REST API & MCP", free: "✓", plus: "✓", pro: "✓" },
-  { feature: "4 platform aktif (Threads & Pinterest segera)", free: "✓", plus: "✓", pro: "✓" },
+  { feature: "Publikasi Instagram & Facebook", free: "✓", plus: "✓", pro: "✓" },
   { feature: "Analitik dasar", free: "✓", plus: "✓", pro: "✓" },
 ];
 
 export const features = [
   {
     icon: Layers,
-    title: "4 Platform Aktif dalam Satu Alur",
-    desc: "Kelola posting ke YouTube, Instagram, Facebook, dan TikTok dari satu dashboard. Threads dan Pinterest segera hadir setelah persetujuan platform.",
-    visual: "YT • IG • FB • TikTok • Threads (soon) • Pinterest (soon)",
+    title: "Publikasi Instagram dan Facebook",
+    desc: "Kelola publikasi Instagram dan Facebook dari satu dashboard. YouTube, TikTok, Threads, dan Pinterest belum tersedia untuk publikasi.",
+    visual: "Instagram • Facebook",
     color: "#0B0B1A",
   },
   {
@@ -128,7 +128,7 @@ export const features = [
   {
     icon: ImageUp,
     title: "Carousel, Import URL & Media Library",
-    desc: "Upload carousel hingga 10 item untuk Instagram & Pinterest, atau impor gambar/video langsung dari URL.",
+    desc: "Siapkan carousel hingga 10 item untuk Instagram, atau impor gambar dan video langsung dari URL.",
     visual: "Carousel 10 item • Import URL",
     color: "#FF6B6B",
   },
@@ -174,7 +174,7 @@ export const aiDashboardPoints = [
 export const aiMcpCapabilities = [
   "Hubungkan aman lewat MCP OAuth 2.1 (PKCE) atau Workspace REST API",
   "AI bisa membaca kalender konten, daftar akun, dan analitik performa",
-  "Buat draft, impor media dari URL, atau jadwalkan ke 6 platform langsung dari chat",
+  "Buat draf dan impor media dari URL lewat chat; penjadwalan tersedia untuk Instagram dan Facebook",
   "Dukung alur tim: ajukan approval, setujui, atau tolak posting lewat AI agent",
 ];
 
@@ -230,27 +230,23 @@ export const steps = [
 
 export const faqs = [
   { q: "Apakah Postinger gratis?", a: "Ya. Paket Free gratis selamanya tanpa kartu kredit. Anda bisa mengelola 5 akun media sosial dengan kuota 10 publikasi per hari dan 100 publikasi per bulan. Untuk kuota lebih besar dan fitur tim, tersedia paket Plus dan Pro dengan uji coba gratis 14 hari." },
-  { q: "Apa bedanya publikasi dengan posting?", a: "Satu publikasi dihitung per akun media sosial tujuan. Contoh: satu konten yang dipublikasikan ke Instagram, Facebook, TikTok, dan YouTube dihitung sebagai 4 publikasi." },
+  { q: "Apa bedanya publikasi dengan posting?", a: "Satu publikasi dihitung per akun media sosial tujuan. Contoh: satu konten yang dipublikasikan ke Instagram dan Facebook dihitung sebagai 2 publikasi." },
   { q: "AI client dan agent apa saja yang didukung?", a: "Postinger mendukung integrasi melalui MCP Server (OAuth 2.1) dan Workspace REST API untuk Claude, ChatGPT, Cursor, Hermes, n8n, serta AI agent atau workflow automation lainnya." },
-  { q: "Platform sosial media apa saja yang bisa dihubungkan?", a: "Saat ini tersedia YouTube, Instagram, Facebook, dan TikTok. Threads dan Pinterest sudah didukung secara teknis tetapi belum dibuka untuk koneksi baru sampai persetujuan provider selesai. Paket Free mendukung hingga 5 akun (maks. 3 per platform), Plus 10 akun (maks. 5 per platform), dan Pro 25 akun (maks. 10 per platform)." },
+  { q: "Platform sosial media apa saja yang bisa dipublikasikan?", a: "Publikasi saat ini tersedia untuk Instagram dan Facebook. Akun YouTube dan TikTok dapat tetap terhubung untuk peninjauan dan pengelolaan data, tetapi publikasinya belum tersedia. Threads dan Pinterest juga belum tersedia untuk publikasi. Paket Free mendukung hingga 5 akun (maks. 3 per platform), Plus 10 akun (maks. 5 per platform), dan Pro 25 akun (maks. 10 per platform)." },
   { q: "Bagaimana cara kerja uji coba gratis?", a: "Uji coba Plus atau Pro berlaku 14 hari tanpa kartu kredit. Saat uji coba berakhir tanpa langganan berbayar, akun Anda kembali ke paket Free tanpa kehilangan data." },
   { q: "Bagaimana jika kuota saya habis?", a: "Anda tetap bisa mengelola konten yang sudah ada. Untuk menambah kuota publikasi, AI, API, atau penyimpanan, Anda bisa upgrade paket kapan saja dari halaman Pengaturan." },
   { q: "Apakah akun sosial media dan koneksi AI saya aman?", a: "Ya. Koneksi platform memakai OAuth resmi dengan token terenkripsi, sedangkan koneksi AI MCP & CLI memakai OAuth 2.1 (PKCE) dengan layar persetujuan yang bisa dicabut kapan saja." },
 ];
 
 export const testimonials = [
-  { initials: "KR", name: "Kreator Lokal", role: "Creator Multi-Platform", quote: "Sekarang cukup satu tempat untuk jadwalkan Reels, TikTok, Threads, dan Pinterest sekaligus. AI Caption-nya juga pas untuk gaya bahasa Indonesia.", stars: 5 },
+  { initials: "KR", name: "Kreator Lokal", role: "Creator Multi-Platform", quote: "AI Caption membantu saya menyiapkan ide konten dalam bahasa Indonesia sebelum ditinjau dan dijadwalkan.", stars: 5 },
   { initials: "UM", name: "Pelaku UMKM", role: "Pemilik Usaha", quote: "Bisa upload carousel produk, impor CSV mingguan, dan tinggal cek status mana yang sudah terbit. Hemat banyak waktu operasional.", stars: 5 },
   { initials: "AG", name: "Tim Agensi Konten", role: "Social Media Lead", quote: "Alur Draft ke Approval membuat tim lebih rapi sebelum konten tayang. Integrasi MCP-nya juga memudahkan AI bantu siapkan kalender konten.", stars: 5 },
 ];
 
 export const logos = [
-  "YouTube",
   "Instagram",
   "Facebook",
-  "TikTok",
-  "Threads",
-  "Pinterest",
   "AI Caption",
   "MCP OAuth 2.1",
   "WIB / WITA / WIT",
@@ -265,7 +261,7 @@ export const navLinks: [label: string, href: string][] = [
 ];
 
 export const stats = [
-  { value: 4, suffix: "", label: "platform aktif saat ini (Threads & Pinterest segera hadir)", decimals: 0 },
+  { value: 2, suffix: "", label: "platform publikasi aktif saat ini", decimals: 0 },
   { value: 5, suffix: "", label: "akun sosial media di paket Free (hingga 20 di Pro)", decimals: 0 },
   { value: 14, suffix: " hari", label: "uji coba gratis untuk paket Plus & Pro", decimals: 0 },
   { value: 13, suffix: "+", label: "tools MCP & AI untuk automasi konten", decimals: 0 },
@@ -273,10 +269,10 @@ export const stats = [
 
 export const heroWeek = [
   { n: "9", c: "bg-[#7C5CFF]", l: "IG" },
-  { n: "10", c: "bg-[#FF6B6B]", l: "TikTok" },
-  { n: "11", c: "bg-[#0B0B1A]", l: "Threads" },
-  { n: "12", c: "bg-[#C6F24E] text-[#0B0B1A]", l: "YT" },
-  { n: "13", c: "bg-[#7C5CFF]", l: "Pin" },
+  { n: "10", c: "bg-[#FF6B6B]", l: "FB" },
+  { n: "11", c: "bg-[#0B0B1A]", l: "Draf" },
+  { n: "12", c: "bg-[#C6F24E] text-[#0B0B1A]", l: "IG" },
+  { n: "13", c: "bg-[#7C5CFF]", l: "Draf" },
   { n: "14", c: "bg-[#FF6B6B]", l: "FB" },
   { n: "15", c: "bg-[#0B0B1A]", l: "IG" },
 ];
@@ -285,29 +281,29 @@ export const weekDays = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
 export const demoCalendar: [day: string, type: string, color: string, title: string][] = [
   ["Sen 14", "IG Carousel", "#7C5CFF", "5 tips kopi pagi"],
-  ["Sel 15", "TikTok", "#FF6B6B", "Behind the scenes"],
-  ["Rab 16", "Threads", "#0B0B1A", "Diskusi menu baru"],
-  ["Kam 17", "YouTube", "#5B3DF5", "Review pelanggan"],
-  ["Jum 18", "Pinterest", "#E60023", "Moodboard promo"],
+  ["Sel 15", "Facebook", "#FF6B6B", "Behind the scenes"],
+  ["Rab 16", "AI Draft", "#0B0B1A", "Diskusi menu baru"],
+  ["Kam 17", "Instagram", "#5B3DF5", "Review pelanggan"],
+  ["Jum 18", "AI Draft", "#E60023", "Moodboard promo"],
   ["Sab 19", "Facebook", "#1877F2", "Promo akhir pekan"],
   ["Min 20", "AI Draft", "#7C5CFF", "Ringkasan mingguan"],
 ];
 
 export const demoQueue: [time: string, platform: string, title: string, status: string][] = [
   ["09.00", "Instagram Carousel", "5 tips kopi pagi (4 slide)", "Terjadwal"],
-  ["12.30", "Threads + TikTok", "Diskusi menu baru", "Menunggu Approval"],
-  ["15.00", "YouTube", "Review pelanggan", "Terbit"],
-  ["19.30", "Pinterest", "Moodboard promo Jumat", "Draft"],
+  ["12.30", "Facebook", "Diskusi menu baru", "Menunggu Approval"],
+  ["15.00", "Instagram", "Review pelanggan", "Terbit"],
+  ["19.30", "Draf", "Moodboard promo Jumat", "Draft"],
 ];
 
 export const demoAiSteps: [actor: string, badge: string, text: string][] = [
-  ["Prompt di Claude / Cursor / n8n", "MCP OAuth 2.1", "“Cek slot kosong minggu ini, buatkan 2 draft caption promosi kopi untuk Instagram & Threads, lalu ajukan approval tim.”"],
+  ["Prompt di Claude / Cursor / n8n", "MCP OAuth 2.1", "“Cek slot kosong minggu ini, buatkan 2 draf caption promosi kopi untuk Instagram dan Facebook, lalu ajukan approval tim.”"],
   ["Postinger MCP Tools", "13+ Tools", "Memanggil get_content_calendar → generate_caption → create_draft → submit_post_for_approval."],
   ["Hasil di Dashboard", "Siap Review", "2 draft tersimpan dengan status Menunggu Approval, siap disetujui editor dan tayang otomatis di jam optimal WIB."],
 ];
 
 export const comparison: [label: string, external: boolean][] = [
-  ["6 Platform (YT, IG, FB, TikTok, Threads, Pinterest)", true],
+  ["Publikasi Instagram dan Facebook", true],
   ["AI Caption & Template Bahasa Indonesia + Inggris", false],
   ["Integrasi MCP OAuth 2.1 (Claude, ChatGPT, Cursor, Hermes, n8n)", false],
   ["Draft, Team Approval, Bulk CSV & Carousel 10 Item", true],

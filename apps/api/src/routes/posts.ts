@@ -239,6 +239,7 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
     mediaMetadata,
     mediaMetadataList,
   } = parsed.data;
+  const publishingConsent = (rawBody as any)?.publishingConsent;
 
   // Immediate publishing reuses the scheduled pipeline: the post is stored as
   // `scheduled` with a due timestamp, then the existing claim/publish/finalize
@@ -262,6 +263,9 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
       publishNow,
       mediaMetadata,
       mediaMetadataList,
+      publishingConsent,
+      publishingConsentTrusted: true,
+      publishingConsentUserId: user.id,
     },
   });
   if (!created.ok) {

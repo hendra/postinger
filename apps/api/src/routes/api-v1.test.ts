@@ -164,6 +164,27 @@ describe('/v1/api/* Workspace REST API', () => {
   });
 
   describe('Auth and Scope enforcement', () => {
+    it('rejects REST scheduling to a disabled platform even with publish scope and fabricated consent', async () => {
+      setupBaseSupabase({ scopes: ['read', 'draft', 'schedule', 'publish'] }, (table) => {
+        if (table === 'social_accounts') {
+          return createBuilder({ data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected' }], error: null });
+        }
+        return null;
+      });
+      const res = await app.request('http://localhost/v1/api/posts', {
+        method: 'POST',
+        headers: apiHeaders(),
+        body: JSON.stringify({
+          caption: 'Ready for review',
+          scheduledAt: '2030-01-01T00:00:00.000Z',
+          targetAccountIds: [ACCOUNT_ID],
+          publishingConsent: { threads: { accepted: true } },
+        }),
+      }, TEST_ENV);
+      await expectProblem(res, 409, 'PLATFORM_UNAVAILABLE');
+      expect(mockRunPublisher).not.toHaveBeenCalled();
+    });
+
     it('returns 401 problem+json when Authorization header is missing', async () => {
       const res = await app.request('http://localhost/v1/api/posts', {}, TEST_ENV);
       await expectProblem(res, 401, 'UNAUTHORIZED');
@@ -736,6 +757,9 @@ describe('/v1/api/* Workspace REST API', () => {
 
     it('POST /v1/api/posts/:id/publish returns 202 { post, dispatch }', async () => {
       setupBaseSupabase({ scopes: ['publish'] }, (table, callIdx) => {
+        if (table === 'post_targets') {
+          return createBuilder({ data: [{ id: TARGET_ID, platform: 'facebook' }], error: null });
+        }
         if (table === 'posts') {
           if (callIdx === 1) {
             return createBuilder({ data: { id: POST_ID, status: 'scheduled' }, error: null });
@@ -769,6 +793,19 @@ describe('/v1/api/* Workspace REST API', () => {
       const body = (await res.json()) as { post: { id: string }; dispatch: string };
       expect(body.post.id).toBe(POST_ID);
       expect(body.dispatch).toBe('immediate');
+    });
+
+    it('POST /v1/api/posts/:id/publish cannot dispatch a disabled target', async () => {
+      setupBaseSupabase({ scopes: ['publish'] }, (table) => {
+        if (table === 'posts') return createBuilder({ data: { id: POST_ID, status: 'scheduled' }, error: null });
+        if (table === 'post_targets') return createBuilder({ data: [{ id: TARGET_ID, platform: 'youtube' }], error: null });
+        return null;
+      });
+      const res = await app.request(`http://localhost/v1/api/posts/${POST_ID}/publish`, {
+        method: 'POST', headers: apiHeaders(),
+      }, TEST_ENV);
+      await expectProblem(res, 409, 'PLATFORM_UNAVAILABLE');
+      expect(mockRunPublisher).not.toHaveBeenCalled();
     });
 
     it('DELETE /v1/api/posts/:id cancels post and returns 200 { id, status: "cancelled" }', async () => {

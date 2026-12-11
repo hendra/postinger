@@ -29,6 +29,8 @@ All social OAuth callbacks use: `${API_PUBLIC_URL}/v1/social-accounts/callback/:
 
 ## Per-platform matrix
 
+Publishing code paths listed below are retained for future activation. Production publishing is currently available only for Facebook and Instagram; TikTok, YouTube, Threads, and Pinterest are gated off across interactive, API, MCP, and worker paths.
+
 | Platform | Implemented features (repo) | OAuth permissions/scopes (code) | Permission justification | Data deletion mechanism | Reviewer test flow (suggested) | Demo video checklist | Remaining external prerequisites |
 |---|---|---|---|---|---|---|---|
 | Facebook | OAuth connect, account/page selection, encrypted token storage, publish/schedule via API worker, disconnect, Meta deauth/data-deletion callback endpoint | `pages_show_list,pages_read_engagement,pages_manage_posts,business_management` | Show manageable Pages; publish/schedule posts to user-selected Page | Disconnect in Postinger clears tokens and best-effort local revoke; Meta data-deletion callback revokes matching stored FB/IG/Threads connections by user id; manual deletion request via email/page | Connect Facebook Page; create draft/scheduled post; show publish result; disconnect account; show deletion instructions | Login, connect Facebook, select Page, compose, schedule/publish, show published result, disconnect/revoke, show privacy/terms/deletion pages | Meta App Review/business verification, configure valid production redirect/callback URLs, verify deauth/data deletion callback in Meta dashboard, reviewer test users/assets |
@@ -40,7 +42,14 @@ All social OAuth callbacks use: `${API_PUBLIC_URL}/v1/social-accounts/callback/:
 
 ## Notes / gaps to report honestly
 
-- Meta callback verifies `signed_request` HMAC-SHA256 and revokes matching FB/IG/Threads social account records by platform user id; it does not claim full business-system user mapping for all asset types.
+- TikTok and YouTube production publishing are gated unavailable. Existing scheduled targets without valid consent are stopped before provider calls. Draft preparation remains possible. The existing edit, approval, reschedule, and retry paths do not yet provide a complete interactive reauthorization flow, so these integrations must remain gated.
+- New dashboard scheduling stores the authenticated consent actor, notice version, timestamp, and a fingerprint of destination, caption, settings, schedule, and verified storage object ETag and size. REST API tokens and MCP callers cannot create this consent. A changed object version invalidates authorization even when the media asset ID remains the same.
+- TikTok Direct Post still needs a verified content preview, AI-generated content declaration, and policy-specific commercial and music declarations. YouTube still needs user-selectable category and synthetic-content settings and the required upload notice at the authorization point. Both need live provider verification and their respective provider-side approvals before release.
+
+- Meta callbacks verify `signed_request` (HMAC-SHA256) and persist deletion requests (`platform_data_deletion_requests`) with unpredictable confirmation codes. Unknown confirmation codes return 404 (not completed).
+- Data deletion processing revokes/clears stored OAuth tokens and platform profile fields, tombstones platform account identifiers for data-deletion requests, and cancels pending/processing targets for matched accounts. This is best-effort within stored Postinger data; it does not claim deletion of content already published on third-party platforms.
+- Meta authorization owner identity is stored separately from the Page and Instagram destination identifiers for new grants. Legacy grants without that identity need reconnection before owner-scoped callback matching can be relied on.
 - No Google/TikTok/Pinterest provider deauthorization webhook is implemented because provider-specific push callbacks were not verified/available in codebase; disconnect + manual deletion flow documented.
-- Threads and Pinterest are present in code but marked unavailable pending API approval.
+- Publisher treats OAuth refresh `invalid_grant`/invalid client/auth failures as permanent (clears creds) and treats transient refresh failures as retryable (keeps creds).
+- Threads and Pinterest are present in code but marked unavailable pending API approval. TikTok and YouTube publishing are also unavailable until the implementation gaps listed above are resolved.
 - Do not submit app review or claim approval before owner completes external verification.

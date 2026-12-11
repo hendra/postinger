@@ -76,6 +76,7 @@ export interface TigrisObjectMetadata {
   exists: boolean;
   contentLength: number | null;
   contentType: string | null;
+  etag: string | null;
 }
 
 export async function headTigrisObject(
@@ -83,9 +84,9 @@ export async function headTigrisObject(
   options?: { withMetadata?: boolean }
 ): Promise<boolean | TigrisObjectMetadata> {
   const withMetadata = options?.withMetadata === true;
-  const notFound = () => (withMetadata ? { exists: false, contentLength: null, contentType: null } : false);
-  const found = (contentLength: number | null, contentType: string | null) =>
-    withMetadata ? { exists: true, contentLength, contentType } : true;
+  const notFound = () => (withMetadata ? { exists: false, contentLength: null, contentType: null, etag: null } : false);
+  const found = (contentLength: number | null, contentType: string | null, etag: string | null) =>
+    withMetadata ? { exists: true, contentLength, contentType, etag } : true;
 
   const client = createTigrisClient(params);
   const url = buildObjectUrl(params, params.objectKey);
@@ -103,11 +104,11 @@ export async function headTigrisObject(
     if (!probe.ok) throw new Error(`Tigris GET probe failed with status ${probe.status}`);
     const range = probe.headers?.get?.('content-range') ?? '';
     const total = Number(range.split('/')[1]);
-    return found(Number.isFinite(total) ? total : null, probe.headers?.get?.('content-type') ?? null);
+    return found(Number.isFinite(total) ? total : null, probe.headers?.get?.('content-type') ?? null, probe.headers?.get?.('etag') ?? null);
   }
   if (!res.ok) throw new Error(`Tigris HEAD failed with status ${res.status}`);
   const length = Number(res.headers?.get?.('content-length'));
-  return found(Number.isFinite(length) && length >= 0 ? length : null, res.headers?.get?.('content-type') ?? null);
+  return found(Number.isFinite(length) && length >= 0 ? length : null, res.headers?.get?.('content-type') ?? null, res.headers?.get?.('etag') ?? null);
 }
 
 /**
