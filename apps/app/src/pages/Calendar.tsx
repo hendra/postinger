@@ -157,10 +157,11 @@ export function Calendar() {
 
   return (
     <Layout>
-      <div class="page-header">
+      <div class="page-header workspace-page-header">
         <div>
+          <p class="section-kicker">Perencanaan</p>
           <h1>Kalender</h1>
-          <p class="muted">Lihat jadwal posting berdasarkan zona waktu {tzLabel}.</p>
+          <p class="muted">Atur dan tinjau jadwal postingan dalam zona waktu {tzLabel}.</p>
         </div>
         <Link href="/composer" class="btn primary"><span class="icon"><Icon name="plus" size={16} /></span>Buat postingan</Link>
       </div>
@@ -168,7 +169,7 @@ export function Calendar() {
       {notice && <div class={`alert ${notice.tone === 'err' ? 'error' : 'ok'}`} style="margin-bottom:16px" role={notice.tone === 'err' ? 'alert' : 'status'}>{notice.text}</div>}
       {error && <div class="alert error" style="margin-bottom:16px" role="alert">{(error as any)?.message || 'Gagal memuat kalender.'}</div>}
 
-      <div class="card cal-toolbar">
+      <div class="card cal-toolbar workspace-panel">
         <div class="cal-toolbar-inner">
           <div class="cal-nav">
             <button class="btn" type="button" onClick={() => move(-1)} aria-label={view === 'week' ? 'Minggu sebelumnya' : 'Bulan sebelumnya'}><Icon name="chevron-left" size={16} /></button>
@@ -187,7 +188,7 @@ export function Calendar() {
       </div>
 
       <div class="cal-layout">
-        <div class="card cal-calendar-card">
+        <div class="card cal-calendar-card workspace-panel">
           {isLoading ? <p class="muted">Memuat kalender...</p> : (
             <div class={`cal-grid ${view === 'week' ? 'week' : 'month'}`} role="grid" aria-label="Kalender posting">
               {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => <div key={d} class="cal-head" role="columnheader">{d}</div>)}
@@ -242,7 +243,7 @@ export function Calendar() {
         </div>
 
         <aside class="cal-sidebar">
-          <div class="card cal-detail" aria-live="polite">
+          <div class="card cal-detail workspace-panel" aria-live="polite">
             <div class="cal-detail-head">
               <h2>Detail postingan</h2>
               <p class="small muted">Klik item di kalender atau daftar draf untuk melihat detail.</p>
@@ -296,7 +297,7 @@ export function Calendar() {
             )}
           </div>
 
-          <section class="card cal-unscheduled" aria-labelledby="cal-unscheduled-title">
+          <section class="card cal-unscheduled workspace-panel" aria-labelledby="cal-unscheduled-title">
             <div class="cal-unscheduled-head">
               <div>
                 <h2 id="cal-unscheduled-title">Draf &amp; Persetujuan</h2>
