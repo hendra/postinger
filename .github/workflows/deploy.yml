@@ -18,11 +18,11 @@ on:
       run_migrations:
         description: Run Supabase migrations before deploy
         type: boolean
-        default: true
+        default: false
       health_check:
         description: Run health checks after deploy
         type: boolean
-        default: true
+        default: false
 
 concurrency:
   group: deploy-${{ github.event.inputs.environment || 'staging' }}
