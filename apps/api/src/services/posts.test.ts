@@ -193,20 +193,8 @@ function createInMemoryDb(seed?: {
             locked_at: item.locked_at ?? null,
             ...item,
           };
-          if (table === 'media_assets' && row.attached_post_id !== null && row.attached_post_id !== undefined) {
-            const conflict = [...store, ...staged].some(
-              (other) => other.id !== row.id && other.attached_post_id === row.attached_post_id
-            );
-            if (conflict) {
-              return {
-                data: null,
-                error: {
-                  code: '23505',
-                  message: 'duplicate key value violates unique constraint "idx_media_assets_attached_post"',
-                },
-              };
-            }
-          }
+          // attached_post_id is legacy metadata (no unique constraint after media reuse migration).
+
           staged.push(row);
         }
         store.push(...staged);
@@ -218,22 +206,8 @@ function createInMemoryDb(seed?: {
 
       if (op === 'update') {
         const matched = applyFilter(store);
-        if (table === 'media_assets' && 'attached_post_id' in (payload ?? {}) && payload.attached_post_id !== null && payload.attached_post_id !== undefined) {
-          for (const row of matched) {
-            const conflict = store.some(
-              (other) => other.id !== row.id && other.attached_post_id === payload.attached_post_id
-            );
-            if (conflict) {
-              return {
-                data: null,
-                error: {
-                  code: '23505',
-                  message: 'duplicate key value violates unique constraint "idx_media_assets_attached_post"',
-                },
-              };
-            }
-          }
-        }
+        // attached_post_id is legacy metadata (no unique constraint after media reuse migration).
+
         const updated = matched.map((row) => {
           Object.assign(row, payload);
           return { ...row };

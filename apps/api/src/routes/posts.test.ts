@@ -208,9 +208,17 @@ describe('posts task5', () => {
     expect(res.status).toBe(201);
   });
 
-  it('rejects asset status != pending', async () => {
+  it('allows reusing an attached media asset in the same workspace', async () => {
     baseMocks({
-      media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/jpeg', status:'attached' }, error: null }),
+      media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/jpeg', status:'attached', attached_post_id: 'old-post' }, error: null }),
+    });
+    const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET] }) }, TEST_ENV);
+    expect(res.status).toBe(201);
+  });
+
+  it('rejects deleting media asset', async () => {
+    baseMocks({
+      media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/jpeg', status:'deleting' }, error: null }),
     });
     const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET] }) }, TEST_ENV);
     expect(res.status).toBe(409);

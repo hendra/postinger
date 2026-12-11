@@ -32,7 +32,7 @@ function makeDb(
     let columns = '';
     const builder: any = {};
 
-    for (const method of ['eq', 'neq', 'gte', 'lt', 'lte', 'in', 'is', 'or', 'order', 'limit', 'not']) {
+    for (const method of ['eq', 'neq', 'gte', 'lt', 'lte', 'in', 'is', 'or', 'order', 'limit', 'not', 'contains']) {
       builder[method] = mock(() => builder);
     }
     builder.select = mock((cols?: string) => { columns = String(cols ?? ''); return builder; });
