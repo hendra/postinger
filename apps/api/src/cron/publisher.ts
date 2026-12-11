@@ -86,6 +86,13 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
         return;
       }
 
+      if (acc.status !== 'connected') {
+        await abandonTarget(db, row, MESSAGES_ID.OAUTH_FAILED);
+        await db.rpc('finalize_post', { p_post_id: row.post_id });
+        stats.failed++;
+        return;
+      }
+
       const allowedAccounts = allowedByWorkspace.get(row.workspace_id);
       if (allowedAccounts && !allowedAccounts.has(row.social_account_id)) {
         await db.from('post_targets').update({
@@ -132,8 +139,17 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
             updated_at: new Date().toISOString(),
           }).eq('id', acc.id);
         } catch (e) {
-          await db.from('social_accounts').update({ status: 'expired', encrypted_access_token: null, updated_at: new Date().toISOString() }).eq('id', acc.id);
-          await failTarget(db, row, 'Token kedaluwarsa. Silakan hubungkan ulang akun.', false);
+          const msg = e && typeof e === 'object' && 'code' in e && (e as any).code === 'oauth_invalid_grant'
+            ? 'Akses akun dicabut/kedaluwarsa. Silakan hubungkan ulang akun.'
+            : 'Token kedaluwarsa. Silakan hubungkan ulang akun.';
+          await db.from('social_accounts').update({
+            status: 'expired',
+            encrypted_access_token: null,
+            encrypted_refresh_token: null,
+            token_expires_at: null,
+            updated_at: new Date().toISOString(),
+          }).eq('id', acc.id);
+          await failTarget(db, row, msg, false);
           stats.failed++;
           return;
         }

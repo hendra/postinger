@@ -376,6 +376,27 @@ socialAccountRoutes.get('/:id/tiktok-creator-info', authMiddleware, workspaceMid
   }
 });
 
+async function revokeProviderTokenBestEffort(params: {
+  platform: string;
+  accessToken: string | null;
+  refreshToken: string | null;
+}): Promise<void> {
+  const token = params.refreshToken || params.accessToken;
+  if (!token) return;
+  try {
+    if (params.platform === 'youtube') {
+      // Google OAuth revocation (used by YouTube/Google connection).
+      await fetch('https://oauth2.googleapis.com/revoke', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token }),
+      });
+    }
+  } catch {
+    // Best-effort: local disconnect must still succeed.
+  }
+}
+
 // DELETE /:id - soft revoke
 socialAccountRoutes.delete('/:id', authMiddleware, workspaceMiddleware, async (c) => {
   const user = c.get('user');
@@ -385,7 +406,7 @@ socialAccountRoutes.delete('/:id', authMiddleware, workspaceMiddleware, async (c
 
   const { data: account } = await supabaseAdmin
     .from('social_accounts')
-    .select('id, user_id')
+    .select('id, user_id, platform, encrypted_access_token, encrypted_refresh_token')
     .eq('id', id)
     .eq('workspace_id', workspace.id)
     .maybeSingle();
@@ -402,6 +423,25 @@ socialAccountRoutes.delete('/:id', authMiddleware, workspaceMiddleware, async (c
   if (busy && busy.length > 0) {
     return c.json({ error: MESSAGES_ID.ACCOUNT_IN_USE }, 409);
   }
+
+  let accessToken: string | null = null;
+  let refreshToken: string | null = null;
+  try {
+    if (account.encrypted_access_token) {
+      accessToken = await decryptToken(account.encrypted_access_token, c.env.TOKEN_ENCRYPTION_KEY);
+    }
+    if (account.encrypted_refresh_token) {
+      refreshToken = await decryptToken(account.encrypted_refresh_token, c.env.TOKEN_ENCRYPTION_KEY);
+    }
+  } catch {
+    // Continue with local revoke even if token decryption fails.
+  }
+
+  await revokeProviderTokenBestEffort({
+    platform: account.platform,
+    accessToken,
+    refreshToken,
+  });
 
   const { error } = await supabaseAdmin
     .from('social_accounts')

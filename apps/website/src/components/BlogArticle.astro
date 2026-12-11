@@ -20,7 +20,8 @@ interface Props {
   ctaLabel?: string;
 }
 const { post, tldr, toc, faqs, howTo, ctaTitle, ctaText, ctaHref, ctaLabel } = Astro.props;
-const canonical = `https://postinger.id/blog/${post.slug}`;
+const site = (import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || 'https://postinger-website.nicholash3ndra.workers.dev').replace(/\/$/, '');
+const canonical = `${site}/blog/${post.slug}`;
 const articleLd = {
   '@context': 'https://schema.org',
   '@type': 'Article',
@@ -29,16 +30,16 @@ const articleLd = {
   datePublished: post.datePublished,
   dateModified: post.dateModified || post.datePublished,
   author: { '@type': 'Organization', name: post.author },
-  publisher: { '@type': 'Organization', name: 'Postinger.id', logo: { '@type': 'ImageObject', url: 'https://postinger.id/og-image.png' } },
+  publisher: { '@type': 'Organization', name: 'Postinger.id', logo: { '@type': 'ImageObject', url: `${site}/og-image.png` } },
   mainEntityOfPage: canonical,
-  image: 'https://postinger.id/og-image.png',
+  image: `${site}/og-image.png`,
 };
 const breadcrumbLd = {
   '@context': 'https://schema.org',
   '@type': 'BreadcrumbList',
   itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'Beranda', item: 'https://postinger.id/' },
-    { '@type': 'ListItem', position: 2, name: 'Blog', item: 'https://postinger.id/blog' },
+    { '@type': 'ListItem', position: 1, name: 'Beranda', item: `${site}/` },
+    { '@type': 'ListItem', position: 2, name: 'Blog', item: `${site}/blog` },
     { '@type': 'ListItem', position: 3, name: post.title, item: canonical },
   ],
 };

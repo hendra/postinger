@@ -23,6 +23,7 @@ import { workspaceRoutes } from './routes/workspaces';
 import { analyticsRoutes } from './routes/analytics';
 import { apiV1Routes } from './routes/api-v1';
 import { billingRoutes } from './routes/billing';
+import { metaWebhookRoutes } from './routes/webhooks-meta';
 import { runScheduledPublisher } from './cron/publisher';
 import { applyDueBillingPlanChanges, reconcilePendingBillingPayments } from './cron/billing-reconcile';
 import { syncWorkspaceAnalytics } from './cron/analytics-sync';
@@ -146,6 +147,7 @@ function createApp(): Hono<AppEnv> {
   app.route('/v1/analytics', analyticsRoutes);
   app.route('/v1/api', apiV1Routes);
   app.route('/v1/billing', billingRoutes);
+  app.route('/v1/webhooks', metaWebhookRoutes);
 
   app.notFound((c) => {
     if (c.req.path.startsWith('/v1/api')) {

@@ -5,7 +5,7 @@ import Navbar from '../../components/Navbar.astro';
 import Footer from '../../components/Footer.astro';
 import { blogPosts, formatBlogDate } from '../../data/blog';
 
-const jsonLd = { "@context": "https://schema.org", "@type": "Blog", "name": "Blog Postinger.id", "url": "https://postinger.id/blog", "description": "Panduan AI Caption, MCP OAuth 2.1, otomasi n8n/API, scheduling 6 platform (YouTube, Instagram, Facebook, TikTok, Threads, Pinterest), dan update produk Postinger." };
+const jsonLd = { "@context": "https://schema.org", "@type": "Blog", "name": "Blog Postinger.id", "url": `${(import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || "https://postinger-website.nicholash3ndra.workers.dev").replace(/\/$/, "")}/blog`, "description": "Panduan AI Caption, MCP OAuth 2.1, otomasi n8n/API, scheduling 6 platform (YouTube, Instagram, Facebook, TikTok, Threads, Pinterest), dan update produk Postinger." };
 ---
 <Layout title="Blog Postinger: Panduan AI & Social Media Scheduling" description="Panduan AI Caption, integrasi MCP (Claude, ChatGPT, Cursor, n8n), strategi 6 platform, approval tim, dan workflow konten dari tim Postinger." jsonLd={jsonLd}>
   <div class="min-h-dvh overflow-x-clip bg-white font-sans text-[#0B0B1A]">
