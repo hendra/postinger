@@ -7,6 +7,7 @@ import {
   validateMediaFile,
 } from '@postinger/shared';
 import { decodeCursor, encodeCursor } from '../lib/pagination';
+import { getStorageBytesUsed, loadWorkspacePlanLimits } from '../lib/plans';
 import type { ProblemCode } from '../lib/problem-details';
 import {
   createPresignedGetUrl,
@@ -32,7 +33,36 @@ const MAX_MEDIA_LIMIT = 50;
 const PRESIGN_EXPIRES_SECONDS = 300;
 const MEDIA_SELECT =
   'id, user_id, object_key, content_type, size_bytes, status, attached_post_id, created_at';
-const VALID_MEDIA_STATUSES = new Set(['pending', 'attached']);
+const VALID_MEDIA_STATUSES = new Set(['pending', 'attached', 'deleting']);
+
+async function storageCapacityError(
+  db: DbClient,
+  workspaceId: string,
+  sizeBytes: number
+): Promise<MediaServiceError | null> {
+  try {
+    const planResult = await loadWorkspacePlanLimits(db as any, workspaceId);
+    if (!planResult.ok) {
+      // Plan lookup failing must not block the request; the database trigger
+      // remains the authoritative enforcement boundary.
+      return null;
+    }
+    const used = await getStorageBytesUsed(db as any, workspaceId, planResult.billingAccountId);
+    if (used + Math.max(0, sizeBytes) > planResult.limits.maxStorageBytes) {
+      return { ok: false, status: 429, code: 'QUOTA_EXCEEDED', message: MESSAGES_ID.QUOTA_STORAGE_EXCEEDED };
+    }
+    return null;
+  } catch {
+    // The database trigger remains the atomic enforcement boundary.
+    return null;
+  }
+}
+
+function isStorageQuotaDbError(error: unknown): boolean {
+  const code = (error as any)?.code;
+  const message = String((error as any)?.message ?? '');
+  return code === 'PT429' || message.toLowerCase().includes('storage limit exceeded');
+}
 
 const MediaCursorSchema = z.object({
   created_at: z.string().datetime({ offset: true }),
@@ -260,6 +290,8 @@ export async function presignWorkspaceUpload(params: {
   }
 
   const { filename, contentType, sizeBytes } = parsed.data;
+  const capacityError = await storageCapacityError(db, workspaceId, sizeBytes);
+  if (capacityError) return capacityError;
   const objectKey = `uploads/${userId}/${crypto.randomUUID()}-${sanitizeFilename(filename)}`;
 
   const { data: asset, error: insertError } = await db
@@ -276,6 +308,14 @@ export async function presignWorkspaceUpload(params: {
     .single();
 
   if (insertError || !asset) {
+    if (isStorageQuotaDbError(insertError)) {
+      return {
+        ok: false,
+        status: 429,
+        code: 'QUOTA_EXCEEDED',
+        message: MESSAGES_ID.QUOTA_STORAGE_EXCEEDED,
+      };
+    }
     return {
       ok: false,
       status: 500,
@@ -365,7 +405,7 @@ export async function deleteWorkspaceMedia(params: {
       message: 'Media tidak ditemukan.',
     };
   }
-  if ((asset as any).status !== 'pending') {
+  if (!['pending', 'deleting'].includes((asset as any).status)) {
     return {
       ok: false,
       status: 409,
@@ -374,16 +414,18 @@ export async function deleteWorkspaceMedia(params: {
     };
   }
 
-  const { data: deleted, error: delError } = await db
+  // Claim the asset before touching storage. Attach operations only accept
+  // pending assets, while deleting assets continue to count against quota.
+  const { data: claimed, error: claimError } = await db
     .from('media_assets')
-    .delete()
+    .update({ status: 'deleting' })
     .eq('id', mediaId)
     .eq('workspace_id', workspaceId)
-    .eq('status', 'pending')
+    .in('status', ['pending', 'deleting'])
     .select('id, object_key')
     .maybeSingle();
 
-  if (delError) {
+  if (claimError) {
     return {
       ok: false,
       status: 500,
@@ -391,7 +433,7 @@ export async function deleteWorkspaceMedia(params: {
       message: MESSAGES_ID.INTERNAL_ERROR,
     };
   }
-  if (!deleted) {
+  if (!claimed) {
     return {
       ok: false,
       status: 409,
@@ -407,10 +449,33 @@ export async function deleteWorkspaceMedia(params: {
       bucket: env.TIGRIS_BUCKET,
       endpoint: env.TIGRIS_ENDPOINT,
       region: env.TIGRIS_REGION,
-      objectKey: (deleted as any).object_key,
+      objectKey: (claimed as any).object_key,
     });
   } catch {
-    console.warn('media object cleanup failed', { id: mediaId });
+    console.warn('media object cleanup failed; reservation retained for retry', { id: mediaId });
+    return {
+      ok: false,
+      status: 502,
+      code: 'INTERNAL_ERROR',
+      message: 'Penyimpanan media sementara tidak dapat dihapus. Kuota tetap ditahan dan penghapusan dapat dicoba kembali.',
+    };
+  }
+
+  const { data: deleted, error: deleteError } = await db
+    .from('media_assets')
+    .delete()
+    .eq('id', mediaId)
+    .eq('workspace_id', workspaceId)
+    .eq('status', 'deleting')
+    .select('id')
+    .maybeSingle();
+  if (deleteError || !deleted) {
+    return {
+      ok: false,
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      message: MESSAGES_ID.INTERNAL_ERROR,
+    };
   }
 
   return { ok: true, id: mediaId };
@@ -618,6 +683,8 @@ export async function importWorkspaceMediaFromUrl(params: {
   }
 
   const filename = filenameFromUrl(targetUrl, contentType);
+  const importCapacityError = await storageCapacityError(db, workspaceId, bytes.byteLength);
+  if (importCapacityError) return importCapacityError;
   const objectKey = `uploads/${userId}/${crypto.randomUUID()}-${filename}`;
 
   try {
@@ -658,6 +725,9 @@ export async function importWorkspaceMediaFromUrl(params: {
       bucket: env.TIGRIS_BUCKET,
       objectKey,
     }).catch(() => undefined);
+    if (isStorageQuotaDbError(insertError)) {
+      return { ok: false, status: 429, code: 'QUOTA_EXCEEDED', message: MESSAGES_ID.QUOTA_STORAGE_EXCEEDED };
+    }
     return { ok: false, status: 500, code: 'INTERNAL_ERROR', message: MESSAGES_ID.INTERNAL_ERROR };
   }
 

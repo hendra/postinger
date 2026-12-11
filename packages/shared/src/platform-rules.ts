@@ -41,6 +41,8 @@ export interface PlatformRuleSpec {
     minHeight?: number;
     minDurationSeconds?: number;
     maxDurationSeconds?: number;
+    /** Product-level requirement: media must be square or vertical (YouTube Shorts). */
+    requireVerticalOrSquare?: boolean;
   };
 }
 
@@ -54,8 +56,8 @@ export const PLATFORM_RULES: Record<Phase1Platform, PlatformRuleSpec> = {
     carousel: {
       minItems: 2,
       maxItems: 10,
-      allowVideo: true,
-      allowMixed: true,
+      allowVideo: false,
+      allowMixed: false,
     },
     image: {
       allowedMimeTypes: IMAGE_MIMES,
@@ -74,6 +76,12 @@ export const PLATFORM_RULES: Record<Phase1Platform, PlatformRuleSpec> = {
   },
   facebook: {
     captionMaxLength: 63206,
+    carousel: {
+      minItems: 2,
+      maxItems: 10,
+      allowVideo: false,
+      allowMixed: false,
+    },
     image: {
       allowedMimeTypes: IMAGE_MIMES,
       maxBytes: 10 * 1024 * 1024,
@@ -102,6 +110,9 @@ export const PLATFORM_RULES: Record<Phase1Platform, PlatformRuleSpec> = {
       allowedMimeTypes: VIDEO_MIMES,
       maxBytes: 50 * 1024 * 1024,
       minDurationSeconds: 1,
+      // Approved product scope is YouTube Shorts: max 3 minutes, square/vertical.
+      maxDurationSeconds: 180,
+      requireVerticalOrSquare: true,
     },
   },
   threads: {
@@ -267,6 +278,15 @@ export function validateMediaMetadata(
         if (platform === 'tiktok') return MESSAGES_ID.TIKTOK_RESOLUTION_TOO_LOW;
         return MESSAGES_ID.INVALID_INPUT;
       }
+      if (
+        vid.requireVerticalOrSquare &&
+        meta.width !== undefined &&
+        meta.height !== undefined &&
+        meta.width > meta.height
+      ) {
+        if (platform === 'youtube') return MESSAGES_ID.YOUTUBE_SHORTS_ORIENTATION_INVALID;
+        return MESSAGES_ID.INVALID_INPUT;
+      }
       if (meta.height !== undefined && vid.minHeight !== undefined && meta.height < vid.minHeight) {
         if (platform === 'tiktok') return MESSAGES_ID.TIKTOK_RESOLUTION_TOO_LOW;
         return MESSAGES_ID.INVALID_INPUT;
@@ -285,6 +305,7 @@ export function validateMediaMetadata(
           if (platform === 'threads') return MESSAGES_ID.THREADS_VIDEO_TOO_LONG;
           if (platform === 'facebook') return MESSAGES_ID.FACEBOOK_VIDEO_TOO_LONG;
           if (platform === 'pinterest') return MESSAGES_ID.PINTEREST_VIDEO_DURATION_INVALID;
+          if (platform === 'youtube') return MESSAGES_ID.YOUTUBE_SHORTS_DURATION_INVALID;
           return MESSAGES_ID.INVALID_INPUT;
         }
       }

@@ -46,6 +46,7 @@ export function Dashboard() {
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const [resumeBusyId, setResumeBusyId] = useState<string | null>(null);
 
   const items = data?.items ?? [];
   const summarySource = filter === 'all' ? items : (allData?.items ?? items);
@@ -75,6 +76,19 @@ export function Dashboard() {
 
   function toggleExpanded(id: string) {
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  async function resumePausedTarget(postId: string, targetId: string) {
+    setResumeBusyId(targetId);
+    try {
+      await api(`/v1/posts/${postId}/targets/${targetId}/resume`, { method: 'POST' });
+      setNotice({ tone: 'ok', text: 'Target publikasi dilanjutkan.' });
+      await Promise.all([mutate(), mutateAll()]);
+    } catch (error: any) {
+      setNotice({ tone: 'err', text: error?.message || 'Target tidak dapat dilanjutkan. Jadwalkan ulang jika jadwal sudah terlewat.' });
+    } finally {
+      setResumeBusyId(null);
+    }
   }
 
   const needsActionCount = summary.failed + summary.pending_approval;
@@ -282,6 +296,14 @@ export function Dashboard() {
                                     <span class="target-chip-name">{targetDisplayName(t)}</span>
                                     <span class="target-chip-status">{ts.label}{t.last_error ? ' · kendala' : ''}</span>
                                     {analyticsMetricPills(t) ? <span class="metric-pills">{analyticsMetricPills(t)}</span> : null}
+                                    {t.status === 'paused' && (workspaceRole === 'owner' || workspaceRole === 'admin') && (
+                                      <>
+                                        <button type="button" class="btn small" disabled={resumeBusyId === t.id} onClick={() => void resumePausedTarget(p.id, t.id)}>
+                                          {resumeBusyId === t.id ? 'Melanjutkan...' : 'Lanjutkan'}
+                                        </button>
+                                        <Link class="btn small" href={`/composer?edit=${encodeURIComponent(p.id)}`}>Jadwalkan ulang</Link>
+                                      </>
+                                    )}
                                   </span>
                                 );
                               })}

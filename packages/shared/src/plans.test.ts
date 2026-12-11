@@ -25,15 +25,19 @@ describe('PLAN_DEFINITIONS & helpers', () => {
       trialDays: 0,
       maxUsers: 1,
       maxSocialAccounts: 5,
+      maxSocialAccountsPerPlatform: 3,
       maxWorkspaces: 1,
-      maxPublicationsPerDay: 10,
       maxPublicationsPerMonth: 100,
       maxActiveScheduledPublications: 30,
       maxAiCreditsPerMonth: 30,
       maxApiKeys: 5,
       apiRequestsPerMonth: 5000,
+      apiRequestsPerAccountPerMonth: 1000,
+      maxPublicationsPerDay: 10,
       maxStorageBytes: 500 * 1024 * 1024,
       analyticsEnabled: true,
+      analyticsHistoryDays: 30,
+      analyticsSyncHours: 24,
     });
 
     expect(PLAN_DEFINITIONS.plus).toMatchObject({
@@ -44,15 +48,19 @@ describe('PLAN_DEFINITIONS & helpers', () => {
       trialDays: 14,
       maxUsers: 3,
       maxSocialAccounts: 10,
+      maxSocialAccountsPerPlatform: 5,
       maxWorkspaces: 3,
-      maxPublicationsPerDay: 100,
       maxPublicationsPerMonth: 3000,
       maxActiveScheduledPublications: 300,
       maxAiCreditsPerMonth: 300,
       maxApiKeys: 5,
       apiRequestsPerMonth: 30000,
+      apiRequestsPerAccountPerMonth: 3000,
+      maxPublicationsPerDay: 100,
       maxStorageBytes: 5 * 1024 * 1024 * 1024,
       analyticsEnabled: true,
+      analyticsHistoryDays: 180,
+      analyticsSyncHours: 6,
     });
 
     expect(PLAN_DEFINITIONS.pro).toMatchObject({
@@ -63,15 +71,19 @@ describe('PLAN_DEFINITIONS & helpers', () => {
       trialDays: 14,
       maxUsers: 10,
       maxSocialAccounts: 25,
+      maxSocialAccountsPerPlatform: 10,
       maxWorkspaces: 10,
-      maxPublicationsPerDay: 300,
       maxPublicationsPerMonth: 9000,
       maxActiveScheduledPublications: 1000,
       maxAiCreditsPerMonth: 1000,
       maxApiKeys: 10,
       apiRequestsPerMonth: 100000,
+      apiRequestsPerAccountPerMonth: 10000,
+      maxPublicationsPerDay: 300,
       maxStorageBytes: 20 * 1024 * 1024 * 1024,
       analyticsEnabled: true,
+      analyticsHistoryDays: 365,
+      analyticsSyncHours: 3,
     });
   });
 

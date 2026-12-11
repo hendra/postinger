@@ -17,6 +17,7 @@ import { BulkImport } from './pages/BulkImport';
 import { Analytics } from './pages/Analytics';
 import { OAuthAuthorize } from './pages/OAuthAuthorize';
 import { ExtensionAuth } from './pages/ExtensionAuth';
+import { UpdatePassword } from './pages/UpdatePassword';
 
 export function App() {
   return (
@@ -27,6 +28,7 @@ export function App() {
       <PublicOnlyRoute path="/forgot-password" component={ForgotPassword} />
       {/* Must stay unwrapped so it can process OAuth/email/reset tokens first. */}
       <Route path="/auth/callback" component={AuthCallback} />
+      <ProtectedRoute path="/update-password" component={UpdatePassword} />
       {/* App-owned sign-out hand-off for the marketing website. */}
       <Route path="/signout" component={SignOut} />
       <Route path="/session-bridge" component={SessionBridge} />

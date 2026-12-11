@@ -30,7 +30,7 @@ meRoutes.get('/', async (c) => {
   const workspace = c.get('workspace');
   return c.json({
     profile: data,
-    workspace: { id: workspace.id, name: workspace.name, role: workspace.role },
+    workspace: { id: workspace.id, name: workspace.name, role: workspace.role, isReadOnly: Boolean(workspace.isReadOnly) },
     plan: buildWorkspacePlanSummary(workspace),
   });
 });
@@ -61,7 +61,7 @@ meRoutes.patch('/', async (c) => {
   const workspace = c.get('workspace');
   return c.json({
     profile: data,
-    workspace: { id: workspace.id, name: workspace.name, role: workspace.role },
+    workspace: { id: workspace.id, name: workspace.name, role: workspace.role, isReadOnly: Boolean(workspace.isReadOnly) },
     plan: buildWorkspacePlanSummary(workspace),
   });
 });

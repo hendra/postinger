@@ -4,10 +4,11 @@ import {
   CreateDraftSchema,
   CreatePostSchema,
   MESSAGES_ID,
+  isPlatformAvailable,
 } from '@postinger/shared';
 import { createSupabaseAdmin } from '@postinger/db';
 import { dispatchInBackground } from '../lib/background';
-import { getWorkspacePlan } from '../lib/plans';
+import { getBillingPublishableAccountIds, getWorkspacePlan } from '../lib/plans';
 import {
   createDraftPost,
   createScheduledPost,
@@ -435,6 +436,86 @@ postRoutes.post('/:id/reject', async (c) => {
     return c.json({ error: result.message }, result.status as any);
   }
   return c.json({ post: result.post }, 200);
+});
+
+postRoutes.post('/:id/targets/:targetId/resume', async (c) => {
+  const workspace = c.get('workspace');
+  const supabaseUser = c.get('supabaseUser');
+
+  const postId = parsePostIdParam(c.req.param('id'));
+  if (!postId) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  const targetIdParsed = UuidParamSchema.safeParse(c.req.param('targetId').trim());
+  if (!targetIdParsed.success) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
+  const targetId = targetIdParsed.data;
+
+  if (!hasWorkspaceRole(workspace.role, ['owner', 'admin'])) {
+    return c.json({ error: MESSAGES_ID.APPROVAL_REQUIRED }, 403);
+  }
+
+  const { data: post, error: postErr } = await supabaseUser
+    .from('posts')
+    .select('id, status, workspace_id, scheduled_at')
+    .eq('id', postId)
+    .eq('workspace_id', workspace.id)
+    .maybeSingle();
+  if (postErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!post) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+  if (!['scheduled', 'processing', 'partial_failed', 'failed'].includes(String((post as any).status))) {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 409);
+  }
+  const scheduledAt = (post as any).scheduled_at ? Date.parse(String((post as any).scheduled_at)) : NaN;
+  if (!Number.isFinite(scheduledAt) || scheduledAt <= Date.now()) {
+    return c.json({ error: MESSAGES_ID.RESUME_REQUIRES_RESCHEDULE }, 409);
+  }
+
+  const { data: target, error: targetErr } = await supabaseUser
+    .from('post_targets')
+    .select('id, post_id, social_account_id, platform, status')
+    .eq('id', targetId)
+    .eq('post_id', postId)
+    .maybeSingle();
+  if (targetErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!target) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 404);
+  if ((target as any).status !== 'paused') {
+    return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 409);
+  }
+
+  const platform = String((target as any).platform);
+  if (!isPlatformAvailable(platform as any)) {
+    return c.json({ error: MESSAGES_ID.PLATFORM_UNAVAILABLE }, 409);
+  }
+
+  const publishable = await getBillingPublishableAccountIds(supabaseUser, workspace.id);
+  if (!publishable || !publishable.has(String((target as any).social_account_id))) {
+    return c.json({ error: MESSAGES_ID.QUOTA_ACCOUNTS_EXCEEDED }, 409);
+  }
+
+  const { data: updated, error: updateErr } = await supabaseUser
+    .from('post_targets')
+    .update({
+      status: 'pending',
+      locked_at: null,
+      next_retry_at: null,
+      last_error: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', targetId)
+    .eq('post_id', postId)
+    .eq('status', 'paused')
+    .select('id, status')
+    .maybeSingle();
+  if (updateErr) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
+  if (!updated) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 409);
+
+  // Ensure post is schedulable again if it was left in a terminal/processing mismatch.
+  await supabaseUser
+    .from('posts')
+    .update({ status: 'scheduled', updated_at: new Date().toISOString() })
+    .eq('id', postId)
+    .eq('workspace_id', workspace.id)
+    .in('status', ['partial_failed', 'failed']);
+
+  return c.json({ target: updated });
 });
 
 postRoutes.delete('/:id', async (c) => {

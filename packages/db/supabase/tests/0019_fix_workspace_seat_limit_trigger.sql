@@ -63,10 +63,11 @@ begin
       null;
   end;
 
-  -- 3. Standard workspace (limit 3) allows inserting an invitation without new.user_id error.
-  update public.workspaces
-  set plan = 'standard', plan_status = 'active'
-  where id = v_workspace_id;
+  -- 3. Plus workspace (limit 3) allows inserting an invitation without new.user_id error.
+  update public.billing_accounts ba
+  set plan = 'plus', plan_status = 'active'
+  from public.workspaces w
+  where w.id = v_workspace_id and ba.id = w.billing_account_id;
 
   insert into public.workspace_invitations (
     workspace_id,
@@ -81,7 +82,7 @@ begin
     v_workspace_id,
     'invitee@postinger.id',
     'member',
-    'test-token-hash-0019-std',
+    'test-token-hash-0019-plus',
     'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
     'pending',
     now() + interval '7 days'

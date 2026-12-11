@@ -8,7 +8,12 @@ const mockRpc = mock();
 
 type Row = Record<string, any>;
 
-function makeDb(row: Row, captured: { updates: Row[]; logs: Row[]; rpc: Array<[string, any]> }, claims?: Array<Array<{ id: string }>>) {
+function makeDb(
+  row: Row,
+  captured: { updates: Row[]; logs: Row[]; rpc: Array<[string, any]>; deletedMedia?: string[] },
+  claims?: Array<Array<{ id: string }>>,
+  staleMedia: Row[] = [],
+) {
   let claimCalls = 0;
   mockRpc.mockImplementation(async (name: string, args: any) => {
     captured.rpc.push([name, args]);
@@ -17,6 +22,7 @@ function makeDb(row: Row, captured: { updates: Row[]; logs: Row[]; rpc: Array<[s
       claimCalls += 1;
       return { data, error: null };
     }
+    if (name === 'reserve_daily_publish_slot') return { data: true, error: null };
     return { data: null, error: null };
   });
 
@@ -29,7 +35,7 @@ function makeDb(row: Row, captured: { updates: Row[]; logs: Row[]; rpc: Array<[s
     for (const method of ['eq', 'neq', 'gte', 'lt', 'lte', 'in', 'is', 'or', 'order', 'limit', 'not']) {
       builder[method] = mock(() => builder);
     }
-    builder.select = mock((cols?: string) => { op = 'select'; columns = String(cols ?? ''); return builder; });
+    builder.select = mock((cols?: string) => { columns = String(cols ?? ''); return builder; });
     builder.update = mock((value: any) => { op = 'update'; payload = value; return builder; });
     builder.insert = mock((value: any) => { op = 'insert'; payload = value; return builder; });
     builder.delete = mock(() => { op = 'delete'; return builder; });
@@ -49,6 +55,14 @@ function makeDb(row: Row, captured: { updates: Row[]; logs: Row[]; rpc: Array<[s
           return { data: [{ id: row.post_id, media_asset_ids: [] }], error: null };
         }
         return { data: [], error: null };
+      }
+      if (table === 'media_assets') {
+        if (op === 'select' && columns === 'id, object_key') return { data: staleMedia, error: null };
+        if (op === 'update') return { data: staleMedia[0] ?? null, error: null };
+        if (op === 'delete') {
+          captured.deletedMedia?.push(...staleMedia.map((media) => media.id));
+          return { data: null, error: null };
+        }
       }
       return { data: null, error: null };
     }
@@ -130,5 +144,91 @@ describe('scheduled publisher relation failures', () => {
     // Exactly one terminal write and one publish log across both runs.
     expect(captured.updates).toHaveLength(1);
     expect(captured.logs).toHaveLength(1);
+  });
+
+  it('executes a claimed Facebook text target and persists published state', async () => {
+    const captured = { updates: [] as Row[], logs: [] as Row[], rpc: [] as Array<[string, any]> };
+    const row = {
+      id: 'target-success',
+      post_id: 'post-success',
+      workspace_id: 'workspace-success',
+      social_account_id: 'account-success',
+      platform: 'facebook',
+      attempts: 0,
+      platform_options: {},
+      posts: { id: 'post-success', caption: 'A synthetic scheduled post', media_asset_ids: [] },
+      social_accounts: { id: 'account-success', platform: 'facebook', platform_account_id: 'synthetic-page', status: 'connected', encrypted_access_token: 'not-expiring', token_expires_at: null },
+    };
+    makeDb(row, captured);
+    const fetchSpy = spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ id: 'facebook-post-123' }));
+
+    const stats = await runScheduledPublisher(TEST_ENV);
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(String(fetchSpy.mock.calls[0][0])).toContain('/synthetic-page/feed');
+    expect(stats).toMatchObject({ claimed: 1, published: 1, failed: 0, deferred: 0 });
+    expect(captured.updates[0]).toMatchObject({ status: 'published', external_post_id: 'facebook-post-123', attempts: 1 });
+    expect(captured.logs[0]).toMatchObject({ post_target_id: 'target-success', status: 'success', response_code: 200 });
+    expect(captured.rpc).toContainEqual(['reserve_daily_publish_slot', expect.objectContaining({ p_social_account_id: 'account-success' })]);
+    expect(captured.rpc).toContainEqual(['finalize_daily_publish_slot', expect.objectContaining({ p_social_account_id: 'account-success' })]);
+  });
+
+  it('releases the daily slot and schedules a retry after a transient provider failure', async () => {
+    const captured = { updates: [] as Row[], logs: [] as Row[], rpc: [] as Array<[string, any]> };
+    const row = {
+      id: 'target-retry',
+      post_id: 'post-retry',
+      workspace_id: 'workspace-retry',
+      social_account_id: 'account-retry',
+      platform: 'facebook',
+      attempts: 0,
+      platform_options: {},
+      posts: { id: 'post-retry', caption: 'Retry this synthetic post', media_asset_ids: [] },
+      social_accounts: { id: 'account-retry', platform: 'facebook', platform_account_id: 'synthetic-page', status: 'connected', encrypted_access_token: 'not-expiring', token_expires_at: null },
+    };
+    makeDb(row, captured);
+    const fetchSpy = spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ error: { code: 1, message: 'Temporary provider outage' } }, { status: 503 }));
+    const before = Date.now();
+
+    const stats = await runScheduledPublisher(TEST_ENV);
+
+    const retry = captured.updates.find((update) => update.status === 'pending');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(stats).toMatchObject({ claimed: 1, published: 0, failed: 0 });
+    expect(retry).toMatchObject({ attempts: 1, locked_at: null, last_error: expect.any(String) });
+    expect(Date.parse(retry!.next_retry_at)).toBeGreaterThanOrEqual(before + 59_000);
+    expect(Date.parse(retry!.next_retry_at)).toBeLessThanOrEqual(Date.now() + 61_000);
+    expect(captured.rpc).toContainEqual(['release_daily_publish_slot', expect.objectContaining({ p_social_account_id: 'account-retry' })]);
+    expect(captured.logs).toContainEqual(expect.objectContaining({ status: 'failed', attempt: 1, response_code: 503 }));
+  });
+
+  it('retains abandoned media reservation when storage deletion fails, then retries it', async () => {
+    const captured = { updates: [] as Row[], logs: [] as Row[], rpc: [] as Array<[string, any]>, deletedMedia: [] as string[] };
+    const staleMedia = [{ id: 'stale-media', object_key: 'workspace/orphan.png' }];
+    makeDb({}, captured, [[]], staleMedia);
+    const fetchSpy = spyOn(globalThis, 'fetch').mockResolvedValue(new Response('storage deletion forbidden', { status: 403 }));
+
+    await runScheduledPublisher(TEST_ENV);
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(captured.deletedMedia).toHaveLength(0);
+    fetchSpy.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await runScheduledPublisher(TEST_ENV);
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(captured.deletedMedia).toEqual(['stale-media']);
+  });
+
+  it('reconciles an abandoned deleting reservation after the browser disconnects', async () => {
+    const captured = { updates: [] as Row[], logs: [] as Row[], rpc: [] as Array<[string, any]>, deletedMedia: [] as string[] };
+    makeDb({}, captured, [[]], [{ id: 'disconnect-media', object_key: 'workspace/disconnected.png', status: 'deleting' }]);
+    const fetchSpy = spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+
+    const stats = await runScheduledPublisher(TEST_ENV);
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(captured.deletedMedia).toEqual(['disconnect-media']);
+    expect(stats.cleaned).toBe(1);
   });
 });

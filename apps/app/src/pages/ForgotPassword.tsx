@@ -17,7 +17,7 @@ export function ForgotPassword() {
     setLoading(true);
     setError('');
     const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${location.origin}/auth/callback`,
+      redirectTo: `${location.origin}/auth/callback?type=recovery`,
     });
     setLoading(false);
     if (err) setError(err.message);

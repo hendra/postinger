@@ -156,6 +156,11 @@ export function Layout({ children }: { children: ComponentChildren }) {
 
         <main class="main">
           <PwaBanners state={pwa} />
+          {meData?.workspace?.isReadOnly ? (
+            <div class="alert warn" style="margin-bottom:16px" role="status">
+              Workspace ini hanya dapat dibaca karena melebihi batas paket. Hapus workspace berlebih atau tingkatkan paket untuk mengaktifkan kembali.
+            </div>
+          ) : null}
           {children}
         </main>
       </div>

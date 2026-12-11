@@ -1822,7 +1822,7 @@ describe('posts draft and approval service', () => {
       expect(res.ok).toBe(true);
       const post = db.tables.posts[0]!;
       expect(post.platform_options.threads).toEqual({ replyControl: 'everyone' });
-      expect(post.platform_options.instagram).toEqual({});
+      expect(post.platform_options.instagram).toEqual({ mode: 'feed' });
       expect(post.platform_options.youtube).toEqual({
         title: 'YT Title',
         description: 'Desc',

@@ -22,6 +22,8 @@ import {
   validateCaption,
   validateMediaFile,
   validateMediaSelection,
+  validatePlatformOptionsForPost,
+  validatePublishingModeMedia,
 } from './index';
 
 describe('FREE_TIER_QUOTAS & PHASE1_PLATFORMS', () => {
@@ -334,8 +336,10 @@ describe('mediaRequirementError', () => {
     );
   });
 
-  it('allows 2-10 mixed images/videos for Instagram carousel', () => {
-    expect(mediaRequirementError(['instagram'], ['image/jpeg', 'video/mp4', 'image/jpeg'])).toBeNull();
+  it('rejects mixed images/videos for Instagram carousel and allows image-only', () => {
+    expect(mediaRequirementError(['instagram'], ['image/jpeg', 'video/mp4', 'image/jpeg'])).toBe(
+      MESSAGES_ID.MEDIA_TYPE_MISMATCH
+    );
     expect(mediaRequirementError(['instagram'], Array(10).fill('image/jpeg'))).toBeNull();
   });
 
@@ -360,9 +364,7 @@ describe('mediaRequirementError', () => {
     expect(mediaRequirementError(['instagram', 'pinterest'], Array(6).fill('image/jpeg'))).toBe(
       MESSAGES_ID.PINTEREST_CAROUSEL_MAX_ITEMS
     );
-    expect(mediaRequirementError(['instagram', 'facebook'], ['image/jpeg', 'image/jpeg'])).toBe(
-      MESSAGES_ID.CAROUSEL_PLATFORM_NOT_SUPPORTED
-    );
+    expect(mediaRequirementError(['instagram', 'facebook'], ['image/jpeg', 'image/jpeg'])).toBeNull();
     expect(mediaRequirementError(['instagram', 'threads'], ['image/jpeg', 'image/jpeg'])).toBe(
       MESSAGES_ID.CAROUSEL_PLATFORM_NOT_SUPPORTED
     );
@@ -443,8 +445,8 @@ describe('validateCaption (shared client/server rule)', () => {
     expect(validateCaption('a'.repeat(CAPTION_MAX_LENGTH + 1))).toBe(CAPTION_TOO_LONG_MESSAGE);
   });
 
-  it('matches CreatePostSchema for the same inputs', () => {
-    const inputs = ['', '   ', 'Halo', 'a'.repeat(CAPTION_MAX_LENGTH + 1)];
+  it('matches CreatePostSchema length rules while caption requiredness is target-aware', () => {
+    const inputs = ['Halo', 'a'.repeat(CAPTION_MAX_LENGTH + 1)];
     for (const caption of inputs) {
       const schema = CreatePostSchema.safeParse({
         caption,
@@ -453,6 +455,14 @@ describe('validateCaption (shared client/server rule)', () => {
       });
       expect(schema.success).toBe(validateCaption(caption) === null);
     }
+    // Story posts may omit the caption; the schema accepts an empty caption and
+    // publish-time validation requires one only for non-Story targets.
+    const empty = CreatePostSchema.safeParse({
+      caption: '',
+      scheduledAt: '2026-12-10T10:00:00Z',
+      targetAccountIds: ['550e8400-e29b-41d4-a716-446655440000'],
+    });
+    expect(empty.success).toBe(true);
   });
 });
 
@@ -777,5 +787,41 @@ describe('RestCreatePostSchema & RestUpdatePostSchema draft support', () => {
     expect(RestUpdatePostSchema.safeParse({ mediaAssetIds: [UUID] }).success).toBe(true);
     expect(RestUpdatePostSchema.safeParse({ platformOptions: { threads: {} } }).success).toBe(true);
     expect(RestUpdatePostSchema.safeParse({ scheduledAt: null }).success).toBe(true);
+  });
+});
+
+describe('publishing mode validation (D3-D8)', () => {
+  it('validates Instagram/Facebook mode schemas', () => {
+    expect(PlatformOptionsSchema.safeParse({ instagram: { mode: 'story' } }).success).toBe(true);
+    expect(PlatformOptionsSchema.safeParse({ instagram: { mode: 'reel' } }).success).toBe(true);
+    expect(PlatformOptionsSchema.safeParse({ facebook: { mode: 'story' } }).success).toBe(true);
+    expect(PlatformOptionsSchema.safeParse({ facebook: { mode: 'reel' } }).success).toBe(true);
+    expect(PlatformOptionsSchema.safeParse({ instagram: { mode: 'invalid' } }).success).toBe(false);
+  });
+
+  it('allows story caption to be empty but requires non-story captions', () => {
+    expect(validatePlatformOptionsForPost('', ['instagram'], { instagram: { mode: 'story' } })).toBeNull();
+    expect(validatePlatformOptionsForPost('', ['facebook'], { facebook: { mode: 'story' } })).toBeNull();
+    expect(validatePlatformOptionsForPost('', ['instagram'], { instagram: { mode: 'feed' } })).toBe(MESSAGES_ID.CAPTION_REQUIRED);
+  });
+
+  it('enforces Instagram story/reel/feed media rules', () => {
+    expect(validatePublishingModeMedia(['instagram'], { instagram: { mode: 'story' } }, ['image/jpeg'])).toBeNull();
+    expect(validatePublishingModeMedia(['instagram'], { instagram: { mode: 'story' } }, ['image/jpeg', 'image/png'])).toBe(MESSAGES_ID.INSTAGRAM_STORY_MEDIA_INVALID);
+    expect(validatePublishingModeMedia(['instagram'], { instagram: { mode: 'reel' } }, ['video/mp4'])).toBeNull();
+    expect(validatePublishingModeMedia(['instagram'], { instagram: { mode: 'reel' } }, ['image/jpeg'])).toBe(MESSAGES_ID.PUBLISHING_MODE_INVALID);
+    expect(validatePublishingModeMedia(['instagram'], { instagram: { mode: 'feed' } }, ['image/jpeg', 'video/mp4'])).toBe(MESSAGES_ID.PUBLISHING_MODE_INVALID);
+  });
+
+  it('enforces Facebook story/reel mode rules', () => {
+    expect(validatePublishingModeMedia(['facebook'], { facebook: { mode: 'story' } }, ['image/jpeg'])).toBeNull();
+    expect(validatePublishingModeMedia(['facebook'], { facebook: { mode: 'story' } }, ['image/jpeg', 'image/png'])).toBe(MESSAGES_ID.FACEBOOK_STORY_MEDIA_INVALID);
+    expect(validatePublishingModeMedia(['facebook'], { facebook: { mode: 'reel' } }, ['video/mp4'])).toBeNull();
+    expect(validatePublishingModeMedia(['facebook'], { facebook: { mode: 'reel' } }, ['image/jpeg'])).toBe(MESSAGES_ID.FACEBOOK_REEL_VIDEO_REQUIRED);
+  });
+
+  it('rejects mixed carousel media across platforms (D3)', () => {
+    expect(mediaRequirementError(['instagram'], ['image/jpeg', 'video/mp4'])).toBe(MESSAGES_ID.MEDIA_TYPE_MISMATCH);
+    expect(mediaRequirementError(['facebook'], ['image/jpeg', 'image/jpeg'])).toBeNull();
   });
 });

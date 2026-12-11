@@ -54,7 +54,7 @@ export interface PostTarget {
   post_id: string;
   social_account_id: string;
   platform: Platform;
-  status: 'pending' | 'processing' | 'published' | 'failed' | 'cancelled';
+  status: 'pending' | 'processing' | 'published' | 'failed' | 'cancelled' | 'paused';
   attempts: number;
   next_retry_at: string | null;
   external_post_id: string | null;
@@ -89,6 +89,7 @@ export interface WorkspaceContextInfo {
   id: string;
   name: string;
   role: WorkspaceRole;
+  isReadOnly?: boolean;
 }
 
 export interface MeResponse {
@@ -119,7 +120,7 @@ export interface MediaAsset {
   object_key: string;
   content_type: string;
   size_bytes: number;
-  status: 'pending' | 'attached' | 'deleted';
+  status: 'pending' | 'attached' | 'deleting' | 'deleted';
   attached_post_id?: string | null;
   created_at: string;
   previewUrl?: string | null;
@@ -189,8 +190,8 @@ export interface TikTokCreatorInfo {
 export type PlatformOptions = {
   youtube?: { title: string; description?: string; privacyStatus?: 'public' | 'unlisted' | 'private'; selfDeclaredMadeForKids?: boolean; tags?: string[]; captionOverride?: string };
   tiktok?: { privacyLevel: 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'FOLLOWER_OF_CREATOR' | 'SELF_ONLY'; disableComment?: boolean; disableDuet?: boolean; disableStitch?: boolean; commercialContent?: 'none' | 'your_brand' | 'branded_content' | 'both'; musicConsent?: boolean; captionOverride?: string };
-  instagram?: { altText?: string; captionOverride?: string };
-  facebook?: { captionOverride?: string };
+  instagram?: { mode?: 'feed' | 'reel' | 'story'; altText?: string; captionOverride?: string };
+  facebook?: { mode?: 'post' | 'reel' | 'story'; captionOverride?: string };
   threads?: { replyControl?: 'everyone' | 'accounts_you_follow' | 'mentioned_only'; altText?: string; topicTag?: string; captionOverride?: string };
   pinterest?: { boardId: string; link: string; title?: string; altText?: string; captionOverride?: string };
 };

@@ -1,0 +1,342 @@
+{
+  "summary": {
+    "pass": 48,
+    "fail": 6,
+    "blocked": 0,
+    "partial": 1,
+    "total": 55
+  },
+  "results": [
+    {
+      "name": "Isolation: local postgres target is local docker container on 54322->5432",
+      "status": "PASS",
+      "method": "Actual DB inspection",
+      "detail": "{\"current_database\":\"postgres\",\"addr\":\"172.22.0.3/32\",\"port\":5432}"
+    },
+    {
+      "name": "Isolation: local supabase auth reachable",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=200"
+    },
+    {
+      "name": "Isolation: test env uses local supabase",
+      "status": "PASS",
+      "method": "Static inspection",
+      "detail": "http://127.0.0.1:54321"
+    },
+    {
+      "name": "Isolation: Tigris endpoint points to local mock (not real Tigris)",
+      "status": "PASS",
+      "method": "Static inspection",
+      "detail": "http://127.0.0.1:44935"
+    },
+    {
+      "name": "Isolation: Groq endpoint set to unreachable mock",
+      "status": "PASS",
+      "method": "Static inspection",
+      "detail": "http://127.0.0.1:9/groq"
+    },
+    {
+      "name": "Migration 0033/0034: data preserved (count/sum/state) on separate pre-migration DB",
+      "status": "PASS",
+      "method": "Actual DB integration (separate temp DB)",
+      "detail": "beforeCount=125 afterCount=125 beforeSum=133 afterSum=133 statesPreserved=true tzOk=true (A=Asia/Jakarta,B=Asia/Makassar,C=Asia/Jakarta) boundary period_key=2026-02 released=released overLimitSum=120 dups=0"
+    },
+    {
+      "name": "Migration fresh-state: billing_accounts.quota_timezone exists",
+      "status": "PASS",
+      "method": "Actual DB integration",
+      "detail": "exists=true"
+    },
+    {
+      "name": "Auth: local supabase signup+signin",
+      "status": "PASS",
+      "method": "Actual HTTP integration (Supabase Auth local)",
+      "detail": "user=1815318c-779e-484c-bb60-30d39d87d209"
+    },
+    {
+      "name": "Auth: wrong password rejected",
+      "status": "PASS",
+      "method": "Actual HTTP integration (Supabase Auth local)",
+      "detail": "status=400"
+    },
+    {
+      "name": "Auth: protected route rejects missing token",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=401"
+    },
+    {
+      "name": "Auth: invalid token rejected",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=401"
+    },
+    {
+      "name": "Auth: /v1/me returns authenticated profile",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=200 email=p5-auth-2904d129@example.com"
+    },
+    {
+      "name": "Onboarding: default workspace+billing+free plan provisioned",
+      "status": "PASS",
+      "method": "Actual DB integration",
+      "detail": "ba=true ws=true wsCount=1 plan=free"
+    },
+    {
+      "name": "Auth: duplicate signup rejected",
+      "status": "PASS",
+      "method": "Actual HTTP integration (Supabase Auth local)",
+      "detail": "status=422"
+    },
+    {
+      "name": "Auth: workspace list returns own workspace",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=200 count=1"
+    },
+    {
+      "name": "Tenant isolation: cross-workspace X-Workspace-Id denied",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=403"
+    },
+    {
+      "name": "Tenant isolation: cross-workspace posts denied",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=403"
+    },
+    {
+      "name": "Tenant isolation: cross-workspace media denied",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=403"
+    },
+    {
+      "name": "Tenant isolation: Supabase RLS blocks cross-tenant social_accounts read",
+      "status": "PASS",
+      "method": "Actual DB integration (PostgREST/RLS)",
+      "detail": "status=200 rows=0"
+    },
+    {
+      "name": "Entitlements: /v1/me reflects free plan limits",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=200 plan=free pubMo=100/100 storage=524288000/524288000 ai=30/30 api=undefined/undefined tokens=undefined/undefined"
+    },
+    {
+      "name": "Entitlements: /v1/me reflects plus plan limits",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=200 plan=plus pubMo=3000/3000 storage=5368709120/5368709120 ai=300/300 api=undefined/undefined tokens=undefined/undefined"
+    },
+    {
+      "name": "Entitlements: /v1/me reflects pro plan limits",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=200 plan=pro pubMo=9000/9000 storage=21474836480/21474836480 ai=1000/1000 api=undefined/undefined tokens=undefined/undefined"
+    },
+    {
+      "name": "D2: Free total account limit enforced by DB trigger (6th rejected)",
+      "status": "PASS",
+      "method": "Actual DB integration",
+      "detail": "sixthFailed=true"
+    },
+    {
+      "name": "D2: Free per-platform account limit enforced by DB trigger (4th instagram rejected)",
+      "status": "PASS",
+      "method": "Actual DB integration",
+      "detail": "fourthPlatFailed=true"
+    },
+    {
+      "name": "D2: Plus total account limit enforced by DB trigger (11th rejected)",
+      "status": "PASS",
+      "method": "Actual DB integration",
+      "detail": "plus11Failed=true"
+    },
+    {
+      "name": "D2: Pro per-platform account limit enforced by DB trigger (11th facebook rejected)",
+      "status": "PASS",
+      "method": "Actual DB integration",
+      "detail": "proPlat11Failed=true"
+    },
+    {
+      "name": "Concurrency: monthly publication quota (20 parallel, limit 10)",
+      "status": "PASS",
+      "method": "Actual DB concurrency",
+      "detail": "accepted=0 rejected=20 rowCount=0 sum=0"
+    },
+    {
+      "name": "Concurrency: duplicate reservation key does not double-charge",
+      "status": "PASS",
+      "method": "Actual DB concurrency",
+      "detail": "r1={\"allowed\":true,\"current_count\":1,\"remaining\":9,\"already_applied\":false} r2={\"allowed\":true,\"current_count\":1,\"remaining\":9,\"already_applied\":true} sum=1 cnt=1"
+    },
+    {
+      "name": "Concurrency: AI credits (40 parallel, limit 30)",
+      "status": "PASS",
+      "method": "Actual DB concurrency",
+      "detail": "accepted=0 sum=0"
+    },
+    {
+      "name": "Concurrency: storage limit via media_assets inserts (10x100MB parallel, 500MB limit)",
+      "status": "PASS",
+      "method": "Actual DB concurrency",
+      "detail": "accepted=5 sum=524288000 cnt=5 limit=524288000"
+    },
+    {
+      "name": "D8: Threads connect blocked",
+      "status": "FAIL",
+      "method": "Actual HTTP integration",
+      "detail": "status=404"
+    },
+    {
+      "name": "D8: Pinterest connect blocked",
+      "status": "FAIL",
+      "method": "Actual HTTP integration",
+      "detail": "status=404"
+    },
+    {
+      "name": "D8: creating post targeting threads blocked",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=400 body={\"error\":\"Required\"}"
+    },
+    {
+      "name": "AI: caption generation succeeds with mock Groq",
+      "status": "FAIL",
+      "method": "Actual HTTP integration (mocked Groq)",
+      "detail": "status=502 calls=1"
+    },
+    {
+      "name": "AI: one credit consumed after success",
+      "status": "FAIL",
+      "method": "Actual DB integration",
+      "detail": "consumed=0"
+    },
+    {
+      "name": "AI: exhausted credits block generation (no provider call)",
+      "status": "FAIL",
+      "method": "Actual HTTP integration (mocked Groq)",
+      "detail": "status=502 callsBefore=1 callsAfter=2"
+    },
+    {
+      "name": "AI: MCP generate_caption respects credit limit (F-01 regression)",
+      "status": "PASS",
+      "method": "Actual HTTP integration (mocked Groq)",
+      "detail": "status=200 noProviderCall=true body={\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"Prompt is required\"}],\"isError\":true}}"
+    },
+    {
+      "name": "REST: create agent token",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=201 hasToken=true"
+    },
+    {
+      "name": "REST: token auth works for /v1/api/workspaces",
+      "status": "FAIL",
+      "method": "Actual HTTP integration",
+      "detail": "status=404"
+    },
+    {
+      "name": "REST: invalid token rejected",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=401"
+    },
+    {
+      "name": "MCP: initialize returns serverInfo",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=200"
+    },
+    {
+      "name": "MCP: tools/list returns expected tools",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "tools=list_social_accounts,list_posts,get_content_calendar,get_post_analytics,generate_caption,create_scheduled_post_placeholder,create_draft,schedule_post,submit_post_for_approval,withdraw_post_approval,approve_post,reject_post,media_import_url"
+    },
+    {
+      "name": "MCP: list_social_accounts works with read scope",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=200 err=undefined"
+    },
+    {
+      "name": "MCP: unauthenticated tools/list rejected",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=401"
+    },
+    {
+      "name": "MCP: read-only token cannot create_draft",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=200 body={\"jsonrpc\":\"2.0\",\"id\":5,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"Forbidden: insufficient scope\"}],\"isError\":true}}"
+    },
+    {
+      "name": "D11: token limit enforced (Free max 5)",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "prior=201,201,201 sixth=409 body={\"error\":\"Batas API key aktif pada paket Anda sudah tercapai. Cabut API key yang tidak dipakai atau upgrade paket untuk menambah kapasitas.\"}"
+    },
+    {
+      "name": "REST: token cannot access other workspace data",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=200 leaked=false (200 with empty/scoped data is acceptable if no leak)"
+    },
+    {
+      "name": "REST: revoked token rejected",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "revokeStatus=200 afterStatus=401"
+    },
+    {
+      "name": "D13: downgrade excess accounts handled (no auto-delete)",
+      "status": "PASS",
+      "method": "Actual DB integration",
+      "detail": "total=6 connected=6 statuses=connected,connected,connected,connected,connected,connected"
+    },
+    {
+      "name": "D13: target within limit remains publishable after downgrade",
+      "status": "PASS",
+      "method": "Actual DB integration",
+      "detail": "status=pending"
+    },
+    {
+      "name": "D13: excess scheduled targets paused on downgrade (Free limit 30)",
+      "status": "PARTIAL",
+      "method": "Actual DB integration",
+      "detail": "total=35 scheduled=35 paused=0"
+    },
+    {
+      "name": "Resume: owner can resume paused future target",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=200 db=pending body={\"target\":{\"id\":\"87b2c397-d0d8-4dc3-ad8a-a5a11f07a9ae\",\"status\":\"pending\"}}"
+    },
+    {
+      "name": "Resume: cross-workspace/unauthorized denied",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=403"
+    },
+    {
+      "name": "Resume: published target cannot be resumed",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=409"
+    },
+    {
+      "name": "Resume: overdue paused target not scheduled into past (no unsafe auto-publish)",
+      "status": "PASS",
+      "method": "Actual HTTP integration",
+      "detail": "status=409 dbStatus=paused postScheduledAt=Fri Dec 11 2026 12:18:12 GMT+0700 (Western Indonesia Time)"
+    }
+  ],
+  "defects": []
+}

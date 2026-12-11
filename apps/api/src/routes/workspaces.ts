@@ -307,6 +307,9 @@ workspaceRoutes.post('/:id/agent-tokens', async (c) => {
     scopes,
     expires_at: parsed.data.expiresAt ?? null,
   }).select('id, name, token_prefix, scopes, expires_at, created_at').single();
+  if ((error as any)?.code === 'PT409') {
+    return c.json({ error: MESSAGES_ID.QUOTA_API_KEYS_EXCEEDED }, 409);
+  }
   if (error || !data) return c.json({ error: MESSAGES_ID.INTERNAL_ERROR }, 500);
   return c.json({ token: data, rawToken: raw }, 201);
 });

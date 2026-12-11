@@ -21,6 +21,8 @@ export interface PlanDefinition {
   trialDays: number;
   maxUsers: number;
   maxSocialAccounts: number;
+  /** Per-platform connected-account cap, applied across the whole billing account. */
+  maxSocialAccountsPerPlatform: number;
   maxWorkspaces: number | null;
   maxPublicationsPerDay: number | null;
   maxPublicationsPerMonth: number | null;
@@ -52,6 +54,7 @@ export const PLAN_DEFINITIONS: Record<PlanId, PlanDefinition> = {
     trialDays: 0,
     maxUsers: 1,
     maxSocialAccounts: 5,
+    maxSocialAccountsPerPlatform: 3,
     maxWorkspaces: 1,
     maxPublicationsPerDay: 10,
     maxPublicationsPerMonth: 100,
@@ -77,6 +80,7 @@ export const PLAN_DEFINITIONS: Record<PlanId, PlanDefinition> = {
     trialDays: 14,
     maxUsers: 3,
     maxSocialAccounts: 10,
+    maxSocialAccountsPerPlatform: 5,
     maxWorkspaces: 3,
     maxPublicationsPerDay: 100,
     maxPublicationsPerMonth: 3000,
@@ -102,6 +106,7 @@ export const PLAN_DEFINITIONS: Record<PlanId, PlanDefinition> = {
     trialDays: 14,
     maxUsers: 10,
     maxSocialAccounts: 25,
+    maxSocialAccountsPerPlatform: 10,
     maxWorkspaces: 10,
     maxPublicationsPerDay: 300,
     maxPublicationsPerMonth: 9000,

@@ -723,6 +723,30 @@ describe('workspace plan enforcement routes', () => {
   });
 
   describe('POST /v1/workspaces/:id/agent-tokens (API key count limit)', () => {
+    it('maps an atomic database token-limit rejection to the quota response (409)', async () => {
+      let tokenQuery = 0;
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'workspace_members') return createBuilder({ data: { role: 'owner' }, error: null });
+        if (table === 'workspaces') return createBuilder({ data: { id: WS_ID, plan: 'free', plan_status: 'active' }, error: null });
+        if (table === 'workspace_agent_tokens') {
+          tokenQuery += 1;
+          return tokenQuery === 1
+            ? createBuilder({ data: [], count: 0, error: null })
+            : createBuilder({ data: null, error: { code: 'PT409', message: 'API token limit exceeded' } });
+        }
+        return createBuilder({ data: null, error: null });
+      });
+
+      const res = await app.request(`http://localhost/v1/workspaces/${WS_ID}/agent-tokens`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ name: 'Concurrent token', scopes: ['read'] }),
+      }, TEST_ENV);
+
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: MESSAGES_ID.QUOTA_API_KEYS_EXCEEDED });
+    });
+
     it('blocks creating an 11th active API key on Pro (409)', async () => {
       const futureExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
       let tokenInserted = false;

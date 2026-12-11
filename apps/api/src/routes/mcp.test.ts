@@ -770,7 +770,7 @@ describe('MCP server', () => {
       setupMcpRoleMocks({ scopes: ['draft'], role: 'owner' }, (table) => {
         if (table === 'social_accounts') {
           return createBuilder({
-            data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected', encrypted_access_token: 'enc' }],
+            data: [{ id: ACCOUNT_ID, platform: 'facebook', status: 'connected', encrypted_access_token: 'enc' }],
             error: null,
           });
         }
@@ -782,7 +782,7 @@ describe('MCP server', () => {
         }
         if (table === 'post_targets') {
           return createBuilder({
-            data: [{ id: 'tgt-1', post_id: POST_ID, social_account_id: ACCOUNT_ID, platform: 'threads', status: 'pending' }],
+            data: [{ id: 'tgt-1', post_id: POST_ID, social_account_id: ACCOUNT_ID, platform: 'facebook', status: 'pending' }],
             error: null,
           });
         }
@@ -839,13 +839,13 @@ describe('MCP server', () => {
         }
         if (table === 'post_targets') {
           return createBuilder({
-            data: [{ id: 'tgt-1', social_account_id: ACCOUNT_ID, platform: 'threads', platform_options: {} }],
+            data: [{ id: 'tgt-1', social_account_id: ACCOUNT_ID, platform: 'facebook', platform_options: {} }],
             error: null,
           });
         }
         if (table === 'social_accounts') {
           return createBuilder({
-            data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected', encrypted_access_token: 'enc' }],
+            data: [{ id: ACCOUNT_ID, platform: 'facebook', status: 'connected', encrypted_access_token: 'enc' }],
             error: null,
           });
         }
@@ -924,13 +924,13 @@ describe('MCP server', () => {
         }
         if (table === 'post_targets') {
           return createBuilder({
-            data: [{ id: 'tgt-1', social_account_id: ACCOUNT_ID, platform: 'threads', platform_options: {} }],
+            data: [{ id: 'tgt-1', social_account_id: ACCOUNT_ID, platform: 'facebook', platform_options: {} }],
             error: null,
           });
         }
         if (table === 'social_accounts') {
           return createBuilder({
-            data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected', encrypted_access_token: 'enc' }],
+            data: [{ id: ACCOUNT_ID, platform: 'facebook', status: 'connected', encrypted_access_token: 'enc' }],
             error: null,
           });
         }
@@ -1034,13 +1034,13 @@ describe('MCP server', () => {
         }
         if (table === 'post_targets') {
           return createBuilder({
-            data: [{ id: 'tgt-1', social_account_id: ACCOUNT_ID, platform: 'threads', platform_options: {} }],
+            data: [{ id: 'tgt-1', social_account_id: ACCOUNT_ID, platform: 'facebook', platform_options: {} }],
             error: null,
           });
         }
         if (table === 'social_accounts') {
           return createBuilder({
-            data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected', encrypted_access_token: 'enc' }],
+            data: [{ id: ACCOUNT_ID, platform: 'facebook', status: 'connected', encrypted_access_token: 'enc' }],
             error: null,
           });
         }

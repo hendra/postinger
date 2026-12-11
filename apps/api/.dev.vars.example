@@ -21,6 +21,12 @@ PINTEREST_APP_SECRET=
 FRONTEND_APP_URL=https://app.postinger.id
 FRONTEND_ADMIN_URL=https://admin.postinger.id
 FRONTEND_SITE_URL=https://postinger.id
+FACEBOOK_REDIRECT_URI=
+INSTAGRAM_REDIRECT_URI=
+TIKTOK_REDIRECT_URI=
+YOUTUBE_REDIRECT_URI=
+THREADS_REDIRECT_URI=
+PINTEREST_REDIRECT_URI=
 # Public base URL of this API, used to build OAuth redirect URIs.
 # development: http://localhost:8789
 # staging:     https://postinger-api.nicholash3ndra.workers.dev

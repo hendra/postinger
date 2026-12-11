@@ -79,9 +79,9 @@ export function Media() {
                   <div class="small muted" style="word-break:break-all;margin-top:4px">{m.object_key.split('/').pop()}</div>
                 </div>
                 <div class="row" style="margin-top:10px">
-                  {!attached && m.status === 'pending' && (
+                  {!attached && (m.status === 'pending' || m.status === 'deleting') && (
                     <button class="btn danger" type="button" disabled={busy === m.id} onClick={() => void remove(m.id)}>
-                      {busy === m.id ? 'Menghapus...' : 'Hapus'}
+                      {busy === m.id ? 'Menghapus...' : m.status === 'deleting' ? 'Coba hapus lagi' : 'Hapus'}
                     </button>
                   )}
                 </div>

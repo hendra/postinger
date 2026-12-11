@@ -60,6 +60,7 @@ export interface WorkspaceContext {
   name: string;
   role: WorkspaceRole;
   billingAccountId?: string | null;
+  isReadOnly?: boolean;
   plan?: PlanId;
   rawPlan?: PlanId;
   planStatus?: PlanStatus;

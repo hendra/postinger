@@ -176,14 +176,13 @@ describe('posts task5', () => {
     expect(res.status).toBe(400);
   });
 
-  it('allows Threads text post without media', async () => {
+  it('blocks Threads publishing while provider access is unavailable', async () => {
     baseMocks({
       social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'threads', status: 'connected' }], error: null }),
-      posts: () => createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'c', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [], created_at:'',updated_at:'' }, error: null, count: 0 }),
-      post_targets: () => createBuilder({ data: [{ id: 't1', post_id:'p1', social_account_id:ACC, platform:'threads', status:'pending', platform_options:{}, created_at:'' }], error: null }),
     });
     const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], platformOptions:{ threads:{} } }) }, TEST_ENV);
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(409);
+    expect((await res.json() as any).error).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
   });
 
   it('allows Facebook with no media', async () => {
@@ -244,24 +243,18 @@ describe('posts task5', () => {
     expect((await res.json() as any).error).toBe(MESSAGES_ID.POST_NOT_CANCELLABLE);
   });
 
-  it('rejects long caption for threads without captionOverride but accepts with override', async () => {
+  it('blocks Threads scheduling even with a caption override while provider access is unavailable', async () => {
     baseMocks({
       social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'threads', status: 'connected' }], error: null }),
-      posts: () => createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'c', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [], created_at:'',updated_at:'' }, error: null, count: 0 }),
-      post_targets: () => createBuilder({ data: [{ id: 't1', post_id:'p1', social_account_id:ACC, platform:'threads', status:'pending', platform_options:{}, created_at:'' }], error: null }),
     });
     const longCaption = 'a'.repeat(600);
     const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption: longCaption, scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], platformOptions:{ threads:{} } }) }, TEST_ENV);
-    expect(res.status).toBe(400);
-    expect((await res.json() as any).error).toBe(MESSAGES_ID.THREADS_CAPTION_TOO_LONG);
+    expect(res.status).toBe(409);
+    expect((await res.json() as any).error).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
 
-    baseMocks({
-      social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'threads', status: 'connected' }], error: null }),
-      posts: () => createBuilder({ data: { id: 'p1', status: 'scheduled', caption: 'c', scheduled_at: '2026-12-15T10:00:00Z', media_asset_ids: [], created_at:'',updated_at:'' }, error: null, count: 0 }),
-      post_targets: () => createBuilder({ data: [{ id: 't1', post_id:'p1', social_account_id:ACC, platform:'threads', status:'pending', platform_options:{ captionOverride: 'short' }, created_at:'' }], error: null }),
-    });
     const res2 = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption: longCaption, scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], platformOptions:{ threads:{ captionOverride: 'short' } } }) }, TEST_ENV);
-    expect(res2.status).toBe(201);
+    expect(res2.status).toBe(409);
+    expect((await res2.json() as any).error).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
   });
 
   it('rejects mediaMetadata violating Instagram aspect ratio', async () => {

@@ -27,11 +27,16 @@ export interface WorkspaceUsageResponse {
   usage: {
     users: number;
     socialAccounts: number;
+    socialAccountsPerPlatform: Record<string, number>;
     postsToday: number;
     postsTodayDate?: string;
+    publicationsThisMonth?: number;
+    activeScheduledPublications?: number;
     apiKeys: number;
     apiRequestsThisMonth: number;
     apiRequestsLimit: number;
+    storageBytesUsed?: number;
+    aiCreditsUsedThisMonth?: number;
   };
 }
 

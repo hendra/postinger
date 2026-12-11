@@ -511,4 +511,72 @@ describe('billing routes', () => {
       scheduledPlanId: 'plus', scheduledPlanStartsAt: '2027-01-01T00:00:00.000Z',
     } });
   });
+
+  it('activates a verified yearly payment once and deduplicates its repeated webhook', async () => {
+    const app = makeApp();
+    selectWebhookEvent
+      .mockImplementationOnce(async () => ({ data: null }))
+      .mockImplementationOnce(async () => ({ data: { id: 'event-1', processing_status: 'processed' } }));
+    selectPaymentByOrder.mockImplementation(async () => ({ data: {
+      id: 'pay-yearly', provider_order_id: 'order-1', amount_idr: 1_490_000,
+      billing_interval: 'yearly', status: 'pending', billing_account_id: 'ba1', plan_id: 'plus',
+    } }));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock(async () => new Response(JSON.stringify({
+      transaction_id: 'tx-yearly', order_id: 'order-1', status_code: '200', gross_amount: '1490000.00',
+      currency: 'IDR', transaction_status: 'settlement', payment_type: 'qris', settlement_time: '2026-02-28T10:15:00.000Z',
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as any;
+    try {
+      const payload = await signedPayload({ gross_amount: '1490000.00' });
+      const first = await app.request('http://localhost/v1/billing/webhook/midtrans', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      }, ENV as any);
+      const second = await app.request('http://localhost/v1/billing/webhook/midtrans', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      }, ENV as any);
+
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(200);
+      expect(await second.json()).toMatchObject({ ok: true, deduped: true });
+      expect(rpcApply).toHaveBeenCalledTimes(1);
+      expect(rpcApply).toHaveBeenCalledWith('apply_billing_payment_success', expect.objectContaining({
+        p_payment_id: 'pay-yearly',
+        p_provider_transaction_id: 'tx-yearly',
+        p_period_start: '2026-02-28T10:15:00.000Z',
+        p_period_end: '2027-02-28T10:15:00.000Z',
+      }));
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('records a verified canceled payment without activating a subscription', async () => {
+    const app = makeApp();
+    selectWebhookEvent.mockImplementation(async () => ({ data: null }));
+    selectPaymentByOrder.mockImplementation(async () => ({ data: {
+      id: 'pay-canceled', provider_order_id: 'order-1', amount_idr: 149_000,
+      billing_interval: 'monthly', status: 'pending', billing_account_id: 'ba1', plan_id: 'plus',
+    } }));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock(async () => new Response(JSON.stringify({
+      transaction_id: 'tx-canceled', order_id: 'order-1', status_code: '200', gross_amount: '149000.00',
+      currency: 'IDR', transaction_status: 'cancel', status_message: 'Customer canceled checkout',
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as any;
+    try {
+      const payload = await signedPayload({ transaction_status: 'cancel' });
+      const response = await app.request('http://localhost/v1/billing/webhook/midtrans', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      }, ENV as any);
+
+      expect(response.status).toBe(200);
+      expect(updatePayment).toHaveBeenCalledWith(expect.objectContaining({
+        status: 'canceled',
+        provider_transaction_id: 'tx-canceled',
+        failure_reason: 'Customer canceled checkout',
+      }));
+      expect(rpcApply).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });

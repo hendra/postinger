@@ -58,6 +58,7 @@ export interface WorkspaceUsageSummary {
   usage: {
     users: number;
     socialAccounts: number;
+    socialAccountsPerPlatform: Record<string, number>;
     workspaces: number;
     postsToday: number;
     postsTodayDate: string;
@@ -157,6 +158,81 @@ export function formatDateInTimezone(date: Date, timezone?: string | null): stri
   const month = parts.find((p) => p.type === 'month')?.value ?? String(date.getUTCMonth() + 1).padStart(2, '0');
   const day = parts.find((p) => p.type === 'day')?.value ?? String(date.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function zonedLocalToUtcMs(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  second: number,
+  timeZone: string
+): number {
+  const fmt = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+  const tzOffsetMs = (utcMs: number): number => {
+    const parts = fmt.formatToParts(new Date(utcMs));
+    const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? '0');
+    const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+    return asUtc - utcMs;
+  };
+  const guess = Date.UTC(year, month - 1, day, hour, minute, second);
+  const off1 = tzOffsetMs(guess);
+  const guess2 = guess - off1;
+  const off2 = tzOffsetMs(guess2);
+  if (off1 === off2) return guess2;
+  return guess - off2;
+}
+
+export function getMonthWindowInTimezone(now: Date = new Date(), timezone?: string | null): {
+  monthKey: string;
+  monthStart: string;
+  monthEnd: string;
+} {
+  const tz = resolveSafeTimezone(timezone);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(now);
+  const year = Number(parts.find((p) => p.type === 'year')?.value ?? String(now.getUTCFullYear()));
+  const month = Number(parts.find((p) => p.type === 'month')?.value ?? String(now.getUTCMonth() + 1).padStart(2, '0'));
+  const monthKey = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`;
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  const monthStart = new Date(zonedLocalToUtcMs(year, month, 1, 0, 0, 0, tz)).toISOString();
+  const monthEnd = new Date(zonedLocalToUtcMs(nextYear, nextMonth, 1, 0, 0, 0, tz)).toISOString();
+  return { monthKey, monthStart, monthEnd };
+}
+
+export async function resolveBillingQuotaTimezone(
+  db: PlanDbClient,
+  billingAccountId: string | null | undefined,
+  fallbackTimezone?: string | null
+): Promise<string> {
+  const fallback = resolveSafeTimezone(fallbackTimezone ?? DEFAULT_TIMEZONE);
+  if (!billingAccountId || typeof db?.from !== 'function') return fallback;
+  try {
+    const res = await db
+      .from('billing_accounts')
+      .select('quota_timezone')
+      .eq('id', billingAccountId)
+      .maybeSingle();
+    const tz = (res?.data as any)?.quota_timezone;
+    if (typeof tz === 'string' && tz.trim()) return resolveSafeTimezone(tz);
+  } catch {
+    // Column may not exist in older environments.
+  }
+  return fallback;
 }
 
 /**
@@ -414,7 +490,7 @@ export async function resolveWorkspacePlanAndTimezone(
     timezone?: string | null;
     now?: Date;
   }
-): Promise<{ planId: PlanId; timezone: string; billingAccountId: string | null }> {
+): Promise<{ planId: PlanId; timezone: string; billingAccountId: string | null; quotaTimezone: string }> {
   const hasExplicitPlan = options?.planId !== undefined && isPlanId(options.planId);
   const hasExplicitTimezone = Boolean(options?.timezone?.trim());
 
@@ -479,7 +555,8 @@ export async function resolveWorkspacePlanAndTimezone(
     }
   }
 
-  return { planId, timezone, billingAccountId };
+  const quotaTimezone = await resolveBillingQuotaTimezone(db, billingAccountId, timezone);
+  return { planId, timezone, billingAccountId, quotaTimezone };
 }
 
 export function getUtcMonthWindow(now: Date = new Date()): {
@@ -575,6 +652,76 @@ export async function countActiveSocialAccounts(
 ): Promise<number> {
   const { count } = await listActiveSocialAccounts(db, workspaceId, billingAccountId);
   return count;
+}
+
+/**
+ * Computes which active social accounts are still publishable under the
+ * billing account's current total and per-platform entitlements (D2/D13).
+ * Keeps existing connections (ordered oldest-first) and returns the allowed
+ * set so accounts exceeding a downgraded entitlement cannot publish.
+ * Returns null when the data is unavailable (callers may proceed best-effort).
+ */
+export async function getBillingPublishableAccountIds(
+  db: PlanDbClient,
+  workspaceId: string
+): Promise<Set<string> | null> {
+  try {
+    const wsRes = await db
+      .from('workspaces')
+      .select('id, billing_account_id, plan, plan_status, trial_ends_at, plan_expires_at, trial_used_plans')
+      .eq('id', workspaceId)
+      .maybeSingle();
+    const ws = wsRes?.data as (RawWorkspacePlanRow & { billing_account_id?: string | null }) | null | undefined;
+    if (!ws) return null;
+
+    const billingAccountId = ws.billing_account_id ?? null;
+    let planRow: RawWorkspacePlanRow = ws;
+    if (billingAccountId) {
+      const baRes = await db
+        .from('billing_accounts')
+        .select('id, plan, plan_status, trial_ends_at, plan_expires_at, trial_used_plans')
+        .eq('id', billingAccountId)
+        .maybeSingle();
+      if (baRes?.data) planRow = baRes.data as RawWorkspacePlanRow;
+    }
+    const limits = getPlanDefinition(resolveWorkspacePlanFields(planRow).plan);
+
+    let q = db
+      .from('social_accounts')
+      .select('id, platform, created_at')
+      .in('status', [...ACTIVE_SOCIAL_ACCOUNT_STATUSES]);
+    if (billingAccountId) {
+      const wsIds = await resolveWorkspaceIdsForBillingAccount(db, billingAccountId);
+      if (wsIds.length === 0) return new Set();
+      q = q.in('workspace_id', wsIds);
+    } else {
+      q = q.eq('workspace_id', workspaceId);
+    }
+    const res = await q;
+    if (res?.error || !Array.isArray(res?.data)) return null;
+
+    const rows = (res.data as Array<{ id: string; platform?: string | null; created_at?: string | null }>)
+      .filter((row) => typeof row?.id === 'string' && isActiveSocialAccountStatus((row as any)?.status))
+      .sort((a, b) => {
+        const at = a.created_at ? Date.parse(a.created_at) : 0;
+        const bt = b.created_at ? Date.parse(b.created_at) : 0;
+        return at - bt;
+      });
+
+    const allowed = new Set<string>();
+    const perPlatform = new Map<string, number>();
+    for (const row of rows) {
+      if (allowed.size >= limits.maxSocialAccounts) break;
+      const platform = String(row.platform ?? '');
+      const used = perPlatform.get(platform) ?? 0;
+      if (used >= limits.maxSocialAccountsPerPlatform) continue;
+      perPlatform.set(platform, used + 1);
+      allowed.add(row.id);
+    }
+    return allowed;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -805,9 +952,10 @@ export async function countPublicationsThisMonth(
   db: PlanDbClient,
   workspaceId: string,
   now: Date = new Date(),
-  billingAccountId?: string | null
+  billingAccountId?: string | null,
+  timezone?: string | null
 ): Promise<number> {
-  const { monthStart, monthEnd } = getUtcMonthWindow(now);
+  const { monthStart, monthEnd } = getMonthWindowInTimezone(now, timezone);
   // Count only publication targets attached to posts that are actually scheduled/publishing/published/failed.
   // Excludes draft/pending_approval targets so draft work does not consume monthly publication quota.
   let q = db
@@ -860,6 +1008,7 @@ export async function reservePublicationQuotaSlots(
     now?: Date;
     billingAccountId?: string | null;
     reservationKeyPrefix: string;
+    timezone?: string | null;
   }
 ): Promise<{ ok: true; reserved: Array<{ kind: 'monthly_publications' | 'active_scheduled_publications'; key: string }> } | { ok: false; status: 429 | 500; message: string; code?: 'QUOTA_EXCEEDED' }> {
   const plan = getPlanDefinition(params.planId);
@@ -897,7 +1046,7 @@ export async function reservePublicationQuotaSlots(
     }
 
     if (plan.maxPublicationsPerMonth !== null) {
-      const { monthKey, monthStart, monthEnd } = getUtcMonthWindow(now);
+      const { monthKey } = getMonthWindowInTimezone(now, params.timezone);
       const key = `${params.reservationKeyPrefix}:monthly:${monthKey}`;
       try {
         const res = await db.rpc('reserve_billing_quota_slots', {
@@ -957,6 +1106,7 @@ export async function checkPublicationScheduleQuotas(
     publicationCount: number;
     now?: Date;
     billingAccountId?: string | null;
+    timezone?: string | null;
   }
 ): Promise<{ ok: true } | { ok: false; status: 429 | 500; message: string; code?: 'QUOTA_EXCEEDED' }> {
   const plan = getPlanDefinition(params.planId);
@@ -990,7 +1140,7 @@ export async function checkPublicationScheduleQuotas(
 
     if (plan.maxPublicationsPerMonth !== null) {
       try {
-        const { monthStart, monthEnd } = getUtcMonthWindow(now);
+        const { monthKey, monthStart, monthEnd } = getMonthWindowInTimezone(now, params.timezone);
         const res = await db.rpc('check_billing_publication_quota', {
           p_billing_account_id: params.billingAccountId,
           p_quota_kind: 'monthly_publications',
@@ -998,6 +1148,7 @@ export async function checkPublicationScheduleQuotas(
           p_amount: amount,
           p_month_start: monthStart,
           p_month_end: monthEnd,
+          p_period_key: monthKey,
         });
         if (res?.error) throw res.error;
         const row = Array.isArray(res?.data) ? res.data[0] : res?.data;
@@ -1080,14 +1231,102 @@ export async function getStorageBytesUsed(db: PlanDbClient, workspaceId: string,
 export async function getAiCreditsUsedThisMonth(
   db: PlanDbClient,
   workspaceId: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  timezone?: string | null
 ): Promise<number> {
-  // No dedicated AI credit ledger yet; return 0 so usage UI is honest.
-  // Credit enforcement is applied at request time when ledger is introduced.
-  void db;
-  void workspaceId;
-  void now;
-  return 0;
+  const { monthKey } = getMonthWindowInTimezone(now, timezone);
+  try {
+    const wsRes = await db
+      .from('workspaces')
+      .select('id, billing_account_id')
+      .eq('id', workspaceId)
+      .maybeSingle();
+    const billingAccountId = (wsRes?.data as any)?.billing_account_id ?? null;
+    if (!billingAccountId) return 0;
+    const usedRes = await db
+      .from('billing_ai_credit_reservations')
+      .select('amount, status')
+      .eq('billing_account_id', billingAccountId)
+      .eq('period_key', monthKey)
+      .eq('status', 'consumed');
+    if (usedRes?.error || !Array.isArray(usedRes?.data)) return 0;
+    return usedRes.data.reduce((sum: number, row: any) => sum + Number(row?.amount ?? 0), 0);
+  } catch {
+    return 0;
+  }
+}
+
+export interface AiCreditReservation {
+  reservationKey: string;
+  billingAccountId: string;
+  periodKey: string;
+}
+
+/**
+ * Atomically reserves one monthly AI credit for the billing account before a
+ * provider call (D9). Shared across workspaces; unused credits do not roll over.
+ */
+export async function reserveAiCredit(
+  db: PlanDbClient,
+  params: {
+    billingAccountId: string | null | undefined;
+    planId: PlanId;
+    idempotencyKey?: string | null;
+    now?: Date;
+    timezone?: string | null;
+  }
+): Promise<{ ok: true; reservation: AiCreditReservation | null } | { ok: false; status: 429 | 500; message: string }> {
+  if (!params.billingAccountId) {
+    // Legacy workspace without a billing account (pre-0024) cannot be metered
+    // safely; permit the call but record no usage until it is linked.
+    return { ok: true, reservation: null };
+  }
+  const plan = getPlanDefinition(params.planId);
+  const { monthKey } = getMonthWindowInTimezone(params.now ?? new Date(), params.timezone);
+  const reservationKey = params.idempotencyKey?.trim()
+    ? `ai:${params.billingAccountId}:${monthKey}:${params.idempotencyKey.trim()}`
+    : `ai:${params.billingAccountId}:${monthKey}:${crypto.randomUUID()}`;
+
+  if (typeof db?.rpc !== 'function') {
+    return { ok: true, reservation: null };
+  }
+
+  try {
+    const res = await db.rpc('reserve_billing_ai_credits', {
+      p_billing_account_id: params.billingAccountId,
+      p_period_key: monthKey,
+      p_limit: plan.maxAiCreditsPerMonth,
+      p_amount: 1,
+      p_reservation_key: reservationKey,
+    });
+    if (res?.error) throw res.error;
+    const row = Array.isArray(res?.data) ? res.data[0] : res?.data;
+    if (!row) throw new Error('empty ai credit reservation result');
+    if (row.allowed === false) {
+      return { ok: false, status: 429, message: MESSAGES_ID.QUOTA_AI_CREDITS_EXCEEDED };
+    }
+    return { ok: true, reservation: { reservationKey, billingAccountId: params.billingAccountId, periodKey: monthKey } };
+  } catch (error) {
+    console.error('reserveAiCredit failed:', error);
+    return { ok: false, status: 500, message: MESSAGES_ID.INTERNAL_ERROR };
+  }
+}
+
+/** Finalizes an AI credit reservation as consumed (success) or released (failure). */
+export async function finalizeAiCredit(
+  db: PlanDbClient,
+  reservation: AiCreditReservation | null,
+  outcome: 'consumed' | 'released'
+): Promise<void> {
+  if (!reservation || typeof db?.rpc !== 'function') return;
+  try {
+    await db.rpc('finalize_billing_ai_credits', {
+      p_reservation_key: reservation.reservationKey,
+      p_outcome: outcome,
+    });
+  } catch (error) {
+    console.error('finalizeAiCredit failed:', error);
+  }
 }
 
 /**
@@ -1135,15 +1374,17 @@ export async function getWorkspaceUsageSummary(
   }
 
   const effectiveTimezone = resolveSafeTimezone(ownerTimezone ?? ownerProfile?.timezone ?? DEFAULT_TIMEZONE);
-  const todayDate = formatDateInTimezone(now, effectiveTimezone);
-  const { monthKey, monthStart } = getUtcMonthWindow(now);
+  const quotaTimezone = await resolveBillingQuotaTimezone(db, billingAccountId, effectiveTimezone);
+  const todayDate = formatDateInTimezone(now, quotaTimezone);
+  const { monthKey: quotaMonthKey } = getMonthWindowInTimezone(now, quotaTimezone);
+  const { monthKey: apiMonthKey, monthStart: apiMonthStart } = getUtcMonthWindow(now);
 
   // Shared quota scope: billing account when available.
   const quotaWorkspaceIds = billingAccountId ? await resolveWorkspaceIdsForBillingAccount(db, billingAccountId) : [workspaceId];
 
   const [seats, socialAccounts, dailyRes, apiKeys, workspacesOwned, publicationsThisMonth, activeScheduledPublications, storageBytesUsed, aiCreditsUsedThisMonth] = await Promise.all([
     countWorkspaceSeats(db, workspaceId, now, billingAccountId),
-    countActiveSocialAccounts(db, workspaceId, billingAccountId),
+    listActiveSocialAccounts(db, workspaceId, billingAccountId).then((r) => ({ count: r.count, accounts: r.accounts })),
     billingAccountId
       ? db
           .from('billing_daily_publication_usage')
@@ -1159,10 +1400,10 @@ export async function getWorkspaceUsageSummary(
           .maybeSingle(),
     countActiveApiKeys(db, workspaceId, now, billingAccountId),
     wsRow.owner_user_id ? countOwnedWorkspaces(db, wsRow.owner_user_id) : Promise.resolve(1),
-    countPublicationsThisMonth(db, workspaceId, now, billingAccountId).catch(() => 0),
+    countPublicationsThisMonth(db, workspaceId, now, billingAccountId, quotaTimezone).catch(() => 0),
     countActiveScheduledPublications(db, workspaceId, billingAccountId).catch(() => 0),
     getStorageBytesUsed(db, workspaceId, billingAccountId).catch(() => 0),
-    getAiCreditsUsedThisMonth(db, workspaceId, now).catch(() => 0),
+    getAiCreditsUsedThisMonth(db, workspaceId, now, quotaTimezone).catch(() => 0),
   ]);
 
   if (dailyRes.error) throw dailyRes.error;
@@ -1173,35 +1414,35 @@ export async function getWorkspaceUsageSummary(
   // API monthly requests: sum across billing-account workspaces (legacy keys) and/or billing key.
   let apiRequestsThisMonth = 0;
   if (billingAccountId) {
-    const billingRateKey = `billing:${billingAccountId}:month:${monthKey}`;
+    const billingRateKey = `billing:${billingAccountId}:month:${apiMonthKey}`;
     const billingRes = await db
       .from('api_rate_limits')
       .select('request_count')
       .eq('rate_key', billingRateKey)
-      .eq('window_start', monthStart)
+      .eq('window_start', apiMonthStart)
       .maybeSingle();
     if (!billingRes.error) {
       apiRequestsThisMonth = Number((billingRes.data as any)?.request_count ?? 0);
     }
     // Add legacy per-workspace counters for in-flight month compatibility (best effort).
     if (quotaWorkspaceIds.length > 0) {
-      const keys = quotaWorkspaceIds.map((id) => `ws:${id}:month:${monthKey}`);
+      const keys = quotaWorkspaceIds.map((id) => `ws:${id}:month:${apiMonthKey}`);
       const legacyRes = await db
         .from('api_rate_limits')
         .select('rate_key, request_count')
         .in('rate_key', keys)
-        .eq('window_start', monthStart);
+        .eq('window_start', apiMonthStart);
       if (!legacyRes.error && Array.isArray(legacyRes.data)) {
         apiRequestsThisMonth += legacyRes.data.reduce((sum: number, row: any) => sum + Number(row?.request_count ?? 0), 0);
       }
     }
   } else {
-    const rateKey = `ws:${workspaceId}:month:${monthKey}`;
+    const rateKey = `ws:${workspaceId}:month:${apiMonthKey}`;
     const monthlyRes = await db
       .from('api_rate_limits')
       .select('request_count')
       .eq('rate_key', rateKey)
-      .eq('window_start', monthStart)
+      .eq('window_start', apiMonthStart)
       .maybeSingle();
     if (monthlyRes.error) throw monthlyRes.error;
     apiRequestsThisMonth = Number((monthlyRes.data as any)?.request_count ?? 0);
@@ -1211,7 +1452,14 @@ export async function getWorkspaceUsageSummary(
   const effective = resolveEffectivePlan(planSource, now);
   const planFields = resolveWorkspacePlanFields(planSource, now);
   const limits = getPlanDefinition(planFields.plan);
-  const apiRequestsLimit = computeMonthlyApiLimit(planFields.plan, socialAccounts);
+  const apiRequestsLimit = computeMonthlyApiLimit(planFields.plan, socialAccounts.count);
+
+  const socialAccountsPerPlatform: Record<string, number> = {};
+  for (const account of socialAccounts.accounts) {
+    const platform = String((account as any).platform ?? '');
+    if (!platform) continue;
+    socialAccountsPerPlatform[platform] = (socialAccountsPerPlatform[platform] ?? 0) + 1;
+  }
 
   const trialUsedPlans = Array.from(
     new Set([
@@ -1234,19 +1482,20 @@ export async function getWorkspaceUsageSummary(
     limits,
     usage: {
       users,
-      socialAccounts,
+      socialAccounts: socialAccounts.count,
+      socialAccountsPerPlatform,
       workspaces: workspacesOwned,
       postsToday,
       postsTodayDate: todayDate,
       publicationsThisMonth,
       activeScheduledPublications,
-      timezone: effectiveTimezone,
+      timezone: quotaTimezone,
       apiKeys,
       aiCreditsUsedThisMonth,
       storageBytesUsed,
       apiRequestsThisMonth,
       apiRequestsLimit,
-      month: monthKey,
+      month: quotaMonthKey,
     },
   };
 }

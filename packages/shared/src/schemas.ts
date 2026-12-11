@@ -205,6 +205,8 @@ export const PinterestOptionsSchema = z.object({
 
 export const InstagramOptionsSchema = z
   .object({
+    /** Explicit publishing intent: feed post, Reel, or Story (D3/D4). */
+    mode: z.enum(['feed', 'reel', 'story']).default('feed'),
     altText: AltTextLongSchema,
     captionOverride: CaptionOverrideSchema(PLATFORM_RULES.instagram.captionMaxLength, CAPTION_TOO_LONG_MESSAGE),
   })
@@ -212,6 +214,8 @@ export const InstagramOptionsSchema = z
 
 export const FacebookOptionsSchema = z
   .object({
+    /** Explicit publishing intent: standard post, Reel, or Story (D5). */
+    mode: z.enum(['post', 'reel', 'story']).default('post'),
     captionOverride: CaptionOverrideSchema(PLATFORM_RULES.facebook.captionMaxLength, `Caption Facebook maksimal ${PLATFORM_RULES.facebook.captionMaxLength} karakter.`),
   })
   .strict(MESSAGES_ID.INVALID_INPUT);
@@ -371,9 +375,61 @@ export function validatePlatformOptionsForPost(
 ): string | null {
   for (const platform of platforms) {
     const opts = (platformOptions as Record<string, any> | undefined)?.[platform];
+    const mode = opts?.mode;
     const resolved = resolvePlatformCaption(caption, opts);
+    // Story captions are optional (D4/D5); other modes require a caption.
+    if (mode === 'story' && resolved.trim().length === 0) continue;
     const err = validatePlatformCaption(platform, resolved);
     if (err) return err;
+  }
+  return null;
+}
+
+/**
+ * Validates publishing intent/media combinations that cannot be expressed by
+ * the generic platform/media matrix (Instagram feed vs Reel vs Story,
+ * Facebook post vs Reel vs Story, YouTube Shorts).
+ */
+export function validatePublishingModeMedia(
+  platforms: readonly Phase1Platform[],
+  platformOptions: PlatformOptions | undefined,
+  contentTypes: readonly string[]
+): string | null {
+  const isVideo = (ct: string) => videoMimeSet.has(ct);
+  const isImage = (ct: string) => imageMimeSet.has(ct);
+  const opts = (platformOptions ?? {}) as Record<string, any>;
+  const count = contentTypes.length;
+
+  for (const platform of platforms) {
+    const mode = opts[platform]?.mode as string | undefined;
+
+    if (platform === 'instagram') {
+      const effective = mode ?? 'feed';
+      if (effective === 'story' && count !== 1) return MESSAGES_ID.INSTAGRAM_STORY_MEDIA_INVALID;
+      if (effective === 'reel' && (count !== 1 || !isVideo(contentTypes[0] ?? ''))) {
+        return MESSAGES_ID.PUBLISHING_MODE_INVALID;
+      }
+      if (effective === 'feed') {
+        // Feed supports one image/video or an image-only carousel. A single
+        // video is published as a Reel by the Instagram publisher.
+        if (count > 1 && !contentTypes.every(isImage)) return MESSAGES_ID.PUBLISHING_MODE_INVALID;
+      }
+    }
+
+    if (platform === 'facebook') {
+      const effective = mode ?? 'post';
+      if ((effective === 'story' || effective === 'reel') && count !== 1) {
+        return effective === 'story'
+          ? MESSAGES_ID.FACEBOOK_STORY_MEDIA_INVALID
+          : MESSAGES_ID.FACEBOOK_REEL_VIDEO_REQUIRED;
+      }
+      if (effective === 'reel' && !isVideo(contentTypes[0] ?? '')) {
+        return MESSAGES_ID.FACEBOOK_REEL_VIDEO_REQUIRED;
+      }
+      if (effective === 'post' && count > 1) {
+        if (!contentTypes.every(isImage)) return MESSAGES_ID.MEDIA_TYPE_MISMATCH;
+      }
+    }
   }
   return null;
 }
@@ -388,10 +444,11 @@ function hasUniqueIds(ids: readonly string[]): boolean {
 export const CreatePostSchema = z
   .object({
     caption: z
-      .string()
+      .string({ invalid_type_error: MESSAGES_ID.INVALID_INPUT })
       .trim()
-      .min(1, MESSAGES_ID.CAPTION_REQUIRED)
-      .max(CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE),
+      .max(CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE)
+      .optional()
+      .default(''),
     scheduledAt: z.string().datetime({ offset: true, message: MESSAGES_ID.INVALID_SCHEDULED_AT }),
     targetAccountIds: z
       .array(z.string().uuid(MESSAGES_ID.INVALID_INPUT))

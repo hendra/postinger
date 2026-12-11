@@ -4,7 +4,7 @@ import { resolveWorkspacePlanFields } from './plans';
 import type { AppEnv, WorkspaceContext, WorkspaceRole } from '../types';
 
 const WORKSPACE_SELECT_FIELDS =
-  'id, name, billing_account_id, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans';
+  'id, name, billing_account_id, is_read_only, plan, plan_status, trial_started_at, trial_ends_at, plan_expires_at, trial_used_plans';
 
 function buildWorkspaceContext(ws: any, role: WorkspaceRole, billingAccount?: any): WorkspaceContext {
   const planSource = billingAccount ?? ws;
@@ -14,6 +14,7 @@ function buildWorkspaceContext(ws: any, role: WorkspaceRole, billingAccount?: an
     name: ws.name,
     role,
     billingAccountId: ws.billing_account_id ?? billingAccount?.id ?? null,
+    isReadOnly: Boolean(ws.is_read_only),
     ...planFields,
   };
 }
@@ -118,9 +119,32 @@ export const workspaceMiddleware: MiddlewareHandler<AppEnv> = async (c, next) =>
   if (!workspace) {
     return c.json({ error: 'Workspace tidak ditemukan atau kamu tidak punya akses.' }, 403);
   }
+
+  if (workspace.isReadOnly && isReadOnlyBlocked(c.req.method, c.req.path)) {
+    return c.json({ error: MESSAGES_ID.WORKSPACE_READ_ONLY }, 403);
+  }
+
   c.set('workspace', workspace);
   await next();
 };
+
+const READ_ONLY_ALLOWED_WRITE_PREFIXES = [
+  '/v1/billing',
+  '/v1/workspaces',
+  '/v1/me',
+  '/v1/subscribe',
+  '/v1/social-accounts',
+];
+
+function isReadOnlyBlocked(method: string, path: string): boolean {
+  const verb = method.toUpperCase();
+  if (verb === 'GET' || verb === 'HEAD' || verb === 'OPTIONS') return false;
+  if (READ_ONLY_ALLOWED_WRITE_PREFIXES.some((prefix) => path.startsWith(prefix))) return false;
+  // Allow removing excess resources to reduce usage.
+  if (verb === 'DELETE' && path.startsWith('/v1/media')) return false;
+  if (verb === 'DELETE' && path === '/v1/uploads/pending') return false;
+  return true;
+}
 
 export function requireWorkspaceRole(allowed: WorkspaceRole[]): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
