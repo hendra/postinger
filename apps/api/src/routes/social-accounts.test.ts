@@ -9,6 +9,15 @@ import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 const mockGetUser = mock();
 const mockFrom = mock();
 const mockDiscover = mock(async () => [{ platformAccountId: 'yt-1', accountName: 'Channel', avatarUrl: null, accessToken: 'at', refreshToken: 'rt', expiresAt: '2027-01-01T00:00:00Z' }]);
+const mockDiagnoseMeta = mock(async (..._args: any[]) => ({
+  userIdPresent: true,
+  permissions: [{ permission: 'pages_show_list', status: 'granted' }],
+  granularScopes: [{ scope: 'pages_show_list', targetIdsCount: 0 }],
+  candidatesReturned: 0,
+  candidatesUsable: 0,
+  candidatesMissingId: 0,
+  candidatesMissingToken: 0,
+}));
 let buildOAuthArgs: any[] = [];
 const mockDecode = mock(async (..._args: any[]) => ({ purpose: 'oauth_state' as const, userId: USER_ID, workspaceId: 'ws-test', platform: 'youtube' as 'youtube'|'instagram'|'facebook'|'tiktok', exp: Date.now() + 60000, nonce: 'n' } as any));
 
@@ -21,6 +30,7 @@ describe('social account routes', () => {
     mockGetUser.mockReset();
     mockFrom.mockReset();
     mockDiscover.mockClear();
+    mockDiagnoseMeta.mockClear();
     mockDecode.mockClear();
     buildOAuthArgs = [];
     spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
@@ -31,6 +41,7 @@ describe('social account routes', () => {
     }) as any);
     spyOn(oauthModule, 'exchangeOAuthCode').mockImplementation((async () => ({ accessToken: 'at', refreshToken: 'rt', expiresAt: '2027-01-01T00:00:00Z' })) as any);
     spyOn(oauthModule, 'discoverAccounts').mockImplementation(((...args: any[]) => (mockDiscover as any)(...args)) as any);
+    spyOn(oauthModule, 'diagnoseMetaAccountDiscovery').mockImplementation(((...args: any[]) => (mockDiagnoseMeta as any)(...args)) as any);
     spyOn(oauthModule, 'generateCodeVerifier').mockImplementation((() => 'verifier') as any);
     spyOn(oauthStateModule, 'decodeOAuthState').mockImplementation(((...args: any[]) => mockDecode(...args)) as any);
     spyOn(oauthStateModule, 'encodeOAuthState').mockImplementation((async () => 'enc-state') as any);
@@ -624,6 +635,29 @@ describe('social account routes', () => {
     const res = await app.request('http://localhost/v1/social-accounts/callback/youtube?state=ok&code=x', {}, TEST_ENV);
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toContain('error=no_accounts');
+  });
+
+  it('callback zero candidates for facebook logs sanitized diagnostics and redirects no_accounts', async () => {
+    mockDecode.mockResolvedValueOnce({ purpose: 'oauth_state' as const, userId: USER_ID, workspaceId: 'ws-test', platform: 'facebook' as const, exp: Date.now() + 60000, nonce: 'n' } as any);
+    spyOn(oauthModule, 'exchangeOAuthCode').mockImplementationOnce((async () => ({ accessToken: 'SECRET_META_TOKEN', refreshToken: null, expiresAt: null })) as any);
+    mockDiscover.mockResolvedValueOnce([]);
+    mockFrom.mockImplementation(() => createBuilder({ data: null, error: null }));
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+
+    const res = await app.request('http://localhost/v1/social-accounts/callback/facebook?state=ok&code=x', {}, TEST_ENV);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toContain('error=no_accounts');
+    expect(mockDiagnoseMeta).toHaveBeenCalledTimes(1);
+    expect(mockDiagnoseMeta.mock.calls[0]?.[0]).toBe('facebook');
+    expect((mockDiagnoseMeta.mock.calls[0]?.[1] as any)?.accessToken).toBe('SECRET_META_TOKEN');
+
+    const warnPayload = JSON.stringify(warnSpy.mock.calls);
+    expect(warnPayload).toContain('[oauth][meta] no_accounts');
+    expect(warnPayload).not.toContain('SECRET_META_TOKEN');
+    expect(warnPayload).not.toContain('access_token');
+    expect(warnPayload).not.toContain('refresh_token');
+    warnSpy.mockRestore();
   });
 
   describe('tiktok creator info', () => {

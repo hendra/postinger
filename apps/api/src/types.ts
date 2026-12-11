@@ -28,6 +28,8 @@ export interface Env {
   GOOGLE_CLIENT_SECRET: string;
   META_APP_ID: string;
   META_APP_SECRET: string;
+  /** Optional FB Login for Business config for Facebook Page connect. Falls back to legacy Page OAuth scopes when unset. */
+  META_FACEBOOK_LOGIN_CONFIG_ID?: string;
   META_INSTAGRAM_LOGIN_CONFIG_ID: string;
   TIKTOK_CLIENT_KEY: string;
   TIKTOK_CLIENT_SECRET: string;

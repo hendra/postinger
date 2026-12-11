@@ -1,8 +1,9 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
 import { resolvePlatformCaption } from '@postinger/shared';
+import { META_GRAPH_API } from '../lib/oauth';
 
-const GRAPH = 'https://graph.facebook.com/v21.0';
+const GRAPH = META_GRAPH_API;
 
 async function pollContainer(containerId: string, token: string): Promise<void> {
   for (let i = 0; i < 24; i++) {

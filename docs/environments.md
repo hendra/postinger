@@ -60,7 +60,7 @@ bun run deploy:production -w @postinger/app
    - Threads: `{API_PUBLIC_URL}/v1/social-accounts/callback/threads`
    - Pinterest: `{API_PUBLIC_URL}/v1/social-accounts/callback/pinterest`
    for both the staging and production API URLs (development already registered for localhost).
-   For Instagram (Unified Login) also create a Facebook Login for Business configuration in the Meta app and set `META_INSTAGRAM_LOGIN_CONFIG_ID` (the `config_id`) per environment; the redirect URI must match the one saved in that configuration. Facebook Page connect uses the legacy Page OAuth flow (no config id).
+   For Instagram (Unified Login) also create a Facebook Login for Business configuration in the Meta app and set `META_INSTAGRAM_LOGIN_CONFIG_ID` (the `config_id`) per environment; the redirect URI must match the one saved in that configuration. Facebook Page connect defaults to the legacy Page OAuth scope flow; if the Meta app uses Facebook Login for Business for Pages, set `META_FACEBOOK_LOGIN_CONFIG_ID` per environment.
 3. **Supabase Auth**: add the app origins (`http://localhost:5173`, staging app URL, `https://app.postinger.id`) to Site URL / redirect allow list.
 4. **DNS**: the `postinger.id` zone must be on the same Cloudflare account; `wrangler deploy --env production` creates the custom domains.
 

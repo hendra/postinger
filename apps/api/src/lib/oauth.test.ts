@@ -4,6 +4,7 @@ import {
   OAuthProviderError,
   buildOAuthUrl,
   codeChallengeS256,
+  diagnoseMetaAccountDiscovery,
   discoverAccounts,
   exchangeOAuthCode,
   generateCodeVerifier,
@@ -171,16 +172,25 @@ describe('buildOAuthUrl', () => {
   it('builds the Facebook Page OAuth URL (legacy Page flow)', () => {
     const url = new URL(buildOAuthUrl('facebook', 'state-1', ENV, 'https://api.test/cb'));
     expect(url.origin).toBe('https://www.facebook.com');
-    expect(url.pathname).toBe('/v21.0/dialog/oauth');
+    expect(url.pathname).toBe('/v27.0/dialog/oauth');
     expect(url.searchParams.get('client_id')).toBe('meta-app-id');
     expect(url.searchParams.get('config_id')).toBeNull();
     expect(url.searchParams.get('scope')).toBe('pages_show_list,pages_manage_posts,pages_read_engagement');
   });
 
+  it('builds the Facebook Page OAuth URL with optional FB Login for Business config', () => {
+    const url = new URL(buildOAuthUrl('facebook', 'state-1', { ...ENV, META_FACEBOOK_LOGIN_CONFIG_ID: 'fb-config-1' }, 'https://api.test/cb'));
+    expect(url.origin).toBe('https://www.facebook.com');
+    expect(url.pathname).toBe('/v27.0/dialog/oauth');
+    expect(url.searchParams.get('client_id')).toBe('meta-app-id');
+    expect(url.searchParams.get('config_id')).toBe('fb-config-1');
+    expect(url.searchParams.get('scope')).toBeNull();
+  });
+
   it('builds the Instagram Unified Login URL (FB Login for Business config)', () => {
     const url = new URL(buildOAuthUrl('instagram', 'state-1', ENV, 'https://api.test/cb'));
     expect(url.origin).toBe('https://www.facebook.com');
-    expect(url.pathname).toBe('/v21.0/dialog/oauth');
+    expect(url.pathname).toBe('/v27.0/dialog/oauth');
     expect(url.searchParams.get('client_id')).toBe('meta-app-id');
     expect(url.searchParams.get('config_id')).toBe('test-ig-config-id');
     expect(url.searchParams.get('scope')).toBeNull();
@@ -264,7 +274,7 @@ describe('exchangeOAuthCode', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const firstUrl = String(fetchMock.mock.calls[0][0]);
-    expect(firstUrl).toContain('https://graph.facebook.com/v21.0/oauth/access_token');
+    expect(firstUrl).toContain('https://graph.facebook.com/v27.0/oauth/access_token');
     expect(firstUrl).toContain('code=the-code');
     expect(firstUrl).toContain('client_id=meta-app-id');
     expect(firstUrl).toContain('client_secret=meta-app-secret');
@@ -407,5 +417,46 @@ describe('discoverAccounts', () => {
     await expect(discoverAccounts('tiktok', tokens, ENV)).resolves.toEqual([
       expect.objectContaining({ platformAccountId: 'open-1', accountName: 'TikToker', avatarUrl: 'https://img.example/tt.png' }),
     ]);
+  });
+});
+
+describe('diagnoseMetaAccountDiscovery', () => {
+  it('returns sanitized permission/page diagnostics without exposing tokens', async () => {
+    const calls: string[] = [];
+    const fetchMock = mock(async (url: string | URL | Request) => {
+      const u = String(url);
+      calls.push(u);
+      const body = u.includes('/debug_token')
+        ? { data: { granular_scopes: [{ scope: 'pages_show_list', target_ids: ['p1', 'p2'] }, { scope: 'pages_manage_posts', target_ids: ['p1'] }] } }
+        : u.includes('/permissions')
+          ? { data: [{ permission: 'pages_show_list', status: 'granted' }, { permission: 'pages_manage_posts', status: 'declined' }] }
+          : u.includes('/me/accounts')
+            ? { data: [{ id: 'p1', name: 'P1', access_token: 'SECRET_PAGE_TOKEN' }, { id: 'p2', name: 'No Token' }] }
+            : { id: 'user-1' };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const diag = await diagnoseMetaAccountDiscovery('facebook', { accessToken: 'SECRET_USER_TOKEN', refreshToken: null, expiresAt: null }, ENV);
+    expect(diag.userIdPresent).toBe(true);
+    expect(diag.permissions).toEqual([
+      { permission: 'pages_show_list', status: 'granted' },
+      { permission: 'pages_manage_posts', status: 'declined' },
+    ]);
+    expect(diag.granularScopes).toEqual([
+      { scope: 'pages_show_list', targetIdsCount: 2 },
+      { scope: 'pages_manage_posts', targetIdsCount: 1 },
+    ]);
+    expect(diag.candidatesReturned).toBe(2);
+    expect(diag.candidatesUsable).toBe(1);
+    expect(diag.candidatesMissingToken).toBe(1);
+    expect(diag.candidatesMissingId).toBe(0);
+
+    const serialized = JSON.stringify(diag);
+    expect(serialized).not.toContain('SECRET_USER_TOKEN');
+    expect(serialized).not.toContain('SECRET_PAGE_TOKEN');
+    // also ensure we did not log/carry tokens in diagnostics structure
+    expect(calls.some((u) => u.includes('/me/permissions'))).toBe(true);
+    expect(calls.some((u) => u.includes('/me/accounts'))).toBe(true);
   });
 });
