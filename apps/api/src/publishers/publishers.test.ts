@@ -73,6 +73,49 @@ describe('publishers', () => {
     expect(r.externalPostId).toBe('fb1');
   });
 
+  it('publishes Facebook multi-image carousel as unpublished photos attached to feed', async () => {
+    const calls: Array<{ url: string; body: URLSearchParams }> = [];
+    let photoSeq = 0;
+    stubFetch(mock(async (url: string, init: any) => {
+      const urlStr = String(url);
+      const body = new URLSearchParams(String(init?.body ?? ''));
+      calls.push({ url: urlStr, body });
+      if (urlStr.endsWith('/photos')) {
+        expect(body.get('published')).toBe('false');
+        return jsonRes({ id: `photo-${++photoSeq}` });
+      }
+      if (urlStr.endsWith('/feed')) {
+        return jsonRes({ id: 'fb-carousel-post' });
+      }
+      return jsonRes({}, 404);
+    }));
+
+    const res = await facebookPublisher.publish({
+      ...base,
+      platform: 'facebook',
+      caption: 'Carousel FB',
+      options: {},
+      media: { url: 'https://m/1.jpg', contentType: 'image/jpeg', sizeBytes: 10 },
+      mediaItems: [
+        { url: 'https://m/1.jpg', contentType: 'image/jpeg', sizeBytes: 10 },
+        { url: 'https://m/2.jpg', contentType: 'image/jpeg', sizeBytes: 12 },
+      ],
+    } as any);
+
+    expect(res.externalPostId).toBe('fb-carousel-post');
+    const photoCalls = calls.filter((c) => c.url.endsWith('/photos'));
+    const feedCall = calls.find((c) => c.url.endsWith('/feed'));
+    expect(photoCalls).toHaveLength(2);
+    expect(photoCalls[0]!.body.get('url')).toBe('https://m/1.jpg');
+    expect(photoCalls[1]!.body.get('url')).toBe('https://m/2.jpg');
+    expect(feedCall).toBeDefined();
+    expect(feedCall!.body.get('message')).toBe('Carousel FB');
+    expect(feedCall!.body.get('attached_media[0]')).toBe(JSON.stringify({ media_fbid: 'photo-1' }));
+    expect(feedCall!.body.get('attached_media[1]')).toBe(JSON.stringify({ media_fbid: 'photo-2' }));
+    // malformed single-key format must not be used
+    expect(feedCall!.body.get('attached_media')).toBeNull();
+  });
+
   it('publishes Facebook Reels through the resumable video_reels flow', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     stubFetch(mock(async (url: string, init?: RequestInit) => {

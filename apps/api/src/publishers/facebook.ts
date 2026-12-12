@@ -179,11 +179,14 @@ export const facebookPublisher: SocialPublisher = {
         if (!photoId) throw new PublisherError('Facebook photo upload failed: missing photo ID', { retryable: true, status: 502, errorCategory: 'provider_unavailable' });
         photoIds.push(photoId);
       }
-      const body = await postGraph(`${GRAPH}/${input.platformAccountId}/feed`, new URLSearchParams({
+      const params = new URLSearchParams({
         access_token: input.accessToken,
         message: caption,
-        attached_media: photoIds.map((id) => JSON.stringify({ media_fbid: id })).join(','),
-      }), 'facebook.carousel.publish');
+      });
+      photoIds.forEach((id, index) => {
+        params.append(`attached_media[${index}]`, JSON.stringify({ media_fbid: id }));
+      });
+      const body = await postGraph(`${GRAPH}/${input.platformAccountId}/feed`, params, 'facebook.carousel.publish');
       return { externalPostId: String(body.id ?? body.post_id) };
     }
 
