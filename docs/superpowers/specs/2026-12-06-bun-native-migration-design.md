@@ -5,7 +5,7 @@
 
 ## Intent & Why
 
-Postinger already uses Bun (`bun@1.4.4`) as its package manager and workspace runner, but several parts of the repository still execute on or depend on Node.js—most notably `vitest` for testing, a `node` step in CI, `node:*` built-in imports in utility scripts, and `npm`/`npx` references in documentation.
+Jadwaloka already uses Bun (`bun@1.4.4`) as its package manager and workspace runner, but several parts of the repository still execute on or depend on Node.js—most notably `vitest` for testing, a `node` step in CI, `node:*` built-in imports in utility scripts, and `npm`/`npx` references in documentation.
 
 The goal of this change is to remove those remaining Node.js runtime, script, and test-runner dependencies and standardize on Bun natively for better performance across local development and CI.
 

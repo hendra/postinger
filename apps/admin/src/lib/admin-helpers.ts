@@ -3,7 +3,7 @@ import {
   PLAN_STATUSES,
   type PlanId,
   type PlanStatus,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 
 export type Stats = {
   total_users?: number;

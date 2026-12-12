@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { Hono } from 'hono';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 
 function b64url(bytes: Uint8Array): string {
   let bin = '';
@@ -92,7 +92,7 @@ describe('Meta webhooks', () => {
 
   afterEach(() => { createSupabaseAdminSpy?.mockRestore(); });
 
-  const env = { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'service-role', META_APP_SECRET: 'meta-secret', THREADS_APP_SECRET: 'threads-secret', API_PUBLIC_URL: 'https://api.postinger.test' };
+  const env = { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'service-role', META_APP_SECRET: 'meta-secret', THREADS_APP_SECRET: 'threads-secret', API_PUBLIC_URL: 'https://api.jadwaloka.test' };
 
   it('rejects invalid signed_request', async () => {
     const res = await app.request('http://localhost/v1/webhooks/meta/deauthorization', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signed_request: 'bad.payload' }) }, env);

@@ -1,4 +1,4 @@
-name = "postinger-admin-development"
+name = "jadwaloka-admin-development"
 compatibility_date = "2025-01-01"
 workers_dev = true
 
@@ -11,9 +11,9 @@ directory = "./dist"
 not_found_handling = "single-page-application"
 
 [env.staging]
-name = "postinger-admin"
+name = "jadwaloka-admin"
 
 [env.production]
-name = "postinger-admin-production"
+name = "jadwaloka-admin-production"
 workers_dev = false
-routes = [{ pattern = "admin.postinger.id", custom_domain = true }]
+routes = [{ pattern = "admin.jadwaloka.id", custom_domain = true }]

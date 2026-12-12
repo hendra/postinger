@@ -98,8 +98,8 @@ Run from repo root unless noted.
 2. `cd apps/api && bunx vitest run src/routes/ai.test.ts src/routes/posts.test.ts src/routes/posts-immediate.test.ts`
    - PASS. 3 files passed, **24 tests passed**.
 
-3. `bunx turbo run typecheck --filter=@postinger/api`
-   - PASS. `@postinger/api:typecheck` success (1 successful task).
+3. `bunx turbo run typecheck --filter=@jadwaloka/api`
+   - PASS. `@jadwaloka/api:typecheck` success (1 successful task).
 
 ## 7. Security confirmation
 

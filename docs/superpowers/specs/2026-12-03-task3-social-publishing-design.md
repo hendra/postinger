@@ -326,7 +326,7 @@ The sweeps are idempotent and independent of the publisher result, so a crash af
 - Spike a 50 MB Tigris → Worker → YouTube resumable upload on the free plan; confirm wall time and memory stay within limits. If not, reduce the Phase 1 video cap or revisit the YouTube path before building the other publishers.
 - Exercise OAuth with test apps for Google, Meta, and TikTok; confirm the exact scopes, redirect URIs, long-lived token behavior, and TikTok PKCE flow.
 - Confirm the Meta app review, Google OAuth verification/YouTube audit, and TikTok app audit are complete or explicitly deferred before public launch.
-- Confirm `media.postinger.id` is CNAMEd to Tigris and verified for TikTok `PULL_FROM_URL`.
+- Confirm `media.jadwaloka.id` is CNAMEd to Tigris and verified for TikTok `PULL_FROM_URL`.
 - Confirm the YouTube daily upload bucket and quota-exceeded response shape with a real API key.
 
 ## What's Left to the Builder

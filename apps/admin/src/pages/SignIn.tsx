@@ -35,14 +35,14 @@ export function SignIn() {
   return (
     <main class="auth-wrap">
       <form class="auth-card" onSubmit={onSubmit} aria-labelledby="admin-signin-title" noValidate={false}>
-        <div class="brand-mark" aria-label="Postinger Admin">
+        <div class="brand-mark" aria-label="Jadwaloka Admin">
           <span class="brand-dot" aria-hidden="true" />
-          <span>Postinger</span>
+          <span>Jadwaloka</span>
           <span class="admin-pill">Admin</span>
         </div>
 
         <h1 id="admin-signin-title">Masuk ke panel operasional</h1>
-        <p>Gunakan akun admin Postinger untuk memantau kesehatan publisher, postingan, dan pengguna.</p>
+        <p>Gunakan akun admin Jadwaloka untuk memantau kesehatan publisher, postingan, dan pengguna.</p>
 
         <div aria-live="polite" class="sr-only">
           {loading ? 'Sedang masuk.' : error || ''}
@@ -70,7 +70,7 @@ export function SignIn() {
               required
               value={email}
               onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
-              placeholder="nama@postinger.id"
+              placeholder="nama@jadwaloka.id"
             />
           </div>
         </label>

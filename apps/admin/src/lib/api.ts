@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 
-const rawApi = (import.meta.env.PUBLIC_API_URL as string || 'https://api.postinger.id').replace(/\/$/, '');
+const rawApi = (import.meta.env.PUBLIC_API_URL as string || 'https://api.jadwaloka.id').replace(/\/$/, '');
 const API_URL = /^https?:\/\//.test(rawApi) ? rawApi : `https://${rawApi}`;
 
 export class ApiError extends Error {

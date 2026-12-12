@@ -2,7 +2,7 @@
 
 ## 1. Project Overview
 
-This repository is a Bun/Turbo monorepo for Postinger, a social media publishing platform.
+This repository is a Bun/Turbo monorepo for Jadwaloka, a social media publishing platform.
 
 ### Architecture
 
@@ -214,10 +214,10 @@ bun run dev
 Run individual applications:
 
 ```bash
-bun run dev -w @postinger/api
-bun run dev -w @postinger/app
-bun run dev -w @postinger/admin
-bun run dev -w @postinger/website
+bun run dev -w @jadwaloka/api
+bun run dev -w @jadwaloka/app
+bun run dev -w @jadwaloka/admin
+bun run dev -w @jadwaloka/website
 ```
 
 Default development ports:
@@ -241,7 +241,7 @@ bun run build
 For example:
 
 ```bash
-bun run test -w @postinger/api
+bun run test -w @jadwaloka/api
 ```
 
 Use package-level commands when investigating or validating focused changes.

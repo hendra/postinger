@@ -78,7 +78,7 @@ test('Free user uploads and attaches synthetic PNG; unsupported media is rejecte
     const videoAssets = await rest(`/rest/v1/media_assets?select=id,object_key,status,size_bytes,content_type,attached_post_id&workspace_id=eq.${workspaceId}&id=eq.${videoPosts[0].media_asset_ids[0]}`);
     expect(videoAssets).toHaveLength(1);
     expect(videoAssets[0]).toMatchObject({ status: 'attached', size_bytes: videoBytes.length, content_type: 'video/mp4', attached_post_id: videoPostId });
-    expect((await fetch(`${OBJECT_STORE}/postinger-test-bucket/${videoAssets[0].object_key}`, { method: 'HEAD' })).ok).toBeTruthy();
+    expect((await fetch(`${OBJECT_STORE}/jadwaloka-test-bucket/${videoAssets[0].object_key}`, { method: 'HEAD' })).ok).toBeTruthy();
 
     await page.goto(`${APP}/composer`);
     await page.locator('input[type="file"]').setInputFiles({ name: 'unsupported.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
@@ -95,7 +95,7 @@ test('Free user uploads and attaches synthetic PNG; unsupported media is rejecte
 
     // Verify failed object deletion retains the reservation and can be retried.
     const objectKey = `uploads/${user.id}/delete-retry-${Date.now()}.png`;
-    const objectUrl = `${OBJECT_STORE}/postinger-test-bucket/${objectKey}`;
+    const objectUrl = `${OBJECT_STORE}/jadwaloka-test-bucket/${objectKey}`;
     const stored = await fetch(objectUrl, { method: 'PUT', headers: { 'Content-Type': 'image/png' }, body: png });
     expect(stored.ok).toBeTruthy();
     const deleteAsset = (await rest('/rest/v1/media_assets', { method: 'POST', body: JSON.stringify({

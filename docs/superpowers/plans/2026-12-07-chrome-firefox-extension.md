@@ -1,12 +1,12 @@
-# Postinger Chrome & Firefox Browser Extension Implementation Plan
+# Jadwaloka Chrome & Firefox Browser Extension Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a cross-browser (Chrome & Firefox MV3) Buffer-style browser extension (`apps/extension`) that lets Postinger users quick-share articles, curate images, and manage their team’s scheduled content queue via an In-Page Floating Modal (with Popup fallback).
+**Goal:** Build a cross-browser (Chrome & Firefox MV3) Buffer-style browser extension (`apps/extension`) that lets Jadwaloka users quick-share articles, curate images, and manage their team’s scheduled content queue via an In-Page Floating Modal (with Popup fallback).
 
-**Architecture:** A single WXT + Preact + TypeScript workspace (`apps/extension`) compiles both Chrome MV3 (`service_worker`) and Firefox MV3 (`background.scripts`) targets while reusing `@postinger/shared`. The background script owns Supabase JWT auth, `X-Workspace-Id` state, context menus, on-demand `activeTab` + `scripting.executeScript` injection, and all `apps/api` network calls; the UI renders `<ExtensionApp />` inside a Shadow DOM floating modal (or Popup fallback on restricted pages), with Google OAuth routed through an `apps/app` `/extension-auth` handoff page.
+**Architecture:** A single WXT + Preact + TypeScript workspace (`apps/extension`) compiles both Chrome MV3 (`service_worker`) and Firefox MV3 (`background.scripts`) targets while reusing `@jadwaloka/shared`. The background script owns Supabase JWT auth, `X-Workspace-Id` state, context menus, on-demand `activeTab` + `scripting.executeScript` injection, and all `apps/api` network calls; the UI renders `<ExtensionApp />` inside a Shadow DOM floating modal (or Popup fallback on restricted pages), with Google OAuth routed through an `apps/app` `/extension-auth` handoff page.
 
-**Tech Stack:** WXT, Preact, TypeScript, `@postinger/shared`, `@supabase/supabase-js`, Hono (`apps/api`), Bun (`bun test`, Turbo).
+**Tech Stack:** WXT, Preact, TypeScript, `@jadwaloka/shared`, `@supabase/supabase-js`, Hono (`apps/api`), Bun (`bun test`, Turbo).
 
 **Spec:** `docs/superpowers/specs/2026-12-07-chrome-firefox-extension-design.md`
 
@@ -14,14 +14,14 @@
 
 - **Scope:** Only `Publish Now` (`publishNow: true`) and `Schedule` (`scheduledAt`) are supported; drafts are out of scope.
 - **Platform Support:** Only `facebook`, `threads`, `instagram`, and `pinterest` are selectable in v1; video-only `youtube` and `tiktok` accounts must be shown disabled.
-- **Permissions:** Do NOT request `<all_urls>` host permissions; use `activeTab`, `scripting`, `contextMenus`, and `storage`, plus `host_permissions` only for `apps/api` and `app.postinger.id`.
+- **Permissions:** Do NOT request `<all_urls>` host permissions; use `activeTab`, `scripting`, `contextMenus`, and `storage`, plus `host_permissions` only for `apps/api` and `app.jadwaloka.id`.
 - **Isolation & Security:** All API requests to `apps/api` must run in the extension background script (never from content scripts); UI must mount inside a Shadow DOM (`cssInjectionMode: 'ui'`); never bundle service-role keys.
 - **Coding Style:** 2-space indentation, semicolons, single quotes, `camelCase` functions/vars, `PascalCase` components/types, `*.test.ts` beside code.
 
 ## Review Focus
 
 1. **Restricted-URL & CSP Injection Failure:** Toolbar click or shortcut on `chrome://`, `about:`, `moz-extension://`, store domains, or strict-CSP pages must fall back cleanly to the Popup instead of throwing an unhandled rejection (tested in Task 6).
-2. **Untrusted `/extension-auth` Handoff Spoofing:** An arbitrary tab or script posting a `POSTINGER_EXTENSION_AUTH` message without a matching one-time `state` nonce must be rejected by the extension background/bridge (tested in Task 2 & Task 6).
+2. **Untrusted `/extension-auth` Handoff Spoofing:** An arbitrary tab or script posting a `JADWALOKA_EXTENSION_AUTH` message without a matching one-time `state` nonce must be rejected by the extension background/bridge (tested in Task 2 & Task 6).
 3. **Hotlink-Protected or Unreachable Image Import:** When `POST /v1/uploads/from-url` fails (4xx/5xx or network error), the composer must preserve the user's caption and let them retry, swap, or remove the image without losing their post (tested in Task 4 & Task 7).
 4. **Cross-Platform Validation Conflicts:** Selecting `instagram` without an image, or `pinterest` without `boardId`/`link`, or exceeding `threads` 500-char limit when `facebook` + `threads` are both selected must block submission with an inline message before hitting the API (tested in Task 7).
 5. **Expired Session / Missing Workspace Header:** A `401` or `403` from `apps/api` when switching workspaces or submitting a post must surface a clear re-auth or workspace-refresh error rather than silently failing (tested in Task 4).
@@ -108,7 +108,7 @@ git commit -m "feat(api): allow chrome and firefox extension origins in CORS"
 
 **Interfaces:**
 - Consumes: `supabase` from `apps/app/src/lib/supabase.ts`
-- Produces: `buildExtensionAuthPayload(params: { state: string; accessToken: string; refreshToken: string })` and `/extension-auth` route posting `POSTINGER_EXTENSION_AUTH` to `window.postMessage` with `window.location.origin`.
+- Produces: `buildExtensionAuthPayload(params: { state: string; accessToken: string; refreshToken: string })` and `/extension-auth` route posting `JADWALOKA_EXTENSION_AUTH` to `window.postMessage` with `window.location.origin`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -136,7 +136,7 @@ describe('extension-auth helpers', () => {
         refreshToken: 'rt-1',
       })
     ).toEqual({
-      type: 'POSTINGER_EXTENSION_AUTH',
+      type: 'JADWALOKA_EXTENSION_AUTH',
       state: 'state-1',
       accessToken: 'at-1',
       refreshToken: 'rt-1',
@@ -153,12 +153,12 @@ Expected: FAIL with module not found.
 - [ ] **Step 3: Implement `extension-auth.ts`, `ExtensionAuth.tsx`, and route in `app.tsx`**
 
 - `apps/app/src/lib/extension-auth.ts`: Export `ExtensionAuthPayload`, `parseExtensionAuthState(search: string): string | null` (regex `/^[a-zA-Z0-9_-]{8,128}$/` or `>= 1` safe chars matching tests), and `buildExtensionAuthPayload(...)`.
-- `apps/app/src/pages/ExtensionAuth.tsx`: Reads `ext_state` from `window.location.search` (persisted in `sessionStorage` across Google OAuth redirect). If no active Supabase session, renders a "Sign in with Google to connect Postinger Extension" button calling `supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + '/extension-auth' } })`. Once session exists and `ext_state` is valid, emits `window.postMessage(buildExtensionAuthPayload(...), window.location.origin)` and displays "Extension connected! You can close this tab."
+- `apps/app/src/pages/ExtensionAuth.tsx`: Reads `ext_state` from `window.location.search` (persisted in `sessionStorage` across Google OAuth redirect). If no active Supabase session, renders a "Sign in with Google to connect Jadwaloka Extension" button calling `supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + '/extension-auth' } })`. Once session exists and `ext_state` is valid, emits `window.postMessage(buildExtensionAuthPayload(...), window.location.origin)` and displays "Extension connected! You can close this tab."
 - `apps/app/src/app.tsx`: Add `<Route path="/extension-auth" component={ExtensionAuth} />`.
 
 - [ ] **Step 4: Run tests & typecheck**
 
-Run: `bun test apps/app/src/lib/extension-auth.test.ts && bun run typecheck -w @postinger/app`
+Run: `bun test apps/app/src/lib/extension-auth.test.ts && bun run typecheck -w @jadwaloka/app`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -181,12 +181,12 @@ git commit -m "feat(app): add /extension-auth Google OAuth handoff page"
 - Create: `apps/extension/entrypoints/popup/index.html` & `entrypoints/popup/main.tsx` (minimal stub)
 
 **Interfaces:**
-- Consumes: `@postinger/shared`, `wxt`, `preact`, `@preact/preset-vite`
+- Consumes: `@jadwaloka/shared`, `wxt`, `preact`, `@preact/preset-vite`
 - Produces: Working `bun run build` (Chrome MV3) and `bun run build:firefox` (Firefox MV3) in `apps/extension`.
 
 - [ ] **Step 1: Install WXT & scaffold `apps/extension` config**
 
-Create `apps/extension/package.json` (`@postinger/extension`) with scripts:
+Create `apps/extension/package.json` (`@jadwaloka/extension`) with scripts:
 - `"dev": "wxt"`
 - `"dev:firefox": "wxt -b firefox"`
 - `"build": "wxt build"`
@@ -198,18 +198,18 @@ Create `apps/extension/package.json` (`@postinger/extension`) with scripts:
 Create `apps/extension/wxt.config.ts`:
 - Configure `@preact/preset-vite` in `vite` hook.
 - Configure `manifest`:
-  - `name: 'Postinger'`
+  - `name: 'Jadwaloka'`
   - `permissions: ['activeTab', 'contextMenus', 'storage', 'scripting']`
-  - `host_permissions` for `https://api.postinger.id/*`, `https://app.postinger.id/*`, and `http://localhost/*` (or env-driven).
+  - `host_permissions` for `https://api.jadwaloka.id/*`, `https://app.jadwaloka.id/*`, and `http://localhost/*` (or env-driven).
   - `action: {}` (no default popup so `action.onClicked` fires; popup is opened programmatically via `browser.action.setPopup` / `openPopup` or fallback).
   - `commands`: `toggle-composer` with `suggested_key: { default: 'Alt+Shift+P' }`.
-  - `browser_specific_settings: { gecko: { id: 'extension@postinger.id', strict_min_version: '121.0' } }` (Firefox MV3).
+  - `browser_specific_settings: { gecko: { id: 'extension@jadwaloka.id', strict_min_version: '121.0' } }` (Firefox MV3).
 
 Run `bun install` from repo root.
 
 - [ ] **Step 2: Verify Chrome & Firefox builds and typecheck**
 
-Run: `bun run typecheck -w @postinger/extension && bun run build -w @postinger/extension && bun run build:firefox -w @postinger/extension`
+Run: `bun run typecheck -w @jadwaloka/extension && bun run build -w @jadwaloka/extension && bun run build:firefox -w @jadwaloka/extension`
 Expected: Builds `.output/chrome-mv3` and `.output/firefox-mv3` with 0 errors.
 
 - [ ] **Step 3: Commit**
@@ -230,7 +230,7 @@ git commit -m "chore(extension): scaffold WXT + Preact workspace for Chrome and 
 - Create: `apps/extension/src/lib/messages.ts`
 
 **Interfaces:**
-- Consumes: `CreatePostInput` from `@postinger/shared`, `@supabase/supabase-js`
+- Consumes: `CreatePostInput` from `@jadwaloka/shared`, `@supabase/supabase-js`
 - Produces:
   - `ExtensionApiClient` (`listWorkspaces`, `listAccounts`, `listPinterestBoards`, `listScheduledPosts`, `importMediaFromUrl`, `createPost`, `reschedulePost`, `cancelPost`)
   - `ExtensionMessage` union type for UI <-> Background RPC.
@@ -246,7 +246,7 @@ describe('ExtensionApiClient', () => {
   it('sends Bearer token and X-Workspace-Id on workspace-scoped calls', async () => {
     const calls: Array<{ url: string; headers: Headers }> = [];
     const client = createApiClient({
-      baseUrl: 'https://api.postinger.id',
+      baseUrl: 'https://api.jadwaloka.id',
       getAccessToken: async () => 'jwt-123',
       getWorkspaceId: async () => 'ws-456',
       fetchImpl: async (input, init) => {
@@ -256,14 +256,14 @@ describe('ExtensionApiClient', () => {
     });
 
     await client.listAccounts();
-    expect(calls[0]?.url).toBe('https://api.postinger.id/v1/social-accounts?status=connected');
+    expect(calls[0]?.url).toBe('https://api.jadwaloka.id/v1/social-accounts?status=connected');
     expect(calls[0]?.headers.get('Authorization')).toBe('Bearer jwt-123');
     expect(calls[0]?.headers.get('X-Workspace-Id')).toBe('ws-456');
   });
 
   it('throws structured ApiError on 401 and media import failure', async () => {
     const client = createApiClient({
-      baseUrl: 'https://api.postinger.id',
+      baseUrl: 'https://api.jadwaloka.id',
       getAccessToken: async () => 'expired',
       getWorkspaceId: async () => 'ws-456',
       fetchImpl: async () =>
@@ -384,7 +384,7 @@ git commit -m "feat(extension): add page metadata and image extraction helpers"
 - Create: `apps/extension/src/lib/injection.ts`
 - Create: `apps/extension/src/lib/injection.test.ts`
 - Modify: `apps/extension/entrypoints/background.ts`
-- Create: `apps/extension/entrypoints/auth-bridge.content.ts` (matches `https://app.postinger.id/extension-auth*` and `http://localhost:*/extension-auth*` only)
+- Create: `apps/extension/entrypoints/auth-bridge.content.ts` (matches `https://app.jadwaloka.id/extension-auth*` and `http://localhost:*/extension-auth*` only)
 
 **Interfaces:**
 - Consumes: `storage.ts`, `api-client.ts`, `messages.ts`
@@ -409,7 +409,7 @@ describe('injection & auth handoff guards', () => {
   it('rejects auth handoff when state nonce does not match', () => {
     expect(
       verifyAuthHandoff('expected-state', {
-        type: 'POSTINGER_EXTENSION_AUTH',
+        type: 'JADWALOKA_EXTENSION_AUTH',
         state: 'wrong-state',
         accessToken: 'at',
         refreshToken: 'rt',
@@ -418,7 +418,7 @@ describe('injection & auth handoff guards', () => {
 
     expect(
       verifyAuthHandoff('expected-state', {
-        type: 'POSTINGER_EXTENSION_AUTH',
+        type: 'JADWALOKA_EXTENSION_AUTH',
         state: 'expected-state',
         accessToken: 'at',
         refreshToken: 'rt',
@@ -436,11 +436,11 @@ Expected: FAIL with module not found.
 - [ ] **Step 3: Implement `injection.ts`, `auth-bridge.content.ts`, and `background.ts`**
 
 - `injection.ts`: Export `isRestrictedUrl(url)` and `verifyAuthHandoff(expectedState, payload)`.
-- `auth-bridge.content.ts`: Content script scoped strictly to `*/extension-auth*` on `app.postinger.id` / `localhost` that listens for `window.postMessage` (`event.origin === window.location.origin` and `data?.type === 'POSTINGER_EXTENSION_AUTH'`) and forwards to `browser.runtime.sendMessage`.
+- `auth-bridge.content.ts`: Content script scoped strictly to `*/extension-auth*` on `app.jadwaloka.id` / `localhost` that listens for `window.postMessage` (`event.origin === window.location.origin` and `data?.type === 'JADWALOKA_EXTENSION_AUTH'`) and forwards to `browser.runtime.sendMessage`.
 - `background.ts`:
   - Registers 3 context menus (`share-page`, `share-quote`, `share-image`).
   - On `action.onClicked`, `commands.onCommand`, or `contextMenus.onClicked`: checks `isRestrictedUrl(tab.url)`. If restricted or `scripting.executeScript` throws, sets/opens popup fallback; otherwise injects `modal.js` (WXT unlisted script) and sends `OPEN_MODAL_WITH_CONTEXT`.
-  - Handles `START_GOOGLE_AUTH` by generating a crypto `ext_state`, storing it in memory/session storage, and opening `https://app.postinger.id/extension-auth?ext_state=...`; verifies `ext_state` via `verifyAuthHandoff` before calling `supabase.auth.setSession({ access_token, refresh_token })`.
+  - Handles `START_GOOGLE_AUTH` by generating a crypto `ext_state`, storing it in memory/session storage, and opening `https://app.jadwaloka.id/extension-auth?ext_state=...`; verifies `ext_state` via `verifyAuthHandoff` before calling `supabase.auth.setSession({ access_token, refresh_token })`.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -463,7 +463,7 @@ git commit -m "feat(extension): implement background orchestrator, context menus
 - Create: `apps/extension/src/lib/composer.test.ts`
 
 **Interfaces:**
-- Consumes: `PLATFORM_RULES`, `Phase1Platform` from `@postinger/shared`
+- Consumes: `PLATFORM_RULES`, `Phase1Platform` from `@jadwaloka/shared`
 - Produces: `isPlatformSupportedInExtension(platform)`, `getTightestCaptionLimit(platforms)`, `validateExtensionPost(input)`, `getSchedulePresets(now?: Date)`.
 
 - [ ] **Step 1: Write the failing test**
@@ -528,7 +528,7 @@ Expected: FAIL with module not found.
 
 - [ ] **Step 3: Implement `apps/extension/src/lib/composer.ts`**
 
-Implement the 4 exported functions using `PLATFORM_RULES` from `@postinger/shared` (`threads` = 500, `pinterest` = 500, `instagram` = 2200, `facebook` = 63206).
+Implement the 4 exported functions using `PLATFORM_RULES` from `@jadwaloka/shared` (`threads` = 500, `pinterest` = 500, `instagram` = 2200, `facebook` = 63206).
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -580,9 +580,9 @@ git commit -m "feat(extension): add platform validation and schedule preset help
 Run:
 ```bash
 bun test apps/extension/ apps/api/src/routes/extension-cors.test.ts apps/app/src/lib/extension-auth.test.ts
-bun run typecheck -w @postinger/extension -w @postinger/api -w @postinger/app
-bun run build -w @postinger/extension
-bun run build:firefox -w @postinger/extension
+bun run typecheck -w @jadwaloka/extension -w @jadwaloka/api -w @jadwaloka/app
+bun run build -w @jadwaloka/extension
+bun run build:firefox -w @jadwaloka/extension
 ```
 Expected: All unit tests pass, typecheck passes with 0 errors, both Chrome MV3 and Firefox MV3 bundles build cleanly.
 

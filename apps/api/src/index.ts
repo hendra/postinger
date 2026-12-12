@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
-import { MESSAGES_ID } from '@postinger/shared';
-import { createSupabaseAdmin } from '@postinger/db';
-import { createServerObservability } from '@postinger/observability/server';
+import { MESSAGES_ID } from '@jadwaloka/shared';
+import { createSupabaseAdmin } from '@jadwaloka/db';
+import { createServerObservability } from '@jadwaloka/observability/server';
 import { classifyMcpPath, validateMcpOrigin } from './lib/mcp-path';
 import { problemResponse } from './lib/problem-details';
 import { sanitizeErrorForSlack, sendSlackMessage } from './lib/slack';
@@ -33,10 +33,10 @@ import { syncWorkspaceAnalytics } from './cron/analytics-sync';
 import type { AppEnv, Env, PublishingDispatchMessage } from './types';
 
 const ALLOWED_ORIGINS = new Set([
-  'https://postinger.id',
-  'https://www.postinger.id',
-  'https://app.postinger.id',
-  'https://admin.postinger.id',
+  'https://jadwaloka.id',
+  'https://www.jadwaloka.id',
+  'https://app.jadwaloka.id',
+  'https://admin.jadwaloka.id',
 ]);
 
 export function createApp(): Hono<AppEnv> {
@@ -55,7 +55,7 @@ export function createApp(): Hono<AppEnv> {
         : ((env.API_PUBLIC_URL || '')).includes('workers.dev') ? 'staging'
           : env.API_PUBLIC_URL ? 'production' : 'unknown');
     const observability = createServerObservability(env as unknown as Record<string, unknown>, {
-      service: 'postinger-api',
+      service: 'jadwaloka-api',
       environment,
       release: env.POSTHOG_RELEASE,
     });
@@ -217,7 +217,7 @@ export function createApp(): Hono<AppEnv> {
     if (status >= 500) {
       const sanitized = sanitizeErrorForSlack(err);
       const text = [
-        'Postinger API unexpected error',
+        'Jadwaloka API unexpected error',
         `Environment: ${envName}`,
         `Method: ${method}`,
         `Path: ${path}`,
@@ -230,7 +230,7 @@ export function createApp(): Hono<AppEnv> {
 
       const obs = c.get('observability');
       obs?.captureException(err, {
-        service: 'postinger-api',
+        service: 'jadwaloka-api',
         environment: envName,
         release: env.POSTHOG_RELEASE,
         requestId,
@@ -287,7 +287,7 @@ export default {
       : (env.API_PUBLIC_URL || '').includes('workers.dev') ? 'staging'
         : env.API_PUBLIC_URL ? 'production' : 'unknown');
     const obs = createServerObservability(env as unknown as Record<string, unknown>, {
-      service: 'postinger-cron',
+      service: 'jadwaloka-cron',
       environment,
       release: env.POSTHOG_RELEASE,
     });
@@ -297,7 +297,7 @@ export default {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`${operation} failed:`, message);
       obs.captureException(error, {
-        service: 'postinger-cron',
+        service: 'jadwaloka-cron',
         environment,
         release: env.POSTHOG_RELEASE,
         operation,
@@ -351,7 +351,7 @@ export default {
       : (env.API_PUBLIC_URL || '').includes('workers.dev') ? 'staging'
         : env.API_PUBLIC_URL ? 'production' : 'unknown');
     const obs = createServerObservability(env as unknown as Record<string, unknown>, {
-      service: 'postinger-queue-consumer',
+      service: 'jadwaloka-queue-consumer',
       environment,
       release: env.POSTHOG_RELEASE,
     });
@@ -423,7 +423,7 @@ export default {
         }));
         try {
           obs.captureException(error, {
-            service: 'postinger-queue-consumer',
+            service: 'jadwaloka-queue-consumer',
             environment,
             release: env.POSTHOG_RELEASE,
             operation: 'publisher.queue.consume',

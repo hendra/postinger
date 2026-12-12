@@ -2,17 +2,17 @@
 import DocsLayout from "../layouts/DocsLayout.astro";
 ---
 <DocsLayout
-  title="Postinger Developer Docs"
-  description="Mulai membangun integrasi Postinger lewat REST API, CLI, atau MCP. Panduan untuk autentikasi, publikasi sosial, media, dan analytics."
+  title="Jadwaloka Developer Docs"
+  description="Mulai membangun integrasi Jadwaloka lewat REST API, CLI, atau MCP. Panduan untuk autentikasi, publikasi sosial, media, dan analytics."
   section="Panduan developer"
 >
-  <h1>Selamat datang di Postinger</h1>
+  <h1>Selamat datang di Jadwaloka</h1>
   <p class="lead">
     Rencanakan, jadwalkan, publikasikan, dan ukur konten sosial melalui API, terminal, atau AI assistant.
     Pilih cara integrasi yang paling cocok dengan workflow Anda.
   </p>
   <p>
-    Postinger menghubungkan akun sosial workspace Anda dan menerapkan aturan platform, izin, serta batas paket
+    Jadwaloka menghubungkan akun sosial workspace Anda dan menerapkan aturan platform, izin, serta batas paket
     yang sama untuk setiap integrasi.
   </p>
 
@@ -26,7 +26,7 @@ import DocsLayout from "../layouts/DocsLayout.astro";
     <a class="section-card no-underline transition hover:-translate-y-0.5 hover:border-[#B9DCD3]" href="/cli" style="text-decoration:none;">
       <p class="m-0 font-mono text-[11px] font-600 uppercase tracking-[0.06em] text-[#0F8F7A]">CLI</p>
       <p class="mt-2 mb-0 text-[15px] font-700 text-[#17202A]">Kerja dari terminal</p>
-      <p class="mt-2 mb-0 text-[13px] leading-7 text-[#66798D]">Jalankan perintah Postinger dari terminal atau workflow CI. CLI saat ini dibangun dari source monorepo.</p>
+      <p class="mt-2 mb-0 text-[13px] leading-7 text-[#66798D]">Jalankan perintah Jadwaloka dari terminal atau workflow CI. CLI saat ini dibangun dari source monorepo.</p>
     </a>
     <a class="section-card no-underline transition hover:-translate-y-0.5 hover:border-[#B9DCD3]" href="/mcp" style="text-decoration:none;">
       <p class="m-0 font-mono text-[11px] font-600 uppercase tracking-[0.06em] text-[#0F8F7A]">MCP</p>
@@ -36,12 +36,12 @@ import DocsLayout from "../layouts/DocsLayout.astro";
   </div>
 
   <p>
-    API, CLI, dan MCP bekerja pada workspace yang Anda pilih. Postinger tetap memeriksa izin akun,
+    API, CLI, dan MCP bekerja pada workspace yang Anda pilih. Jadwaloka tetap memeriksa izin akun,
     validasi platform, jadwal, dan batas paket sebelum menjalankan perubahan.
   </p>
 
   <h2 id="base-url">Base URL API</h2>
-  <pre><code>https://api.postinger.id</code></pre>
+  <pre><code>https://api.jadwaloka.id</code></pre>
   <p>Endpoint REST berada di bawah <code>/v1/api</code>; MCP tersedia di <code>/v1/mcp</code>.</p>
 
   <h2 id="quickstart">Mulai di sini</h2>
@@ -59,9 +59,9 @@ import DocsLayout from "../layouts/DocsLayout.astro";
   </div>
 
   <h3>Request API pertama</h3>
-  <p>Minta owner atau admin workspace membuat API token dengan scope <code>read</code>. Simpan sebagai <code>POSTINGER_API_KEY</code> di environment Anda, lalu periksa akses token:</p>
-  <pre><code>curl https://api.postinger.id/v1/api/whoami \
-  -H "Authorization: Bearer $POSTINGER_API_KEY"</code></pre>
+  <p>Minta owner atau admin workspace membuat API token dengan scope <code>read</code>. Simpan sebagai <code>JADWALOKA_API_KEY</code> di environment Anda, lalu periksa akses token:</p>
+  <pre><code>curl https://api.jadwaloka.id/v1/api/whoami \
+  -H "Authorization: Bearer $JADWALOKA_API_KEY"</code></pre>
 
   <h2 id="konsep-utama">Bagaimana semuanya terhubung</h2>
   <div class="grid gap-4 sm:grid-cols-3" style="margin-top:1.2rem;">

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
 import { buildWorkspacePlanSummary } from '../lib/plans';
-import { MESSAGES_ID, TIMEZONE_IDS, type TimezoneId } from '@postinger/shared';
+import { MESSAGES_ID, TIMEZONE_IDS, type TimezoneId } from '@jadwaloka/shared';
 import type { AppEnv } from '../types';
 
 export const meRoutes = new Hono<AppEnv>();

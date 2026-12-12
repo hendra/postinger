@@ -1,8 +1,8 @@
-// OAuth provider helpers for postinger.id social publishing.
+// OAuth provider helpers for jadwaloka.id social publishing.
 //
 // Stable error contract: provider failures throw `OAuthProviderError` with a stable `code`.
 // Provider payloads are never forwarded in error messages and never attached to the error.
-import type { Platform } from '@postinger/db';
+import type { Platform } from '@jadwaloka/db';
 
 export type { Platform };
 

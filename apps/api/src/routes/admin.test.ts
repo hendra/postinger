@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 import {
   DAILY_PUBLISH_LIMITS,
   FREE_TIER_QUOTAS,
@@ -7,7 +7,7 @@ import {
   PHASE1_PLATFORMS,
   PLAN_DEFINITIONS,
   PLATFORM_LABELS,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 import worker, { app } from '../index';
 import type { Env } from '../types';
 
@@ -33,10 +33,10 @@ const BASE_ENV: Env = {
   TIGRIS_ACCESS_KEY_ID: 'tid_test',
   TIGRIS_SECRET_ACCESS_KEY: 'tsec_test',
   TIGRIS_BUCKET: 'postinger-media',
-  MEDIA_PUBLIC_BASE_URL: 'https://media.postinger.id',
+  MEDIA_PUBLIC_BASE_URL: 'https://media.jadwaloka.id',
   BREVO_API_KEY: 'xkeysib-test',
-  BREVO_SENDER_EMAIL: 'noreply@postinger.id',
-  BREVO_SENDER_NAME: 'Postinger.id',
+  BREVO_SENDER_EMAIL: 'noreply@jadwaloka.id',
+  BREVO_SENDER_NAME: 'Jadwaloka.id',
   GOOGLE_CLIENT_ID: 'test-google-client-id',
   GOOGLE_CLIENT_SECRET: 'test-google-secret',
   META_APP_ID: 'test-meta-app-id',
@@ -95,7 +95,7 @@ describe('apps/api admin routes & singleton c.env', () => {
     spyOn(dbModule, 'createSupabaseUser').mockImplementation(mockCreateSupabaseUser as any);
 
     mockGetUser.mockResolvedValue({
-      data: { user: { id: ADMIN_USER_ID, email: 'admin@postinger.id' } },
+      data: { user: { id: ADMIN_USER_ID, email: 'admin@jadwaloka.id' } },
       error: null,
     });
   });
@@ -111,7 +111,7 @@ describe('apps/api admin routes & singleton c.env', () => {
 
   it('returns 403 when authenticated user is not an admin', async () => {
     mockGetUser.mockResolvedValue({
-      data: { user: { id: NORMAL_USER_ID, email: 'user@postinger.id' } },
+      data: { user: { id: NORMAL_USER_ID, email: 'user@jadwaloka.id' } },
       error: null,
     });
     mockFrom.mockImplementation((table: string) => {
@@ -479,7 +479,7 @@ describe('apps/api admin routes & singleton c.env', () => {
 
   it('GET /v1/admin/users returns exact total and hasMore pagination metadata', async () => {
     const users = [
-      { id: ADMIN_USER_ID, email: 'admin@postinger.id', full_name: 'Admin', role: 'admin', created_at: '2026-12-01T00:00:00Z' },
+      { id: ADMIN_USER_ID, email: 'admin@jadwaloka.id', full_name: 'Admin', role: 'admin', created_at: '2026-12-01T00:00:00Z' },
     ];
     let profileCalls = 0;
     mockFrom.mockImplementation((table: string) => {
@@ -659,7 +659,7 @@ describe('apps/api admin routes & singleton c.env', () => {
         trial_used_plans: ['plus'],
         created_at: '2026-10-01T00:00:00Z',
         updated_at: '2026-10-01T00:00:00Z',
-        profiles: { id: ADMIN_USER_ID, email: 'admin@postinger.id', full_name: 'Admin' },
+        profiles: { id: ADMIN_USER_ID, email: 'admin@jadwaloka.id', full_name: 'Admin' },
       },
     ];
 
@@ -754,7 +754,7 @@ describe('apps/api admin routes & singleton c.env', () => {
     expect(badFilterRes.status).toBe(400);
 
     mockGetUser.mockResolvedValue({
-      data: { user: { id: NORMAL_USER_ID, email: 'user@postinger.id' } },
+      data: { user: { id: NORMAL_USER_ID, email: 'user@jadwaloka.id' } },
       error: null,
     });
     mockFrom.mockImplementation((table: string) => {
@@ -1008,7 +1008,7 @@ describe('apps/api admin routes & singleton c.env', () => {
 
     // Non-admin -> 403
     mockGetUser.mockResolvedValue({
-      data: { user: { id: NORMAL_USER_ID, email: 'user@postinger.id' } },
+      data: { user: { id: NORMAL_USER_ID, email: 'user@jadwaloka.id' } },
       error: null,
     });
     mockFrom.mockImplementation((table: string) => {

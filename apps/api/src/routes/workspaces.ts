@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { MESSAGES_ID, getPlanDefinition, resolveEffectivePlan } from '@postinger/shared';
+import { MESSAGES_ID, getPlanDefinition, resolveEffectivePlan } from '@jadwaloka/shared';
 import { authMiddleware } from '../middleware/auth';
 import { generateAgentToken, hashAgentToken, normalizeScopes } from '../lib/agent-tokens';
 import { recordWorkspaceAudit } from '../lib/audit';

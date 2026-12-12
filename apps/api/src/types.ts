@@ -1,6 +1,6 @@
-import type { ProfileRole, TypedSupabaseClient } from '@postinger/db';
-import type { PlanId, PlanStatus } from '@postinger/shared';
-import type { ServerObservability } from '@postinger/observability/server';
+import type { ProfileRole, TypedSupabaseClient } from '@jadwaloka/db';
+import type { PlanId, PlanStatus } from '@jadwaloka/shared';
+import type { ServerObservability } from '@jadwaloka/observability/server';
 
 export interface Env {
   PUBLISHING_QUEUE?: Queue<PublishingDispatchMessage>;

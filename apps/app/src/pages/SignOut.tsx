@@ -7,7 +7,7 @@ const SITE_URL = import.meta.env.PUBLIC_SITE_URL as string | undefined;
 /**
  * App-owned sign-out hand-off used by the marketing website.
  *
- * postinger.id cannot invalidate the app origin's Supabase session, so the
+ * jadwaloka.id cannot invalidate the app origin's Supabase session, so the
  * website links here (`/signout?next=<website>`); the real session is cleared
  * on the app origin and the visitor is returned to an allowlisted public page.
  */

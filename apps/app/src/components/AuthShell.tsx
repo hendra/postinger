@@ -10,7 +10,7 @@ import {
   ShieldCheckIcon,
 } from './AuthIcons';
 
-const SITE_URL = (import.meta.env.PUBLIC_SITE_URL as string | undefined) || 'https://postinger.id';
+const SITE_URL = (import.meta.env.PUBLIC_SITE_URL as string | undefined) || 'https://jadwaloka.id';
 
 interface AuthShellProps {
   title: string;
@@ -50,7 +50,7 @@ function BrandLockup() {
         <BrandBoltIcon size={18} />
       </span>
       <span class="auth-brand-wordmark">
-        Postinger<span>.id</span>
+        Jadwaloka<span>.id</span>
       </span>
     </a>
   );
@@ -68,7 +68,7 @@ export function AuthShell({ title, subtitle, authMode, children, footer }: AuthS
 
   return (
     <div class="auth-page">
-      <aside class="auth-showcase" aria-label="Ringkasan platform Postinger">
+      <aside class="auth-showcase" aria-label="Ringkasan platform Jadwaloka">
         <div class="auth-showcase-top">
           <BrandLockup />
         </div>
@@ -102,7 +102,7 @@ export function AuthShell({ title, subtitle, authMode, children, footer }: AuthS
         </div>
 
         <footer class="auth-showcase-foot">
-          <span>&copy; 2026 Postinger.id</span>
+          <span>&copy; 2026 Jadwaloka.id</span>
           <span class="auth-trust-badge">
             <ShieldCheckIcon size={15} />
             Akses aman lewat Supabase

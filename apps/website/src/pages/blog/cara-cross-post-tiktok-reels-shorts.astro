@@ -7,7 +7,7 @@ const toc = [
   { id: 'lapisan-1-master', label: 'Lapisan 1: File master bersih' },
   { id: 'lapisan-2-adaptasi', label: 'Lapisan 2: Adaptasi per platform' },
   { id: 'lapisan-3-timing', label: 'Lapisan 3: Staggered timing' },
-  { id: 'workflow-postinger', label: 'Workflow di Postinger' },
+  { id: 'workflow-jadwaloka', label: 'Workflow di Jadwaloka' },
   { id: 'kesalahan-cross-post', label: 'Kesalahan cross-post' },
   { id: 'contoh-workflow-mingguan', label: 'Contoh workflow mingguan' },
   { id: 'faq', label: 'FAQ' },
@@ -15,7 +15,7 @@ const toc = [
 const faqs = [
   { q: 'Apakah cross-post video yang sama bisa merusak reach?', a: 'Tidak otomatis. Yang sering bermasalah adalah video ber-watermark, caption mentah yang sama persis, dan publish di semua platform di menit yang sama. Dengan file master bersih, adaptasi caption/cover, dan jeda waktu, cross-post bisa tetap aman dan efisien.' },
   { q: 'Bolehkah upload video TikTok yang ada watermark ke Reels atau Shorts?', a: 'Sebaiknya hindari. Watermark platform lain bisa menurunkan kesan kualitas dan berisiko distribusi kurang optimal. Gunakan file master bersih tanpa watermark TikTok/CapCut.' },
-  { q: 'Apakah Postinger bisa memposting ke TikTok, Reels, YouTube Shorts, dan Facebook sekaligus?', a: 'Postinger MVP mendukung YouTube, Instagram, Facebook, dan TikTok. Kamu bisa menghubungkan akun lewat login resmi, upload media, isi caption manual (termasuk opsi platform yang tersedia), lalu jadwalkan atau terbitkan sekarang dan pantau status di Antrian Posting.' },
+  { q: 'Apakah Jadwaloka bisa memposting ke TikTok, Reels, YouTube Shorts, dan Facebook sekaligus?', a: 'Jadwaloka MVP mendukung YouTube, Instagram, Facebook, dan TikTok. Kamu bisa menghubungkan akun lewat login resmi, upload media, isi caption manual (termasuk opsi platform yang tersedia), lalu jadwalkan atau terbitkan sekarang dan pantau status di Antrian Posting.' },
   { q: 'Apakah caption harus sama di semua platform?', a: 'Tidak harus. Lebih baik adaptasi. TikTok bisa lebih santai, Instagram lebih visual-komunitas, YouTube Shorts butuh judul yang jelas, Facebook bisa lebih kontekstual. Inti pesannya sama, kemasannya beda.' },
   { q: 'Berapa jeda waktu ideal antar platform?', a: 'Tidak ada angka wajib. Titik awal aman: beri jeda beberapa jam sampai 1 hari antar platform, terutama jika audiensmu overlap. Misalnya TikTok malam ini, Reels besok siang, Shorts sore hari.' },
 ];
@@ -25,14 +25,14 @@ const howTo = {
     { name: 'Siapkan file master bersih', text: 'Export video vertikal 9:16 tanpa watermark TikTok/CapCut dalam kualitas tajam.' },
     { name: 'Adaptasi metadata per platform', text: 'Sesuaikan judul/caption, hashtag, cover, dan opsi platform (mis. privasi TikTok/judul YouTube).' },
     { name: 'Atur staggered timing', text: 'Jadwalkan publish dengan jeda waktu antar platform agar tidak terasa spam.' },
-    { name: 'Upload ke Postinger', text: 'Hubungkan akun via OAuth, upload media, pilih target akun, lalu jadwalkan.' },
+    { name: 'Upload ke Jadwaloka', text: 'Hubungkan akun via OAuth, upload media, pilih target akun, lalu jadwalkan.' },
     { name: 'Pantau antrian', text: 'Cek status per target di Antrian Posting dan perbaiki jika ada error.' },
   ],
 };
 ---
-<BlogArticle post={post} toc={toc} tldr="Cross-post 1 video pendek ke TikTok, Instagram Reels, YouTube Shorts, dan Facebook Reels bisa efektif kalau pakai metode 3 lapis: (1) file master bersih 9:16 tanpa watermark, (2) adaptasi caption/judul/hashtag/cover per platform, (3) staggered timing (beri jeda jam/hari antar platform). Dengan Postinger, kamu bisa menyiapkan distribusi dari satu dashboard, lalu memantau status publish di Antrian Posting." faqs={faqs} howTo={howTo}
+<BlogArticle post={post} toc={toc} tldr="Cross-post 1 video pendek ke TikTok, Instagram Reels, YouTube Shorts, dan Facebook Reels bisa efektif kalau pakai metode 3 lapis: (1) file master bersih 9:16 tanpa watermark, (2) adaptasi caption/judul/hashtag/cover per platform, (3) staggered timing (beri jeda jam/hari antar platform). Dengan Jadwaloka, kamu bisa menyiapkan distribusi dari satu dashboard, lalu memantau status publish di Antrian Posting." faqs={faqs} howTo={howTo}
   ctaTitle="Distribusikan video pendek dari satu dashboard"
-  ctaText="Pakai Postinger Gratis MVP untuk menjadwalkan TikTok, Instagram, Facebook, dan YouTube dengan login resmi OAuth."
+  ctaText="Pakai Jadwaloka Gratis MVP untuk menjadwalkan TikTok, Instagram, Facebook, dan YouTube dengan login resmi OAuth."
   ctaHref="/harga"
   ctaLabel="Coba Workflow Cross-Post →"
 >
@@ -76,7 +76,7 @@ const howTo = {
       </tbody>
     </table>
   </div>
-  <p>Kalau kamu butuh bantuan merangkai kata, gunakan <a href="/blog/ai-caption-bahasa-indonesia">template caption Bahasa Indonesia</a>. Ingat: AI Caption belum tersedia di Postinger MVP, jadi caption tetap kamu isi manual di composer.</p>
+  <p>Kalau kamu butuh bantuan merangkai kata, gunakan <a href="/blog/ai-caption-bahasa-indonesia">template caption Bahasa Indonesia</a>. Ingat: AI Caption belum tersedia di Jadwaloka MVP, jadi caption tetap kamu isi manual di composer.</p>
 
   <h2 id="lapisan-3-timing" class="blog-h2">Lapisan 3 — Staggered Timing (Jeda Antar Platform)</h2>
   <p>Jangan publish semua platform di menit yang sama. Selain membuat audiens yang mengikuti kamu di banyak platform merasa "lihat konten sama terus", kamu juga kehilangan kesempatan belajar jam terbaik per platform.</p>
@@ -93,8 +93,8 @@ const howTo = {
   </div>
   <p>Ini hanya contoh. Sesuaikan dengan insight audiensmu. Untuk acuan jam awal, lihat <a href="/blog/jam-terbaik-posting-2026">jam terbaik posting TikTok & IG</a> dan <a href="/blog/jam-terbaik-upload-youtube-facebook">jam terbaik upload YouTube & Facebook</a>.</p>
 
-  <h2 id="workflow-postinger" class="blog-h2">Workflow Cross-Post dari Postinger (Step-by-Step)</h2>
-  <p>Di Postinger MVP, kamu bisa menyiapkan distribusi lintas platform dengan alur yang jelas:</p>
+  <h2 id="workflow-jadwaloka" class="blog-h2">Workflow Cross-Post dari Jadwaloka (Step-by-Step)</h2>
+  <p>Di Jadwaloka MVP, kamu bisa menyiapkan distribusi lintas platform dengan alur yang jelas:</p>
   <ol class="blog-ol">
     <li><strong>Hubungkan akun</strong> YouTube, Instagram, Facebook, dan/atau TikTok lewat login resmi OAuth.</li>
     <li><strong>Upload media master</strong> (1 video) ke composer.</li>
@@ -126,7 +126,7 @@ const howTo = {
   <ol class="blog-ol">
     <li><strong>Senin:</strong> rekam 3 video master, simpan file bersih.</li>
     <li><strong>Selasa:</strong> edit, buat cover, tulis 3 versi caption (TikTok/IG/FB) dan judul YouTube.</li>
-    <li><strong>Rabu:</strong> upload ke Postinger, atur staggered timing, cek Antrian Posting.</li>
+    <li><strong>Rabu:</strong> upload ke Jadwaloka, atur staggered timing, cek Antrian Posting.</li>
     <li><strong>Kamis–Minggu:</strong> pantau komentar dan performa, catat hook/caption mana yang bekerja.</li>
   </ol>
   <p>Dengan ritme ini, kamu tidak perlu mengulang proses upload setiap hari. Kamu juga punya ruang untuk mengevaluasi hasil, bukan sekadar mengejar posting berikutnya.</p>

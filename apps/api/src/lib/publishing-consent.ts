@@ -1,4 +1,4 @@
-import type { Platform } from '@postinger/shared';
+import type { Platform } from '@jadwaloka/shared';
 import { headTigrisObject } from './tigris';
 
 export type ConsentNoticeVersion = 'tiktok-content-posting-v1' | 'youtube-upload-v1';

@@ -8,7 +8,7 @@
 
 ## 1. Intent & Why
 
-Postinger currently supports publishing to six platforms (`instagram`, `facebook`, `tiktok`, `youtube`, `threads`, `pinterest`), but validation is mostly one-size-fits-all:
+Jadwaloka currently supports publishing to six platforms (`instagram`, `facebook`, `tiktok`, `youtube`, `threads`, `pinterest`), but validation is mostly one-size-fits-all:
 - A single global `2,200`-character caption limit (`CAPTION_MAX_LENGTH`), which overflows **Threads** (`500` chars) and **Pinterest** (`500` chars).
 - Basic MIME and file-size checks (`10 MB` image / `50 MB` video) with no aspect-ratio, resolution, or video-duration checks.
 - Missing platform app-review requirements — most critically TikTok's UX & Content Posting API rules (`creator_info/query`, no pre-selected privacy default, commercial content disclosure, music-usage consent) and YouTube's `selfDeclaredMadeForKids` declaration.
@@ -29,7 +29,7 @@ Postinger currently supports publishing to six platforms (`instagram`, `facebook
 - Implement **app-review compliance flows** for TikTok, Meta (Instagram/Facebook/Threads), YouTube, and Pinterest.
 
 ### Non-Goals
-- Multi-media carousels, Instagram/Facebook Stories, or TikTok Photo Mode (Postinger remains `max(1)` media attachment per post).
+- Multi-media carousels, Instagram/Facebook Stories, or TikTok Photo Mode (Jadwaloka remains `max(1)` media attachment per post).
 - Changing `FREE_TIER_QUOTAS` (`10 MB` image / `50 MB` video) or `DAILY_PUBLISH_LIMITS`.
 - Billing or paid-tier feature gating.
 

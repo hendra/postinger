@@ -14,7 +14,7 @@ Stage 2 has two distinct causes:
 
 ## Evidence reviewed
 
-- Stage 2 evidence: `/tmp/postinger-mcp-evidence-8Iy5Zm/stage2-1796561697-1084393/`
+- Stage 2 evidence: `/tmp/jadwaloka-mcp-evidence-8Iy5Zm/stage2-1796561697-1084393/`
 - `matrix2/matrix-summary.md`, raw W13/W11a response files, Wrangler logs, Keeper logs, supervisor logs, both `cleanup-diagnostics.json` files.
 - `apps/api/src/lib/mcp-path.ts`
 - `apps/api/src/index.ts`
@@ -33,7 +33,7 @@ The raw response is:
 
 ```text
 HTTP/1.1 401 Unauthorized
-Access-Control-Allow-Origin: https://app.postinger.id
+Access-Control-Allow-Origin: https://app.jadwaloka.id
 {"error":"Sesi tidak valid atau sudah berakhir. Silakan masuk kembali."}
 ```
 
@@ -161,10 +161,10 @@ Recommendation: formally approve a narrowly specified matrix phase in the superv
 The approved generated config includes:
 
 ```toml
-tsconfig = "/home/hendra/Documents/projects/personal/postinger/apps/api/tsconfig.json"
+tsconfig = "/home/hendra/Documents/projects/personal/jadwaloka/apps/api/tsconfig.json"
 ```
 
-The first execution failed before readiness because Wrangler 4.171.0 attempted to load `home/hendra/Documents/projects/personal/postinger/apps/api/tsconfig.json` without the leading slash. The executed copy omitted the line, allowing the second run to start.
+The first execution failed before readiness because Wrangler 4.171.0 attempted to load `home/hendra/Documents/projects/personal/jadwaloka/apps/api/tsconfig.json` without the leading slash. The executed copy omitted the line, allowing the second run to start.
 
 Omission is not behavior-neutral: Wrangler then chooses its inferred/default TypeScript configuration. That can change Worker build/module resolution and is not a valid silent substitute for the approved Worker build configuration.
 

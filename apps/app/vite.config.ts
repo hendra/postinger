@@ -2,7 +2,7 @@ import { defineConfig, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 import fs from 'node:fs';
 import path from 'node:path';
-import { postingerPwaPlugin } from './src/pwa/vite-pwa-plugin';
+import { jadwalokaPwaPlugin } from './src/pwa/vite-pwa-plugin';
 
 function compactHtmlProduction(): Plugin {
   const minify = (html: string): string =>
@@ -51,7 +51,7 @@ function compactHtmlProduction(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [preact(), postingerPwaPlugin(), compactHtmlProduction()],
+  plugins: [preact(), jadwalokaPwaPlugin(), compactHtmlProduction()],
   envPrefix: 'PUBLIC_',
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },

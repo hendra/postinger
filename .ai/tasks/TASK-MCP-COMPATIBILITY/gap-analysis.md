@@ -1,6 +1,6 @@
-# Gap Analysis: Postinger MCP Server
+# Gap Analysis: Jadwaloka MCP Server
 
-This document maps verified gaps in the current Postinger MCP implementation (`apps/api/src/routes/mcp.ts`, `apps/api/src/middleware/agent-token-auth.ts`, `apps/api/src/index.ts`, `apps/api/src/routes/mcp.test.ts`) against the MCP `2025-03-26` / `2025-06-18` Streamable HTTP specifications and target clients.
+This document maps verified gaps in the current Jadwaloka MCP implementation (`apps/api/src/routes/mcp.ts`, `apps/api/src/middleware/agent-token-auth.ts`, `apps/api/src/index.ts`, `apps/api/src/routes/mcp.test.ts`) against the MCP `2025-03-26` / `2025-06-18` Streamable HTTP specifications and target clients.
 
 ## 1. Protocol, Origin & Transport Gaps (Addressed in Phase 1)
 

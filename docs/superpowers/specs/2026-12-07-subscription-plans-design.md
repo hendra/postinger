@@ -8,9 +8,9 @@
 
 ## 1. Intent & Why
 
-Postinger currently operates with a single hardcoded MVP free tier (`FREE_TIER_QUOTAS`), no team-seat or API-key caps, per-platform account limits instead of total workspace limits, and "Segera hadir" placeholders on the marketing website.
+Jadwaloka currently operates with a single hardcoded MVP free tier (`FREE_TIER_QUOTAS`), no team-seat or API-key caps, per-platform account limits instead of total workspace limits, and "Segera hadir" placeholders on the marketing website.
 
-To support real customer acquisition and monetization in Indonesia, Postinger needs three clear workspace-scoped subscription plans—**Free**, **Standard**, and **Pro**—with a **14-day free trial** on Standard and Pro, full server-side quota enforcement, usage visibility in the dashboard, admin plan management, and updated pricing pages on the marketing website.
+To support real customer acquisition and monetization in Indonesia, Jadwaloka needs three clear workspace-scoped subscription plans—**Free**, **Standard**, and **Pro**—with a **14-day free trial** on Standard and Pro, full server-side quota enforcement, usage visibility in the dashboard, admin plan management, and updated pricing pages on the marketing website.
 
 ---
 
@@ -44,7 +44,7 @@ monthlyLimit = plan.apiRequestsPerAccountPerMonth * max(1, activeConnectedSocial
 ## 3. Goals, Non-Goals & Anti-Goals
 
 ### Goals
-- Define a single source of truth for plans and quotas in `@postinger/shared`.
+- Define a single source of truth for plans and quotas in `@jadwaloka/shared`.
 - Persist workspace plan state, 14-day trial state, and trial history in PostgreSQL (`packages/db`).
 - Enforce all plan limits server-side across Web App API, REST API (`/v1/api/*`), MCP (`/v1/mcp`), and Bulk Import.
 - Provide a self-serve 14-day trial activation flow for Standard and Pro (1 trial per plan per workspace).
@@ -145,7 +145,7 @@ In `apps/api/src/lib/workspace.ts` (and a new `apps/api/src/lib/plans.ts` helper
   - Update `Settings.tsx` (or add a dedicated Plan & Usage section) to display:
     - Current plan badge, status (`Aktif`, `Uji Coba 14 Hari`, `Berakhir`), and expiry/trial countdown.
     - Usage progress bars for Seats, Social Accounts, Daily Posts, API Keys, and Monthly API Requests.
-    - 1-click "Mulai Uji Coba 14 Hari" buttons for Standard & Pro (when eligible) and "Upgrade Paket" CTA (`mailto:halo@postinger.id?subject=Upgrade%20Postinger`, with optional `PUBLIC_UPGRADE_WHATSAPP_URL` support for adding WhatsApp later).
+    - 1-click "Mulai Uji Coba 14 Hari" buttons for Standard & Pro (when eligible) and "Upgrade Paket" CTA (`mailto:halo@jadwaloka.id?subject=Upgrade%20Jadwaloka`, with optional `PUBLIC_UPGRADE_WHATSAPP_URL` support for adding WhatsApp later).
   - Surface clear quota-reached banners/prompts in `Accounts.tsx`, `Composer.tsx`, and `Settings.tsx` (Team & API Keys).
 - **Admin Dashboard (`apps/admin`):**
   - Add a Workspaces / Subscriptions management panel in `AdminDashboard.tsx` to search workspaces, inspect plan/trial status, and assign/extend `free`, `standard`, or `pro`.

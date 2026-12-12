@@ -2,13 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Remove all remaining Node.js runtime, script, and `vitest` test-runner dependencies from Postinger and standardize on Bun `1.4.4` across CI, scripts, tests, and docs.
+**Goal:** Remove all remaining Node.js runtime, script, and `vitest` test-runner dependencies from Jadwaloka and standardize on Bun `1.4.4` across CI, scripts, tests, and docs.
 
 **Architecture:** Replace the `node` step in `.github/workflows/deploy.yml` with `oven-sh/setup-bun@v2` + `bun`, rewrite `scripts/` to use Bun-native APIs without `node:*` imports, and migrate all test suites (`packages/shared`, `apps/app`, `apps/api`, `scripts/seed-demo.test.ts`) from `vitest` to `bun:test` with `@types/bun` for TypeScript support. Preserve `compatibility_flags = ["nodejs_compat"]` in `apps/api/wrangler.toml` and existing build tools (`wrangler`, `turbo`, `astro`, `vite`).
 
 **Tech Stack:** Bun `1.4.4`, `bun:test`, `@types/bun`, Turborepo, TypeScript, Hono, Preact.
 
-**Spec:** [2026-12-06-bun-native-migration-design.md](file:///home/hendra/Documents/projects/personal/postinger/.worktrees/bun-native-migration/docs/superpowers/specs/2026-12-06-bun-native-migration-design.md)
+**Spec:** [2026-12-06-bun-native-migration-design.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.worktrees/bun-native-migration/docs/superpowers/specs/2026-12-06-bun-native-migration-design.md)
 
 ## Global Constraints
 
@@ -44,7 +44,7 @@
   Replace `#!/usr/bin/env node` with `#!/usr/bin/env bun` and update the usage comment to `bun scripts/validate-migrations.mjs`. Replace `node:fs`, `node:url`, and `node:path` imports with Bun-native APIs (`import.meta.dir`, `Bun.file(...).text()`, `new Bun.Glob('*.sql').scanSync(...)`). Keep all validation checks and exit behavior identical.
 
 - [ ] **Step 3: Remove `node:module` `createRequire` from `scripts/seed-demo.ts`**
-  Remove `import { createRequire } from 'node:module'` and `loadCreateClient()`. Import `createClient` directly from `../packages/db/node_modules/@supabase/supabase-js` (or `@supabase/supabase-js` if hoisted/resolved by Bun, or re-exported from `@postinger/db`) so `bun scripts/seed-demo.ts` resolves without `node:module`.
+  Remove `import { createRequire } from 'node:module'` and `loadCreateClient()`. Import `createClient` directly from `../packages/db/node_modules/@supabase/supabase-js` (or `@supabase/supabase-js` if hoisted/resolved by Bun, or re-exported from `@jadwaloka/db`) so `bun scripts/seed-demo.ts` resolves without `node:module`.
 
 - [ ] **Step 4: Update `scripts/seed-super-admin.ts` and `docs/environments.md`**
   Update the `npx tsx` usage comment in `scripts/seed-super-admin.ts` to `bun scripts/seed-super-admin.ts`. Replace `npm run` / `npx` command examples in `docs/environments.md` with `bun run` / `bunx`.
@@ -85,8 +85,8 @@
   Replace `from 'vitest'` with `from 'bun:test'` in `scripts/seed-demo.test.ts`, `packages/shared/src/schemas.test.ts`, and the 5 test files under `apps/app/src/lib/*.test.ts`.
 
 - [ ] **Step 3: Verify `scripts`, `packages/shared`, and `apps/app` tests and typecheck**
-  Run: `bun test scripts/seed-demo.test.ts && bun run --filter @postinger/shared test && bun run --filter @postinger/app test && bun run --filter @postinger/shared typecheck && bun run --filter @postinger/app typecheck`
-  Expected: All 6 `seed-demo` tests, 56 `@postinger/shared` tests, and 43 `@postinger/app` tests pass; typecheck passes with 0 errors.
+  Run: `bun test scripts/seed-demo.test.ts && bun run --filter @jadwaloka/shared test && bun run --filter @jadwaloka/app test && bun run --filter @jadwaloka/shared typecheck && bun run --filter @jadwaloka/app typecheck`
+  Expected: All 6 `seed-demo` tests, 56 `@jadwaloka/shared` tests, and 43 `@jadwaloka/app` tests pass; typecheck passes with 0 errors.
 
 - [ ] **Step 4: Commit**
   ```bash

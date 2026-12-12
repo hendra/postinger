@@ -1,14 +1,14 @@
-# Postinger Admin Redesign — Triage-First Command Console
+# Jadwaloka Admin Redesign — Triage-First Command Console
 
 **Date:** 2026-12-07  
 **Status:** Draft (Pending Approval)  
-**Scope:** Frontend-only redesign of `apps/admin` (`@postinger/admin`) on top of existing `/v1/admin/*` API endpoints.
+**Scope:** Frontend-only redesign of `apps/admin` (`@jadwaloka/admin`) on top of existing `/v1/admin/*` API endpoints.
 
 ---
 
 ## 1. Intent & Why
 
-`@postinger/admin` is the internal operational console for Postinger. Today, [AdminDashboard.tsx](file:///home/hendra/Documents/projects/personal/postinger/apps/admin/src/pages/AdminDashboard.tsx) packs everything into a single 470-line file, places a static "Limit Paket Gratis" reference table above the fold, hides useful backend signals (such as `/v1/admin/publisher-status`, platform filtering, and social account names), and relies on plain text instead of scannable icons.
+`@jadwaloka/admin` is the internal operational console for Jadwaloka. Today, [AdminDashboard.tsx](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/admin/src/pages/AdminDashboard.tsx) packs everything into a single 470-line file, places a static "Limit Paket Gratis" reference table above the fold, hides useful backend signals (such as `/v1/admin/publisher-status`, platform filtering, and social account names), and relies on plain text instead of scannable icons.
 
 The redesign optimizes the console for **under-10-second daily triage**:
 1. **Check publisher worker health** at a glance.
@@ -78,7 +78,7 @@ Split `apps/admin/src/` into focused modules:
   - **Social platforms:** `YouTubeIcon`, `InstagramIcon`, `FacebookIcon`, `TikTokIcon` (with subtle brand-colored badge/icon support).
   - **UI & Actions:** `ActivityIcon`, `AlertTriangleIcon`, `CheckCircleIcon`, `ClockIcon`, `RefreshIcon`, `SearchIcon`, `UsersIcon`, `FileTextIcon`, `TerminalIcon`, `InfoIcon`, `LogOutIcon`, `EyeIcon`, `EyeOffIcon`, `XIcon`, `ExternalFilterIcon`.
 - `src/components/Topbar.tsx`:
-  - Brand mark (`Postinger` + `Admin` pill).
+  - Brand mark (`Jadwaloka` + `Admin` pill).
   - **Publisher Health Pill** (powered by `useSWR('/v1/admin/publisher-status', ..., { refreshInterval: 30000 })`):
     - Shows worker status (`Sehat` / `Ada target gagal` / `Antrean tertunda` / `Memuat...`) + last publish timestamp + failed/pending counts + manual refresh icon button.
     - Clicking the failed count jumps straight to `Postingan` filtered to `failed` (or `partial_failed`).
@@ -109,6 +109,6 @@ Split `apps/admin/src/` into focused modules:
 ## 6. Verification Plan
 
 After implementation:
-1. Run `bun run typecheck -w @postinger/admin` (or `bun run typecheck`).
-2. Run `bun run build -w @postinger/admin` to verify production bundle builds cleanly.
+1. Run `bun run typecheck -w @jadwaloka/admin` (or `bun run typecheck`).
+2. Run `bun run build -w @jadwaloka/admin` to verify production bundle builds cleanly.
 3. Inspect rendered UI in browser or verify all interactive states (SignIn, Publisher Health Pill, KPI quick-jump, Posts status + platform + userId filters, Retry action, Users search + "Lihat post", Logs toggle + redacted JSON, LimitsModal, mobile responsive layout).

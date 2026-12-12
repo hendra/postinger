@@ -59,7 +59,7 @@ internalNotificationRoutes.post('/signup', async (c) => {
     : c.env.API_PUBLIC_URL ? 'production' : 'unknown';
 
   const text = [
-    'Postinger signup',
+    'Jadwaloka signup',
     `Event: user.signup`,
     `Email: ${email}`,
     `User ID: ${id}`,

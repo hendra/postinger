@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { loginWithBrowserOAuth, revokeOAuthToken } from '../auth/oauth';
-import { CliError, PostingerClient, type FetchFn } from '../client';
+import { CliError, JadwalokaClient, type FetchFn } from '../client';
 import {
   getConfigPath,
   loadCredentials,
@@ -26,7 +26,7 @@ export interface AuthCommandDeps {
   readStdin?: () => Promise<string>;
 }
 
-const AUTH_HELP = `Usage: postinger auth <command> [options]
+const AUTH_HELP = `Usage: jadwaloka auth <command> [options]
 
 Commands:
   login    Authenticate via browser OAuth 2.1 PKCE or --api-key
@@ -148,13 +148,13 @@ async function handleLogin(
   const profileName =
     parsed.values.profile?.trim() ||
     opts.profile?.trim() ||
-    env.POSTINGER_PROFILE?.trim() ||
+    env.JADWALOKA_PROFILE?.trim() || env.POSTINGER_PROFILE?.trim() ||
     'default';
 
   const apiUrl = normalizeAndValidateApiUrl(
     parsed.values['api-url']?.trim() ||
       opts.apiUrl?.trim() ||
-      env.POSTINGER_API_URL?.trim() ||
+      env.JADWALOKA_API_URL?.trim() || env.POSTINGER_API_URL?.trim() ||
       DEFAULT_API_URL
   );
 
@@ -177,7 +177,7 @@ async function handleLogin(
       token: apiKey,
     };
 
-    const client = new PostingerClient({
+    const client = new JadwalokaClient({
       auth: tempAuth,
       fetchFn: deps.fetchFn,
       configPath,
@@ -241,7 +241,7 @@ async function handleLogin(
     clientId: oauthResult.clientId,
   };
 
-  const client = new PostingerClient({
+  const client = new JadwalokaClient({
     auth: tempAuth,
     fetchFn: deps.fetchFn,
     configPath,
@@ -332,7 +332,7 @@ async function handleStatus(
   const auth = await resolveAuth(effectiveOpts, env, configPath);
   if (!auth) {
     throw new CliError(
-      'Not authenticated. Run "postinger auth login" or set POSTINGER_API_KEY.',
+      'Not authenticated. Run "jadwaloka auth login" or set JADWALOKA_API_KEY.',
       {
         code: 'NOT_AUTHENTICATED',
         exitCode: EXIT_CODES.AUTH,
@@ -364,7 +364,7 @@ async function handleStatus(
     statusData,
     () => {
       if (statusData.source === 'env') {
-        console.log('Source:    POSTINGER_API_KEY (environment)');
+        console.log('Source:    JADWALOKA_API_KEY (environment)');
       } else {
         console.log(`Profile:   ${statusData.profile}`);
       }
@@ -428,7 +428,7 @@ async function handleLogout(
   const targetProfile =
     parsed.values.profile?.trim() ||
     opts.profile?.trim() ||
-    env.POSTINGER_PROFILE?.trim() ||
+    env.JADWALOKA_PROFILE?.trim() || env.POSTINGER_PROFILE?.trim() ||
     creds.default_profile;
 
   const profile = targetProfile ? creds.profiles[targetProfile] : undefined;
@@ -447,7 +447,7 @@ async function handleLogout(
   const apiUrl = normalizeAndValidateApiUrl(
     parsed.values['api-url']?.trim() ||
       opts.apiUrl?.trim() ||
-      env.POSTINGER_API_URL?.trim() ||
+      env.JADWALOKA_API_URL?.trim() || env.POSTINGER_API_URL?.trim() ||
       profile.apiUrl ||
       DEFAULT_API_URL
   );

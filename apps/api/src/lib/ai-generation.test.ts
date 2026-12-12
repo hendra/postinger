@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
-import { MESSAGES_ID } from '@postinger/shared';
+import { MESSAGES_ID } from '@jadwaloka/shared';
 import { generateCaptionWithCredits } from './ai-generation';
 
 const originalFetch = globalThis.fetch;

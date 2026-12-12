@@ -1,4 +1,4 @@
-import { createSupabaseAdmin } from '@postinger/db';
+import { createSupabaseAdmin } from '@jadwaloka/db';
 import { decryptToken, encryptToken } from '../lib/crypto';
 import { refreshOAuthToken, type OAuthProviderError } from '../lib/oauth';
 import type { Env } from '../types';

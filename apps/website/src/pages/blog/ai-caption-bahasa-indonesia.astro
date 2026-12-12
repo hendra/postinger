@@ -3,7 +3,7 @@ import BlogArticle from '../../components/BlogArticle.astro';
 import { getBlogPost } from '../../data/blog';
 const post = getBlogPost('ai-caption-bahasa-indonesia')!;
 const toc = [
-  { id: 'fitur-ai-postinger', label: 'Fitur AI Caption & Template di Postinger' },
+  { id: 'fitur-ai-jadwaloka', label: 'Fitur AI Caption & Template di Jadwaloka' },
   { id: '4-formula-caption', label: '4 formula caption efektif' },
   { id: '10-template-caption', label: '10 template caption siap pakai' },
   { id: '5-prompt-ai', label: '5 prompt AI siap copy-paste' },
@@ -11,24 +11,24 @@ const toc = [
   { id: 'faq', label: 'FAQ' },
 ];
 const faqs = [
-  { q: 'Apakah AI Caption sudah tersedia di Postinger?', a: 'Ya! AI Caption & Template Generator kini sudah tersedia langsung di Composer dan Pengaturan Postinger. Kamu bisa memilih bahasa (Indonesia/Inggris), 4 gaya bahasa (santai, profesional, promosi, informatif), dan 3 panjang output.' },
-  { q: 'Bisakah saya menghubungkan Claude, ChatGPT, atau Cursor langsung ke Postinger?', a: 'Bisa. Postinger menyediakan MCP Server dengan autentikasi OAuth 2.1 sehingga Claude, ChatGPT, Cursor, Hermes, dan AI client lainnya bisa langsung membuat draft, mengajukan approval, dan menjadwalkan posting.' },
+  { q: 'Apakah AI Caption sudah tersedia di Jadwaloka?', a: 'Ya! AI Caption & Template Generator kini sudah tersedia langsung di Composer dan Pengaturan Jadwaloka. Kamu bisa memilih bahasa (Indonesia/Inggris), 4 gaya bahasa (santai, profesional, promosi, informatif), dan 3 panjang output.' },
+  { q: 'Bisakah saya menghubungkan Claude, ChatGPT, atau Cursor langsung ke Jadwaloka?', a: 'Bisa. Jadwaloka menyediakan MCP Server dengan autentikasi OAuth 2.1 sehingga Claude, ChatGPT, Cursor, Hermes, dan AI client lainnya bisa langsung membuat draft, mengajukan approval, dan menjadwalkan posting.' },
   { q: 'Bagaimana cara bikin caption AI yang tidak terdengar seperti robot?', a: 'Pilih tone yang sesuai audiens (misalnya Santai untuk TikTok/Threads atau Profesional untuk YouTube/LinkedIn-style), tambahkan kata kunci spesifik produk kamu, lalu edit sedikit agar suara brand tetap terasa.' },
-  { q: 'Berapa panjang caption ideal untuk TikTok vs Instagram?', a: 'Di AI Caption Postinger tersedia opsi Short, Medium, dan Long. TikTok & Threads biasanya efektif dengan ukuran Short/Medium, sedangkan Instagram Carousel atau YouTube deskripsi cocok memakai Medium/Long.' },
-  { q: 'Platform apa saja yang bisa dijadwalkan bersama AI Caption di Postinger?', a: 'Semua 6 platform yang didukung Postinger: YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest.' },
+  { q: 'Berapa panjang caption ideal untuk TikTok vs Instagram?', a: 'Di AI Caption Jadwaloka tersedia opsi Short, Medium, dan Long. TikTok & Threads biasanya efektif dengan ukuran Short/Medium, sedangkan Instagram Carousel atau YouTube deskripsi cocok memakai Medium/Long.' },
+  { q: 'Platform apa saja yang bisa dijadwalkan bersama AI Caption di Jadwaloka?', a: 'Semua 6 platform yang didukung Jadwaloka: YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest.' },
 ];
 ---
-<BlogArticle post={post} toc={toc} tldr="AI Caption & Template Generator Bahasa Indonesia kini sudah tersedia langsung di Postinger (gratis di paket MVP). Kamu bisa membuat caption dan hashtag otomatis dalam 4 gaya bahasa (santai, profesional, promosi, informatif), menyimpannya sebagai template, atau menghubungkan Claude/ChatGPT/Cursor lewat MCP OAuth 2.1 untuk menjadwalkan ke 6 platform." faqs={faqs}
+<BlogArticle post={post} toc={toc} tldr="AI Caption & Template Generator Bahasa Indonesia kini sudah tersedia langsung di Jadwaloka (gratis di paket MVP). Kamu bisa membuat caption dan hashtag otomatis dalam 4 gaya bahasa (santai, profesional, promosi, informatif), menyimpannya sebagai template, atau menghubungkan Claude/ChatGPT/Cursor lewat MCP OAuth 2.1 untuk menjadwalkan ke 6 platform." faqs={faqs}
   ctaTitle="Generate caption AI, lalu jadwalkan ke 6 platform"
-  ctaText="Postinger Gratis sudah dilengkapi AI Caption, Template Generator, MCP OAuth 2.1, dan penjadwalan untuk YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest."
-  ctaHref="https://app.postinger.id/signup"
+  ctaText="Jadwaloka Gratis sudah dilengkapi AI Caption, Template Generator, MCP OAuth 2.1, dan penjadwalan untuk YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest."
+  ctaHref="https://app.jadwaloka.id/signup"
   ctaLabel="Coba AI Caption Gratis →"
 >
-  <p>Banyak kreator dan UMKM mencari <strong>AI caption Bahasa Indonesia</strong> agar tidak kehabisan ide setiap hari. Kabar baiknya: <strong>AI Caption &amp; Template Generator kini sudah tersedia langsung di dalam Postinger</strong>—tanpa perlu bolak-balik copy-paste dari tab lain.</p>
+  <p>Banyak kreator dan UMKM mencari <strong>AI caption Bahasa Indonesia</strong> agar tidak kehabisan ide setiap hari. Kabar baiknya: <strong>AI Caption &amp; Template Generator kini sudah tersedia langsung di dalam Jadwaloka</strong>—tanpa perlu bolak-balik copy-paste dari tab lain.</p>
   <p>Selain generator bawaan di Composer dan Pengaturan, kamu juga bisa menghubungkan <strong>Claude, ChatGPT, Cursor, Hermes, atau n8n</strong> lewat MCP OAuth 2.1 dan REST API untuk membuat draft hingga menjadwalkan posting ke 6 platform.</p>
 
-  <h2 id="fitur-ai-postinger" class="blog-h2">Fitur AI Caption &amp; Template di Postinger Sekarang</h2>
-  <p>Yang <strong>sudah bisa langsung kamu pakai gratis</strong> di Postinger:</p>
+  <h2 id="fitur-ai-jadwaloka" class="blog-h2">Fitur AI Caption &amp; Template di Jadwaloka Sekarang</h2>
+  <p>Yang <strong>sudah bisa langsung kamu pakai gratis</strong> di Jadwaloka:</p>
   <ul class="blog-ul">
     <li><strong>AI Caption di Composer:</strong> Masukkan topik singkat, pilih bahasa (<strong>Indonesia</strong> atau <strong>Inggris</strong>), pilih gaya (<strong>Santai, Profesional, Promosi, Informatif</strong>), dan atur panjang output (Short/Medium/Long).</li>
     <li><strong>AI Template Generator di Pengaturan:</strong> Simpan hasil generate AI menjadi template reusable untuk promo rutin, edukasi, atau konten mingguan.</li>
@@ -38,7 +38,7 @@ const faqs = [
 
   <div class="blog-callout">
     <p class="blog-callout-title">Dari ide ke jadwal dalam satu tempat</p>
-    <p>Ingin workflow lebih otomatis lagi? Pelajari panduan <a href="/blog/cara-hubungkan-claude-chatgpt-cursor-mcp-sosmed">menghubungkan Claude, ChatGPT &amp; Cursor ke Postinger via MCP</a> atau lihat <a href="/#ai-integrasi">fitur AI lengkap di beranda</a>.</p>
+    <p>Ingin workflow lebih otomatis lagi? Pelajari panduan <a href="/blog/cara-hubungkan-claude-chatgpt-cursor-mcp-sosmed">menghubungkan Claude, ChatGPT &amp; Cursor ke Jadwaloka via MCP</a> atau lihat <a href="/#ai-integrasi">fitur AI lengkap di beranda</a>.</p>
   </div>
 
   <h2 id="4-formula-caption" class="blog-h2">4 Formula Caption Bahasa Indonesia yang Efektif</h2>
@@ -91,7 +91,7 @@ const faqs = [
   </div>
 
   <h2 id="5-prompt-ai" class="blog-h2">5 Prompt AI Bahasa Indonesia Siap Copy-Paste</h2>
-  <p>Gunakan prompt ini di ChatGPT/Gemini untuk bikin draft caption. Setelah itu <strong>edit manual</strong> agar tetap sesuai suara brand, lalu paste ke composer Postinger.</p>
+  <p>Gunakan prompt ini di ChatGPT/Gemini untuk bikin draft caption. Setelah itu <strong>edit manual</strong> agar tetap sesuai suara brand, lalu paste ke composer Jadwaloka.</p>
   <div class="blog-table-wrap">
     <table class="blog-table">
       <thead><tr><th>#</th><th>Kebutuhan</th><th>Prompt siap pakai</th></tr></thead>
@@ -109,7 +109,7 @@ const faqs = [
   <ol class="blog-ol">
     <li><strong>Draft caption.</strong> Pakai formula/template di atas atau generate draft dengan prompt AI eksternal.</li>
     <li><strong>Edit manual.</strong> Pastikan tone-nya "kamu banget" (sesuai brand) dan fakta/offer-nya benar.</li>
-    <li><strong>Paste ke Composer Postinger.</strong> Pilih akun tujuan.</li>
+    <li><strong>Paste ke Composer Jadwaloka.</strong> Pilih akun tujuan.</li>
     <li><strong>Sesuaikan opsi platform.</strong> Misalnya judul YouTube atau privasi TikTok.</li>
     <li><strong>Jadwalkan atau terbitkan sekarang.</strong> Lalu pantau status di Antrian Posting.</li>
   </ol>

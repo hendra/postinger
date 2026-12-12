@@ -1,4 +1,4 @@
-import { createSupabaseAdmin } from '@postinger/db';
+import { createSupabaseAdmin } from '@jadwaloka/db';
 import { getMidtransTransactionStatus, normalizeMidtransStatus, resolveMidtransConfig } from '../lib/midtrans';
 import { isBillingPaymentExpired, matchesMidtransPayment } from '../lib/billing-payment';
 import type { Env } from '../types';
@@ -71,7 +71,7 @@ export async function reconcilePendingBillingPayments(env: Env): Promise<{ check
             await sendSlackMessage(
               { botToken: (env as any).SLACK_BOT_TOKEN, channelId: (env as any).SLACK_CHANNEL_ID },
               [
-                'Postinger billing payment activated (reconcile)',
+                'Jadwaloka billing payment activated (reconcile)',
                 `Order: ${payment.provider_order_id}`,
                 `Plan: ${payment.plan_id} (${payment.billing_interval})`,
                 `Amount: IDR ${payment.amount_idr}`,

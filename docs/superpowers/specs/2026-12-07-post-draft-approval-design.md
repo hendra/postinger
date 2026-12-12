@@ -8,7 +8,7 @@
 
 ## 1. Intent & Why
 
-Postinger users and teams need a real **Post Draft** and **Team Approval** workflow across every surface—not the current `+365 days` scheduled placeholder workaround.
+Jadwaloka users and teams need a real **Post Draft** and **Team Approval** workflow across every surface—not the current `+365 days` scheduled placeholder workaround.
 
 Specifically, this serves two core workflows:
 1. **Rough, half-written ideas:** Capture a caption (or partial media/targets) as a `draft` without being forced to pick target social accounts, media, platform options, or a publish date upfront.
@@ -155,14 +155,14 @@ New migration `0017_post_drafts_and_approval.sql`:
    - Add `Drafts` and `Pending Approval` KPI cards & status filter options in `AdminDashboard.tsx` with distinct status badges.
 
 6. **CLI (`apps/cli/src/commands/posts.ts` & `apps/cli/src/client.ts`):**
-   - `postinger posts create --draft` creates a real `status = 'draft'` post (allowing `--targets` and `--media` to be omitted!).
-   - `postinger posts list --status draft,pending_approval` handles nullable `scheduled_at` cleanly (`-` in table output).
+   - `jadwaloka posts create --draft` creates a real `status = 'draft'` post (allowing `--targets` and `--media` to be omitted!).
+   - `jadwaloka posts list --status draft,pending_approval` handles nullable `scheduled_at` cleanly (`-` in table output).
    - Add subcommands:
-     - `postinger posts submit <id>`
-     - `postinger posts withdraw <id>`
-     - `postinger posts approve <id> [--schedule <iso> | --now]`
-     - `postinger posts reject <id> [--reason <text>]`
-   - Update `postinger posts publish <id>` and `update <id>` for `draft` and `pending_approval` posts.
+     - `jadwaloka posts submit <id>`
+     - `jadwaloka posts withdraw <id>`
+     - `jadwaloka posts approve <id> [--schedule <iso> | --now]`
+     - `jadwaloka posts reject <id> [--reason <text>]`
+   - Update `jadwaloka posts publish <id>` and `update <id>` for `draft` and `pending_approval` posts.
 
 7. **User Dashboard (`apps/app`):**
    - **Composer (`Composer.tsx`):**

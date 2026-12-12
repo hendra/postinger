@@ -6,9 +6,9 @@
 
 **Architecture:** Extract workspace-scoped domain operations into `apps/api/src/services/*` so `/v1/api/*`, `/v1/mcp`, and existing dashboard `/v1/*` routes share one source of truth without changing dashboard contracts. Enforce per-key fixed-window rate limits (120/min across `/v1/api/*` and `/v1/mcp`) and 24-hour `POST` idempotency locks/replays in Supabase Postgres via atomic SQL RPCs (`0014_workspace_rest_api.sql`).
 
-**Tech Stack:** Hono (Cloudflare Workers), TypeScript, Zod, Supabase Postgres (`@postinger/db`), Tigris (`aws4fetch`), Preact (`apps/app`), Bun test runner (`bun test`).
+**Tech Stack:** Hono (Cloudflare Workers), TypeScript, Zod, Supabase Postgres (`@jadwaloka/db`), Tigris (`aws4fetch`), Preact (`apps/app`), Bun test runner (`bun test`).
 
-**Spec:** [docs/superpowers/specs/2026-12-07-workspace-rest-api-design.md](file:///home/hendra/Documents/projects/personal/postinger/docs/superpowers/specs/2026-12-07-workspace-rest-api-design.md)
+**Spec:** [docs/superpowers/specs/2026-12-07-workspace-rest-api-design.md](file:///home/hendra/Documents/projects/personal/jadwaloka/docs/superpowers/specs/2026-12-07-workspace-rest-api-design.md)
 
 ## Global Constraints
 
@@ -47,7 +47,7 @@
 - Produces:
   - SQL migration `0014_workspace_rest_api.sql` with `api_rate_limits`, `api_idempotency_keys`, `increment_api_rate_limit(text, integer, integer)`, `acquire_idempotency_key(uuid, text, text, integer)`.
   - `AGENT_TOKEN_SCOPES = ['read', 'draft', 'schedule', 'publish'] as const`
-  - `RestCreatePostSchema`, `RestUpdatePostSchema` in `@postinger/shared`.
+  - `RestCreatePostSchema`, `RestUpdatePostSchema` in `@jadwaloka/shared`.
 
 - [ ] **Step 1: Write the failing test in `apps/api/src/lib/agent-tokens.test.ts`**
 
@@ -106,7 +106,7 @@ git commit -m "feat(db,shared,api,app): add publish scope, REST schemas, and rat
 - [ ] **Step 1: Write failing tests in `problem-details.test.ts` and `pagination.test.ts`**
 
 Test:
-1. `problemResponse` sets `Content-Type: application/problem+json`, `status`, `type: "https://api.postinger.id/problems/..."`, `title`, `detail`, `instance: c.req.path`, `code`.
+1. `problemResponse` sets `Content-Type: application/problem+json`, `status`, `type: "https://api.jadwaloka.id/problems/..."`, `title`, `detail`, `instance: c.req.path`, `code`.
 2. `parsePaginationParams` defaults `limit` to `20`, clamps or rejects `<1` / `>50` / non-integer with `400 application/problem+json`.
 3. `encodeCursor` / `decodeCursor` round-trips base64url JSON and returns `null` for malformed/tampered strings.
 

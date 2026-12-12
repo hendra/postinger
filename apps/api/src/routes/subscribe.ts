@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
-import { createSupabaseAdmin } from '@postinger/db';
-import { MESSAGES_ID, SubscribeSchema } from '@postinger/shared';
+import { createSupabaseAdmin } from '@jadwaloka/db';
+import { MESSAGES_ID, SubscribeSchema } from '@jadwaloka/shared';
 import { sendBrevoEmail } from '../lib/brevo';
 import type { AppEnv } from '../types';
 
@@ -39,9 +39,9 @@ subscribeRoutes.post('/', async (c) => {
       senderName: c.env.BREVO_SENDER_NAME,
       toEmail: email,
       templateName: 'newsletter_welcome',
-      subject: 'Selamat datang di Postinger.id!',
+      subject: 'Selamat datang di Jadwaloka.id!',
       htmlContent:
-        '<p>Halo!</p><p>Terima kasih telah mendaftar di daftar tunggu dan buletin <strong>Postinger.id</strong>. Kami akan segera mengabari Anda dengan pembaruan dan tips manajemen konten sosial media.</p><p>Salam hangat,<br/>Tim Postinger.id</p>',
+        '<p>Halo!</p><p>Terima kasih telah mendaftar di daftar tunggu dan buletin <strong>Jadwaloka.id</strong>. Kami akan segera mengabari Anda dengan pembaruan dan tips manajemen konten sosial media.</p><p>Salam hangat,<br/>Tim Jadwaloka.id</p>',
       supabaseAdmin,
     });
   }

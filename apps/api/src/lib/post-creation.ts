@@ -12,7 +12,7 @@ import {
   type MediaMetadata,
   type PlanId,
   type Platform,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 import { decryptToken } from './crypto';
 import {
   checkPublicationScheduleQuotas,

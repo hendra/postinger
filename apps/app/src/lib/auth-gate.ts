@@ -20,8 +20,8 @@ export function publicOnlyDecision(pending: boolean, hasSession: boolean): Publi
   return hasSession ? 'redirect' : 'render';
 }
 
-const DEFAULT_WEBSITE_URL = 'https://postinger.id';
-const DEFAULT_ORIGINS = [DEFAULT_WEBSITE_URL, 'https://www.postinger.id'];
+const DEFAULT_WEBSITE_URL = 'https://jadwaloka.id';
+const DEFAULT_ORIGINS = [DEFAULT_WEBSITE_URL, 'https://www.jadwaloka.id'];
 
 /**
  * Origins the app may hand the visitor back to after sign-out.

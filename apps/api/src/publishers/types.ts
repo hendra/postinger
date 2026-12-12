@@ -1,4 +1,4 @@
-import type { Platform } from '@postinger/shared';
+import type { Platform } from '@jadwaloka/shared';
 
 export interface PublishMediaItem {
   url: string;

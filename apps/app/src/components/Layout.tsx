@@ -68,7 +68,7 @@ export function Layout({ children }: { children: ComponentChildren }) {
               <rect width="32" height="32" rx="9" fill="#6D5EFc" />
               <path d="M18 5 8 18h6l-1 9 10-13h-6z" fill="#fff" />
             </svg>
-            <span class="brand-text">Postinger<span>.id</span></span>
+            <span class="brand-text">Jadwaloka<span>.id</span></span>
           </Link>
         </div>
 
@@ -151,7 +151,7 @@ export function Layout({ children }: { children: ComponentChildren }) {
               <rect width="32" height="32" rx="9" fill="#6D5EFc" />
               <path d="M18 5 8 18h6l-1 9 10-13h-6z" fill="#fff" />
             </svg>
-            <span class="brand-text">Postinger<span>.id</span></span>
+            <span class="brand-text">Jadwaloka<span>.id</span></span>
           </Link>
           <div class="mobile-topbar-actions">
             {!pwa.isOnline ? (
@@ -272,7 +272,7 @@ export function Layout({ children }: { children: ComponentChildren }) {
                 }}
               >
                 <span class="icon"><Icon name="plus" size={17} /></span>
-                <span>Pasang aplikasi Postinger</span>
+                <span>Pasang aplikasi Jadwaloka</span>
               </button>
             ) : pwa.isIosInstallable ? (
               <div class="mobile-ios-tip">

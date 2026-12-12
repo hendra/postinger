@@ -1,6 +1,6 @@
 import { Component } from 'preact';
 import type { ComponentChildren } from 'preact';
-import { getBrowserObservability } from '@postinger/observability/browser';
+import { getBrowserObservability } from '@jadwaloka/observability/browser';
 
 interface Props {
   children: ComponentChildren;
@@ -19,7 +19,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: unknown) {
     getBrowserObservability().captureException(error, {
-      service: 'postinger-admin',
+      service: 'jadwaloka-admin',
       operation: 'ui.render',
       route: typeof window !== 'undefined' ? window.location.pathname : undefined,
     });

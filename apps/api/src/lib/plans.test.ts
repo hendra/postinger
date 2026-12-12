@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
-import { MESSAGES_ID, PLAN_DEFINITIONS } from '@postinger/shared';
+import * as dbModule from '@jadwaloka/db';
+import { MESSAGES_ID, PLAN_DEFINITIONS } from '@jadwaloka/shared';
 import { app } from '../index';
 import { agentTokenAuthMiddleware } from '../middleware/agent-token-auth';
 import type { AppEnv, Env } from '../types';
@@ -35,10 +35,10 @@ const TEST_ENV: Env = {
   TIGRIS_ACCESS_KEY_ID: 'tid_test',
   TIGRIS_SECRET_ACCESS_KEY: 'tsec_test',
   TIGRIS_BUCKET: 'postinger-media',
-  MEDIA_PUBLIC_BASE_URL: 'https://media.postinger.id',
+  MEDIA_PUBLIC_BASE_URL: 'https://media.jadwaloka.id',
   BREVO_API_KEY: 'xkeysib-test',
-  BREVO_SENDER_EMAIL: 'noreply@postinger.id',
-  BREVO_SENDER_NAME: 'Postinger.id',
+  BREVO_SENDER_EMAIL: 'noreply@jadwaloka.id',
+  BREVO_SENDER_NAME: 'Jadwaloka.id',
   GOOGLE_CLIENT_ID: 'test-google-client-id',
   GOOGLE_CLIENT_SECRET: 'test-google-secret',
   META_APP_ID: 'test-meta-app-id',
@@ -100,7 +100,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
     spyOn(dbModule, 'createSupabaseAdmin').mockImplementation(mockCreateSupabaseAdmin as any);
     spyOn(dbModule, 'createSupabaseUser').mockImplementation(mockCreateSupabaseUser as any);
     mockGetUser.mockResolvedValue({
-      data: { user: { id: USER_ID, email: 'owner@postinger.id' } },
+      data: { user: { id: USER_ID, email: 'owner@jadwaloka.id' } },
       error: null,
     });
     mockRpc.mockResolvedValue({
@@ -656,7 +656,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
         return createBuilder({
           data: {
             id: USER_ID,
-            email: 'owner@postinger.id',
+            email: 'owner@jadwaloka.id',
             full_name: 'Owner',
             role: 'user',
             timezone: 'Asia/Jakarta',
@@ -718,7 +718,7 @@ describe('workspace plan resolution, usage summary & trial endpoints', () => {
         return createBuilder({ data: { role: 'owner' }, error: null });
       }
       if (table === 'profiles') {
-        return createBuilder({ data: { email: 'owner@postinger.id', role: 'user' }, error: null });
+        return createBuilder({ data: { email: 'owner@jadwaloka.id', role: 'user' }, error: null });
       }
       if (table === 'workspaces') {
         return createBuilder({

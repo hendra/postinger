@@ -1,11 +1,11 @@
 import { Hono } from 'hono';
-import { MESSAGES_ID, PHASE1_PLATFORMS, getPlanDefinition, isPlatformAvailable, type Phase1Platform } from '@postinger/shared';
+import { MESSAGES_ID, PHASE1_PLATFORMS, getPlanDefinition, isPlatformAvailable, type Phase1Platform } from '@jadwaloka/shared';
 import { encryptToken, decryptToken } from '../lib/crypto';
 import { authMiddleware } from '../middleware/auth';
 import { createYouTubeUserInitiatedDeletion } from '../cron/youtube-auth';
 import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';
-import { createSupabaseAdmin } from '@postinger/db';
+import { createSupabaseAdmin } from '@jadwaloka/db';
 import {
   buildOAuthUrl,
   exchangeOAuthCode,
@@ -132,7 +132,7 @@ socialAccountRoutes.get('/connect/:platform', authMiddleware, workspaceMiddlewar
 });
 
 function appRedirect(env: AppEnv['Bindings'], params: Record<string, string>): Response {
-  const base = env.FRONTEND_APP_URL ?? 'https://app.postinger.id';
+  const base = env.FRONTEND_APP_URL ?? 'https://app.jadwaloka.id';
   const u = new URL('/accounts', base);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
   return Response.redirect(u.toString(), 302);

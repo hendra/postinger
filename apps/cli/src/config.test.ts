@@ -15,7 +15,7 @@ import { DEFAULT_API_URL, EXIT_CODES, type CredentialsFile } from './types';
 const tempDirs: string[] = [];
 
 async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), 'postinger-cli-test-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'jadwaloka-cli-test-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -32,22 +32,22 @@ afterEach(async () => {
 describe('getConfigPath', () => {
   it('respects XDG_CONFIG_HOME', () => {
     const result = getConfigPath({ XDG_CONFIG_HOME: '/tmp/custom-xdg' });
-    expect(result).toBe(path.join('/tmp/custom-xdg', 'postinger', 'credentials.json'));
+    expect(result).toBe(path.join('/tmp/custom-xdg', 'jadwaloka', 'credentials.json'));
   });
 
-  it('falls back to ~/.config/postinger/credentials.json', () => {
+  it('falls back to ~/.config/jadwaloka/credentials.json', () => {
     const result = getConfigPath({ HOME: '/tmp/fake-home' });
-    expect(result).toBe(path.join('/tmp/fake-home', '.config', 'postinger', 'credentials.json'));
+    expect(result).toBe(path.join('/tmp/fake-home', '.config', 'jadwaloka', 'credentials.json'));
 
     const fallback = getConfigPath({});
-    expect(fallback).toBe(path.join(homedir(), '.config', 'postinger', 'credentials.json'));
+    expect(fallback).toBe(path.join(homedir(), '.config', 'jadwaloka', 'credentials.json'));
   });
 });
 
 describe('loadCredentials and saveCredentials', () => {
   it('returns empty profiles when credentials file does not exist', async () => {
     const dir = await makeTempDir();
-    const missingPath = path.join(dir, 'postinger', 'credentials.json');
+    const missingPath = path.join(dir, 'jadwaloka', 'credentials.json');
 
     const loaded = await loadCredentials(missingPath);
     expect(loaded).toEqual({ profiles: {} });
@@ -55,13 +55,13 @@ describe('loadCredentials and saveCredentials', () => {
 
   it('creates parent dir (0o700) and file (0o600) and round-trips profiles', async () => {
     const dir = await makeTempDir();
-    const filePath = path.join(dir, 'postinger', 'credentials.json');
+    const filePath = path.join(dir, 'jadwaloka', 'credentials.json');
 
     const data: CredentialsFile = {
       default_profile: 'work',
       profiles: {
         work: {
-          apiUrl: 'https://api.postinger.id',
+          apiUrl: 'https://api.jadwaloka.id',
           authType: 'oauth',
           accessToken: 'pst_oa_secret12345678',
           refreshToken: 'pst_or_refresh12345678',
@@ -92,7 +92,7 @@ describe('loadCredentials and saveCredentials', () => {
     if (process.platform === 'win32') return;
 
     const dir = await makeTempDir();
-    const configDir = path.join(dir, 'postinger');
+    const configDir = path.join(dir, 'jadwaloka');
     const filePath = path.join(configDir, 'credentials.json');
 
     await saveCredentials({ default_profile: 'default', profiles: {} }, filePath);
@@ -121,7 +121,7 @@ describe('loadCredentials and saveCredentials', () => {
 });
 
 describe('resolveAuth', () => {
-  it('prioritizes POSTINGER_API_KEY over saved default_profile without writing to disk', async () => {
+  it('prioritizes JADWALOKA_API_KEY over saved default_profile without writing to disk', async () => {
     const dir = await makeTempDir();
     const credsPath = getConfigPath({ XDG_CONFIG_HOME: dir });
 
@@ -130,7 +130,7 @@ describe('resolveAuth', () => {
         default_profile: 'default',
         profiles: {
           default: {
-            apiUrl: 'https://saved.postinger.id',
+            apiUrl: 'https://saved.jadwaloka.id',
             authType: 'oauth',
             accessToken: 'pst_oa_savedtoken1234',
           },
@@ -143,8 +143,8 @@ describe('resolveAuth', () => {
       { json: false },
       {
         XDG_CONFIG_HOME: dir,
-        POSTINGER_API_KEY: 'pst_live_envkey9999',
-        POSTINGER_API_URL: 'http://localhost:8789/',
+        JADWALOKA_API_KEY: 'pst_live_envkey9999',
+        JADWALOKA_API_URL: 'http://localhost:8789/',
       }
     );
 
@@ -160,7 +160,7 @@ describe('resolveAuth', () => {
     expect(after.profiles.default?.accessToken).toBe('pst_oa_savedtoken1234');
   });
 
-  it('does not create credentials file when resolving POSTINGER_API_KEY on fresh environment', async () => {
+  it('does not create credentials file when resolving JADWALOKA_API_KEY on fresh environment', async () => {
     const dir = await makeTempDir();
     const credsPath = getConfigPath({ XDG_CONFIG_HOME: dir });
 
@@ -168,7 +168,7 @@ describe('resolveAuth', () => {
       { json: false },
       {
         XDG_CONFIG_HOME: dir,
-        POSTINGER_API_KEY: 'pst_live_stateless1234',
+        JADWALOKA_API_KEY: 'pst_live_stateless1234',
       }
     );
 
@@ -177,7 +177,7 @@ describe('resolveAuth', () => {
     await expect(stat(credsPath)).rejects.toThrow();
   });
 
-  it('respects --profile over POSTINGER_PROFILE and default_profile, and --api-url over POSTINGER_API_URL', async () => {
+  it('respects --profile over JADWALOKA_PROFILE and default_profile, and --api-url over JADWALOKA_API_URL', async () => {
     const dir = await makeTempDir();
     const credsPath = getConfigPath({ XDG_CONFIG_HOME: dir });
 
@@ -186,12 +186,12 @@ describe('resolveAuth', () => {
         default_profile: 'default',
         profiles: {
           default: {
-            apiUrl: 'https://api.postinger.id',
+            apiUrl: 'https://api.jadwaloka.id',
             authType: 'static',
             accessToken: 'pst_live_default0000',
           },
           staging: {
-            apiUrl: 'https://staging-api.postinger.id',
+            apiUrl: 'https://staging-api.jadwaloka.id',
             authType: 'oauth',
             accessToken: 'pst_oa_staging1111',
             refreshToken: 'pst_or_staging2222',
@@ -199,7 +199,7 @@ describe('resolveAuth', () => {
             clientId: 'pst_oc_staging',
           },
           prod: {
-            apiUrl: 'https://prod-api.postinger.id',
+            apiUrl: 'https://prod-api.jadwaloka.id',
             authType: 'static',
             accessToken: 'pst_live_prod3333',
           },
@@ -212,13 +212,13 @@ describe('resolveAuth', () => {
       { json: false },
       {
         XDG_CONFIG_HOME: dir,
-        POSTINGER_PROFILE: 'staging',
+        JADWALOKA_PROFILE: 'staging',
       }
     );
     expect(fromEnvProfile).toEqual({
       profileName: 'staging',
       source: 'profile',
-      apiUrl: 'https://staging-api.postinger.id',
+      apiUrl: 'https://staging-api.jadwaloka.id',
       authType: 'oauth',
       token: 'pst_oa_staging1111',
       refreshToken: 'pst_or_staging2222',
@@ -234,8 +234,8 @@ describe('resolveAuth', () => {
       },
       {
         XDG_CONFIG_HOME: dir,
-        POSTINGER_PROFILE: 'staging',
-        POSTINGER_API_URL: 'https://env-override.example.com',
+        JADWALOKA_PROFILE: 'staging',
+        JADWALOKA_API_URL: 'https://env-override.example.com',
       }
     );
     expect(fromFlags).toEqual({
@@ -257,12 +257,12 @@ describe('resolveAuth', () => {
     const dir = await makeTempDir();
     const credsPath = getConfigPath({ XDG_CONFIG_HOME: dir });
 
-    for (const badUrl of ['not-a-url', 'ftp://api.postinger.id', 'file:///etc/passwd']) {
+    for (const badUrl of ['not-a-url', 'ftp://api.jadwaloka.id', 'file:///etc/passwd']) {
       let caught: unknown;
       try {
         await resolveAuth(
           { json: false, apiUrl: badUrl },
-          { XDG_CONFIG_HOME: dir, POSTINGER_API_KEY: 'pst_live_testkey1234' },
+          { XDG_CONFIG_HOME: dir, JADWALOKA_API_KEY: 'pst_live_testkey1234' },
           credsPath
         );
       } catch (err) {

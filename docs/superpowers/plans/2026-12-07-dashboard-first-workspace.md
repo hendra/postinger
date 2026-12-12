@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** Redesign the existing Postinger dashboard into a cohesive, icon-supported, responsive workspace while preserving all current behavior and data flows.
+**Goal:** Redesign the existing Jadwaloka dashboard into a cohesive, icon-supported, responsive workspace while preserving all current behavior and data flows.
 
 **Architecture:** Extend the existing Preact app shell and global stylesheet. Add a small local icon component and use existing page markup/state wherever possible; pages will receive targeted presentation changes instead of a new UI framework or data layer.
 
@@ -45,7 +45,7 @@
 
 - [ ] **Step 3: Run the app typecheck**
 
-  Run `bun run typecheck -w @postinger/app` (or the package's equivalent script after confirming it in `apps/app/package.json`). Expected: pass with no new diagnostics.
+  Run `bun run typecheck -w @jadwaloka/app` (or the package's equivalent script after confirming it in `apps/app/package.json`). Expected: pass with no new diagnostics.
 
 ### Task 2: Redesign the application shell and navigation
 
@@ -67,7 +67,7 @@
 
 - [ ] **Step 3: Verify route and accessibility markup**
 
-  Inspect the rendered JSX for one accessible name per control, then run `bun run build -w @postinger/app`. Expected: pass and all existing routes compile.
+  Inspect the rendered JSX for one accessible name per control, then run `bun run build -w @jadwaloka/app`. Expected: pass and all existing routes compile.
 
 ### Task 3: Refresh the primary queue dashboard
 
@@ -89,7 +89,7 @@
 
 - [ ] **Step 3: Verify the queue behavior**
 
-  Run the existing app tests that cover queue helpers and `bun run typecheck -w @postinger/app`. Expected: all relevant tests pass and no type errors are introduced.
+  Run the existing app tests that cover queue helpers and `bun run typecheck -w @jadwaloka/app`. Expected: all relevant tests pass and no type errors are introduced.
 
 ### Task 4: Apply the visual system to the remaining dashboard pages
 

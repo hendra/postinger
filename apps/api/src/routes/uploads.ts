@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { MESSAGES_ID } from '@postinger/shared';
+import { MESSAGES_ID } from '@jadwaloka/shared';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';

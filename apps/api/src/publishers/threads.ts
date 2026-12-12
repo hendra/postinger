@@ -1,7 +1,7 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
-import { resolvePlatformCaption } from '@postinger/shared';
-import { formatProviderDiagnostic, normalizeThreadsError } from '@postinger/observability';
+import { resolvePlatformCaption } from '@jadwaloka/shared';
+import { formatProviderDiagnostic, normalizeThreadsError } from '@jadwaloka/observability';
 
 const GRAPH = 'https://graph.threads.net/v1.0';
 const POLL_INTERVAL_MS = 2000;

@@ -2,13 +2,13 @@
 
 **Date:** 2026-12-07  
 **Status:** Draft (Pending User Approval)  
-**Target Workspace:** `apps/app` (`@postinger/app`, `https://app.postinger.id`)
+**Target Workspace:** `apps/app` (`@jadwaloka/app`, `https://app.jadwaloka.id`)
 
 ---
 
 ## 1. Intent & Why
 
-Postinger users (Indonesian creators, UMKM, and social media managers) frequently check their publishing queue (`Antrian`), review the `Kalender`, or create quick posts (`Buat Post`) from mobile devices on the go.
+Jadwaloka users (Indonesian creators, UMKM, and social media managers) frequently check their publishing queue (`Antrian`), review the `Kalender`, or create quick posts (`Buat Post`) from mobile devices on the go.
 
 Today, `apps/app` is a desktop-first SPA:
 - No web app manifest, PNG/maskable icons, Apple touch icon, or `theme-color` metadata.
@@ -25,7 +25,7 @@ Turning `apps/app` into a **security-safe Progressive Web App with a Mobile-Firs
 - **Installable PWA:** Valid `manifest.webmanifest`, full PNG + maskable icon suite (`192x192`, `512x512`, `maskable-512x512`, `apple-touch-icon-180x180`), `theme-color`, Apple web-app meta tags, and App Shortcuts (*Buat Post*, *Antrian*, *Kalender*).
 - **Mobile App Shell (`<= 900px`):** Replace the horizontally scrolling top nav with a compact top app bar + fixed bottom tab bar (`Antrian`, `Kalender`, elevated `+ Buat` action, `Analitik`, `Lainnya` bottom sheet) with `env(safe-area-inset-*)` support.
 - **Security-First Service Worker:** Precache hashed static assets and SPA shell; provide an offline fallback and a controlled update flow ("Perbarui sekarang" toast).
-- **Web Share Target:** Allow users on supported devices (Android/Chrome, desktop PWAs) to share text, links, or media directly into Postinger's `/composer`.
+- **Web Share Target:** Allow users on supported devices (Android/Chrome, desktop PWAs) to share text, links, or media directly into Jadwaloka's `/composer`.
 - **In-App PWA UX:** Subtle offline banner/pill when `navigator.onLine === false`, install prompt banner/button (captured `beforeinstallprompt` + iOS Safari install hint inside `Lainnya`), and non-disruptive SW update banner.
 
 ### Non-Goals
@@ -58,13 +58,13 @@ Turning `apps/app` into a **security-safe Progressive Web App with a Mobile-Firs
 ## 4. Technical & UX Design
 
 ### 4.1 Design Tokens & Mobile App Shell (`apps/app/src/styles.css` & `Layout.tsx`)
-- **Palette:** Grounded in existing Postinger tokens:
+- **Palette:** Grounded in existing Jadwaloka tokens:
   - `--primary: #6D5EFC`, `--primary-dark: #5A49EE`, `--bg: #F6F7FB`, `--card: #FFFFFF`, `--text: #1F1F2A`, `--muted: #6B6B80`, `--line: #E7E7EF`
   - Offline indicator: `--warn-bg: #FEF3C7`, `--warn-ink: #92400E`
 - **Typography:** `Inter, ui-sans-serif, system-ui, -apple-system, sans-serif`. Bottom tab labels at `11px` sentence-case (`font-weight: 600`), never ALL-CAPS.
 - **Desktop (`> 900px`):** Preserves the existing `252px` sticky sidebar and main layout. Shows a compact install/update notice if triggered.
 - **Mobile (`<= 900px`):**
-  - **Top App Bar (`56px + env(safe-area-inset-top)`):** Left: `Postinger.id` brand mark; Right: offline status pill (only when offline) + quick install pill (only when `beforeinstallprompt` is available and not dismissed).
+  - **Top App Bar (`56px + env(safe-area-inset-top)`):** Left: `Jadwaloka.id` brand mark; Right: offline status pill (only when offline) + quick install pill (only when `beforeinstallprompt` is available and not dismissed).
   - **Bottom Tab Bar (`64px + env(safe-area-inset-bottom)`):** 5 items:
     1. `Antrian` (`/`)
     2. `Kalender` (`/calendar`)
@@ -75,8 +75,8 @@ Turning `apps/app` into a **security-safe Progressive Web App with a Mobile-Firs
 
 ### 4.2 Manifest, Icons & HTML Meta (`apps/app/public/` & `apps/app/index.html`)
 - `public/manifest.webmanifest` (served with `application/manifest+json`):
-  - `name`: `"Postinger — Social Media Studio"`
-  - `short_name`: `"Postinger"`
+  - `name`: `"Jadwaloka — Social Media Studio"`
+  - `short_name`: `"Jadwaloka"`
   - `lang`: `"id"`, `start_url`: `"/"`, `scope`: `"/"`, `display`: `"standalone"`
   - `background_color`: `"#F6F7FB"`, `theme_color`: `"#6D5EFC"`
   - `icons`: `192x192` (any), `512x512` (any), `512x512` (maskable) generated cleanly from the `#7C5CFF` lightning mark.
@@ -86,7 +86,7 @@ Turning `apps/app` into a **security-safe Progressive Web App with a Mobile-Firs
     - `method`: `"POST"`
     - `enctype`: `"multipart/form-data"`
     - `params`: `title`, `text`, `url`, and `files` (`name: "media"`, `accept: ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime", "video/webm"]`).
-- `index.html`: Add `<link rel="manifest" href="/manifest.webmanifest" />`, `<meta name="theme-color" content="#6D5EFC" />`, `<meta name="apple-mobile-web-app-capable" content="yes" />`, `<meta name="apple-mobile-web-app-status-bar-style" content="default" />`, `<meta name="apple-mobile-web-app-title" content="Postinger" />`, `<link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png" />`, and `viewport-fit=cover` in the viewport meta tag.
+- `index.html`: Add `<link rel="manifest" href="/manifest.webmanifest" />`, `<meta name="theme-color" content="#6D5EFC" />`, `<meta name="apple-mobile-web-app-capable" content="yes" />`, `<meta name="apple-mobile-web-app-status-bar-style" content="default" />`, `<meta name="apple-mobile-web-app-title" content="Jadwaloka" />`, `<link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png" />`, and `viewport-fit=cover` in the viewport meta tag.
 
 ### 4.3 Service Worker & Build Integration
 - **Zero-bloat Vite plugin** (`apps/app/src/pwa/vite-pwa-plugin.ts`): At `closeBundle` / `generateBundle`, scans emitted `dist/` static assets (`assets/*`, `index.html`, `offline.html`, `favicon.svg`, `icons/*`) and writes `dist/sw.js` with an injected `PRECACHE_URLS` list and build `CACHE_VERSION`. In `vite dev`, serves a minimal pass-through `sw.js` or skips registration cleanly.
@@ -98,15 +98,15 @@ Turning `apps/app` into a **security-safe Progressive Web App with a Mobile-Firs
     - Non-`GET` requests, **except** `POST /share-target`.
   - **Static Assets (`/assets/*`, `/icons/*`, `/favicon.svg`):** Cache-First (content-hashed by Vite).
   - **Navigation (`request.mode === 'navigate'`):** Network-First; if offline, serve cached `/index.html` (SPA shell) or `/offline.html` if not cached.
-  - **Cache Cleanup:** On `activate`, delete old `postinger-shell-*` caches.
+  - **Cache Cleanup:** On `activate`, delete old `jadwaloka-shell-*` caches.
   - **Update Control:** Only call `self.skipWaiting()` when receiving `{ type: 'SKIP_WAITING' }` from the UI.
 
 ### 4.4 Web Share Target Flow (`/share-target` → `/composer?shared=1`)
-1. User shares text/URL/media from another app to Postinger.
+1. User shares text/URL/media from another app to Jadwaloka.
 2. Browser sends `POST /share-target` (`multipart/form-data`).
 3. `sw.js` intercepts `POST /share-target`:
    - Reads `formData`: `title`, `text`, `url`, and first file from `media` (if present and matches `MEDIA_ACCEPT`).
-   - Saves payload into IndexedDB (`postinger-pwa` store `share-target`, key `'pending'`, with `createdAt` timestamp).
+   - Saves payload into IndexedDB (`jadwaloka-pwa` store `share-target`, key `'pending'`, with `createdAt` timestamp).
    - Responds with `Response.redirect('/composer?shared=1', 303)`.
 4. `Composer.tsx` checks `?shared=1` on mount:
    - Reads & immediately deletes `'pending'` from IndexedDB (so refreshes don't re-populate).
@@ -120,7 +120,7 @@ Turning `apps/app` into a **security-safe Progressive Web App with a Mobile-Firs
   - Registers `/sw.js` in production, detects `updatefound` + `state === 'installed'` when `navigator.serviceWorker.controller` exists, and exposes `applyUpdate()` (posts `SKIP_WAITING` and reloads on `controllerchange`).
 - **UI Surfaces:**
   - **Offline Pill/Banner:** Non-blocking amber notice ("Mode offline — perubahan & publikasi butuh koneksi internet").
-  - **Update Toast:** Clean bottom-right/top-center bar ("Versi baru Postinger tersedia" + `Perbarui` button).
+  - **Update Toast:** Clean bottom-right/top-center bar ("Versi baru Jadwaloka tersedia" + `Perbarui` button).
   - **Install Entry:** Available in mobile `Lainnya` sheet and desktop sidebar footer when installable (plus concise iOS "Tap Bagikan → Tambah ke Layar Utama" hint on iOS Safari when not standalone).
 
 ---

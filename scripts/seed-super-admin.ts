@@ -1,5 +1,5 @@
 /**
- * Script to seed a super admin user for Postinger.id
+ * Script to seed a super admin user for Jadwaloka.id
  * 
  * Usage:
  *   1. Sign up with the admin email via the website first
@@ -14,7 +14,7 @@ import { createClient } from '../packages/db/src/index';
 // Configuration - replace with your actual values
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://your-project.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'your-service-role-key';
-const ADMIN_EMAIL = 'admin@postinger.id';
+const ADMIN_EMAIL = 'admin@jadwaloka.id';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'change-me-immediately';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);

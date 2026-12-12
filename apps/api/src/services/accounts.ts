@@ -4,7 +4,7 @@ import {
   MESSAGES_ID,
   PHASE1_PLATFORMS,
   type Phase1Platform,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 import { decodeCursor, encodeCursor } from '../lib/pagination';
 import type { ProblemCode } from '../lib/problem-details';
 

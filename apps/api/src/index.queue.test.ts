@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import * as publisherModule from './cron/publisher';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 import worker from './index';
 import { TEST_ENV } from './test/helpers';
 

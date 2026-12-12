@@ -1,6 +1,6 @@
 /**
  * Crisp inline SVG icons for the auth shell and form controls.
- * Kept inline so @postinger/app avoids adding an external icon dependency.
+ * Kept inline so @jadwaloka/app avoids adding an external icon dependency.
  */
 
 interface IconProps {

@@ -7,7 +7,7 @@ import { Field } from '../components/Field';
 import { GoogleMark } from '../components/GoogleMark';
 import { PasswordInput } from '../components/PasswordInput';
 
-const SITE_URL = (import.meta.env.PUBLIC_SITE_URL as string | undefined) || 'https://postinger.id';
+const SITE_URL = (import.meta.env.PUBLIC_SITE_URL as string | undefined) || 'https://jadwaloka.id';
 
 export function SignUp() {
   const [email, setEmail] = useState('');
@@ -118,7 +118,7 @@ export function SignUp() {
             <a href={`${SITE_URL}/kebijakan-privasi`} target="_blank" rel="noreferrer">
               Kebijakan Privasi
             </a>{' '}
-            Postinger.id.
+            Jadwaloka.id.
           </p>
         </>
       )}

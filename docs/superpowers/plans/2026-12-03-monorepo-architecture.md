@@ -1,8 +1,8 @@
-# Postinger.id Monorepo Implementation Plan
+# Jadwaloka.id Monorepo Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Refactor Postinger.id in-place into a bun + Turborepo monorepo with 4 Cloudflare Workers (`apps/website`, `apps/app`, `apps/admin`, `apps/api`) and 3 shared packages (`packages/shared`, `packages/db`, `packages/ui`) backed by Supabase, Brevo, and Tigris on $0/month free plans.
+**Goal:** Refactor Jadwaloka.id in-place into a bun + Turborepo monorepo with 4 Cloudflare Workers (`apps/website`, `apps/app`, `apps/admin`, `apps/api`) and 3 shared packages (`packages/shared`, `packages/db`, `packages/ui`) backed by Supabase, Brevo, and Tigris on $0/month free plans.
 
 **Architecture:** `apps/website` (Astro static), `apps/app` (Preact SPA), and `apps/admin` (Preact SPA) deploy as Workers Static Assets (`0 ms` Worker CPU). `apps/api` (Hono + Cron Trigger) handles auth verification, Tigris presigned URLs (`aws4fetch`), Brevo emails, Supabase PostgREST/RPC queries, and background publishing for YouTube, Instagram, Facebook, and TikTok.
 
@@ -36,11 +36,11 @@
 - Create: `packages/ui/package.json`, `packages/ui/src/tokens.css`, `packages/ui/src/index.tsx`
 
 **Interfaces:**
-- Produces (`@postinger/shared`): `PHASE1_PLATFORMS`, `FREE_TIER_QUOTAS`, `CreatePostSchema`, `PresignUploadSchema`, `SubscribeSchema`, `MESSAGES_ID`.
-- Produces (`@postinger/db`): `createSupabaseAdmin(url, serviceKey)`, `createSupabaseUser(url, anonKey, jwt)`, SQL migration `0001_init.sql` with `claim_due_posts(p_limit int)` and `get_admin_stats()`.
-- Produces (`@postinger/ui`): `Button`, `Card`, `Badge`, `Alert`, `tokens.css`.
+- Produces (`@jadwaloka/shared`): `PHASE1_PLATFORMS`, `FREE_TIER_QUOTAS`, `CreatePostSchema`, `PresignUploadSchema`, `SubscribeSchema`, `MESSAGES_ID`.
+- Produces (`@jadwaloka/db`): `createSupabaseAdmin(url, serviceKey)`, `createSupabaseUser(url, anonKey, jwt)`, SQL migration `0001_init.sql` with `claim_due_posts(p_limit int)` and `get_admin_stats()`.
+- Produces (`@jadwaloka/ui`): `Button`, `Card`, `Badge`, `Alert`, `tokens.css`.
 
-- [ ] **Step 1: Write failing tests for `@postinger/shared` schemas & quotas**
+- [ ] **Step 1: Write failing tests for `@jadwaloka/shared` schemas & quotas**
 
 In `packages/shared/src/schemas.test.ts`, test:
 - `PresignUploadSchema` rejects `sizeBytes > 50 * 1024 * 1024` for video and `> 10 * 1024 * 1024` for image.
@@ -49,7 +49,7 @@ In `packages/shared/src/schemas.test.ts`, test:
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `bun run --filter @postinger/shared test`
+Run: `bun run --filter @jadwaloka/shared test`
 Expected: FAIL (module/files not found).
 
 - [ ] **Step 3: Initialize root monorepo config & implement `packages/shared`, `packages/db`, `packages/ui`**
@@ -62,7 +62,7 @@ Expected: FAIL (module/files not found).
 
 - [ ] **Step 4: Run tests & typecheck to verify pass**
 
-Run: `bun run --filter @postinger/shared test && bun run --filter @postinger/db typecheck`
+Run: `bun run --filter @jadwaloka/shared test && bun run --filter @jadwaloka/db typecheck`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -84,7 +84,7 @@ git commit -m "chore: initialize bun + turborepo monorepo and shared packages"
 - Test: `apps/api/src/lib/crypto.test.ts`, `apps/api/src/routes/api.test.ts`
 
 **Interfaces:**
-- Consumes: `@postinger/shared`, `@postinger/db`.
+- Consumes: `@jadwaloka/shared`, `@jadwaloka/db`.
 - Produces: `encryptToken(plain, key)`, `decryptToken(cipher, key)`, `createPresignedPutUrl(...)`, `deleteTigrisObject(...)`, `sendBrevoEmail(...)`, `authMiddleware`, `adminMiddleware`.
 
 - [ ] **Step 1: Write failing tests for crypto & core API routes**
@@ -98,19 +98,19 @@ In `apps/api/src/lib/crypto.test.ts` and `apps/api/src/routes/api.test.ts`, test
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `bun run --filter @postinger/api test`
+Run: `bun run --filter @jadwaloka/api test`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement `apps/api` core libraries, middleware, and routes**
 
-- `wrangler.toml`: `name = "postinger-api"`, `main = "src/index.ts"`, `compatibility_date = "2025-01-01"`, `[triggers] crons = ["* * * * *"]`.
+- `wrangler.toml`: `name = "jadwaloka-api"`, `main = "src/index.ts"`, `compatibility_date = "2025-01-01"`, `[triggers] crons = ["* * * * *"]`.
 - `tigris.ts`: use `aws4fetch` (`AwsClient`) to generate presigned `PUT` URLs (`expiresIn: 300`) and `DELETE` objects.
 - `brevo.ts`: `fetch('https://api.brevo.com/v3/smtp/email', ...)` + log to `email_logs` in Supabase.
 - `posts.ts`: single-query PostgREST embedded joins + keyset cursor (`scheduled_at`, `id`).
 
 - [ ] **Step 4: Run tests & dry-run Wrangler**
 
-Run: `bun run --filter @postinger/api test && (cd apps/api && bunx wrangler deploy --dry-run)`
+Run: `bun run --filter @jadwaloka/api test && (cd apps/api && bunx wrangler deploy --dry-run)`
 Expected: All tests PASS and Wrangler dry-run exits 0.
 
 - [ ] **Step 5: Commit**
@@ -146,20 +146,20 @@ In `apps/api/src/cron/publisher.test.ts` and `apps/api/src/routes/admin.test.ts`
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `bun run --filter @postinger/api test`
+Run: `bun run --filter @jadwaloka/api test`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement publishers, OAuth routes, admin routes, and Cron handler**
 
 - `youtube.ts`: uses `ReadableStream` pass-through (`fetch(mediaUrl)` -> YouTube Data API v3 resumable/multipart upload) + OAuth token refresh.
-- `instagram.ts` & `facebook.ts`: Meta Graph API URL-based publishing via `https://media.postinger.id/<tigris_key>`.
-- `tiktok.ts`: TikTok Content Posting API (`PULL_FROM_URL` on `media.postinger.id`) + `privacy_level` / interaction toggles.
+- `instagram.ts` & `facebook.ts`: Meta Graph API URL-based publishing via `https://media.jadwaloka.id/<tigris_key>`.
+- `tiktok.ts`: TikTok Content Posting API (`PULL_FROM_URL` on `media.jadwaloka.id`) + `privacy_level` / interaction toggles.
 - `social-accounts.ts`: enforces 1-account-per-platform free quota, encrypts tokens with AES-GCM before storing.
 - `cron/publisher.ts`: claims due posts, publishes concurrently per post, handles retries/cleanup, and prunes `pending` `media_assets` older than 24 hours.
 
 - [ ] **Step 4: Run tests & dry-run Wrangler**
 
-Run: `bun run --filter @postinger/api test && (cd apps/api && bunx wrangler deploy --dry-run)`
+Run: `bun run --filter @jadwaloka/api test && (cd apps/api && bunx wrangler deploy --dry-run)`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -185,14 +185,14 @@ Configure `astro.config.mjs` with `output: 'static'` (no `@astrojs/cloudflare` n
 
 - [ ] **Step 2: Optimize SEO, GEO, AEO, CTR & update compliance legal pages**
 
-- Add `apps/website/public/llms.txt` summarizing Postinger.id in structured markdown for AI engines.
+- Add `apps/website/public/llms.txt` summarizing Jadwaloka.id in structured markdown for AI engines.
 - Add JSON-LD (`SoftwareApplication`, `Organization`, `FAQPage`, `Article`, `BreadcrumbList`) in `Layout.astro` and blog/landing pages.
 - Point `CTA.astro` form to `PUBLIC_API_URL + '/v1/subscribe'` and `Pricing.astro` CTAs to `PUBLIC_APP_URL + '/signup'`.
 - Update `kebijakan-privasi.astro` and `syarat-ketentuan.astro` with explicit YouTube API Services ToS, Google Privacy Policy + security revocation link, Meta Platform Terms, and TikTok Developer Terms.
 
 - [ ] **Step 3: Build `apps/website` and verify Wrangler dry-run**
 
-Run: `bun run --filter @postinger/website build && (cd apps/website && bunx wrangler deploy --dry-run)`
+Run: `bun run --filter @jadwaloka/website build && (cd apps/website && bunx wrangler deploy --dry-run)`
 Expected: Static build + dry-run succeed with `0` errors.
 
 - [ ] **Step 4: Commit**

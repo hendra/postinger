@@ -1,4 +1,4 @@
-import type { ServerObservability } from '@postinger/observability/server';
+import type { ServerObservability } from '@jadwaloka/observability/server';
 import type { Env, PublishingDispatchMessage } from '../types';
 
 /**
@@ -54,7 +54,7 @@ export async function dispatchImmediatePublishing(params: {
       }));
       try {
         params.observability?.captureException(error, {
-          service: 'postinger-publisher',
+          service: 'jadwaloka-publisher',
           operation: 'publisher.dispatch.queue_send',
           postId: params.postId,
           correlationId,
@@ -78,7 +78,7 @@ export async function dispatchImmediatePublishing(params: {
     }));
     try {
       params.observability?.captureException(new Error('Publishing queue binding is unavailable'), {
-        service: 'postinger-publisher',
+        service: 'jadwaloka-publisher',
         operation: 'publisher.dispatch.queue_missing',
         postId: params.postId,
         correlationId,

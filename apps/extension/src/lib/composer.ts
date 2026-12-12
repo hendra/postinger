@@ -7,7 +7,7 @@ import {
   validatePlatformCaption,
   type Phase1Platform,
   type PlatformOptions,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 import type { ScheduledPostItem, WorkspaceRole } from './api-client';
 
 const SUPPORTED_EXTENSION_PLATFORMS: ReadonlySet<Phase1Platform> = new Set([

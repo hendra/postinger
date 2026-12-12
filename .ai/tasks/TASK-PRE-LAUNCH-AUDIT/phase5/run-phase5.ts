@@ -45,7 +45,7 @@ function makeEnv(overrides: Record<string, any> = {}) {
     TOKEN_ENCRYPTION_KEY: 'phase5-test-encryption-key-32chars!!',
     TIGRIS_ACCESS_KEY_ID: 'test',
     TIGRIS_SECRET_ACCESS_KEY: 'test',
-    TIGRIS_BUCKET: 'postinger-test-bucket',
+    TIGRIS_BUCKET: 'jadwaloka-test-bucket',
     TIGRIS_ENDPOINT: 'http://127.0.0.1:9', // unreachable by design
     TIGRIS_REGION: 'auto',
     MEDIA_PUBLIC_BASE_URL: 'http://127.0.0.1:9/media',
@@ -111,7 +111,7 @@ const mockTigris = Bun.serve({
 });
 const mockTigrisUrl = `http://127.0.0.1:${mockTigris.port}`;
 
-const env = makeEnv({ TIGRIS_ENDPOINT: mockTigrisUrl, MEDIA_PUBLIC_BASE_URL: `${mockTigrisUrl}/postinger-test-bucket` });
+const env = makeEnv({ TIGRIS_ENDPOINT: mockTigrisUrl, MEDIA_PUBLIC_BASE_URL: `${mockTigrisUrl}/jadwaloka-test-bucket` });
 
 async function appFetch(path: string, init: RequestInit = {}, useEnv: any = env) {
   const url = path.startsWith('http') ? path : `http://localhost${path}`;

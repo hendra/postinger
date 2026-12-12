@@ -1,7 +1,7 @@
-import { CAPTION_MAX_LENGTH, validateMediaFile } from '@postinger/shared';
+import { CAPTION_MAX_LENGTH, validateMediaFile } from '@jadwaloka/shared';
 
 export const SHARE_TARGET_TTL_MS = 15 * 60 * 1000;
-const SHARE_DB_NAME = 'postinger-pwa';
+const SHARE_DB_NAME = 'jadwaloka-pwa';
 const SHARE_STORE_NAME = 'share-target';
 
 export type RawSharePayload = {

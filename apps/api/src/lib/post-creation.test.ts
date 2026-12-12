@@ -24,7 +24,7 @@ describe('createScheduledPost', () => {
     await expect(createScheduledPost({
       db: { from: () => { throw new Error('database reached'); } } as any,
       adminDb: { from: () => { throw new Error('database reached'); } } as any,
-      env: { API_PUBLIC_URL: 'https://postinger-api.nicholash3ndra.workers.dev' } as any,
+      env: { API_PUBLIC_URL: 'https://jadwaloka-api.nicholash3ndra.workers.dev' } as any,
       workspaceId: 'workspace-staging',
       userId: 'user-staging',
       input: {

@@ -193,7 +193,7 @@ export const ecosystemApps: EcosystemApp[] = [
     name: "Web App & PWA Mobile",
     status: "Tersedia sekarang",
     desc: "Install langsung di HP atau desktop sebagai PWA, lengkap dengan Web Share Target untuk kirim media langsung ke composer.",
-    note: "Buka app.postinger.id lalu pilih Tambah ke Layar Utama.",
+    note: "Buka app.jadwaloka.id lalu pilih Tambah ke Layar Utama.",
     accent: "#7C5CFF",
   },
   {
@@ -214,7 +214,7 @@ export const ecosystemApps: EcosystemApp[] = [
   },
   {
     icon: Terminal,
-    name: "Postinger CLI (@postinger/cli)",
+    name: "Jadwaloka CLI (@jadwaloka/cli)",
     status: "Segera Rilis Publik",
     desc: "Kelola akun, upload media, buat draft, approval tim, dan jadwalkan posting langsung dari terminal dengan OAuth 2.1.",
     note: "Panduan instalasi & rilis binary akan ditautkan setelah publikasi.",
@@ -225,13 +225,13 @@ export const ecosystemApps: EcosystemApp[] = [
 export const steps = [
   { n: "01", icon: LinkHorizontal, t: "Hubungkan Akun & AI", d: "Sambungkan akun sosial media lewat OAuth resmi. Opsional: hubungkan Claude, ChatGPT, Cursor, Hermes, atau n8n via MCP.", tag: "OAuth 2.1 resmi" },
   { n: "02", icon: Bot, t: "Buat Manual atau Dibantu AI", d: "Tulis caption sendiri, pakai AI Caption & Template, impor CSV/URL, atau minta AI agent menyiapkan draft & approval tim.", tag: "Dashboard / AI / Ekstensi" },
-  { n: "03", icon: Clock3, t: "Terbit & Pantau Hasilnya", d: "Postinger memproses jadwal di WIB/WITA/WIT, menampilkan status per target, dan menyinkronkan analitik konten.", tag: "Status & analitik jelas" },
+  { n: "03", icon: Clock3, t: "Terbit & Pantau Hasilnya", d: "Jadwaloka memproses jadwal di WIB/WITA/WIT, menampilkan status per target, dan menyinkronkan analitik konten.", tag: "Status & analitik jelas" },
 ];
 
 export const faqs = [
-  { q: "Apakah Postinger gratis?", a: "Ya. Paket Free gratis selamanya tanpa kartu kredit. Anda bisa mengelola 5 akun media sosial dengan kuota 10 publikasi per hari dan 100 publikasi per bulan. Untuk kuota lebih besar dan fitur tim, tersedia paket Plus dan Pro dengan uji coba gratis 14 hari." },
+  { q: "Apakah Jadwaloka gratis?", a: "Ya. Paket Free gratis selamanya tanpa kartu kredit. Anda bisa mengelola 5 akun media sosial dengan kuota 10 publikasi per hari dan 100 publikasi per bulan. Untuk kuota lebih besar dan fitur tim, tersedia paket Plus dan Pro dengan uji coba gratis 14 hari." },
   { q: "Apa bedanya publikasi dengan posting?", a: "Satu publikasi dihitung per akun media sosial tujuan. Contoh: satu konten yang dipublikasikan ke Instagram dan Facebook dihitung sebagai 2 publikasi." },
-  { q: "AI client dan agent apa saja yang didukung?", a: "Postinger mendukung integrasi melalui MCP Server (OAuth 2.1) dan Workspace REST API untuk Claude, ChatGPT, Cursor, Hermes, n8n, serta AI agent atau workflow automation lainnya." },
+  { q: "AI client dan agent apa saja yang didukung?", a: "Jadwaloka mendukung integrasi melalui MCP Server (OAuth 2.1) dan Workspace REST API untuk Claude, ChatGPT, Cursor, Hermes, n8n, serta AI agent atau workflow automation lainnya." },
   { q: "Platform sosial media apa saja yang bisa dipublikasikan?", a: "Publikasi saat ini tersedia untuk Instagram, Facebook, TikTok, YouTube, dan Threads. Pinterest belum tersedia untuk publikasi. Paket Free mendukung hingga 5 akun (maks. 3 per platform), Plus 10 akun (maks. 5 per platform), dan Pro 25 akun (maks. 10 per platform)." },
   { q: "Bagaimana cara kerja uji coba gratis?", a: "Uji coba Plus atau Pro berlaku 14 hari tanpa kartu kredit. Saat uji coba berakhir tanpa langganan berbayar, akun Anda kembali ke paket Free tanpa kehilangan data." },
   { q: "Bagaimana jika kuota saya habis?", a: "Anda tetap bisa mengelola konten yang sudah ada. Untuk menambah kuota publikasi, AI, API, atau penyimpanan, Anda bisa upgrade paket kapan saja dari halaman Pengaturan." },
@@ -298,7 +298,7 @@ export const demoQueue: [time: string, platform: string, title: string, status: 
 
 export const demoAiSteps: [actor: string, badge: string, text: string][] = [
   ["Prompt di Claude / Cursor / n8n", "MCP OAuth 2.1", "“Cek slot kosong minggu ini, buatkan 2 draf caption promosi kopi untuk Instagram dan Facebook, lalu ajukan approval tim.”"],
-  ["Postinger MCP Tools", "13+ Tools", "Memanggil get_content_calendar → generate_caption → create_draft → submit_post_for_approval."],
+  ["Jadwaloka MCP Tools", "13+ Tools", "Memanggil get_content_calendar → generate_caption → create_draft → submit_post_for_approval."],
   ["Hasil di Dashboard", "Siap Review", "2 draft tersimpan dengan status Menunggu Approval, siap disetujui editor dan tayang otomatis di jam optimal WIB."],
 ];
 

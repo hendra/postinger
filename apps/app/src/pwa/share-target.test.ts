@@ -6,13 +6,13 @@ describe('share-target helpers', () => {
     expect(formatSharedCaption({
       title: 'Promo Akhir Tahun',
       text: 'Cek katalog baru kami',
-      url: 'https://postinger.id/promo',
-    })).toBe('Promo Akhir Tahun\n\nCek katalog baru kami\n\nhttps://postinger.id/promo');
+      url: 'https://jadwaloka.id/promo',
+    })).toBe('Promo Akhir Tahun\n\nCek katalog baru kami\n\nhttps://jadwaloka.id/promo');
 
     expect(formatSharedCaption({
-      text: 'Lihat https://postinger.id/promo',
-      url: 'https://postinger.id/promo',
-    })).toBe('Lihat https://postinger.id/promo');
+      text: 'Lihat https://jadwaloka.id/promo',
+      url: 'https://jadwaloka.id/promo',
+    })).toBe('Lihat https://jadwaloka.id/promo');
 
     expect(formatSharedCaption({ text: 'a'.repeat(50) }, 10)).toBe('a'.repeat(10));
   });

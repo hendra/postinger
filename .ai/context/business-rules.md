@@ -1,4 +1,4 @@
-# Postinger Business Rules
+# Jadwaloka Business Rules
 
 All limits, schemas, and Indonesian user-facing messages are centralized in `packages/shared/src/constants.ts` and `packages/shared/src/schemas.ts` unless noted otherwise.
 

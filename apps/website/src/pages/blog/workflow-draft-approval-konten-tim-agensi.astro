@@ -13,7 +13,7 @@ const toc = [
 ];
 
 const howTo = {
-  name: 'Cara Menjalankan Workflow Draft dan Approval Konten di Postinger',
+  name: 'Cara Menjalankan Workflow Draft dan Approval Konten di Jadwaloka',
   steps: [
     { name: 'Buat posting sebagai Draft', text: 'Content writer atau AI menyiapkan caption, media, dan target akun lalu menyimpannya sebagai Draft.' },
     { name: 'Ajukan untuk Approval Tim', text: 'Saat materi sudah siap direview, kirim posting ke status Pending Approval.' },
@@ -24,16 +24,16 @@ const howTo = {
 
 const faqs = [
   {
-    q: 'Apa bedanya status Draft dan Pending Approval di Postinger?',
+    q: 'Apa bedanya status Draft dan Pending Approval di Jadwaloka?',
     a: 'Draft adalah konsep awal yang masih bebas diedit pembuatnya dan belum masuk antrian publikasi. Pending Approval berarti posting sudah diajukan untuk ditinjau oleh reviewer/admin sebelum boleh dijadwalkan tayang.',
   },
   {
     q: 'Apakah baris dari Bulk CSV juga bisa masuk sebagai Draft atau Pending Approval?',
-    a: 'Ya. Fitur Bulk CSV Import di Postinger mendukung baris berstatus draft maupun pending_approval sehingga tim bisa mengunggah rencana konten mingguan untuk direview dulu.',
+    a: 'Ya. Fitur Bulk CSV Import di Jadwaloka mendukung baris berstatus draft maupun pending_approval sehingga tim bisa mengunggah rencana konten mingguan untuk direview dulu.',
   },
   {
     q: 'Bisakah AI melalui MCP membuat draft dan mengajukan approval tanpa langsung memposting?',
-    a: 'Bisa. Tool create_draft dan submit_post_for_approval di MCP Postinger memang dirancang agar AI menyiapkan materi dan mengirimkannya ke antrian review manusia.',
+    a: 'Bisa. Tool create_draft dan submit_post_for_approval di MCP Jadwaloka memang dirancang agar AI menyiapkan materi dan mengirimkannya ke antrian review manusia.',
   },
   {
     q: 'Apakah status approval ini tersedia di luar web dashboard?',
@@ -45,12 +45,12 @@ const faqs = [
 <BlogArticle
   post={post}
   toc={toc}
-  tldr="Dengan alur Draft dan Team Approval di Postinger, tim media sosial, agensi, dan UMKM bisa memisahkan proses pembuatan konten dari persetujuan tayang. Konten bergerak rapi dari Draft → Pending Approval → Scheduled → Published—baik lewat web dashboard, Bulk CSV, maupun AI agent via MCP."
+  tldr="Dengan alur Draft dan Team Approval di Jadwaloka, tim media sosial, agensi, dan UMKM bisa memisahkan proses pembuatan konten dari persetujuan tayang. Konten bergerak rapi dari Draft → Pending Approval → Scheduled → Published—baik lewat web dashboard, Bulk CSV, maupun AI agent via MCP."
   howTo={howTo}
   faqs={faqs}
   ctaTitle="Rapikan review konten tim tanpa chat panjang di WhatsApp"
-  ctaText="Gunakan status Draft dan Pending Approval gratis di Postinger untuk menjaga kualitas sebelum tayang."
-  ctaHref="https://app.postinger.id/signup"
+  ctaText="Gunakan status Draft dan Pending Approval gratis di Jadwaloka untuk menjaga kualitas sebelum tayang."
+  ctaHref="https://app.jadwaloka.id/signup"
   ctaLabel="Mulai Gratis →"
 >
   <p>Mengirim file gambar dan caption lewat grup WhatsApp atau Google Docs lalu menyalinnya manual ke dashboard sering berakhir dengan salah tanggal, typo di promo, atau konten yang tayang sebelum disetujui pemilik brand.</p>
@@ -62,7 +62,7 @@ const faqs = [
     <li><strong>Sulit melacak status:</strong> Pemilik usaha atau lead agensi tidak tahu mana posting yang masih mentah, mana yang menunggu persetujuan, dan mana yang sudah terjadwal.</li>
   </ul>
 
-  <h2 id="status-draft-hingga-terbit" class="blog-h2">Siklus Status Konten di Postinger</h2>
+  <h2 id="status-draft-hingga-terbit" class="blog-h2">Siklus Status Konten di Jadwaloka</h2>
   <table class="blog-table">
     <thead>
       <tr>
@@ -99,7 +99,7 @@ const faqs = [
   <p>Dalam satu workspace, penulis konten atau desainer dapat fokus mengisi kalender sebagai <strong>Draft</strong>—termasuk memakai AI Caption untuk mempercepat penulisan awal—lalu menekan ajukan approval sekaligus. Lead tim atau pemilik brand cukup membuka daftar <strong>Pending Approval</strong> sekali sehari untuk menyetujui konten satu minggu ke depan.</p>
 
   <h2 id="approval-lintas-surface" class="blog-h2">Konsisten di Web App, CSV, REST API, hingga MCP AI</h2>
-  <p>Keunggulan workflow approval di Postinger adalah konsistensinya di seluruh ekosistem:</p>
+  <p>Keunggulan workflow approval di Jadwaloka adalah konsistensinya di seluruh ekosistem:</p>
   <ul class="blog-ul">
     <li><strong>Dashboard &amp; PWA:</strong> Review visual dan persetujuan langsung dari laptop atau HP.</li>
     <li><strong>Bulk CSV Import:</strong> Unggah hingga 20 baris konten sekaligus dengan status <code>draft</code> atau <code>pending_approval</code>.</li>

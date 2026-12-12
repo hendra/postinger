@@ -1,7 +1,7 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
-import { resolvePlatformCaption } from '@postinger/shared';
-import { formatProviderDiagnostic, normalizePinterestError } from '@postinger/observability';
+import { resolvePlatformCaption } from '@jadwaloka/shared';
+import { formatProviderDiagnostic, normalizePinterestError } from '@jadwaloka/observability';
 
 const API = 'https://api.pinterest.com/v5';
 const POLL_INTERVAL_MS = 2000;

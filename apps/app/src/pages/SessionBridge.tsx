@@ -2,13 +2,13 @@ import { useEffect } from 'preact/hooks';
 import { supabase } from '../lib/supabase';
 import { websiteOrigins } from '../lib/auth-gate';
 
-const MESSAGE_TYPE = 'postinger:session';
+const MESSAGE_TYPE = 'jadwaloka:session';
 const SITE_URL = import.meta.env.PUBLIC_SITE_URL as string | undefined;
 
 /**
  * Cross-origin session hand-off for the marketing website.
  *
- * `postinger.id` and `app.postinger.id` are different origins, so the website
+ * `jadwaloka.id` and `app.jadwaloka.id` are different origins, so the website
  * cannot read the app's Supabase session (and must not trust a client-side
  * flag). Instead the website embeds this route in a hidden same-site iframe;
  * it reports only a boolean — never a token — to the allowlisted website

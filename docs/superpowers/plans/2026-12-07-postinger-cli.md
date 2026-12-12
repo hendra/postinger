@@ -1,31 +1,31 @@
-# Postinger CLI (`postinger`) Implementation Plan
+# Jadwaloka CLI (`jadwaloka`) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build `apps/cli` (`@postinger/cli`), a Buffer-style customer CLI REST client in Bun for Postinger's `/v1/api` and OAuth 2.1 PKCE endpoints, plus `GET /v1/api/whoami` in `apps/api`.
+**Goal:** Build `apps/cli` (`@jadwaloka/cli`), a Buffer-style customer CLI REST client in Bun for Jadwaloka's `/v1/api` and OAuth 2.1 PKCE endpoints, plus `GET /v1/api/whoami` in `apps/api`.
 
-**Architecture:** `apps/cli` lives in the Bun/Turbo monorepo and imports `@postinger/shared` schemas and platform constants directly to prevent drift. It persists profiles with `0600` permissions in XDG config, authenticates via browser OAuth 2.1 PKCE (`Bun.serve` on `127.0.0.1:0`) or static API keys (`pst_...`), wraps `/v1/api/*` with automatic OAuth token refresh and RFC 9457 error handling, and compiles both to a Bun JS bundle (`dist/index.js`) and standalone native binaries (`bun build --compile`).
+**Architecture:** `apps/cli` lives in the Bun/Turbo monorepo and imports `@jadwaloka/shared` schemas and platform constants directly to prevent drift. It persists profiles with `0600` permissions in XDG config, authenticates via browser OAuth 2.1 PKCE (`Bun.serve` on `127.0.0.1:0`) or static API keys (`pst_...`), wraps `/v1/api/*` with automatic OAuth token refresh and RFC 9457 error handling, and compiles both to a Bun JS bundle (`dist/index.js`) and standalone native binaries (`bun build --compile`).
 
-**Tech Stack:** Bun (`1.4+`), TypeScript (`strict`), Zod (`@postinger/shared`), Hono (`apps/api`), `bun:test`.
+**Tech Stack:** Bun (`1.4+`), TypeScript (`strict`), Zod (`@jadwaloka/shared`), Hono (`apps/api`), `bun:test`.
 
-**Spec:** [2026-12-07-postinger-cli-design.md](file:///home/hendra/Documents/projects/personal/postinger/docs/superpowers/specs/2026-12-07-postinger-cli-design.md)
+**Spec:** [2026-12-07-jadwaloka-cli-design.md](file:///home/hendra/Documents/projects/personal/jadwaloka/docs/superpowers/specs/2026-12-07-jadwaloka-cli-design.md)
 
 ## Global Constraints
 
 - TypeScript style: 2-space indentation, semicolons, single quotes, `strict: true`.
-- Workspace package name: `@postinger/cli` in `apps/cli`, binary name `postinger`.
+- Workspace package name: `@jadwaloka/cli` in `apps/cli`, binary name `jadwaloka`.
 - Runtime target for JS bundle: Bun (`#!/usr/bin/env bun`), using `Bun.file` and `Bun.serve`; non-Bun users use `bun build --compile` binaries.
 - Credentials file permissions: `0700` for config directory, `0600` for `credentials.json`; never log or print raw tokens.
 - Exit codes: `0` success, `1` API/runtime error, `2` CLI usage/validation error, `3` authentication/authorization error (`401`/`403`).
 - Global flags on every command: `--json`, `--api-url <url>`, `--profile <name>`, `--help`, `--version`.
-- Env overrides: `POSTINGER_API_KEY`, `POSTINGER_API_URL`, `POSTINGER_PROFILE`.
-- Default API URL: `https://api.postinger.id`.
+- Env overrides: `JADWALOKA_API_KEY`, `JADWALOKA_API_URL`, `JADWALOKA_PROFILE`.
+- Default API URL: `https://api.jadwaloka.id`.
 - Only backend addition allowed: `GET /v1/api/whoami` in `apps/api/src/routes/api-v1.ts`.
 
 ## Review Focus
 
 - Expired OAuth access token triggers `POST /oauth/token` (`grant_type=refresh_token`), updates `credentials.json` (`0600`), and retries once; failed refresh exits with code `3` (Task 3).
-- `POSTINGER_API_KEY` overrides saved profiles without modifying `credentials.json`, and `whoami`/`auth status` mask raw tokens (Task 2, Task 4).
+- `JADWALOKA_API_KEY` overrides saved profiles without modifying `credentials.json`, and `whoami`/`auth status` mask raw tokens (Task 2, Task 4).
 - `media upload <path>` validates file existence/non-empty size before presigning, and surfaces `PUT` upload failure with exit code `1` (Task 5).
 - `posts create` validates `RestCreatePostSchema` (including required `platformOptions` for YouTube/TikTok/Pinterest) locally and exits with code `2` before sending invalid requests (Task 6).
 - OAuth callback rejects mismatched `state` or `error` query params and always closes the ephemeral `Bun.serve` listener (Task 4).
@@ -103,9 +103,9 @@ git commit -m "feat(api): add GET /v1/api/whoami endpoint"
 - [ ] **Step 1: Create `apps/cli/package.json` and `apps/cli/tsconfig.json`**
 
 `apps/cli/package.json`:
-- `"name": "@postinger/cli"`, `"version": "0.1.0"`, `"private": true`, `"type": "module"`, `"bin": { "postinger": "./dist/index.js" }`
+- `"name": "@jadwaloka/cli"`, `"version": "0.1.0"`, `"private": true`, `"type": "module"`, `"bin": { "jadwaloka": "./dist/index.js" }`
 - `"scripts"`: `"test": "bun test"`, `"typecheck": "tsc --noEmit"`, `"build": "bun build src/index.ts --outdir dist --target bun"`, `"build:binaries": "bun run scripts/build-binaries.ts"`
-- `"dependencies"`: `{ "@postinger/shared": "workspace:*" }`
+- `"dependencies"`: `{ "@jadwaloka/shared": "workspace:*" }`
 - `"devDependencies"`: `{ "@types/bun": "^1.4.5", "typescript": "^5.6.0" }`
 
 `apps/cli/tsconfig.json` extends `../../tsconfig.base.json`.
@@ -113,9 +113,9 @@ git commit -m "feat(api): add GET /v1/api/whoami endpoint"
 - [ ] **Step 2: Write failing tests in `apps/cli/src/config.test.ts`**
 
 Test:
-- `getConfigPath` respects `XDG_CONFIG_HOME` and falls back to `~/.config/postinger/credentials.json`.
+- `getConfigPath` respects `XDG_CONFIG_HOME` and falls back to `~/.config/jadwaloka/credentials.json`.
 - `saveCredentials` creates parent dir (`0o700`) and file (`0o600` on POSIX), and `loadCredentials` round-trips profiles.
-- `resolveAuth` prioritizes `POSTINGER_API_KEY` env var over saved `default_profile` without writing to disk, and respects `--profile` / `POSTINGER_PROFILE` and `--api-url` / `POSTINGER_API_URL`.
+- `resolveAuth` prioritizes `JADWALOKA_API_KEY` env var over saved `default_profile` without writing to disk, and respects `--profile` / `JADWALOKA_PROFILE` and `--api-url` / `JADWALOKA_API_URL`.
 - `maskToken('pst_live_1234567890abcdef')` returns `'pst_live_...cdef'` (never exposes full secret).
 
 - [ ] **Step 3: Run test to verify it fails**
@@ -136,7 +136,7 @@ Expected: PASS.
 
 ```bash
 git add apps/cli/package.json apps/cli/tsconfig.json apps/cli/src/types.ts apps/cli/src/config.ts apps/cli/src/output.ts apps/cli/src/config.test.ts
-git commit -m "feat(cli): scaffold @postinger/cli config store and output formatter"
+git commit -m "feat(cli): scaffold @jadwaloka/cli config store and output formatter"
 ```
 
 ---
@@ -151,7 +151,7 @@ git commit -m "feat(cli): scaffold @postinger/cli config store and output format
 - Consumes: `ResolvedAuth`, `saveCredentials`, `loadCredentials` from `./config`
 - Produces in `apps/cli/src/client.ts`:
   - `CliError` class (`status?: number`, `code: string`, `exitCode: 1 | 2 | 3`, `errors?: Array<{ field?: string; message: string }>`)
-  - `PostingerClient` class with `request<T>(method: string, path: string, opts?: { query?: Record<string, string | number | undefined>; body?: unknown; idempotencyKey?: string }): Promise<T>`
+  - `JadwalokaClient` class with `request<T>(method: string, path: string, opts?: { query?: Record<string, string | number | undefined>; body?: unknown; idempotencyKey?: string }): Promise<T>`
   - Convenience methods: `whoami()`, `listAccounts()`, `listMedia()`, `getMedia()`, `presignUpload()`, `deleteMedia()`, `listPosts()`, `getPost()`, `createPost()`, `updatePost()`, `publishPost()`, `deletePost()`, `getAnalyticsOverview()`, `listAnalyticsPosts()`, `syncAnalytics()`.
 
 - [ ] **Step 1: Write failing tests in `apps/cli/src/client.test.ts`**
@@ -170,7 +170,7 @@ Expected: FAIL.
 
 - [ ] **Step 3: Implement `apps/cli/src/client.ts`**
 
-Implement `CliError` and `PostingerClient` with injectable `fetchFn` (defaulting to `globalThis.fetch`) and `onTokenRefresh` callback so tests stay fast and hermetic.
+Implement `CliError` and `JadwalokaClient` with injectable `fetchFn` (defaulting to `globalThis.fetch`) and `onTokenRefresh` callback so tests stay fast and hermetic.
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -196,7 +196,7 @@ git commit -m "feat(cli): add typed /v1/api REST client with OAuth refresh"
 - Test: `apps/cli/src/commands/auth.test.ts`
 
 **Interfaces:**
-- Consumes: `PostingerClient`, `CliError`, `config.ts`, `output.ts`
+- Consumes: `JadwalokaClient`, `CliError`, `config.ts`, `output.ts`
 - Produces:
   - `generatePkcePair(): Promise<{ verifier: string; challenge: string }>`
   - `loginWithBrowserOAuth(opts: { apiUrl: string; openBrowser?: (url: string) => Promise<void>; timeoutMs?: number }): Promise<OAuthTokenResult>`
@@ -244,10 +244,10 @@ git commit -m "feat(cli): add OAuth 2.1 PKCE browser login, auth, and whoami com
 - Test: `apps/cli/src/commands/media.test.ts`
 
 **Interfaces:**
-- Consumes: `PostingerClient`, `PresignUploadSchema` (`@postinger/shared`), `output.ts`
+- Consumes: `JadwalokaClient`, `PresignUploadSchema` (`@jadwaloka/shared`), `output.ts`
 - Produces:
-  - `runAccountsCommand(args: string[], opts: GlobalOptions, client?: PostingerClient): Promise<number>`
-  - `runMediaCommand(args: string[], opts: GlobalOptions, client?: PostingerClient): Promise<number>`
+  - `runAccountsCommand(args: string[], opts: GlobalOptions, client?: JadwalokaClient): Promise<number>`
+  - `runMediaCommand(args: string[], opts: GlobalOptions, client?: JadwalokaClient): Promise<number>`
 
 - [ ] **Step 1: Write failing tests in `apps/cli/src/commands/media.test.ts`**
 
@@ -292,10 +292,10 @@ git commit -m "feat(cli): add accounts and media commands with presigned upload"
 - Test: `apps/cli/src/commands/analytics.test.ts`
 
 **Interfaces:**
-- Consumes: `PostingerClient`, `RestCreatePostSchema`, `RestUpdatePostSchema`, `AnalyticsRangeSchema` (`@postinger/shared`), `output.ts`
+- Consumes: `JadwalokaClient`, `RestCreatePostSchema`, `RestUpdatePostSchema`, `AnalyticsRangeSchema` (`@jadwaloka/shared`), `output.ts`
 - Produces:
-  - `runPostsCommand(args: string[], opts: GlobalOptions, client?: PostingerClient): Promise<number>`
-  - `runAnalyticsCommand(args: string[], opts: GlobalOptions, client?: PostingerClient): Promise<number>`
+  - `runPostsCommand(args: string[], opts: GlobalOptions, client?: JadwalokaClient): Promise<number>`
+  - `runAnalyticsCommand(args: string[], opts: GlobalOptions, client?: JadwalokaClient): Promise<number>`
 
 - [ ] **Step 1: Write failing tests in `posts.test.ts` and `analytics.test.ts`**
 
@@ -359,7 +359,7 @@ Expected: FAIL.
 - [ ] **Step 3: Implement `apps/cli/src/index.ts` and `apps/cli/scripts/build-binaries.ts`**
 
 - `index.ts` parses global flags, routes `auth`, `whoami`, `accounts`, `media`, `posts`, `analytics`, handles uncaught `CliError` via `printError`, and exits with the returned code.
-- `build-binaries.ts` runs `bun build src/index.ts --compile --target=<target> --outfile=dist/bin/postinger-<target>` for `bun-linux-x64`, `bun-linux-arm64`, `bun-darwin-arm64`, `bun-darwin-x64`, `bun-windows-x64`.
+- `build-binaries.ts` runs `bun build src/index.ts --compile --target=<target> --outfile=dist/bin/jadwaloka-<target>` for `bun-linux-x64`, `bun-linux-arm64`, `bun-darwin-arm64`, `bun-darwin-x64`, `bun-windows-x64`.
 
 - [ ] **Step 4: Run full workspace verification**
 

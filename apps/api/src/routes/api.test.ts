@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
-import { FREE_TIER_QUOTAS, MESSAGES_ID } from '@postinger/shared';
+import * as dbModule from '@jadwaloka/db';
+import { FREE_TIER_QUOTAS, MESSAGES_ID } from '@jadwaloka/shared';
 import { app } from '../index';
 import type { Env } from '../types';
 
@@ -24,10 +24,10 @@ const TEST_ENV: Env = {
   TIGRIS_BUCKET: 'postinger-media',
   TIGRIS_ENDPOINT: 'https://fly.storage.tigris.dev',
   TIGRIS_REGION: 'auto',
-  MEDIA_PUBLIC_BASE_URL: 'https://media.postinger.id',
+  MEDIA_PUBLIC_BASE_URL: 'https://media.jadwaloka.id',
   BREVO_API_KEY: 'xkeysib-test',
-  BREVO_SENDER_EMAIL: 'noreply@postinger.id',
-  BREVO_SENDER_NAME: 'Postinger.id',
+  BREVO_SENDER_EMAIL: 'noreply@jadwaloka.id',
+  BREVO_SENDER_NAME: 'Jadwaloka.id',
   GOOGLE_CLIENT_ID: 'test-google-client-id',
   GOOGLE_CLIENT_SECRET: 'test-google-secret',
   META_APP_ID: 'test-meta-app-id',
@@ -84,7 +84,7 @@ describe('apps/api core routes', () => {
     spyOn(dbModule, 'createSupabaseAdmin').mockImplementation(mockCreateSupabaseAdmin as any);
     spyOn(dbModule, 'createSupabaseUser').mockImplementation(mockCreateSupabaseUser as any);
     mockGetUser.mockResolvedValue({
-      data: { user: { id: USER_ID, email: 'user@postinger.id' } },
+      data: { user: { id: USER_ID, email: 'user@jadwaloka.id' } },
       error: null,
     });
   });
@@ -118,7 +118,7 @@ describe('apps/api core routes', () => {
         return createBuilder({
           data: {
             id: USER_ID,
-            email: 'user@postinger.id',
+            email: 'user@jadwaloka.id',
             full_name: 'Member Satu',
             role: 'user',
             timezone: 'Asia/Jakarta',
@@ -187,7 +187,7 @@ describe('apps/api core routes', () => {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: 'halo@postinger.id' }),
+          body: JSON.stringify({ email: 'halo@jadwaloka.id' }),
         },
         TEST_ENV
       );
@@ -298,7 +298,7 @@ describe('apps/api core routes', () => {
     };
     expect(body.uploadUrl).toContain('X-Amz-Signature=');
     expect(body.uploadUrl).toContain('X-Amz-Expires=300');
-    expect(body.publicUrl).toContain('https://media.postinger.id/');
+    expect(body.publicUrl).toContain('https://media.jadwaloka.id/');
     expect(body.expiresIn).toBe(300);
     expect(body.asset.id).toBe(ASSET_ID);
   });
@@ -394,7 +394,7 @@ describe('apps/api core routes', () => {
               id: ACCOUNT_ID,
               platform: 'instagram',
               platform_account_id: 'ig_123',
-              account_name: '@postinger.id',
+              account_name: '@jadwaloka.id',
               avatar_url: null,
               status: 'connected',
             },
@@ -448,7 +448,7 @@ describe('apps/api core routes', () => {
     expect(body.items).toHaveLength(1);
     expect(body.nextCursor).toBeTruthy();
     const account = body.items[0].post_targets[0].social_accounts;
-    expect(account.account_name).toBe('@postinger.id');
+    expect(account.account_name).toBe('@jadwaloka.id');
     expect(account).not.toHaveProperty('encrypted_access_token');
     expect(account).not.toHaveProperty('encrypted_refresh_token');
   });

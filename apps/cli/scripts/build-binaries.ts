@@ -19,7 +19,7 @@ export async function buildBinaries(
   await mkdir(outDir, { recursive: true });
 
   for (const target of targets) {
-    const outfile = path.join('dist', 'bin', `postinger-${target}`);
+    const outfile = path.join('dist', 'bin', `jadwaloka-${target}`);
     console.log(`Building ${target} -> ${outfile}`);
 
     const proc = Bun.spawn(

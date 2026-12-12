@@ -23,7 +23,7 @@ describe('dashboard navigation', () => {
     expect(formatShellIdentity({
       profile: {
         id: 'u1',
-        email: 'rina@postinger.id',
+        email: 'rina@jadwaloka.id',
         full_name: 'Rina Kusuma',
         role: 'user',
         timezone: 'Asia/Makassar',
@@ -32,15 +32,15 @@ describe('dashboard navigation', () => {
       },
       workspace: {
         id: 'w1',
-        name: 'Postinger Studio',
+        name: 'Jadwaloka Studio',
         role: 'admin',
       },
     })).toEqual({
-      workspaceName: 'Postinger Studio',
+      workspaceName: 'Jadwaloka Studio',
       roleLabel: 'Admin',
       timezone: 'Asia/Makassar',
       userName: 'Rina Kusuma',
-      userEmail: 'rina@postinger.id',
+      userEmail: 'rina@jadwaloka.id',
     });
   });
 });

@@ -36,9 +36,9 @@ export function Topbar({
   return (
     <header class="topbar">
       <div class="topbar-left">
-        <div class="brand-mark" aria-label="Postinger Admin">
+        <div class="brand-mark" aria-label="Jadwaloka Admin">
           <span class="brand-dot" aria-hidden="true" />
-          <span>Postinger</span>
+          <span>Jadwaloka</span>
           <span class="admin-pill">Admin</span>
         </div>
 

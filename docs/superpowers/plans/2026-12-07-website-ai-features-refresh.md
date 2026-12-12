@@ -1,12 +1,12 @@
-# Postinger.id Website Refresh — AI Integrations & Full Feature Showcase Implementation Plan
+# Jadwaloka.id Website Refresh — AI Integrations & Full Feature Showcase Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Update `apps/website` to showcase AI integrations (built-in AI Caption/Templates + MCP OAuth 2.1 + REST API for Claude, ChatGPT, Cursor, Hermes, n8n, etc.) and all shipped Postinger features (6 platforms, carousels, URL media import, Bulk CSV, Drafts & Team Approval, Analytics, PWA, Chrome/Firefox extensions, CLI) while preserving the existing theme, layout, colors, and fonts.
+**Goal:** Update `apps/website` to showcase AI integrations (built-in AI Caption/Templates + MCP OAuth 2.1 + REST API for Claude, ChatGPT, Cursor, Hermes, n8n, etc.) and all shipped Jadwaloka features (6 platforms, carousels, URL media import, Bulk CSV, Drafts & Team Approval, Analytics, PWA, Chrome/Firefox extensions, CLI) while preserving the existing theme, layout, colors, and fonts.
 
 **Architecture:** All structured copy, platform data, AI integration data, ecosystem install info, pricing, comparison, and FAQs live in `apps/website/src/data/site.ts`. Existing Astro components (`Navbar`, `Footer`, `Announcement`, `Hero`, `Marquee`, `Features`, `Demo`, `HowItWorks`, `Comparison`, `Pricing`, `Faq`, `FinalCta`, `Layout`) are updated in place using the existing Tailwind v4 design tokens, plus a new `AiIntegrations.astro` section and `Ecosystem.astro` section wired into `apps/website/src/pages/index.astro`.
 
-**Tech Stack:** Astro 5 (`@postinger/website`), Tailwind CSS v4, `@lucide/astro`, TypeScript (`astro check`).
+**Tech Stack:** Astro 5 (`@jadwaloka/website`), Tailwind CSS v4, `@lucide/astro`, TypeScript (`astro check`).
 
 **Spec:** [2026-12-07-website-ai-features-refresh-design.md](../../specs/2026-12-07-website-ai-features-refresh-design.md)
 
@@ -17,13 +17,13 @@
 - Support 6 platforms accurately: YouTube, Instagram, Facebook, TikTok, Threads, Pinterest.
 - Accurate free-tier limits: max 3 accounts/platform, unlimited monthly schedules, daily publish limits (YouTube 2, Instagram 5, Facebook 5, TikTok 3, Threads 5, Pinterest 5), carousel up to 10 items, Bulk CSV up to 20 rows.
 - Explicitly mention AI clients/agents: Claude, ChatGPT, Cursor, Hermes, n8n, and other MCP/API-compatible agents.
-- Add API Docs link (`import.meta.env.PUBLIC_API_DOCS_URL || "https://docs.postinger.id"`) in both `Navbar.astro` and `Footer.astro`.
-- Use static install info for `@postinger/cli`, Chrome Extension, and Firefox Extension (no broken download links).
+- Add API Docs link (`import.meta.env.PUBLIC_API_DOCS_URL || "https://docs.jadwaloka.id"`) in both `Navbar.astro` and `Footer.astro`.
+- Use static install info for `@jadwaloka/cli`, Chrome Extension, and Firefox Extension (no broken download links).
 - Do not modify `apps/website/src/pages/blog/*` or legal pages.
 
 ## Review Focus
 
-- Broken or missing `API Docs` link in desktop navbar, mobile navbar, or footer when `PUBLIC_API_DOCS_URL` is unset (must fall back to `https://docs.postinger.id`).
+- Broken or missing `API Docs` link in desktop navbar, mobile navbar, or footer when `PUBLIC_API_DOCS_URL` is unset (must fall back to `https://docs.jadwaloka.id`).
 - Interactive 3-tab demo (`Kalender`, `Approval & Status`, `AI & MCP`) failing keyboard arrow navigation or leaving multiple panels visible.
 - Static install cards for CLI / Chrome / Firefox accidentally rendering dead `<a href="#">` or 404 links instead of clean static status/commands.
 - Inaccurate platform counts (still saying "4 platform" or "1 media") in `Announcement`, `Hero`, `Pricing`, `Faq`, `Comparison`, or `Layout` meta description.
@@ -48,12 +48,12 @@ Update `site.ts` to:
 - Update `plans` (`Gratis (MVP)` listing 6 platforms, carousel up to 10 items, AI caption & templates, draft & team approval, bulk CSV 20 rows, and accurate daily limits: YouTube 2, Instagram 5, Facebook 5, TikTok 3, Threads 5, Pinterest 5).
 - Update `features` (6 cards covering: 6 Platform dalam Satu Alur, Carousel 10 Item & Import URL, Draft & Team Approval, Bulk CSV & Media Library, Analitik Performa, Koneksi OAuth Resmi & WIB/WITA/WIT).
 - Add `aiClients` (`["Claude", "ChatGPT", "Cursor", "Hermes", "n8n", "AI Agent Lainnya"]`), `aiDashboardPoints`, `aiMcpCapabilities`, and `demoAiSteps` for the `AiIntegrations` and `Demo` sections.
-- Add `ecosystemApps` for PWA + Web Share Target, Ekstensi Chrome (static info: segera rilis di Chrome Web Store), Ekstensi Firefox (static info: segera rilis di Firefox Add-ons), and Postinger CLI (`@postinger/cli` static info: paket CLI & binary segera dipublikasikan).
+- Add `ecosystemApps` for PWA + Web Share Target, Ekstensi Chrome (static info: segera rilis di Chrome Web Store), Ekstensi Firefox (static info: segera rilis di Firefox Add-ons), and Jadwaloka CLI (`@jadwaloka/cli` static info: paket CLI & binary segera dipublikasikan).
 - Update `heroWeek`, `demoCalendar` (including Threads & Pinterest), `demoQueue` (including `Draft` and `Menunggu Approval`), `comparison` (including AI Indonesia, MCP & REST API, Team Approval, 6 Platform), `steps`, `testimonials`, and `faqs`.
 
 - [ ] **Step 2: Run typecheck to verify `site.ts` compiles cleanly**
 
-Run: `bun run typecheck -w @postinger/website`
+Run: `bun run typecheck -w @jadwaloka/website`
 Expected: 0 errors in `src/data/site.ts`.
 
 ---
@@ -67,20 +67,20 @@ Expected: 0 errors in `src/data/site.ts`.
 - Modify: `apps/website/src/layouts/Layout.astro`
 
 **Interfaces:**
-- Consumes: `navLinks` from `../data/site`, `import.meta.env.PUBLIC_API_DOCS_URL || "https://docs.postinger.id"`.
+- Consumes: `navLinks` from `../data/site`, `import.meta.env.PUBLIC_API_DOCS_URL || "https://docs.jadwaloka.id"`.
 
 - [ ] **Step 1: Add `API Docs` link to `Navbar.astro` (desktop nav and mobile menu)**
-  - Define `const apiDocsUrl = import.meta.env.PUBLIC_API_DOCS_URL || "https://docs.postinger.id";`
+  - Define `const apiDocsUrl = import.meta.env.PUBLIC_API_DOCS_URL || "https://docs.jadwaloka.id";`
   - Add `<a href={apiDocsUrl} target="_blank" rel="noopener noreferrer">API Docs</a>` in desktop nav and mobile menu alongside `navLinks`.
 - [ ] **Step 2: Add `API Docs` link to `Footer.astro`**
-  - Define `const apiDocsUrl = import.meta.env.PUBLIC_API_DOCS_URL || "https://docs.postinger.id";`
+  - Define `const apiDocsUrl = import.meta.env.PUBLIC_API_DOCS_URL || "https://docs.jadwaloka.id";`
   - Add `["API Docs", apiDocsUrl]` to the `Produk` column (or `Developer` links) and update footer tagline to mention 6 platforms & AI.
 - [ ] **Step 3: Update `Announcement.astro` and `Layout.astro`**
   - `Announcement.astro`: Update copy to mention **6 platform** (YouTube, Instagram, Facebook, TikTok, Threads, Pinterest) + **AI & MCP**.
   - `Layout.astro`: Update default `description` to mention 6 platforms, AI Caption, MCP OAuth 2.1, and team approval.
 - [ ] **Step 4: Run typecheck**
 
-Run: `bun run typecheck -w @postinger/website`
+Run: `bun run typecheck -w @jadwaloka/website`
 Expected: 0 errors.
 
 ---
@@ -93,7 +93,7 @@ Expected: 0 errors.
 - Create: `apps/website/src/components/AiIntegrations.astro`
 
 **Interfaces:**
-- Consumes: `heroWeek`, `weekDays`, `logos`, `aiClients`, `aiDashboardPoints`, `aiMcpCapabilities` from `../data/site`; `apiDocsUrl` (`PUBLIC_API_DOCS_URL || "https://docs.postinger.id"`).
+- Consumes: `heroWeek`, `weekDays`, `logos`, `aiClients`, `aiDashboardPoints`, `aiMcpCapabilities` from `../data/site`; `apiDocsUrl` (`PUBLIC_API_DOCS_URL || "https://docs.jadwaloka.id"`).
 
 - [ ] **Step 1: Update `Hero.astro` and `Marquee.astro`**
   - Keep existing Hero grid, colors, typography, and preview card structure; update copy to creator/UMKM-first **6 platforms + AI**, and update preview card pills/copy to show AI caption + 6 platforms (`IG`, `TikTok`, `FB`, `YT`, `Threads`, `Pin`).
@@ -106,7 +106,7 @@ Expected: 0 errors.
     - **Card 2 — Hubungkan AI Favoritmu (MCP + OAuth 2.1 & REST API):** Badges for **Claude, ChatGPT, Cursor, Hermes, n8n, & AI Agent Lainnya**, concise list of what AI can do (cek kalender, lihat analitik, import media URL, buat draft, ajukan approval, jadwalkan ke 6 platform), plus CTA button linking to `apiDocsUrl`.
 - [ ] **Step 3: Run typecheck**
 
-Run: `bun run typecheck -w @postinger/website`
+Run: `bun run typecheck -w @jadwaloka/website`
 Expected: 0 errors.
 
 ---
@@ -128,10 +128,10 @@ Expected: 0 errors.
     - **PWA & Web Share Target** (installable di HP/desktop, share langsung ke composer)
     - **Ekstensi Chrome** (static status badge `Segera di Chrome Web Store`, static install note, no broken link)
     - **Ekstensi Firefox** (static status badge `Segera di Firefox Add-ons`, static install note, no broken link)
-    - **Postinger CLI (`@postinger/cli`)** (static status badge `Segera Rilis Publik`, static command/capability summary + link to `API Docs`)
+    - **Jadwaloka CLI (`@jadwaloka/cli`)** (static status badge `Segera Rilis Publik`, static command/capability summary + link to `API Docs`)
 - [ ] **Step 3: Run typecheck**
 
-Run: `bun run typecheck -w @postinger/website`
+Run: `bun run typecheck -w @jadwaloka/website`
 Expected: 0 errors.
 
 ---
@@ -156,9 +156,9 @@ Expected: 0 errors.
   - Update `FinalCta.astro` copy to mention 6 platforms & AI.
 - [ ] **Step 3: Wire `AiIntegrations` and `Ecosystem` into `apps/website/src/pages/index.astro`**
   - Order: `Hero` -> `Marquee` -> `AiIntegrations` -> `Features` -> `Ecosystem` -> `Demo` -> `HowItWorks` -> `Comparison` -> `Pricing` -> `Testimonials` -> `Faq` -> `FinalCta`.
-- [ ] **Step 4: Run full verification for `@postinger/website`**
+- [ ] **Step 4: Run full verification for `@jadwaloka/website`**
 
-Run: `bun run typecheck -w @postinger/website && bun run build -w @postinger/website`
+Run: `bun run typecheck -w @jadwaloka/website && bun run build -w @jadwaloka/website`
 Expected: `astro check` passes with 0 errors and `astro build` completes cleanly.
 
 ---
@@ -170,10 +170,10 @@ Expected: `astro check` passes with 0 errors and `astro build` completes cleanly
 
 - [ ] **Step 1: Run root typecheck and website build**
 
-Run: `bun run typecheck && bun run build -w @postinger/website`
+Run: `bun run typecheck && bun run build -w @jadwaloka/website`
 Expected: Exit code 0.
 
 - [ ] **Step 2: Smoke-check rendered HTML in `apps/website/dist/index.html`**
-  - Verify `docs.postinger.id` appears in header and footer.
-  - Verify `Claude`, `ChatGPT`, `Cursor`, `Hermes`, `n8n`, `Threads`, `Pinterest`, `@postinger/cli`, `Chrome`, `Firefox` appear in rendered output.
+  - Verify `docs.jadwaloka.id` appears in header and footer.
+  - Verify `Claude`, `ChatGPT`, `Cursor`, `Hermes`, `n8n`, `Threads`, `Pinterest`, `@jadwaloka/cli`, `Chrome`, `Firefox` appear in rendered output.
   - Verify no broken `href="#"` links in `Ecosystem` or `Navbar`.

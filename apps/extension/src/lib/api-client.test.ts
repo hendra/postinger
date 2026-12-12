@@ -5,7 +5,7 @@ describe('ExtensionApiClient', () => {
   it('sends Bearer token and X-Workspace-Id on workspace-scoped calls and preserves snake_case account fields', async () => {
     const calls: Array<{ url: string; headers: Headers }> = [];
     const client = createApiClient({
-      baseUrl: 'https://api.postinger.id',
+      baseUrl: 'https://api.jadwaloka.id',
       getAccessToken: async () => 'jwt-123',
       getWorkspaceId: async () => 'ws-456',
       fetchImpl: async (input, init) => {
@@ -17,7 +17,7 @@ describe('ExtensionApiClient', () => {
                 id: 'acc-1',
                 platform: 'instagram',
                 platform_account_id: 'ig-999',
-                account_name: 'postinger.id',
+                account_name: 'jadwaloka.id',
                 avatar_url: 'https://cdn.test/avatar.jpg',
                 status: 'connected',
               },
@@ -29,14 +29,14 @@ describe('ExtensionApiClient', () => {
     });
 
     const accounts = await client.listAccounts();
-    expect(calls[0]?.url).toBe('https://api.postinger.id/v1/social-accounts?status=connected');
+    expect(calls[0]?.url).toBe('https://api.jadwaloka.id/v1/social-accounts?status=connected');
     expect(calls[0]?.headers.get('Authorization')).toBe('Bearer jwt-123');
     expect(calls[0]?.headers.get('X-Workspace-Id')).toBe('ws-456');
     expect(accounts[0]).toMatchObject({
       id: 'acc-1',
       platform: 'instagram',
       platform_account_id: 'ig-999',
-      account_name: 'postinger.id',
+      account_name: 'jadwaloka.id',
       avatar_url: 'https://cdn.test/avatar.jpg',
       status: 'connected',
     });
@@ -44,7 +44,7 @@ describe('ExtensionApiClient', () => {
 
   it('throws structured ApiError on 401 and media import failure', async () => {
     const client = createApiClient({
-      baseUrl: 'https://api.postinger.id',
+      baseUrl: 'https://api.jadwaloka.id',
       getAccessToken: async () => 'expired',
       getWorkspaceId: async () => 'ws-456',
       fetchImpl: async () =>
@@ -60,7 +60,7 @@ describe('ExtensionApiClient', () => {
   it('omits X-Workspace-Id on listWorkspaces', async () => {
     const calls: Array<{ url: string; headers: Headers }> = [];
     const client = createApiClient({
-      baseUrl: 'https://api.postinger.id/',
+      baseUrl: 'https://api.jadwaloka.id/',
       getAccessToken: async () => 'jwt-123',
       getWorkspaceId: async () => 'ws-456',
       fetchImpl: async (input, init) => {
@@ -79,7 +79,7 @@ describe('ExtensionApiClient', () => {
     const workspaces = await client.listWorkspaces();
     expect(workspaces).toHaveLength(1);
     expect(workspaces[0]?.id).toBe('ws-1');
-    expect(calls[0]?.url).toBe('https://api.postinger.id/v1/workspaces');
+    expect(calls[0]?.url).toBe('https://api.jadwaloka.id/v1/workspaces');
     expect(calls[0]?.headers.get('Authorization')).toBe('Bearer jwt-123');
     expect(calls[0]?.headers.get('X-Workspace-Id')).toBeNull();
   });
@@ -87,7 +87,7 @@ describe('ExtensionApiClient', () => {
   it('calls listPinterestBoards, listScheduledPosts, createPost, reschedulePost, and cancelPost', async () => {
     const calls: Array<{ url: string; method: string; body?: string }> = [];
     const client = createApiClient({
-      baseUrl: 'https://api.postinger.id',
+      baseUrl: 'https://api.jadwaloka.id',
       getAccessToken: async () => 'jwt-123',
       getWorkspaceId: async () => 'ws-456',
       fetchImpl: async (input, init) => {
@@ -118,7 +118,7 @@ describe('ExtensionApiClient', () => {
                       social_accounts: {
                         id: 'acc-1',
                         platform: 'facebook',
-                        account_name: 'Postinger Page',
+                        account_name: 'Jadwaloka Page',
                       },
                     },
                   ],
@@ -192,17 +192,17 @@ describe('ExtensionApiClient', () => {
     await client.cancelPost('p-1');
 
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
-      'GET https://api.postinger.id/v1/social-accounts/acc-1/pinterest-boards',
-      'GET https://api.postinger.id/v1/posts?status=scheduled&limit=20',
-      'POST https://api.postinger.id/v1/posts',
-      'PATCH https://api.postinger.id/v1/posts/p-1',
-      'DELETE https://api.postinger.id/v1/posts/p-1',
+      'GET https://api.jadwaloka.id/v1/social-accounts/acc-1/pinterest-boards',
+      'GET https://api.jadwaloka.id/v1/posts?status=scheduled&limit=20',
+      'POST https://api.jadwaloka.id/v1/posts',
+      'PATCH https://api.jadwaloka.id/v1/posts/p-1',
+      'DELETE https://api.jadwaloka.id/v1/posts/p-1',
     ]);
   });
 
   it('throws ApiError with 401 when access token is missing', async () => {
     const client = createApiClient({
-      baseUrl: 'https://api.postinger.id',
+      baseUrl: 'https://api.jadwaloka.id',
       getAccessToken: async () => null,
       getWorkspaceId: async () => 'ws-456',
     });
@@ -214,7 +214,7 @@ describe('ExtensionApiClient', () => {
   it('calls getMe, listPosts with status filter, listMedia, and getPost', async () => {
     const calls: Array<{ url: string; method: string; headers: Headers }> = [];
     const client = createApiClient({
-      baseUrl: 'https://api.postinger.id',
+      baseUrl: 'https://api.jadwaloka.id',
       getAccessToken: async () => 'jwt-123',
       getWorkspaceId: async () => 'ws-team',
       fetchImpl: async (input, init) => {
@@ -223,7 +223,7 @@ describe('ExtensionApiClient', () => {
         if (url.endsWith('/v1/me')) {
           return new Response(
             JSON.stringify({
-              profile: { id: 'user-1', email: 'member@postinger.id' },
+              profile: { id: 'user-1', email: 'member@jadwaloka.id' },
               workspace: { id: 'ws-team', name: 'Team WS', role: 'member' },
             }),
             { status: 200 }
@@ -307,10 +307,10 @@ describe('ExtensionApiClient', () => {
     expect(media[0]?.previewUrl).toBe('https://cdn.test/signed-a.jpg');
 
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
-      'GET https://api.postinger.id/v1/me',
-      'GET https://api.postinger.id/v1/posts?status=draft%2Cpending_approval&limit=50&cursor=cur-1',
-      'GET https://api.postinger.id/v1/posts/draft-1',
-      'GET https://api.postinger.id/v1/media',
+      'GET https://api.jadwaloka.id/v1/me',
+      'GET https://api.jadwaloka.id/v1/posts?status=draft%2Cpending_approval&limit=50&cursor=cur-1',
+      'GET https://api.jadwaloka.id/v1/posts/draft-1',
+      'GET https://api.jadwaloka.id/v1/media',
     ]);
     expect(calls[0]?.headers.get('X-Workspace-Id')).toBe('ws-team');
   });
@@ -318,7 +318,7 @@ describe('ExtensionApiClient', () => {
   it('supports draft creation, editing, submit, withdraw, approve, reject, and delete', async () => {
     const calls: Array<{ url: string; method: string; body?: Record<string, unknown> }> = [];
     const client = createApiClient({
-      baseUrl: 'https://api.postinger.id',
+      baseUrl: 'https://api.jadwaloka.id',
       getAccessToken: async () => 'jwt-123',
       getWorkspaceId: async () => 'ws-456',
       fetchImpl: async (input, init) => {
@@ -399,7 +399,7 @@ describe('ExtensionApiClient', () => {
     expect(calls).toEqual([
       {
         method: 'POST',
-        url: 'https://api.postinger.id/v1/posts',
+        url: 'https://api.jadwaloka.id/v1/posts',
         body: {
           caption: 'Rough idea',
           targetAccountIds: [],
@@ -411,7 +411,7 @@ describe('ExtensionApiClient', () => {
       },
       {
         method: 'PATCH',
-        url: 'https://api.postinger.id/v1/posts/p-draft',
+        url: 'https://api.jadwaloka.id/v1/posts/p-draft',
         body: {
           caption: 'Updated idea',
           targetAccountIds: ['00000000-0000-0000-0000-000000000001'],
@@ -419,27 +419,27 @@ describe('ExtensionApiClient', () => {
       },
       {
         method: 'POST',
-        url: 'https://api.postinger.id/v1/posts/p-draft/submit',
+        url: 'https://api.jadwaloka.id/v1/posts/p-draft/submit',
         body: { scheduledAt: null },
       },
       {
         method: 'POST',
-        url: 'https://api.postinger.id/v1/posts/p-draft/withdraw',
+        url: 'https://api.jadwaloka.id/v1/posts/p-draft/withdraw',
         body: {},
       },
       {
         method: 'POST',
-        url: 'https://api.postinger.id/v1/posts/p-draft/approve',
+        url: 'https://api.jadwaloka.id/v1/posts/p-draft/approve',
         body: { scheduledAt: '2026-12-09T09:00:00.000Z' },
       },
       {
         method: 'POST',
-        url: 'https://api.postinger.id/v1/posts/p-draft/reject',
+        url: 'https://api.jadwaloka.id/v1/posts/p-draft/reject',
         body: { reason: 'Add CTA' },
       },
       {
         method: 'DELETE',
-        url: 'https://api.postinger.id/v1/posts/p-draft',
+        url: 'https://api.jadwaloka.id/v1/posts/p-draft',
         body: undefined,
       },
     ]);
@@ -447,7 +447,7 @@ describe('ExtensionApiClient', () => {
 
   it('propagates 403 ApiError when a member tries to schedule directly', async () => {
     const client = createApiClient({
-      baseUrl: 'https://api.postinger.id',
+      baseUrl: 'https://api.jadwaloka.id',
       getAccessToken: async () => 'jwt-member',
       getWorkspaceId: async () => 'ws-team',
       fetchImpl: async () =>

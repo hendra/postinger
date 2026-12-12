@@ -1,4 +1,4 @@
-import type { CreateDraftInput, UpdateDraftInput } from '@postinger/shared';
+import type { CreateDraftInput, UpdateDraftInput } from '@jadwaloka/shared';
 import type {
   CreatePostPayload,
   ScheduledPostItem,

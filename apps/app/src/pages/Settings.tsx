@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import useSWR, { useSWRConfig } from 'swr';
-import { CAPTION_MAX_LENGTH, DEFAULT_TIMEZONE, TEMPLATE_HASHTAGS_MAX_LENGTH, TEMPLATE_TITLE_MAX_LENGTH, TIMEZONES, TIMEZONE_IDS, type TimezoneId } from '@postinger/shared';
+import { CAPTION_MAX_LENGTH, DEFAULT_TIMEZONE, TEMPLATE_HASHTAGS_MAX_LENGTH, TEMPLATE_TITLE_MAX_LENGTH, TIMEZONES, TIMEZONE_IDS, type TimezoneId } from '@jadwaloka/shared';
 import { Layout } from '../components/Layout';
 import { supabase } from '../lib/supabase';
 import { PasswordInput } from '../components/PasswordInput';
@@ -387,7 +387,7 @@ export function Settings() {
               </label>
               <p class="small muted" style="margin-top:-4px">{draft.caption.length}/{CAPTION_MAX_LENGTH}</p>
               <label>Hashtag (opsional)
-                <input type="text" value={draft.hashtags} maxLength={TEMPLATE_HASHTAGS_MAX_LENGTH} placeholder="#postinger #umkm" onInput={(e) => setDraft({ ...draft, hashtags: (e.target as HTMLInputElement).value })} />
+                <input type="text" value={draft.hashtags} maxLength={TEMPLATE_HASHTAGS_MAX_LENGTH} placeholder="#jadwaloka #umkm" onInput={(e) => setDraft({ ...draft, hashtags: (e.target as HTMLInputElement).value })} />
               </label>
               <div class="row">
                 <button class="btn primary" type="submit" disabled={tplSaving}>{tplSaving ? 'Menyimpan...' : editingId ? 'Simpan perubahan' : 'Tambah template'}</button>
@@ -1220,7 +1220,7 @@ function AgentTokensSection() {
     <div id="integrasi-agen" class="card stack settings-templates" style="grid-column: 1 / -1;">
       <div>
         <h2>Token Akses Agen (MCP)</h2>
-        <p class="muted small">Token ini dipakai agen eksternal (ChatGPT/Claude/Gemini/n8n/dll) untuk mengakses Postinger lewat MCP. Perlakukan seperti password. Token hanya ditampilkan sekali saat dibuat.</p>
+        <p class="muted small">Token ini dipakai agen eksternal (ChatGPT/Claude/Gemini/n8n/dll) untuk mengakses Jadwaloka lewat MCP. Perlakukan seperti password. Token hanya ditampilkan sekali saat dibuat.</p>
       </div>
       {err && (
         <div class="alert error" role="alert">
@@ -1274,7 +1274,7 @@ function AgentTokensSection() {
             </div>
           )}
           <div class="small muted" style="margin-top:8px">
-            Endpoint MCP: <code>{(import.meta.env.PUBLIC_API_URL || 'https://api.postinger.id').replace(/\/$/, '')}/v1/mcp</code>
+            Endpoint MCP: <code>{(import.meta.env.PUBLIC_API_URL || 'https://api.jadwaloka.id').replace(/\/$/, '')}/v1/mcp</code>
           </div>
         </div>
       </div>

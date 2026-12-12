@@ -56,7 +56,7 @@ Run from repo root, `PATH=/home/hendra/.bun/bin:$PATH`, Bun 1.4.4.
 | Step | Command | Exit | Cache/Result |
 |---|---|---:|---|
 | 1.1a | `bun run test` | 0 | migration validation PASS (14 migrations, 12 tables, 4 functions); turbo test 3 successful (2 cached, 1 task executed in this run), 3 total; `scripts/seed-demo.test.ts` PASS 1 file / 6 tests |
-| 1.1b | `bunx turbo run test --force` | 0 | cache bypass/force, `Cached: 0 cached, 3 total`; @postinger/api 24 files/215 tests PASS; @postinger/app 5 files/43 tests PASS; @postinger/shared 1 file/56 tests PASS |
+| 1.1b | `bunx turbo run test --force` | 0 | cache bypass/force, `Cached: 0 cached, 3 total`; @jadwaloka/api 24 files/215 tests PASS; @jadwaloka/app 5 files/43 tests PASS; @jadwaloka/shared 1 file/56 tests PASS |
 | 1.2a | `bun run typecheck` | 0 | 6 successful, 6 cached |
 | 1.2b | `bunx turbo run typecheck --force` | 0 | cache bypass/force, `Cached: 0 cached, 6 total`; all 6 workspaces PASS (website 0 errors/0 warnings/0 hints) |
 | 1.3a | `bun run build` | 0 | 3 successful, 3 cached |
@@ -64,8 +64,8 @@ Run from repo root, `PATH=/home/hendra/.bun/bin:$PATH`, Bun 1.4.4.
 
 ## Stage 2 (full isolated Wrangler/workerd matrix) — PASS
 
-- Evidence dir: `/tmp/postinger-mcp-evidence-1796570416-1302921`
-- Tmp smoke dir (preserved by supervisor due unknown cleanup outcome): `/tmp/postinger-mcp-smoke-1796570416-1302921`
+- Evidence dir: `/tmp/jadwaloka-mcp-evidence-1796570416-1302921`
+- Tmp smoke dir (preserved by supervisor due unknown cleanup outcome): `/tmp/jadwaloka-mcp-smoke-1796570416-1302921`
 - Supervisor: `.ai/tasks/TASK-PHASE-1-SUPERVISOR-IMPLEMENTATION/smoke-supervisor.ts` (task-dir)
 - Keeper/watchdog: task-dir `smoke-keeper.ts` / `smoke-watchdog.ts` / `smoke-watchdog.sh`
 - Runner (trusted, approved dir): `.ai/tasks/TASK-MCP-COMPATIBILITY/stage2-matrix-runner.sh`
@@ -79,11 +79,11 @@ Run from repo root, `PATH=/home/hendra/.bun/bin:$PATH`, Bun 1.4.4.
 | Case | Status | ACAO expectation | Result |
 |---|---:|---|---|
 | W1 | 200 | any | PASS |
-| W2 | 204 | present app.postinger.id | PASS |
+| W2 | 204 | present app.jadwaloka.id | PASS |
 | W3 | 403 | none | PASS |
 | W4 | 403 | none | PASS |
-| W5 | 204 | present app.postinger.id | PASS |
-| W6 | 401 | present app.postinger.id | PASS |
+| W5 | 204 | present app.jadwaloka.id | PASS |
+| W6 | 401 | present app.jadwaloka.id | PASS |
 | W7-untrusted/trusted | 403/404 | none/any | PASS |
 | W8a-untrusted/trusted | 403/404 | none/any | PASS |
 | W8b-untrusted/trusted (P500 len 1007) | 403/404 | none/any | PASS |
@@ -102,7 +102,7 @@ Run from repo root, `PATH=/home/hendra/.bun/bin:$PATH`, Bun 1.4.4.
 | W11b | 401 | none | PASS |
 | W11c | 404 | none | PASS |
 
-Spot-checked raw headers: W13-trusted `404` no ACAO; W13-untrusted `403` no ACAO; W11a `401` no ACAO; W6/W10b-trusted `401` with `Access-Control-Allow-Origin: https://app.postinger.id`.
+Spot-checked raw headers: W13-trusted `404` no ACAO; W13-untrusted `403` no ACAO; W11a `401` no ACAO; W6/W10b-trusted `401` with `Access-Control-Allow-Origin: https://app.jadwaloka.id`.
 
 ## Cleanup/lifecycle evidence (clean, outcome unknown by design)
 
@@ -141,17 +141,17 @@ From `cleanup-diagnostics.json`:
 
 Newly generated (not historical) Stage 1 command-output/exit-status evidence was captured because the original Stage 2 evidence dir did not contain Stage 1 logs:
 - Evidence record: `.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-stage1-evidence-remediation-2026-12-06.md`
-- Retained outputs/exit codes: `/tmp/opencode/postinger-stage1-evidence-20261206-remediation/` (`env.txt` + `*.exit`/`*.stdout.log`/`*.stderr.log` for 1.1a,1.1b,1.2a,1.2b,1.3a,1.3b)
+- Retained outputs/exit codes: `/tmp/opencode/jadwaloka-stage1-evidence-20261206-remediation/` (`env.txt` + `*.exit`/`*.stdout.log`/`*.stderr.log` for 1.1a,1.1b,1.2a,1.2b,1.3a,1.3b)
 - Revision at rerun: `293e93ae2df176c46637328beea49442bf8c4106` (branch `fix/mcp-compatibility-phase1-finish`, Bun 1.4.4, 2026-12-06T23:33:33+07:00). HEAD SHA alone does not identify the uncommitted working-tree state; see source-state snapshot below.
 - Result: all rerun Stage 1 commands exited 0 (see retained logs). This rerun includes the M1 Accept-header remediation code changes present at that time (API 226 tests/24 files PASS in forced run).
 - Initial missing-`@types/bun` failure: preserved output artifact copied as `0.initial-typecheck-failure.output.txt` in the evidence dir; exact command/exit code were not recorded in that artifact (documented explicitly in the evidence record; no fabrication).
 - Dependency install: exact command `bun install --frozen-lockfile` (per task record); command-output log not preserved; no tracked lockfile/manifest changes verifiable in current git status.
 - Immutable source-state snapshot: `source-state-m1-m2.patch` (SHA-256 in `SHA256SUMS.txt`) = complete tracked diff against base commit for tested source/test files (`apps/api/src/routes/mcp.ts`, `apps/api/src/routes/mcp.test.ts`) only; unrelated changes explicitly excluded. Reconstruction: verify checksums, `git checkout 293e93ae2df176c46637328beea49442bf8c4106`, then `git apply` the patch.
-- Stage 2 evidence remains unchanged: `/tmp/postinger-mcp-evidence-1796570416-1302921` (37/37 PASS, cleanup outcome `unknown` preserved). No Stage 2 matrix rerun.
+- Stage 2 evidence remains unchanged: `/tmp/jadwaloka-mcp-evidence-1796570416-1302921` (37/37 PASS, cleanup outcome `unknown` preserved). No Stage 2 matrix rerun.
 
 ## M1 follow-up remediation (this session, duplicate-range max-q compatibility)
 
 - Code fix: `qualityForParsed()` now selects maximum valid `q` when multiple matching ranges have equal specificity and represent the same media range (duplicate-range compatibility); more-specific range still wins even when its `q` is lower. Policy documented in `apps/api/src/routes/mcp.ts`.
 - Tests added (both orders / specificity / application/* negotiation / nonzero duplicate q): see `apps/api/src/routes/mcp.test.ts` Accept negotiation cases.
-- Verification (this session): `PATH=/home/hendra/.bun/bin:$PATH bun test apps/api/src/routes/mcp.test.ts` → PASS (33 pass, 0 fail, 68 expect() calls); `bunx turbo run test --filter=@postinger/api` → PASS (1 successful, 241 pass, 0 fail, 24 files); `bunx turbo run typecheck --filter=@postinger/api` → PASS (1 successful).
+- Verification (this session): `PATH=/home/hendra/.bun/bin:$PATH bun test apps/api/src/routes/mcp.test.ts` → PASS (33 pass, 0 fail, 68 expect() calls); `bunx turbo run test --filter=@jadwaloka/api` → PASS (1 successful, 241 pass, 0 fail, 24 files); `bunx turbo run typecheck --filter=@jadwaloka/api` → PASS (1 successful).
 - Stage 2 evidence/cleanup classification unchanged (no Stage 2 code/run touched).

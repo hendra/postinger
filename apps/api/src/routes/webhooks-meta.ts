@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { createSupabaseAdmin } from '@postinger/db';
+import { createSupabaseAdmin } from '@jadwaloka/db';
 import type { AppEnv } from '../types';
 
 export const metaWebhookRoutes = new Hono<AppEnv>();

@@ -27,12 +27,12 @@ import {
 const MENU_SHARE_PAGE = 'share-page';
 const MENU_SHARE_QUOTE = 'share-quote';
 const MENU_SHARE_IMAGE = 'share-image';
-const PENDING_AUTH_STATE_KEY = 'postinger.pendingAuthState';
+const PENDING_AUTH_STATE_KEY = 'jadwaloka.pendingAuthState';
 
 const SUPABASE_URL = import.meta.env.WXT_PUBLIC_SUPABASE_URL ?? '';
 const SUPABASE_ANON_KEY = import.meta.env.WXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
-const API_URL = import.meta.env.WXT_PUBLIC_API_URL ?? 'https://api.postinger.id';
-const APP_URL = import.meta.env.WXT_PUBLIC_APP_URL ?? 'https://app.postinger.id';
+const API_URL = import.meta.env.WXT_PUBLIC_API_URL ?? 'https://api.jadwaloka.id';
+const APP_URL = import.meta.env.WXT_PUBLIC_APP_URL ?? 'https://app.jadwaloka.id';
 
 let supabaseClient: SupabaseClient | null = null;
 let inMemoryAuthState: string | null = null;
@@ -105,17 +105,17 @@ async function registerContextMenus(): Promise<void> {
 
   browser.contextMenus.create({
     id: MENU_SHARE_PAGE,
-    title: 'Share page with Postinger',
+    title: 'Share page with Jadwaloka',
     contexts: ['page'],
   });
   browser.contextMenus.create({
     id: MENU_SHARE_QUOTE,
-    title: 'Share quote with Postinger',
+    title: 'Share quote with Jadwaloka',
     contexts: ['selection'],
   });
   browser.contextMenus.create({
     id: MENU_SHARE_IMAGE,
-    title: 'Share image with Postinger',
+    title: 'Share image with Jadwaloka',
     contexts: ['image'],
   });
 }

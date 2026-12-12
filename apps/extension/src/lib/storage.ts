@@ -1,6 +1,6 @@
 import type { SupportedStorage } from '@supabase/supabase-js';
 
-const ACTIVE_WORKSPACE_KEY = 'postinger.activeWorkspaceId';
+const ACTIVE_WORKSPACE_KEY = 'jadwaloka.activeWorkspaceId';
 
 export interface ExtensionStorageArea {
   get(keys?: string | string[] | Record<string, unknown> | null): Promise<Record<string, unknown>>;

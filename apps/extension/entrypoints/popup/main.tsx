@@ -48,7 +48,7 @@ function PopupRoot() {
   }
 
   return (
-    <div class="postinger-popup-root">
+    <div class="jadwaloka-popup-root">
       <ExtensionApp
         initialContext={context}
         mode="popup"

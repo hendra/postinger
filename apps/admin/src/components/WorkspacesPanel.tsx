@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import useSWR from 'swr';
-import { PLAN_DEFINITIONS, type PlanId, type PlanStatus } from '@postinger/shared';
+import { PLAN_DEFINITIONS, type PlanId, type PlanStatus } from '@jadwaloka/shared';
 import {
   ADMIN_PLAN_OPTIONS,
   ADMIN_PLAN_STATUS_OPTIONS,

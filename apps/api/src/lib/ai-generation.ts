@@ -1,4 +1,4 @@
-import type { PlanId } from '@postinger/shared';
+import type { PlanId } from '@jadwaloka/shared';
 import { generateCaptionWithGroq, type CaptionInput } from './ai-caption';
 import { finalizeAiCredit, reserveAiCredit, resolveBillingQuotaTimezone, type PlanDbClient } from './plans';
 

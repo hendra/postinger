@@ -27,7 +27,7 @@ describe('injection & auth handoff guards', () => {
   it('rejects auth handoff when state nonce does not match or payload is invalid', () => {
     expect(
       verifyAuthHandoff('expected-state', {
-        type: 'POSTINGER_EXTENSION_AUTH',
+        type: 'JADWALOKA_EXTENSION_AUTH',
         state: 'wrong-state',
         accessToken: 'at',
         refreshToken: 'rt',
@@ -36,7 +36,7 @@ describe('injection & auth handoff guards', () => {
 
     expect(
       verifyAuthHandoff(null, {
-        type: 'POSTINGER_EXTENSION_AUTH',
+        type: 'JADWALOKA_EXTENSION_AUTH',
         state: 'expected-state',
         accessToken: 'at',
         refreshToken: 'rt',
@@ -54,7 +54,7 @@ describe('injection & auth handoff guards', () => {
 
     expect(
       verifyAuthHandoff('expected-state', {
-        type: 'POSTINGER_EXTENSION_AUTH',
+        type: 'JADWALOKA_EXTENSION_AUTH',
         state: 'expected-state',
         accessToken: '',
         refreshToken: 'rt',
@@ -63,7 +63,7 @@ describe('injection & auth handoff guards', () => {
 
     expect(
       verifyAuthHandoff('expected-state', {
-        type: 'POSTINGER_EXTENSION_AUTH',
+        type: 'JADWALOKA_EXTENSION_AUTH',
         state: 'expected-state',
         accessToken: 'at',
         refreshToken: 'rt',
@@ -75,7 +75,7 @@ describe('injection & auth handoff guards', () => {
     const state = generateExtState();
     expect(state).toMatch(/^[a-zA-Z0-9_-]{16,128}$/);
 
-    const authUrl = buildExtensionAuthUrl('https://app.postinger.id/', state);
-    expect(authUrl).toBe(`https://app.postinger.id/extension-auth?ext_state=${state}`);
+    const authUrl = buildExtensionAuthUrl('https://app.jadwaloka.id/', state);
+    expect(authUrl).toBe(`https://app.jadwaloka.id/extension-auth?ext_state=${state}`);
   });
 });

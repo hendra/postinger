@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
-import { MESSAGES_ID } from '@postinger/shared';
+import { MESSAGES_ID } from '@jadwaloka/shared';
 import { resolveWorkspacePlanFields } from './plans';
 import type { AppEnv, WorkspaceContext, WorkspaceRole } from '../types';
 

@@ -1,18 +1,18 @@
 # Environments
 
-Three environments: **development** (local), **staging** (Cloudflare `workers.dev`), **production** (`postinger.id`).
+Three environments: **development** (local), **staging** (Cloudflare `workers.dev`), **production** (`jadwaloka.id`).
 
 ## URL matrix
 
 | Surface | Development | Staging | Production |
 |---|---|---|---|
-| Website | `http://localhost:4321` | `https://postinger-website.nicholash3ndra.workers.dev` | `https://postinger.id` / `https://www.postinger.id` |
-| App | `http://localhost:5173` | `https://postinger-app.nicholash3ndra.workers.dev` | `https://app.postinger.id` |
-| Admin | `http://localhost:5174` | `https://postinger-admin.nicholash3ndra.workers.dev` | `https://admin.postinger.id` |
-| API Docs | `http://localhost:4323` | `https://postinger-api-docs.nicholash3ndra.workers.dev` | `https://docs.postinger.id` |
-| API | `http://localhost:8789` | `https://postinger-api.nicholash3ndra.workers.dev` | `https://api.postinger.id` |
+| Website | `http://localhost:4321` | `https://jadwaloka-website.nicholash3ndra.workers.dev` | `https://jadwaloka.id` / `https://www.jadwaloka.id` |
+| App | `http://localhost:5173` | `https://jadwaloka-app.nicholash3ndra.workers.dev` | `https://app.jadwaloka.id` |
+| Admin | `http://localhost:5174` | `https://jadwaloka-admin.nicholash3ndra.workers.dev` | `https://admin.jadwaloka.id` |
+| API Docs | `http://localhost:4323` | `https://jadwaloka-api-docs.nicholash3ndra.workers.dev` | `https://docs.jadwaloka.id` |
+| API | `http://localhost:8789` | `https://jadwaloka-api.nicholash3ndra.workers.dev` | `https://api.jadwaloka.id` |
 
-Worker names: top-level config is `postinger-*-development`, `--env staging` targets the existing `postinger-*` workers, `--env production` targets `postinger-*-production` with the `postinger.id` custom domains.
+Worker names: top-level config is `jadwaloka-*-development`, `--env staging` targets the existing `jadwaloka-*` workers, `--env production` targets `jadwaloka-*-production` with the `jadwaloka.id` custom domains.
 
 ## Where config lives
 
@@ -25,21 +25,21 @@ Worker names: top-level config is `postinger-*-development`, `--env staging` tar
 
 ```bash
 # development
-bun run dev -w @postinger/api
-bun run dev -w @postinger/app
-bun run dev -w @postinger/admin
-bun run dev -w @postinger/website
+bun run dev -w @jadwaloka/api
+bun run dev -w @jadwaloka/app
+bun run dev -w @jadwaloka/admin
+bun run dev -w @jadwaloka/website
 
 # build for an environment
-bun run build:staging    -w @postinger/app
-bun run build:production -w @postinger/app
+bun run build:staging    -w @jadwaloka/app
+bun run build:production -w @jadwaloka/app
 
 # build + deploy
-bun run deploy:staging    -w @postinger/api
-bun run deploy:production -w @postinger/api
-bun run deploy:staging    -w @postinger/app
-bun run deploy:production -w @postinger/app
-# same for @postinger/admin, @postinger/website, and @postinger/api-docs
+bun run deploy:staging    -w @jadwaloka/api
+bun run deploy:production -w @jadwaloka/api
+bun run deploy:staging    -w @jadwaloka/app
+bun run deploy:production -w @jadwaloka/app
+# same for @jadwaloka/admin, @jadwaloka/website, and @jadwaloka/api-docs
 ```
 
 `bun run build` / `bun run deploy` default to **production**.
@@ -61,8 +61,8 @@ bun run deploy:production -w @postinger/app
    - Pinterest: `{API_PUBLIC_URL}/v1/social-accounts/callback/pinterest`
    for both the staging and production API URLs (development already registered for localhost).
    For Instagram (Unified Login) also create a Facebook Login for Business configuration in the Meta app and set `META_INSTAGRAM_LOGIN_CONFIG_ID` (the `config_id`) per environment; the redirect URI must match the one saved in that configuration. Facebook Page connect defaults to the legacy Page OAuth scope flow; if the Meta app uses Facebook Login for Business for Pages, set `META_FACEBOOK_LOGIN_CONFIG_ID` per environment.
-3. **Supabase Auth**: add the app origins (`http://localhost:5173`, staging app URL, `https://app.postinger.id`) to Site URL / redirect allow list.
-4. **DNS**: the `postinger.id` zone must be on the same Cloudflare account; `wrangler deploy --env production` creates the custom domains.
+3. **Supabase Auth**: add the app origins (`http://localhost:5173`, staging app URL, `https://app.jadwaloka.id`) to Site URL / redirect allow list.
+4. **DNS**: the `jadwaloka.id` zone must be on the same Cloudflare account; `wrangler deploy --env production` creates the custom domains.
 
 ## Threads / Pinterest provider setup
 
@@ -93,8 +93,8 @@ Analytics permissions:
 # migrations (canonical)
 bun run validate:migrations
 # local focused checks
-bun run --filter @postinger/shared test
-bun run --filter @postinger/api test -- src/publishers/publishers.test.ts src/routes/posts.test.ts src/routes/social-accounts.test.ts
+bun run --filter @jadwaloka/shared test
+bun run --filter @jadwaloka/api test -- src/publishers/publishers.test.ts src/routes/posts.test.ts src/routes/social-accounts.test.ts
 bun run typecheck
 bun run build
 ```
@@ -102,10 +102,10 @@ Manual staging checks (requires real connected test accounts): connect one Threa
 
 ## Website ↔ app session hand-off
 
-`postinger.id` and `app.postinger.id` are different origins, so the static website cannot read the app's Supabase session and must not trust a client-side flag.
+`jadwaloka.id` and `app.jadwaloka.id` are different origins, so the static website cannot read the app's Supabase session and must not trust a client-side flag.
 
 - The app exposes `/session-bridge`, which the website navbar embeds as a hidden same-site iframe. It reads the real Supabase session on the app origin and reports only `{ authenticated: boolean }` to allowlisted website origins — never a token.
-- The website's **Keluar** action is a full-page navigation to `app.postinger.id/signout?next=<website>`, so the app clears the real session and returns the visitor to an allowlisted page. `next` is validated to prevent open redirects.
+- The website's **Keluar** action is a full-page navigation to `app.jadwaloka.id/signout?next=<website>`, so the app clears the real session and returns the visitor to an allowlisted page. `next` is validated to prevent open redirects.
 - Each app `.env.<mode>` sets `PUBLIC_SITE_URL` to the matching website origin; it is the allowlist source for both the bridge and sign-out hand-off.
 - If the bridge cannot run (blocked iframe, disabled JS, or partitioned storage when app and website are cross-site on a `workers.dev` hostname), the navbar stays anonymous. It never guesses a logged-in state.
 
@@ -169,8 +169,8 @@ Create a Supabase Database Webhook for each environment/project:
 - Type: `HTTP Request` (POST)
 - URL:
   - development: `http://localhost:8789/v1/internal/notifications/signup` (local only; use a reachable tunnel if Supabase cloud cannot reach localhost)
-  - staging: `https://postinger-api.nicholash3ndra.workers.dev/v1/internal/notifications/signup`
-  - production: `https://api.postinger.id/v1/internal/notifications/signup`
+  - staging: `https://jadwaloka-api.nicholash3ndra.workers.dev/v1/internal/notifications/signup`
+  - production: `https://api.jadwaloka.id/v1/internal/notifications/signup`
 - HTTP Header: `x-signup-webhook-secret: <SUPABASE_SIGNUP_WEBHOOK_SECRET>`
 - Payload: default record payload (must include `record.id`, `record.email`, `record.created_at`).
 
@@ -205,10 +205,10 @@ Staging currently uses the **same Supabase project and Tigris bucket** as produc
 
 ### Production publishing queue
 
-The production Worker uses the `postinger-publishing` Cloudflare Queue for durable Publish Now dispatch. Create the queue once in the Cloudflare account before deploying the production API:
+The production Worker uses the `jadwaloka-publishing` Cloudflare Queue for durable Publish Now dispatch. Create the queue once in the Cloudflare account before deploying the production API:
 
 ```bash
-bunx wrangler queues create postinger-publishing --config apps/api/wrangler.toml
+bunx wrangler queues create jadwaloka-publishing --config apps/api/wrangler.toml
 ```
 
 The queue message contains the post ID and correlation timestamps only. A failed queue send leaves the scheduled post and pending targets in Supabase for the production cron to recover.

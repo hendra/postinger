@@ -1,4 +1,4 @@
-# Postinger Pre-Launch Audit Report
+# Jadwaloka Pre-Launch Audit Report
 
 **Audit date:** 2026-12-11
 **Scope:** Phase 1 static review/unit tests plus Phase 2 local disposable Supabase integration tests, focused CLI OAuth rerun, uncached production builds/typechecks, and safe external-configuration inspection. No application defect fixes, real social posts, financial transactions, production/shared staging database writes, or deployments were performed.

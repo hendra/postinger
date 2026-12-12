@@ -8,7 +8,7 @@
 
 **Tech Stack:** Bun + Turbo monorepo, TypeScript, Zod, Supabase Postgres (forward-only SQL migrations), Hono (Cloudflare Workers), Preact + Vite, WXT (Chrome/Firefox MV3 extension), Vitest.
 
-**Spec:** [docs/superpowers/specs/2026-12-07-post-draft-approval-design.md](file:///home/hendra/Documents/projects/personal/postinger/docs/superpowers/specs/2026-12-07-post-draft-approval-design.md)
+**Spec:** [docs/superpowers/specs/2026-12-07-post-draft-approval-design.md](file:///home/hendra/Documents/projects/personal/jadwaloka/docs/superpowers/specs/2026-12-07-post-draft-approval-design.md)
 
 ## Global Constraints
 
@@ -38,7 +38,7 @@
 - Create: `packages/db/supabase/tests/0017_post_drafts_and_approval.sql`
 
 **Interfaces:**
-- Produces: SQL schema `posts.status` (`'draft'`, `'pending_approval'`), nullable `posts.scheduled_at`, `posts.platform_options`, `posts.submitted_by`, `posts.submitted_at`, `posts.reviewed_by`, `posts.reviewed_at`, `posts.rejection_reason`, updated `get_admin_stats()`, and TypeScript `PostStatus` / `AdminStats` in `@postinger/db`.
+- Produces: SQL schema `posts.status` (`'draft'`, `'pending_approval'`), nullable `posts.scheduled_at`, `posts.platform_options`, `posts.submitted_by`, `posts.submitted_at`, `posts.reviewed_by`, `posts.reviewed_at`, `posts.rejection_reason`, updated `get_admin_stats()`, and TypeScript `PostStatus` / `AdminStats` in `@jadwaloka/db`.
 
 - [ ] **Step 1: Write the SQL test file**
   Create `packages/db/supabase/tests/0017_post_drafts_and_approval.sql` asserting:
@@ -60,7 +60,7 @@
   - Update `posts` `Row` / `Insert` / `Update` (`scheduled_at: string | null`, `platform_options: Record<string, unknown>`, `submitted_by`, `submitted_at`, `reviewed_by`, `reviewed_at`, `rejection_reason`).
 
 - [ ] **Step 4: Validate migrations and typecheck**
-  Run: `bun run validate:migrations && bun run typecheck -w @postinger/db`
+  Run: `bun run validate:migrations && bun run typecheck -w @jadwaloka/db`
   Expected: PASS with 0 errors.
 
 - [ ] **Step 5: Commit**
@@ -88,14 +88,14 @@
   - `RejectPostSchema` accepts `{ reason: 'Fix typo' }` and `{}`; rejects `reason` > 500 chars.
 
 - [ ] **Step 2: Run test to verify it fails**
-  Run: `bun run test -w @postinger/shared`
+  Run: `bun run test -w @jadwaloka/shared`
   Expected: FAIL (`CreateDraftSchema` not exported).
 
 - [ ] **Step 3: Implement constants, messages, and schemas in `packages/shared`**
   Add `POST_STATUSES`, `MESSAGES_ID` entries, and Zod schemas in `packages/shared/src/schemas.ts`. Update `RestCreatePostSchema` and `RestUpdatePostSchema` to allow `targetAccountIds` to be optional/empty when creating/updating a draft and allow `platformOptions` / `mediaAssetIds` / `targetAccountIds` on `RestUpdatePostSchema`.
 
 - [ ] **Step 4: Run tests and typecheck**
-  Run: `bun run test -w @postinger/shared && bun run typecheck -w @postinger/shared`
+  Run: `bun run test -w @jadwaloka/shared && bun run typecheck -w @jadwaloka/shared`
   Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -114,7 +114,7 @@
 - Test: `apps/api/src/services/posts.test.ts` (create if absent)
 
 **Interfaces:**
-- Consumes: `CreateDraftSchema`, `UpdateDraftSchema`, `SubmitForApprovalSchema`, `ApprovePostSchema`, `RejectPostSchema` from `@postinger/shared`; `hasWorkspaceRole` from `../lib/workspace`.
+- Consumes: `CreateDraftSchema`, `UpdateDraftSchema`, `SubmitForApprovalSchema`, `ApprovePostSchema`, `RejectPostSchema` from `@jadwaloka/shared`; `hasWorkspaceRole` from `../lib/workspace`.
 - Produces:
   - `createDraftPost(params)` in `apps/api/src/lib/post-creation.ts`
   - `listWorkspacePosts`, `updateWorkspacePost`, `submitWorkspacePost`, `withdrawWorkspacePost`, `approveWorkspacePost`, `rejectWorkspacePost`, `deleteOrCancelWorkspacePost` in `apps/api/src/services/posts.ts`
@@ -130,7 +130,7 @@
   - `listWorkspacePosts` cursor pagination with `scheduled_at = NULL` drafts.
 
 - [ ] **Step 2: Run tests to verify they fail**
-  Run: `bun run test -w @postinger/api -- src/services/posts.test.ts`
+  Run: `bun run test -w @jadwaloka/api -- src/services/posts.test.ts`
   Expected: FAIL.
 
 - [ ] **Step 3: Implement `createDraftPost` and `services/posts.ts` transitions**
@@ -139,7 +139,7 @@
   - Implement ownership + `hasWorkspaceRole(role, ['owner', 'admin'])` checks in all mutation functions.
 
 - [ ] **Step 4: Run tests and verify pass**
-  Run: `bun run test -w @postinger/api -- src/services/posts.test.ts`
+  Run: `bun run test -w @jadwaloka/api -- src/services/posts.test.ts`
   Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -166,14 +166,14 @@
   - `POST /v1/posts/:id/submit`, `/withdraw`, `/approve`, `/reject`, and `DELETE /v1/posts/:id` enforce role & ownership rules.
 
 - [ ] **Step 2: Run tests to verify failure**
-  Run: `bun run test -w @postinger/api -- src/routes/posts.test.ts`
+  Run: `bun run test -w @jadwaloka/api -- src/routes/posts.test.ts`
   Expected: FAIL.
 
 - [ ] **Step 3: Update `apps/api/src/routes/posts.ts`**
   Wire `saveAsDraft` / `status: 'draft'`, role gate on direct schedule/publish, and add `/submit`, `/withdraw`, `/approve`, `/reject` handlers.
 
 - [ ] **Step 4: Run tests to verify pass**
-  Run: `bun run test -w @postinger/api -- src/routes/posts.test.ts`
+  Run: `bun run test -w @jadwaloka/api -- src/routes/posts.test.ts`
   Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -200,14 +200,14 @@
   - `POST /v1/api/posts/:id/submit`, `/withdraw`, `/approve`, `/reject` enforce scopes + workspace role.
 
 - [ ] **Step 2: Run tests to verify failure**
-  Run: `bun run test -w @postinger/api -- src/routes/api-v1.test.ts`
+  Run: `bun run test -w @jadwaloka/api -- src/routes/api-v1.test.ts`
   Expected: FAIL.
 
 - [ ] **Step 3: Update `apps/api/src/routes/api-v1.ts`**
   Replace the `+365d` placeholder in `POST /v1/api/posts` with `createDraftPost`, enforce workspace role on schedule/publish/approve/reject, and add `/submit`, `/withdraw`, `/approve`, `/reject` routes.
 
 - [ ] **Step 4: Run tests to verify pass**
-  Run: `bun run test -w @postinger/api -- src/routes/api-v1.test.ts`
+  Run: `bun run test -w @jadwaloka/api -- src/routes/api-v1.test.ts`
   Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -234,14 +234,14 @@
   - `approve_post` / `reject_post` / `schedule_post` reject `member` tokens with JSON-RPC error.
 
 - [ ] **Step 2: Run tests to verify failure**
-  Run: `bun run test -w @postinger/api -- src/routes/mcp.test.ts`
+  Run: `bun run test -w @jadwaloka/api -- src/routes/mcp.test.ts`
   Expected: FAIL.
 
 - [ ] **Step 3: Update `apps/api/src/routes/mcp.ts`**
   Update tool definitions and handlers to call Task 3 services and enforce workspace roles.
 
 - [ ] **Step 4: Run tests to verify pass**
-  Run: `bun run test -w @postinger/api -- src/routes/mcp.test.ts`
+  Run: `bun run test -w @jadwaloka/api -- src/routes/mcp.test.ts`
   Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -269,14 +269,14 @@
   - `member` importing `status=scheduled` fails with `403` / validation error; `member` importing `status=draft` or `pending_approval` succeeds.
 
 - [ ] **Step 2: Run tests to verify failure**
-  Run: `bun run test -w @postinger/api -- src/routes/bulk.test.ts && bun run test -w @postinger/app -- src/lib/bulk-csv.test.ts`
+  Run: `bun run test -w @jadwaloka/api -- src/routes/bulk.test.ts && bun run test -w @jadwaloka/app -- src/lib/bulk-csv.test.ts`
   Expected: FAIL.
 
 - [ ] **Step 3: Update `bulk.ts`, `bulk-csv.ts`, and `BulkImport.tsx`**
   Support optional `status` column in header/template/dry-run/import, relax required fields for `draft`, and show `status` badge in `BulkImport.tsx` preview table.
 
 - [ ] **Step 4: Run tests to verify pass**
-  Run: `bun run test -w @postinger/api -- src/routes/bulk.test.ts && bun run test -w @postinger/app -- src/lib/bulk-csv.test.ts`
+  Run: `bun run test -w @jadwaloka/api -- src/routes/bulk.test.ts && bun run test -w @jadwaloka/app -- src/lib/bulk-csv.test.ts`
   Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -302,14 +302,14 @@
   Assert `GET /v1/admin/posts?status=draft` and `?status=pending_approval` return `200` and `GET /v1/admin/stats` returns `draft_posts` and `pending_approval_posts`.
 
 - [ ] **Step 2: Run test to verify failure**
-  Run: `bun run test -w @postinger/api -- src/routes/admin.test.ts`
+  Run: `bun run test -w @jadwaloka/api -- src/routes/admin.test.ts`
   Expected: FAIL (400 on invalid status enum).
 
 - [ ] **Step 3: Update `admin.ts` and `AdminDashboard.tsx`**
   Add `'draft'` and `'pending_approval'` to `POST_STATUSES` in `admin.ts`; add Drafts & Pending Approval KPI cards, filter `<option>`s, and status badge styles in `AdminDashboard.tsx`.
 
 - [ ] **Step 4: Run tests and typecheck**
-  Run: `bun run test -w @postinger/api -- src/routes/admin.test.ts && bun run typecheck -w @postinger/admin`
+  Run: `bun run test -w @jadwaloka/api -- src/routes/admin.test.ts && bun run typecheck -w @jadwaloka/admin`
   Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -335,14 +335,14 @@
   Cover `create --draft` without `--targets`, `submit`, `withdraw`, `approve`, `reject`, and `list` formatting when `scheduled_at` is `null`.
 
 - [ ] **Step 2: Run tests to verify failure**
-  Run: `bun run test -w @postinger/cli`
+  Run: `bun run test -w @jadwaloka/cli`
   Expected: FAIL.
 
 - [ ] **Step 3: Update `apps/cli/src/client.ts` and `apps/cli/src/commands/posts.ts`**
   Add client methods (`submitPost`, `withdrawPost`, `approvePost`, `rejectPost`), relax `--targets` when `--draft` is passed, and add the new subcommands + help text.
 
 - [ ] **Step 4: Run tests and typecheck**
-  Run: `bun run test -w @postinger/cli && bun run typecheck -w @postinger/cli`
+  Run: `bun run test -w @jadwaloka/cli && bun run typecheck -w @jadwaloka/cli`
   Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -380,7 +380,7 @@
   - Add inline action buttons per role: Edit, Submit, Withdraw, Approve (schedule or publish now), Reject (with reason prompt), Delete.
 
 - [ ] **Step 4: Typecheck and build `apps/app`**
-  Run: `bun run typecheck -w @postinger/app && bun run build -w @postinger/app`
+  Run: `bun run typecheck -w @jadwaloka/app && bun run build -w @jadwaloka/app`
   Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -414,7 +414,7 @@
   Add `Scheduled` | `Drafts` | `Approvals` sub-tabs so users can resume drafts in the composer or approve/reject pending posts.
 
 - [ ] **Step 4: Test & build extension for Chrome and Firefox**
-  Run: `bun run typecheck -w @postinger/extension && bun run test -w @postinger/extension && bun run build -w @postinger/extension`
+  Run: `bun run typecheck -w @jadwaloka/extension && bun run test -w @jadwaloka/extension && bun run build -w @jadwaloka/extension`
   Expected: PASS for both Chrome MV3 and Firefox MV3 bundles.
 
 - [ ] **Step 5: Commit**

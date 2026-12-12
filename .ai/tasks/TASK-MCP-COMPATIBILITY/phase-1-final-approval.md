@@ -36,7 +36,7 @@ The intended Phase 1 boundary is objectively stated:
 - Legacy `2024-11-05` HTTP+SSE is explicitly unsupported; no `/sse` or `/messages` compatibility is claimed.
 - Unsupported `MCP-Protocol-Version` headers return a specified `400` JSON-RPC invalid-request response.
 - Initialize body negotiation is described as a counter-offer, not acceptance of an unsupported client version.
-- Combined `Accept: application/json, text/event-stream`, JSON-only leniency, SSE framing, notification `202`, batch rejection, and method-error framing are all given test cases and are mostly distinguished as specification requirements versus Postinger policy.
+- Combined `Accept: application/json, text/event-stream`, JSON-only leniency, SSE framing, notification `202`, batch rejection, and method-error framing are all given test cases and are mostly distinguished as specification requirements versus Jadwaloka policy.
 
 The remaining transport issue is Origin/CORS ordering. The actual application registers global CORS in `apps/api/src/index.ts` before routing `/v1/mcp` (`index.ts:35-59`, `index.ts:73`). The handoff places `mcpOriginValidationMiddleware` inside `mcpRoutes` (`phase-1-handoff.md:89-100`) but requires both:
 
@@ -98,7 +98,7 @@ Specify a deprecated alias, a deliberate versioned break, or an approved compati
 
 ### Medium — Revision-specific normative claims need final citation during implementation
 
-Keep the security behavior, but verify the exact Origin and lifecycle requirements separately for `2025-03-26` and `2025-06-18`; label any stronger server policy as Postinger policy. This is not independently blocking once the transport contract and tests are corrected.
+Keep the security behavior, but verify the exact Origin and lifecycle requirements separately for `2025-03-26` and `2025-06-18`; label any stronger server policy as Jadwaloka policy. This is not independently blocking once the transport contract and tests are corrected.
 
 ## Commands and source files inspected
 

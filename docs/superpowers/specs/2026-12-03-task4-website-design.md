@@ -28,5 +28,5 @@ Single sensible approach: static Astro app in monorepo, moved assets, env-driven
 - Delete root `src/`, `public/`, `astro.config.mjs`, `wrangler.toml`, `tsconfig.json`; keep monorepo root configs.
 
 ## Verification
-- `bun run --filter @postinger/website build`
+- `bun run --filter @jadwaloka/website build`
 - `(cd apps/website && bunx wrangler deploy --dry-run)`

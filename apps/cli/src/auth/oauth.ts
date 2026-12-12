@@ -2,7 +2,7 @@ import { CliError, type FetchFn } from '../client';
 import { EXIT_CODES } from '../types';
 
 const DEFAULT_OAUTH_SCOPES = 'read draft schedule publish';
-const DEFAULT_CLIENT_NAME = 'Postinger CLI';
+const DEFAULT_CLIENT_NAME = 'Jadwaloka CLI';
 const DEFAULT_TIMEOUT_MS = 120_000;
 
 export interface OAuthTokenResult {

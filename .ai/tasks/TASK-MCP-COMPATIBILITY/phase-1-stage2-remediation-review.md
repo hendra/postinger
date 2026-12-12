@@ -62,7 +62,7 @@ Location: `.ai/tasks/TASK-PHASE-1-SUPERVISOR-IMPLEMENTATION/smoke-supervisor.ts:
 The canonical supervisor still writes:
 
 ```toml
-tsconfig = "/home/hendra/Documents/projects/personal/postinger/apps/api/tsconfig.json"
+tsconfig = "/home/hendra/Documents/projects/personal/jadwaloka/apps/api/tsconfig.json"
 ```
 
 The prior Stage 2 evidence showed Wrangler 4.171.0 resolving this as `home/hendra/...` and failing startup. The remediation report documents the problem but does not implement a supported, reproducible path correction. Omitting the setting was done only in the preserved executed copy; it is not an acceptable final solution because it changes Wrangler’s effective build configuration.

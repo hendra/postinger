@@ -11,7 +11,7 @@ Users creating reusable caption templates in `/settings` (`Template Caption`) cu
 - **Goals:**
   - Generate `title` (≤ 120 chars), `caption` (≤ `CAPTION_MAX_LENGTH`), and `hashtags` (space-separated `#tag` string, ≤ 500 chars) from a single rough idea + tone/language/size controls.
   - Keep the workflow non-destructive: show a live preview of the generated template and let the user apply it to the form (`Pakai ke form` / `Ganti isi form`) before saving.
-  - Match Postinger's existing design system (`Inter`, `--primary: #6D5EFc`, `--primary-soft: #F2F0FF`, `--line: #E7E7EF`) with clean visual hierarchy, accessible keyboard focus, and responsive layout down to mobile.
+  - Match Jadwaloka's existing design system (`Inter`, `--primary: #6D5EFc`, `--primary-soft: #F2F0FF`, `--line: #E7E7EF`) with clean visual hierarchy, accessible keyboard focus, and responsive layout down to mobile.
 - **Non-Goals:**
   - Per-field independent AI regenerate buttons (user chose one-go full template generation).
   - Auto-saving generated templates directly to the database without user review.
@@ -64,4 +64,4 @@ Users creating reusable caption templates in `/settings` (`Template Caption`) cu
 
 ## 5. Verification Plan
 - Unit/route tests in `apps/api/src/routes/ai.test.ts` covering `POST /v1/ai/template` (validation, 503 when unconfigured, structured `{ title, caption, hashtags }` response without secret leakage, timeout/429/malformed JSON handling).
-- Run `bun run test -w @postinger/api`, `bun run typecheck`, and `bun run build`.
+- Run `bun run test -w @jadwaloka/api`, `bun run typecheck`, and `bun run build`.

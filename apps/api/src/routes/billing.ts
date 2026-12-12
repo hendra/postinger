@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { createSupabaseAdmin } from '@postinger/db';
+import { createSupabaseAdmin } from '@jadwaloka/db';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
 import { isBillingPaymentExpired, isValidMidtransGrossAmount, matchesMidtransPayment } from '../lib/billing-payment';
-import { getPlanDefinition, normalizePlanId } from '@postinger/shared';
+import { getPlanDefinition, normalizePlanId } from '@jadwaloka/shared';
 import {
   cancelMidtransTransaction,
   createMidtransSnapTransaction,
@@ -31,7 +31,7 @@ function jsonError(c: any, status: number, message: string, extra?: Record<strin
 
 function getAppBaseUrl(c: any): string {
   const env = c.env as any;
-  return (env.FRONTEND_APP_URL || 'https://app.postinger.id').replace(/\/$/, '');
+  return (env.FRONTEND_APP_URL || 'https://app.jadwaloka.id').replace(/\/$/, '');
 }
 
 function getApiBaseUrl(c: any): string {
@@ -190,8 +190,8 @@ async function createCheckoutPayment(
   try {
     snap = await createMidtransSnapTransaction(config, {
       transaction_details: { order_id: orderId, gross_amount: amount },
-      item_details: [{ id: `${plan}_${billingInterval}`, price: amount, quantity: 1, name: `Postinger ${planDef.name} (${billingInterval === 'yearly' ? 'Tahunan' : 'Bulanan'})` }],
-      customer_details: { email: auth.user.email, first_name: auth.user.email?.split('@')[0] || 'Postinger User' },
+      item_details: [{ id: `${plan}_${billingInterval}`, price: amount, quantity: 1, name: `Jadwaloka ${planDef.name} (${billingInterval === 'yearly' ? 'Tahunan' : 'Bulanan'})` }],
+      customer_details: { email: auth.user.email, first_name: auth.user.email?.split('@')[0] || 'Jadwaloka User' },
       callbacks: { finish: finishUrl },
       expiry: { unit: 'minute', duration: expiresMinutes },
     });
@@ -412,7 +412,7 @@ billingRoutes.post('/payments/:id/reconcile', async (c) => {
         await sendSlackMessage(
           { botToken: (c.env as any).SLACK_BOT_TOKEN, channelId: (c.env as any).SLACK_CHANNEL_ID },
           [
-            'Postinger billing payment activated (manual reconcile)',
+            'Jadwaloka billing payment activated (manual reconcile)',
             `Order: ${payment.provider_order_id}`,
             `Plan: ${payment.plan_id} (${payment.billing_interval})`,
             `Amount: IDR ${payment.amount_idr}`,
@@ -765,7 +765,7 @@ billingRoutes.post('/webhook/midtrans', async (c) => {
         await sendSlackMessage(
           { botToken: (c.env as any).SLACK_BOT_TOKEN, channelId: (c.env as any).SLACK_CHANNEL_ID },
           [
-            'Postinger billing payment activated (webhook)',
+            'Jadwaloka billing payment activated (webhook)',
             `Order: ${payment.provider_order_id}`,
             `Plan: ${payment.plan_id} (${payment.billing_interval})`,
             `Amount: IDR ${payment.amount_idr}`,

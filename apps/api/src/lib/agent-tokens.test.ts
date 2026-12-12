@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { RestCreatePostSchema, RestUpdatePostSchema } from '@postinger/shared';
+import { RestCreatePostSchema, RestUpdatePostSchema } from '@jadwaloka/shared';
 import { generateAgentToken, hashAgentToken, isAgentTokenFormat, normalizeScopes, hasScope } from './agent-tokens';
 
 describe('agent tokens', () => {

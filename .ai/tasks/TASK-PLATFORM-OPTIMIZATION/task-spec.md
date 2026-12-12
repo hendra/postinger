@@ -2,12 +2,12 @@
 
 - **Author**: Antigravity (Architect / Planner)
 - **Status**: READY_FOR_REVIEW
-- **Affected Workspaces**: `@postinger/db`, `@postinger/shared`, `@postinger/api`, `@postinger/website`, `@postinger/admin`
+- **Affected Workspaces**: `@jadwaloka/db`, `@jadwaloka/shared`, `@jadwaloka/api`, `@jadwaloka/website`, `@jadwaloka/admin`
 - **Requires Plan Review**: Yes (includes canonical DB migration + RPCs + API routing changes)
 
 ## 1. Problem & Requirements
 
-Optimize three core parts of Postinger—**Hono API (`apps/api`)**, **Astro Website (`apps/website`)**, and **Admin App (`apps/admin`)**—backed by targeted database RPCs/indexes (`packages/db`) to achieve:
+Optimize three core parts of Jadwaloka—**Hono API (`apps/api`)**, **Astro Website (`apps/website`)**, and **Admin App (`apps/admin`)**—backed by targeted database RPCs/indexes (`packages/db`) to achieve:
 1. **Faster runtime and load performance** across Cloudflare Workers, static site assets, and admin data fetching.
 2. **Cleaner architecture and maintainability** by eliminating per-request router reconstruction, redundant client instantiation, and monolithic UI components.
 3. **Better operational visibility in Admin** by surfacing publisher queue health, 24h success/failure rates, stale locks, complete platform coverage (`threads`, `pinterest`), and accurate server-side pagination/filtering.
@@ -37,7 +37,7 @@ Optimize three core parts of Postinger—**Hono API (`apps/api`)**, **Astro Webs
   - Reuse `c.get('supabaseAdmin')` in `admin.ts` (and provide a `getSupabaseAdmin(c)` helper for public/non-auth routes).
   - Gate `logger()` or skip `/v1/health` noise; preserve `onError` Slack alerting and all CORS/MCP security checks.
   - Fix `/v1/admin/posts` platform filtering & pagination metadata (`posts`, `total`, `limit`, `offset`, `hasMore`).
-  - Enhance `/v1/admin/publisher-status` using `get_admin_publisher_health()` RPC and expose `limits` metadata from `@postinger/shared` in `/v1/admin/stats` (or `/v1/admin/limits`).
+  - Enhance `/v1/admin/publisher-status` using `get_admin_publisher_health()` RPC and expose `limits` metadata from `@jadwaloka/shared` in `/v1/admin/stats` (or `/v1/admin/limits`).
 - **Website (`apps/website`)**:
   - Non-blocking font loading in `Layout.astro` (preload / async swap with fallback).
   - Split `scripts/main.ts` into `scripts/shell.ts` (navbar mobile menu + cross-origin session bridge) and `scripts/landing.ts` (demo tabs, billing toggle, stat counters, waitlist form), loading `landing.ts` only where needed.
@@ -45,7 +45,7 @@ Optimize three core parts of Postinger—**Hono API (`apps/api`)**, **Astro Webs
 - **Admin (`apps/admin`)**:
   - Decompose `AdminDashboard.tsx` into `src/lib/format.ts` and focused components (`PublisherHealthPanel.tsx`, `FreeLimitsPanel.tsx`, `PostsTab.tsx`, `UsersTab.tsx`, `LogsTab.tsx`).
   - Wire `PublisherHealthPanel` to `/v1/admin/publisher-status` (with 30s SWR polling + manual refresh).
-  - Render all 6 platforms (`youtube`, `instagram`, `facebook`, `tiktok`, `threads`, `pinterest`) dynamically from `@postinger/shared`.
+  - Render all 6 platforms (`youtube`, `instagram`, `facebook`, `tiktok`, `threads`, `pinterest`) dynamically from `@jadwaloka/shared`.
   - Add platform filter + pagination controls on Posts and pagination controls on Users.
   - Add vendor chunk splitting in `apps/admin/vite.config.ts`.
 
@@ -105,9 +105,9 @@ Create `packages/db/supabase/migrations/0016_admin_visibility_and_indexes.sql`:
    - Add `apps/website/public/_headers` with `Cache-Control: public, max-age=31536000, immutable` for `/_astro/*`.
 2. **Admin App (`apps/admin`)**:
    - `vite.config.ts`: Add `build.rollupOptions.output.manualChunks` separating `@supabase/supabase-js` into a `supabase` chunk.
-   - `src/lib/format.ts`: Extract `fmt`, `shortId`, `statusTone`, `statusLabel`, `redactSensitive`, `logSummary`, `PLATFORM_LABELS` (importing `PLATFORM_LABELS` from `@postinger/shared`).
+   - `src/lib/format.ts`: Extract `fmt`, `shortId`, `statusTone`, `statusLabel`, `redactSensitive`, `logSummary`, `PLATFORM_LABELS` (importing `PLATFORM_LABELS` from `@jadwaloka/shared`).
    - `src/components/PublisherHealthPanel.tsx`: Displays `pending_due_targets`, `stale_processing_targets`, `failed_targets`, 24h `published_24h` / `failed_24h`, `failed_by_platform` badges, last publish timestamp, and manual refresh button (SWR `refreshInterval: 30_000`).
-   - `src/components/FreeLimitsPanel.tsx`: Renders all 6 platforms dynamically from `@postinger/shared` (`PHASE1_PLATFORMS`, `DAILY_PUBLISH_LIMITS`, `FREE_TIER_QUOTAS`).
+   - `src/components/FreeLimitsPanel.tsx`: Renders all 6 platforms dynamically from `@jadwaloka/shared` (`PHASE1_PLATFORMS`, `DAILY_PUBLISH_LIMITS`, `FREE_TIER_QUOTAS`).
    - `src/components/PostsTab.tsx`: Adds platform `<select>` filter (`PHASE1_PLATFORMS`), pagination (`Sebelumnya` / `Berikutnya` with `offset`/`limit`), and retry button.
    - `src/components/UsersTab.tsx`: Adds pagination controls alongside debounced search.
    - `src/components/LogsTab.tsx`: Keeps publish/email log switcher and safe JSON payload viewer.

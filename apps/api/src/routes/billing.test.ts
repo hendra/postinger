@@ -72,7 +72,7 @@ function makeAdmin() {
   };
 }
 
-mock.module('@postinger/db', () => ({
+mock.module('@jadwaloka/db', () => ({
   createSupabaseAdmin: () => makeAdmin(),
 }));
 
@@ -95,8 +95,8 @@ const ENV = {
   MIDTRANS_CLIENT_KEY: 'SB-Mid-client-test',
   MIDTRANS_SIGNATURE_SECRET_KEY: 'signature-secret-test',
   MIDTRANS_IS_PRODUCTION: 'false',
-  FRONTEND_APP_URL: 'https://app.postinger.id',
-  API_PUBLIC_URL: 'https://api.postinger.id',
+  FRONTEND_APP_URL: 'https://app.jadwaloka.id',
+  API_PUBLIC_URL: 'https://api.jadwaloka.id',
   SUPABASE_URL: 'https://example.supabase.co',
   SUPABASE_SERVICE_ROLE_KEY: 'service-role',
 };

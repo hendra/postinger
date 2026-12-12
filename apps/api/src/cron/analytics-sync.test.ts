@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 import * as cryptoModule from '../lib/crypto';
 import * as oauthModule from '../lib/oauth';
 import * as analyticsModule from '../analytics';

@@ -1,13 +1,13 @@
-# Postinger MCP Server (MVP)
+# Jadwaloka MCP Server (MVP)
 
-Postinger exposes an authenticated MCP (Model Context Protocol) server so external MCP clients/agents (ChatGPT, Claude, Gemini, OpenClaw, Hermes, n8n, etc.) can operate Postinger safely on behalf of a workspace.
+Jadwaloka exposes an authenticated MCP (Model Context Protocol) server so external MCP clients/agents (ChatGPT, Claude, Gemini, OpenClaw, Hermes, n8n, etc.) can operate Jadwaloka safely on behalf of a workspace.
 
-Postinger is the MCP server. External AI agents are MCP clients. Postinger does **not** store provider credentials for those agents and does **not** call them.
+Jadwaloka is the MCP server. External AI agents are MCP clients. Jadwaloka does **not** store provider credentials for those agents and does **not** call them.
 
 ## Endpoint
 
 - Local API: `http://localhost:8789/v1/mcp`
-- Production: `https://api.postinger.id/v1/mcp`
+- Production: `https://api.jadwaloka.id/v1/mcp`
 
 Transport: JSON-RPC 2.0 over HTTP `POST` (single endpoint). Send `Content-Type: application/json` and an `Authorization: Bearer <workspace_agent_token>` header.
 
@@ -15,7 +15,7 @@ Transport: JSON-RPC 2.0 over HTTP `POST` (single endpoint). Send `Content-Type: 
 
 - Use a **workspace-scoped agent token** (created in App Settings by an owner/admin).
 - The raw token is shown **only once** at creation. Store it like a password.
-- Postinger stores only a SHA-256 hash of the token.
+- Jadwaloka stores only a SHA-256 hash of the token.
 - Tokens can have scopes: `read`, `draft`, `schedule`.
 - Tokens can be revoked; revoked/expired/malformed/unknown tokens are rejected.
 
@@ -44,7 +44,7 @@ Authorization: Bearer pst_<your-token-here>
 | `list_posts` | `read` | List workspace posts (filters: status/platform/from/to/limit). |
 | `get_content_calendar` | `read` | List scheduled posts for a bounded date range (max 90 days). |
 | `get_post_analytics` | `read` | Read persisted published-post metrics, optionally filtered by range, platform, account, or post. Does not trigger a provider sync. |
-| `generate_caption` | `draft` | Generate caption using existing Postinger caption generation. |
+| `generate_caption` | `draft` | Generate caption using existing Jadwaloka caption generation. |
 | `create_draft` | `draft` | Create a draft/scheduled-placeholder post. Does not publish. |
 | `schedule_post` | `schedule` | Schedule a valid post (or reschedule existing scheduled post). Reuses existing scheduling validation. |
 
@@ -59,21 +59,21 @@ Authorization: Bearer pst_<your-token-here>
 - No social account credential management via MCP.
 - No member/token management via MCP.
 - No delete operations via MCP.
-- Existing Postinger validation, ownership checks, and platform rules remain authoritative.
+- Existing Jadwaloka validation, ownership checks, and platform rules remain authoritative.
 - Agent actions are audit logged (workspace, actor, token id, action, target, status, error category, timestamp). Raw tokens and provider credentials are never logged.
 
 ## n8n
 
 If your n8n version supports an MCP client node/connection over HTTP JSON-RPC, configure it with:
 
-- URL: `https://api.postinger.id/v1/mcp` (or local URL)
+- URL: `https://api.jadwaloka.id/v1/mcp` (or local URL)
 - Auth header: `Authorization: Bearer <token>`
 
 Create a token with the minimum scopes needed (e.g. `read` for reporting, `draft`/`schedule` for content workflows).
 
 ## Current Limitations (MVP)
 
-- No outbound calls from Postinger to external AI agents.
+- No outbound calls from Jadwaloka to external AI agents.
 - No agent marketplace / provider-specific OAuth connectors.
 - No direct publish-now tool.
 - No billing/paid team plans.

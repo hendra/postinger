@@ -20,7 +20,7 @@ interface Props {
   ctaLabel?: string;
 }
 const { post, tldr, toc, faqs, howTo, ctaHref, ctaLabel } = Astro.props;
-const site = (import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || 'https://postinger-website.nicholash3ndra.workers.dev').replace(/\/$/, '');
+const site = (import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || 'https://jadwaloka-website.nicholash3ndra.workers.dev').replace(/\/$/, '');
 const canonical = `${site}/blog/${post.slug}`;
 const articleLd = {
   '@context': 'https://schema.org',
@@ -30,7 +30,7 @@ const articleLd = {
   datePublished: post.datePublished,
   dateModified: post.dateModified || post.datePublished,
   author: { '@type': 'Organization', name: post.author },
-  publisher: { '@type': 'Organization', name: 'Postinger.id', logo: { '@type': 'ImageObject', url: `${site}/og-image.png` } },
+  publisher: { '@type': 'Organization', name: 'Jadwaloka.id', logo: { '@type': 'ImageObject', url: `${site}/og-image.png` } },
   mainEntityOfPage: canonical,
   image: `${site}/og-image.png`,
 };
@@ -65,7 +65,7 @@ const prev = index >= 0 ? blogPosts[index + 1] : undefined;
 const next = index > 0 ? blogPosts[index - 1] : undefined;
 const related = [prev, next].filter(Boolean) as BlogPost[];
 ---
-<Layout title={`${post.title} — Postinger.id`} description={post.description} jsonLd={jsonLd} canonical={canonical}>
+<Layout title={`${post.title} — Jadwaloka.id`} description={post.description} jsonLd={jsonLd} canonical={canonical}>
   <div class="min-h-dvh overflow-x-clip bg-white font-sans text-[#0B0B1A]">
     <Announcement />
     <Navbar />
@@ -91,7 +91,7 @@ const related = [prev, next].filter(Boolean) as BlogPost[];
           <p class="legal-badge">{post.category} • {formatBlogDate(post.datePublished)} • {post.readTime} baca</p>
           <h1 class="legal-title blog-title">{post.title}</h1>
           <p class="legal-intro">{post.description}</p>
-          <p role="note" class="blog-tldr">Status layanan saat ini: publikasi melalui Postinger tersedia untuk Instagram, Facebook, TikTok, YouTube, dan Threads. Pinterest belum tersedia untuk publikasi. Panduan dalam artikel ini dapat membahas alur yang belum diaktifkan di Postinger.</p>
+          <p role="note" class="blog-tldr">Status layanan saat ini: publikasi melalui Jadwaloka tersedia untuk Instagram, Facebook, TikTok, YouTube, dan Threads. Pinterest belum tersedia untuk publikasi. Panduan dalam artikel ini dapat membahas alur yang belum diaktifkan di Jadwaloka.</p>
 
           <div class="blog-byline">
             <span class="blog-avatar" aria-hidden="true">P</span>
@@ -119,10 +119,10 @@ const related = [prev, next].filter(Boolean) as BlogPost[];
           </div>
 
           <section class="blog-cta" aria-labelledby="blog-cta-title">
-            <p class="blog-cta-kicker">Coba Postinger</p>
+            <p class="blog-cta-kicker">Coba Jadwaloka</p>
             <h2 id="blog-cta-title" class="blog-cta-title">Siapkan konten dengan AI</h2>
-            <p class="blog-cta-text">Mulai dari paket Free. Publikasi melalui Postinger saat ini tersedia untuk Instagram dan Facebook.</p>
-            <a href={ctaHref || 'https://app.postinger.id/signup'} class="blog-cta-btn">{ctaLabel || 'Mulai Gratis →'}</a>
+            <p class="blog-cta-text">Mulai dari paket Free. Publikasi melalui Jadwaloka saat ini tersedia untuk Instagram dan Facebook.</p>
+            <a href={ctaHref || 'https://app.jadwaloka.id/signup'} class="blog-cta-btn">{ctaLabel || 'Mulai Gratis →'}</a>
           </section>
 
           {related.length > 0 && (

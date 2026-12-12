@@ -5,7 +5,7 @@ import {
   PresignUploadSchema,
   UploadFromUrlSchema,
   validateMediaFile,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 import { decodeCursor, encodeCursor } from '../lib/pagination';
 import { getStorageBytesUsed, loadWorkspacePlanLimits } from '../lib/plans';
 import type { ProblemCode } from '../lib/problem-details';
@@ -387,7 +387,7 @@ export async function presignWorkspaceUpload(params: {
     };
   }
 
-  const publicBase = (env.MEDIA_PUBLIC_BASE_URL ?? 'https://media.postinger.id').replace(
+  const publicBase = (env.MEDIA_PUBLIC_BASE_URL ?? 'https://media.jadwaloka.id').replace(
     /\/$/,
     ''
   );

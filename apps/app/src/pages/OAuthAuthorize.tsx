@@ -107,7 +107,7 @@ export function OAuthAuthorize() {
     <div class="auth-page">
       <main class="auth-shell">
         <header class="auth-brand">
-          <Link class="brand auth-brand-mark" href="/">Postinger<span>.id</span></Link>
+          <Link class="brand auth-brand-mark" href="/">Jadwaloka<span>.id</span></Link>
           <p class="muted auth-tagline">Otorisasi Aplikasi MCP</p>
         </header>
 

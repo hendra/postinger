@@ -6,7 +6,7 @@ import {
 } from '../lib/extension-auth';
 import { GoogleMark } from '../components/GoogleMark';
 
-const EXT_STATE_STORAGE_KEY = 'postinger_extension_auth_state';
+const EXT_STATE_STORAGE_KEY = 'jadwaloka_extension_auth_state';
 
 function resolveExtensionState(): string | null {
   const fromQuery = parseExtensionAuthState(window.location.search);
@@ -114,7 +114,7 @@ export function ExtensionAuth() {
       <div class="center-page">
         <div class="card" style="max-width: 420px; width: 100%; text-align: center;">
           <h1>Invalid Extension Request</h1>
-          <p>Missing or invalid extension state parameter. Please start sign-in from the Postinger Extension.</p>
+          <p>Missing or invalid extension state parameter. Please start sign-in from the Jadwaloka Extension.</p>
         </div>
       </div>
     );
@@ -137,8 +137,8 @@ export function ExtensionAuth() {
   return (
     <div class="center-page">
       <div class="card" style="max-width: 420px; width: 100%; text-align: center;">
-        <h1>Connect Postinger Extension</h1>
-        <p>Sign in with your Google account to connect the Postinger browser extension.</p>
+        <h1>Connect Jadwaloka Extension</h1>
+        <p>Sign in with your Google account to connect the Jadwaloka browser extension.</p>
         {error && (
           <div class="alert error" role="alert" style="margin-bottom: 1rem;">
             {error}
@@ -151,7 +151,7 @@ export function ExtensionAuth() {
           disabled={submitting}
         >
           <GoogleMark />
-          Sign in with Google to connect Postinger Extension
+          Sign in with Google to connect Jadwaloka Extension
         </button>
       </div>
     </div>

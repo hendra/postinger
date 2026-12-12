@@ -3,35 +3,35 @@ import DocsLayout from "../layouts/DocsLayout.astro";
 ---
 <DocsLayout
   title="MCP Server"
-  description="Hubungkan MCP client ke Postinger untuk membaca workspace, menyiapkan konten, menjadwalkan post, dan mengelola persetujuan."
+  description="Hubungkan MCP client ke Jadwaloka untuk membaca workspace, menyiapkan konten, menjadwalkan post, dan mengelola persetujuan."
   section="MCP"
 >
   <h1>MCP</h1>
   <p class="lead">
-    Hubungkan MCP client agar AI assistant dapat membaca workspace Postinger dan membantu menyiapkan,
+    Hubungkan MCP client agar AI assistant dapat membaca workspace Jadwaloka dan membantu menyiapkan,
     menjadwalkan, atau mengelola konten sosial.
   </p>
   <p>
-    Server Postinger berbicara melalui Model Context Protocol (MCP). Assistant menggunakan akses workspace
+    Server Jadwaloka berbicara melalui Model Context Protocol (MCP). Assistant menggunakan akses workspace
     yang Anda setujui; setiap tool tetap mengikuti scope token dan aturan platform.
   </p>
 
   <h2 id="endpoint">Hubungkan MCP client</h2>
   <p>Tambahkan endpoint HTTP ini di pengaturan MCP client Anda:</p>
-  <pre><code>https://api.postinger.id/v1/mcp</code></pre>
+  <pre><code>https://api.jadwaloka.id/v1/mcp</code></pre>
   <p>Untuk client yang memakai format <code>mcpServers</code>, contoh konfigurasi dengan workspace API token:</p>
   <pre><code>{`{
   "mcpServers": {
-    "postinger": {
-      "url": "https://api.postinger.id/v1/mcp",
+    "jadwaloka": {
+      "url": "https://api.jadwaloka.id/v1/mcp",
       "headers": {
-        "Authorization": "Bearer \${env:POSTINGER_API_KEY}"
+        "Authorization": "Bearer \${env:JADWALOKA_API_KEY}"
       }
     }
   }
 }`}</code></pre>
   <p>
-    Sintaks environment variable bergantung pada MCP client. Client yang mendukung OAuth dapat membuka Postinger
+    Sintaks environment variable bergantung pada MCP client. Client yang mendukung OAuth dapat membuka Jadwaloka
     untuk sign-in dan persetujuan akses. Workspace API token juga dapat dikirim melalui header Bearer jika client
     mendukung custom headers. Lihat <a href="/rest-api">referensi REST API</a> untuk endpoint, lalu baca
     <a href="/authentication">panduan autentikasi</a> untuk token dan scope.
@@ -63,7 +63,7 @@ import DocsLayout from "../layouts/DocsLayout.astro";
   <table>
     <thead><tr><th>Method</th><th>Deskripsi</th></tr></thead>
     <tbody>
-      <tr><td><code>initialize</code></td><td>Negosiasi versi protokol dan mengembalikan capability/info server (<code>postinger-mcp</code>).</td></tr>
+      <tr><td><code>initialize</code></td><td>Negosiasi versi protokol dan mengembalikan capability/info server (<code>jadwaloka-mcp</code>).</td></tr>
       <tr><td><code>notifications/initialized</code></td><td>Notifikasi dari client; server mengembalikan <code>202</code>.</td></tr>
       <tr><td><code>ping</code></td><td>Health/check; mengembalikan result kosong.</td></tr>
       <tr><td><code>tools/list</code></td><td>Menampilkan daftar tool beserta input schema dan anotasi.</td></tr>
@@ -79,7 +79,7 @@ import DocsLayout from "../layouts/DocsLayout.astro";
       <tr><td><code>list_posts</code></td><td><span class="pill pill-green">read</span></td><td>Menampilkan daftar post. Filter: <code>status</code> (comma-separated), <code>platform</code>, <code>from</code>, <code>to</code>, <code>limit</code> (1-50).</td></tr>
       <tr><td><code>get_content_calendar</code></td><td><span class="pill pill-green">read</span></td><td>Mengambil post terjadwal dalam rentang tanggal. Wajib <code>from</code> dan <code>to</code> (ISO datetime); maks range 90 hari; maks 100 item.</td></tr>
       <tr><td><code>get_post_analytics</code></td><td><span class="pill pill-green">read</span></td><td>Membaca analytics post yang sudah tersimpan (tidak memicu sync provider). Filter: <code>range</code> (7d/30d/90d), <code>platform</code>, <code>accountId</code>, <code>postId</code>.</td></tr>
-      <tr><td><code>generate_caption</code></td><td><span class="pill pill-blue">draft</span></td><td>Menghasilkan saran caption lewat provider LLM yang dikonfigurasi. Input: <code>prompt</code> (wajib), <code>platform</code>, <code>tone</code> (<code>netral</code>|<code>promosi</code>|<code>edukatif</code>|<code>santai</code>). Ada efek/cost eksternal; tidak menulis record Postinger.</td></tr>
+      <tr><td><code>generate_caption</code></td><td><span class="pill pill-blue">draft</span></td><td>Menghasilkan saran caption lewat provider LLM yang dikonfigurasi. Input: <code>prompt</code> (wajib), <code>platform</code>, <code>tone</code> (<code>netral</code>|<code>promosi</code>|<code>edukatif</code>|<code>santai</code>). Ada efek/cost eksternal; tidak menulis record Jadwaloka.</td></tr>
       <tr><td><code>create_draft</code></td><td><span class="pill pill-blue">draft</span></td><td>Membuat draft yang belum dijadwalkan atau dipublikasikan.</td></tr>
       <tr><td><code>create_scheduled_post_placeholder</code></td><td><span class="pill pill-blue">draft</span></td><td>Membuat post berstatus <code>scheduled</code> sekitar 365 hari ke depan. Ini bukan draft; jadwalkan ulang dengan <code>schedule_post</code> sebelum waktunya tiba. Owner/admin saja.</td></tr>
       <tr><td><code>schedule_post</code></td><td><span class="pill pill-amber">schedule</span></td><td>Membuat post terjadwal, atau menjadwalkan ulang placeholder yang sudah ada jika <code>postId</code> diberikan. Wajib <code>scheduledAt</code> (ISO datetime dengan offset). Tidak langsung publish. Owner/admin saja.</td></tr>
@@ -107,7 +107,7 @@ import DocsLayout from "../layouts/DocsLayout.astro";
 
   <h2 id="examples">Contoh</h2>
   <h3 id="initialize">Initialize</h3>
-  <pre><code>{`curl -X POST https://api.postinger.id/v1/mcp \\
+  <pre><code>{`curl -X POST https://api.jadwaloka.id/v1/mcp \\
   -H "Authorization: Bearer pst_your_token_here" \\
   -H "Content-Type: application/json" \\
   -H "Accept: application/json" \\

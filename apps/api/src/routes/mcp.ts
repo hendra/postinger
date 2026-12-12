@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { ApprovePostSchema, MESSAGES_ID, AnalyticsRangeSchema, POST_STATUSES } from '@postinger/shared';
+import { ApprovePostSchema, MESSAGES_ID, AnalyticsRangeSchema, POST_STATUSES } from '@jadwaloka/shared';
 import type { AppEnv, AgentTokenScope, WorkspaceRole } from '../types';
 import { agentTokenAuthMiddleware } from '../middleware/agent-token-auth';
 import { keyRateLimitMiddleware } from '../middleware/key-rate-limit';
@@ -174,7 +174,7 @@ const TOOLS = [
   },
   {
     name: 'generate_caption',
-    description: 'Generate caption suggestions using existing Postinger caption generation. Invokes an external Groq-compatible LLM API (external side effect/cost); does not write Postinger records.',
+    description: 'Generate caption suggestions using existing Jadwaloka caption generation. Invokes an external Groq-compatible LLM API (external side effect/cost); does not write Jadwaloka records.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -968,7 +968,7 @@ mcpRoutes.post('/', async (c) => {
     return sendRpc(c, jsonRpcResult(id ?? null, {
       protocolVersion: negotiated,
       capabilities: { tools: {} },
-      serverInfo: { name: 'postinger-mcp', version: '0.1.0' },
+      serverInfo: { name: 'jadwaloka-mcp', version: '0.1.0' },
     }), responseType);
   }
 

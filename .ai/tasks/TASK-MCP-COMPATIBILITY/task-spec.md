@@ -2,15 +2,15 @@
 
 - **Author**: Antigravity (Architect / Planner)
 - **Status**: READY_FOR_REVIEW
-- **Affected Workspaces**: `@postinger/api`, `@postinger/shared`, `@postinger/db` *(Phase 3+ OAuth only)*, `@postinger/app` *(Phase 4+ OAuth only)*, `docs/` *(Phase 5+ only)*
+- **Affected Workspaces**: `@jadwaloka/api`, `@jadwaloka/shared`, `@jadwaloka/db` *(Phase 3+ OAuth only)*, `@jadwaloka/app` *(Phase 4+ OAuth only)*, `docs/` *(Phase 5+ only)*
 - **Requires Plan Review**: Yes
 
 ## 1. Problem & Requirements
 
-Postinger currently exposes a remote MCP server at `POST /v1/mcp` (`apps/api/src/routes/mcp.ts`) using a custom JSON-RPC 2.0 handler authenticated via static workspace-scoped Bearer tokens (`pst_*` via `agentTokenAuthMiddleware`).
+Jadwaloka currently exposes a remote MCP server at `POST /v1/mcp` (`apps/api/src/routes/mcp.ts`) using a custom JSON-RPC 2.0 handler authenticated via static workspace-scoped Bearer tokens (`pst_*` via `agentTokenAuthMiddleware`).
 
 The goal is to audit the existing MCP server against the Model Context Protocol (MCP) specification and 8 target AI assistant / agent platforms (9 official modes; third-party Grok bots out of scope), then execute a **phased, security-gated** improvement plan:
-- **Phase 1 (OpenCode-Ready)**: Bounded, objectively testable Streamable HTTP (`2025-03-26`, `2025-06-18`) + mandatory `Origin` validation (ordered before CORS) + static-token + tool-contract (`create_scheduled_post_placeholder` with deprecated `create_draft` alias) + tenant-isolation milestone (`@postinger/api` only; legacy `2024-11-05` HTTP+SSE excluded; no OAuth, no migrations, no production deployment, no production-mutating tests).
+- **Phase 1 (OpenCode-Ready)**: Bounded, objectively testable Streamable HTTP (`2025-03-26`, `2025-06-18`) + mandatory `Origin` validation (ordered before CORS) + static-token + tool-contract (`create_scheduled_post_placeholder` with deprecated `create_draft` alias) + tenant-isolation milestone (`@jadwaloka/api` only; legacy `2024-11-05` HTTP+SSE excluded; no OAuth, no migrations, no production deployment, no production-mutating tests).
 - **Phase 2–5 (Blocked / Approval-Gated)**: Cross-isolate rate limiting, OAuth 2.1 AS + DB migrations + CIMD/DCR, and isolated staging/production rollout.
 
 ### Verified Current Behavior
@@ -50,13 +50,13 @@ The goal is to audit the existing MCP server against the Model Context Protocol 
 ## 3. Technical Design (Summary)
 
 Details are specified in:
-- [phase-1-handoff.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-handoff.md)
-- [implementation-plan.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/implementation-plan.md)
-- [architecture-assessment.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/architecture-assessment.md)
-- [gap-analysis.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/gap-analysis.md)
-- [compatibility-matrix.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/compatibility-matrix.md)
+- [phase-1-handoff.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-handoff.md)
+- [implementation-plan.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/implementation-plan.md)
+- [architecture-assessment.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/architecture-assessment.md)
+- [gap-analysis.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/gap-analysis.md)
+- [compatibility-matrix.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/compatibility-matrix.md)
 
 ## 4. Acceptance Criteria & Verification
 
-1. [ ] **Phase 1 (OpenCode-Ready)**: All criteria in [phase-1-handoff.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-handoff.md) and [implementation-plan.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/implementation-plan.md) Phase 1 pass (`bun run test -w @postinger/api`, `bun run test`, `bun run typecheck`, `bun run build`, `wrangler dev` smoke check).
+1. [ ] **Phase 1 (OpenCode-Ready)**: All criteria in [phase-1-handoff.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-handoff.md) and [implementation-plan.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/implementation-plan.md) Phase 1 pass (`bun run test -w @jadwaloka/api`, `bun run test`, `bun run typecheck`, `bun run build`, `wrangler dev` smoke check).
 2. [ ] **Phases 2–5 (Security & Human Approval Gated)**: Cross-isolate rate limiting, OAuth 2.1 AS + migrations (`bun run validate:migrations`), isolated staging verification, and production rollout remain blocked pending separate security review and human approval.

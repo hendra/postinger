@@ -18,7 +18,7 @@ describe('youtube auth lifecycle', () => {
       auth_verification_fail_count: 0,
     };
 
-    mock.module('@postinger/db', () => ({
+    mock.module('@jadwaloka/db', () => ({
       createSupabaseAdmin: () => ({
         from: (table: string) => {
           const q: any = { table, filters: [] };
@@ -68,7 +68,7 @@ describe('youtube auth lifecycle', () => {
       encrypted_access_token: 'enc-at', encrypted_refresh_token: 'enc-rt', token_expires_at: null,
       last_auth_verified_at: null, auth_verification_next_at: null, auth_verification_fail_count: 0,
     };
-    mock.module('@postinger/db', () => ({
+    mock.module('@jadwaloka/db', () => ({
       createSupabaseAdmin: () => ({
         from: (table: string) => {
           const q: any = { table };

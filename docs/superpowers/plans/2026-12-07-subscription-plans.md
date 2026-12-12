@@ -4,17 +4,17 @@
 
 **Goal:** Implement 3 workspace-scoped subscription plans (**Free**, **Standard**, **Pro**) with 14-day trials on Standard and Pro, full server-side quota enforcement, admin plan management, dashboard plan/usage UI, and updated marketing website pricing.
 
-**Architecture:** Single source of truth in `@postinger/shared` (`PLAN_DEFINITIONS`, `resolveEffectivePlan`, `computeMonthlyApiLimit`) backed by workspace plan columns and atomic PostgreSQL RPCs in `packages/db` (`0018_subscription_plans.sql`). `apps/api` enforces seats, workspace creation, total social accounts, daily posts (by target `scheduled_at` date or instant today in workspace timezone, releasing on cancel/reschedule), active API keys, and a workspace monthly API request pool (`perAccountLimit * max(1, activeAccounts)`). `apps/app`, `apps/admin`, and `apps/website` expose trial activation, usage meters, admin plan controls, and live pricing.
+**Architecture:** Single source of truth in `@jadwaloka/shared` (`PLAN_DEFINITIONS`, `resolveEffectivePlan`, `computeMonthlyApiLimit`) backed by workspace plan columns and atomic PostgreSQL RPCs in `packages/db` (`0018_subscription_plans.sql`). `apps/api` enforces seats, workspace creation, total social accounts, daily posts (by target `scheduled_at` date or instant today in workspace timezone, releasing on cancel/reschedule), active API keys, and a workspace monthly API request pool (`perAccountLimit * max(1, activeAccounts)`). `apps/app`, `apps/admin`, and `apps/website` expose trial activation, usage meters, admin plan controls, and live pricing.
 
 **Tech Stack:** TypeScript, Bun, Turborepo, Hono, Supabase (PostgreSQL + RPCs), Zod, Vitest, Preact, Astro, Tailwind CSS.
 
-**Spec:** [2026-12-07-subscription-plans-design.md](file:///home/hendra/Documents/projects/personal/postinger/docs/superpowers/specs/2026-12-07-subscription-plans-design.md)
+**Spec:** [2026-12-07-subscription-plans-design.md](file:///home/hendra/Documents/projects/personal/jadwaloka/docs/superpowers/specs/2026-12-07-subscription-plans-design.md)
 
 ## Global Constraints
 - **Free:** Rp 0/bln, 1 user (no team), 5 social accounts total, 15 posts/day (scheduled + instant, by target `scheduled_at` date in workspace timezone), analytics included, 5 active API keys, 1,000 API requests/social media/month, max 1 owned workspace.
 - **Standard:** Rp 199.000/bln, 14-day free trial, 3 users, 10 social accounts total, unlimited posts, analytics included, 5 active API keys, 3,000 API requests/social media/month.
 - **Pro:** Rp 399.000/bln, 14-day free trial, 5 users, 20 social accounts total, unlimited posts, analytics included, 5 active API keys, 10,000 API requests/social media/month.
-- **Manual Upgrade Contact:** `mailto:halo@postinger.id` (with optional `PUBLIC_UPGRADE_WHATSAPP_URL` env support for adding WhatsApp later).
+- **Manual Upgrade Contact:** `mailto:halo@jadwaloka.id` (with optional `PUBLIC_UPGRADE_WHATSAPP_URL` env support for adding WhatsApp later).
 - **Backward Compatibility:** Preserve existing `FREE_TIER_QUOTAS` media size/pending-upload constants and `DAILY_PUBLISH_LIMITS` in `cron/publisher.ts`.
 
 ## Review Focus
@@ -26,7 +26,7 @@
 
 ---
 
-### Task 1: Shared Plan Definitions & Messages (`@postinger/shared`)
+### Task 1: Shared Plan Definitions & Messages (`@jadwaloka/shared`)
 
 **Files:**
 - Create: `packages/shared/src/plans.ts`
@@ -124,7 +124,7 @@ describe('PLAN_DEFINITIONS & helpers', () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `bun run test -w @postinger/shared`
+Run: `bun run test -w @jadwaloka/shared`
 Expected: FAIL with module `./plans` not found.
 
 - [ ] **Step 3: Implement `packages/shared/src/plans.ts`, export from `packages/shared/src/index.ts`, and add `MESSAGES_ID` keys in `packages/shared/src/constants.ts`**
@@ -133,7 +133,7 @@ Create `packages/shared/src/plans.ts` with `PLAN_IDS`, `PLAN_STATUSES`, `PlanDef
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `bun run test -w @postinger/shared && bun run typecheck -w @postinger/shared`
+Run: `bun run test -w @jadwaloka/shared && bun run typecheck -w @jadwaloka/shared`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -145,7 +145,7 @@ git commit -m "feat(shared): add free, standard, and pro subscription plan defin
 
 ---
 
-### Task 2: Database Migration & Types (`@postinger/db`)
+### Task 2: Database Migration & Types (`@jadwaloka/db`)
 
 **Files:**
 - Create: `packages/db/supabase/migrations/0018_subscription_plans.sql`
@@ -170,7 +170,7 @@ Add the new columns to `workspaces.Row/Insert/Update`, `profiles.Row/Insert/Upda
 
 - [ ] **Step 3: Validate migrations and typecheck**
 
-Run: `bun run validate:migrations && bun run typecheck -w @postinger/db`
+Run: `bun run validate:migrations && bun run typecheck -w @jadwaloka/db`
 Expected: PASS.
 
 - [ ] **Step 4: Commit**
@@ -194,7 +194,7 @@ git commit -m "feat(db): add subscription plan columns and atomic quota RPCs"
 - Test: `apps/api/src/lib/plans.test.ts`
 
 **Interfaces:**
-- Consumes: `resolveEffectivePlan`, `getPlanDefinition`, `computeMonthlyApiLimit` from `@postinger/shared`
+- Consumes: `resolveEffectivePlan`, `getPlanDefinition`, `computeMonthlyApiLimit` from `@jadwaloka/shared`
 - Produces:
   - `WorkspaceContext` extended with `plan: PlanId`, `rawPlan: PlanId`, `planStatus: PlanStatus`, `trialEndsAt: string | null`, `planExpiresAt: string | null`, `trialUsedPlans: PlanId[]`
   - `getWorkspaceUsageSummary(db, workspaceId, ownerTimezone): Promise<WorkspaceUsageSummary>` in `apps/api/src/lib/plans.ts`
@@ -211,14 +211,14 @@ Write `apps/api/src/lib/plans.test.ts` testing:
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `bun run test -w @postinger/api -- src/lib/plans.test.ts`
+Run: `bun run test -w @jadwaloka/api -- src/lib/plans.test.ts`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement `apps/api/src/lib/plans.ts`, update `WorkspaceContext` in `types.ts`, `workspace.ts`, `agent-token-auth.ts`, `me.ts`, and add `/:id/usage` + `/:id/trial` in `workspaces.ts`**
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `bun run test -w @postinger/api -- src/lib/plans.test.ts`
+Run: `bun run test -w @jadwaloka/api -- src/lib/plans.test.ts`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -237,7 +237,7 @@ git commit -m "feat(api): add workspace plan resolution, usage summary, and 14-d
 - Test: `apps/api/src/routes/workspaces-plans.test.ts`
 
 **Interfaces:**
-- Consumes: `getPlanDefinition` from `@postinger/shared`, `c.get('workspace')`
+- Consumes: `getPlanDefinition` from `@jadwaloka/shared`, `c.get('workspace')`
 - Enforces:
   - `POST /v1/workspaces`: Free users (`maxOwnedWorkspaces === 1`) cannot create a 2nd owned workspace (`403`, `MESSAGES_ID.QUOTA_WORKSPACES_EXCEEDED`).
   - `POST /v1/workspaces/:id/invites` & `POST /v1/workspaces/invites/accept`: `activeMembers + pendingInvites < limits.maxUsers` (`1` on Free, `3` on Standard, `5` on Pro).
@@ -254,14 +254,14 @@ Write `apps/api/src/routes/workspaces-plans.test.ts` covering:
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `bun run test -w @postinger/api -- src/routes/workspaces-plans.test.ts`
+Run: `bun run test -w @jadwaloka/api -- src/routes/workspaces-plans.test.ts`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement enforcement in `apps/api/src/routes/workspaces.ts`**
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `bun run test -w @postinger/api -- src/routes/workspaces-plans.test.ts`
+Run: `bun run test -w @jadwaloka/api -- src/routes/workspaces-plans.test.ts`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -280,7 +280,7 @@ git commit -m "feat(api): enforce workspace creation, team seat, and API key cou
 - Modify: `apps/api/src/routes/social-accounts.test.ts`
 
 **Interfaces:**
-- Consumes: `getPlanDefinition` from `@postinger/shared`
+- Consumes: `getPlanDefinition` from `@jadwaloka/shared`
 - Enforces: Total workspace `social_accounts` with `status IN ('connected', 'expired', 'error')` across all platforms `< limits.maxSocialAccounts` (`5` Free, `10` Standard, `20` Pro). Reconnecting an existing account (`existing` row match on callback) is allowed even at capacity.
 
 - [ ] **Step 1: Write the failing test**
@@ -293,14 +293,14 @@ Add tests in `apps/api/src/routes/social-accounts.test.ts` verifying:
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `bun run test -w @postinger/api -- src/routes/social-accounts.test.ts`
+Run: `bun run test -w @jadwaloka/api -- src/routes/social-accounts.test.ts`
 Expected: FAIL.
 
 - [ ] **Step 3: Update `apps/api/src/routes/social-accounts.ts` to check total workspace accounts against `getPlanDefinition(workspace.plan).maxSocialAccounts`**
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `bun run test -w @postinger/api -- src/routes/social-accounts.test.ts`
+Run: `bun run test -w @jadwaloka/api -- src/routes/social-accounts.test.ts`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -342,14 +342,14 @@ Write `apps/api/src/routes/posts-daily-quota.test.ts` covering:
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `bun run test -w @postinger/api -- src/routes/posts-daily-quota.test.ts`
+Run: `bun run test -w @jadwaloka/api -- src/routes/posts-daily-quota.test.ts`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement daily post reservation/release helpers in `apps/api/src/lib/plans.ts` and wire them into `post-creation.ts`, `services/posts.ts`, `routes/posts.ts`, `routes/bulk.ts`, `routes/api-v1.ts`, and `routes/mcp.ts`**
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `bun run test -w @postinger/api -- src/routes/posts-daily-quota.test.ts`
+Run: `bun run test -w @jadwaloka/api -- src/routes/posts-daily-quota.test.ts`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -383,14 +383,14 @@ Write `apps/api/src/middleware/key-rate-limit.test.ts` verifying:
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `bun run test -w @postinger/api -- src/middleware/key-rate-limit.test.ts`
+Run: `bun run test -w @jadwaloka/api -- src/middleware/key-rate-limit.test.ts`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement monthly pool enforcement in `apps/api/src/middleware/key-rate-limit.ts`**
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `bun run test -w @postinger/api -- src/middleware/key-rate-limit.test.ts`
+Run: `bun run test -w @jadwaloka/api -- src/middleware/key-rate-limit.test.ts`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -421,14 +421,14 @@ Add tests in `apps/api/src/routes/admin.test.ts` for `GET /v1/admin/workspaces` 
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `bun run test -w @postinger/api -- src/routes/admin.test.ts`
+Run: `bun run test -w @jadwaloka/api -- src/routes/admin.test.ts`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement admin workspace/plan endpoints in `apps/api/src/routes/admin.ts` and add the Workspace Subscriptions management section in `apps/admin/src/pages/AdminDashboard.tsx`**
 
 - [ ] **Step 4: Run test & typecheck/build**
 
-Run: `bun run test -w @postinger/api -- src/routes/admin.test.ts && bun run typecheck -w @postinger/admin && bun run build -w @postinger/admin`
+Run: `bun run test -w @jadwaloka/api -- src/routes/admin.test.ts && bun run typecheck -w @jadwaloka/admin && bun run build -w @jadwaloka/admin`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -444,7 +444,7 @@ git commit -m "feat(admin): add workspace subscription management API and dashbo
 
 **Files:**
 - Modify: `apps/app/src/lib/api.ts` (add `getWorkspaceUsage`, `startWorkspaceTrial`, `PLAN_DEFINITIONS` helpers)
-- Modify: `apps/app/src/pages/Settings.tsx` (Plan & Usage card, 14-day trial buttons for Standard/Pro, `mailto:halo@postinger.id` / optional `PUBLIC_UPGRADE_WHATSAPP_URL` upgrade CTA, seat & API key limit feedback)
+- Modify: `apps/app/src/pages/Settings.tsx` (Plan & Usage card, 14-day trial buttons for Standard/Pro, `mailto:halo@jadwaloka.id` / optional `PUBLIC_UPGRADE_WHATSAPP_URL` upgrade CTA, seat & API key limit feedback)
 - Modify: `apps/app/src/pages/Accounts.tsx` (show account usage `X / Y` and upgrade link when at cap)
 - Modify: `apps/app/src/pages/Composer.tsx` (surface clear daily-post quota message & upgrade link on `429`)
 
@@ -454,7 +454,7 @@ git commit -m "feat(admin): add workspace subscription management API and dashbo
 
 - [ ] **Step 3: Verify typecheck and production build**
 
-Run: `bun run typecheck -w @postinger/app && bun run build -w @postinger/app`
+Run: `bun run typecheck -w @jadwaloka/app && bun run build -w @jadwaloka/app`
 Expected: PASS.
 
 - [ ] **Step 4: Commit**
@@ -478,13 +478,13 @@ git commit -m "feat(app): add plan usage meters, 14-day trial activation, and qu
   - **Free** (`monthly: 0`): 1 user (tanpa tim), 5 akun sosial media, 15 post/hari (terjadwal & instan), analitik, 5 API key (1.000 request/akun/bulan).
   - **Standard** (`monthly: 199000`, `popular: true`, 14-day trial): 3 user, 10 akun sosial media, post tanpa batas, analitik, 5 API key (3.000 request/akun/bulan).
   - **Pro** (`monthly: 399000`, 14-day trial): 5 user, 20 akun sosial media, post tanpa batas, analitik, 5 API key (10.000 request/akun/bulan).
-- Updates `Pricing.astro` and `harga.astro` comparison table to remove MVP "Segera hadir / belum ada pembayaran aktif" copy and link CTAs to `${appUrl}/signup` (or `mailto:halo@postinger.id` for enterprise/upgrade inquiries).
+- Updates `Pricing.astro` and `harga.astro` comparison table to remove MVP "Segera hadir / belum ada pembayaran aktif" copy and link CTAs to `${appUrl}/signup` (or `mailto:halo@jadwaloka.id` for enterprise/upgrade inquiries).
 
 - [ ] **Step 1: Update `apps/website/src/data/site.ts`, `apps/website/src/components/Pricing.astro`, and `apps/website/src/pages/harga.astro`**
 
 - [ ] **Step 2: Verify build**
 
-Run: `bun run build -w @postinger/website`
+Run: `bun run build -w @jadwaloka/website`
 Expected: PASS.
 
 - [ ] **Step 3: Run full monorepo verification**

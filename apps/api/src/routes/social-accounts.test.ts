@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 import * as oauthModule from '../lib/oauth';
 import * as oauthStateModule from '../lib/oauth-state';
-import { MESSAGES_ID } from '@postinger/shared';
+import { MESSAGES_ID } from '@jadwaloka/shared';
 import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 
@@ -74,9 +74,9 @@ describe('social account routes', () => {
       if (table === 'social_accounts') return createBuilder({ data: [], error: null });
       return createBuilder({ data: null, error: null });
     });
-    const res = await app.request('http://localhost/v1/social-accounts/connect/youtube', { headers: authHeaders() }, { ...TEST_ENV, API_PUBLIC_URL: 'https://api.postinger.test/' });
+    const res = await app.request('http://localhost/v1/social-accounts/connect/youtube', { headers: authHeaders() }, { ...TEST_ENV, API_PUBLIC_URL: 'https://api.jadwaloka.test/' });
     expect(res.status).toBe(200);
-    expect(buildOAuthArgs[3]).toBe('https://api.postinger.test/v1/social-accounts/callback/youtube');
+    expect(buildOAuthArgs[3]).toBe('https://api.jadwaloka.test/v1/social-accounts/callback/youtube');
   });
 
   it('GET /connect/youtube falls back to the request origin', async () => {

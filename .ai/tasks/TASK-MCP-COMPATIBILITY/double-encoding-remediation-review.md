@@ -89,7 +89,7 @@ Executed independently:
 
 - `cd apps/api && bunx vitest run src/routes/mcp.test.ts src/routes/mcp.more.test.ts` — **PASS**, 2 files, **45 tests passed**.
 - `cd apps/api && bunx vitest run src/routes/ai.test.ts src/routes/posts.test.ts src/routes/posts-immediate.test.ts` — **PASS**, 3 files, **24 tests passed**.
-- `bunx turbo run typecheck --filter=@postinger/api` — **PASS**, one successful task; Turbo replayed a cached result.
+- `bunx turbo run typecheck --filter=@jadwaloka/api` — **PASS**, one successful task; Turbo replayed a cached result.
 - Direct Bun classifier probes — reproduced the fixed original case and the deeper-nesting `none` cases above.
 
 The 45 MCP tests cover the reported remediation matrix but do not cover progressively nested forms beyond the currently asserted examples. The 24 AI/post tests and API typecheck passed. Full monorepo tests, full typecheck, production build, and Wrangler/runtime smoke tests were not run.

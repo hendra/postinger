@@ -114,7 +114,7 @@ if (!prefersReducedMotion && 'IntersectionObserver' in window) {
 /* ------------------------------------------------------------------ */
 /* Email signup                                                        */
 /* ------------------------------------------------------------------ */
-const API_URL = (import.meta.env.PUBLIC_API_URL || 'https://api.postinger.id').replace(/\/$/, '');
+const API_URL = (import.meta.env.PUBLIC_API_URL || 'https://api.jadwaloka.id').replace(/\/$/, '');
 
 const form = $<HTMLFormElement>('#signup-form');
 const submitBtn = $<HTMLButtonElement>('#signup-submit');

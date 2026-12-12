@@ -3,21 +3,21 @@ import DocsLayout from "../layouts/DocsLayout.astro";
 ---
 <DocsLayout
   title="REST API"
-  description="Referensi REST API Postinger: endpoint posts, media, accounts, analytics, field request, dan contoh."
+  description="Referensi REST API Jadwaloka: endpoint posts, media, accounts, analytics, field request, dan contoh."
   section="REST API"
 >
   <h1>REST API</h1>
   <p class="lead">
-    REST API Postinger menyediakan endpoint JSON untuk mengelola post, media, akun sosial, dan analytics
+    REST API Jadwaloka menyediakan endpoint JSON untuk mengelola post, media, akun sosial, dan analytics
     dalam satu workspace.
   </p>
   <p>
-    API menjalankan aturan akses dan validasi yang sama dengan aplikasi Postinger. Untuk membangun otomasi,
+    API menjalankan aturan akses dan validasi yang sama dengan aplikasi Jadwaloka. Untuk membangun otomasi,
     gunakan workspace API token dan simpan di server atau secret manager.
   </p>
 
   <h2 id="base-url">Base URL</h2>
-  <pre><code>https://api.postinger.id/v1/api</code></pre>
+  <pre><code>https://api.jadwaloka.id/v1/api</code></pre>
   <p>Semua endpoint REST pada halaman ini berada di bawah prefix tersebut. Lihat <a href="/authentication">autentikasi dan error</a> untuk token, scope, dan format error.</p>
 
   <h2 id="konvensi">Konvensi</h2>
@@ -31,9 +31,9 @@ import DocsLayout from "../layouts/DocsLayout.astro";
   </ul>
 
   <h2 id="first-request">Request pertama</h2>
-  <p>Minta owner atau admin workspace membuat API token dengan scope <code>read</code>, lalu simpan sebagai <code>POSTINGER_API_KEY</code> di environment Anda. Endpoint <code>whoami</code> membutuhkan scope <code>read</code>; token tanpa scope ini menerima <code>403</code>.</p>
-  <pre><code>curl https://api.postinger.id/v1/api/whoami \
-  -H "Authorization: Bearer $POSTINGER_API_KEY"</code></pre>
+  <p>Minta owner atau admin workspace membuat API token dengan scope <code>read</code>, lalu simpan sebagai <code>JADWALOKA_API_KEY</code> di environment Anda. Endpoint <code>whoami</code> membutuhkan scope <code>read</code>; token tanpa scope ini menerima <code>403</code>.</p>
+  <pre><code>curl https://api.jadwaloka.id/v1/api/whoami \
+  -H "Authorization: Bearer $JADWALOKA_API_KEY"</code></pre>
   <p>Response berisi workspace aktif, user, tipe autentikasi, dan scope token. Jika request berhasil, lanjutkan ke <a href="#posts">Posts</a> atau baca <a href="/authentication">panduan autentikasi</a>.</p>
 
   <h2 id="posts">Posts</h2>
@@ -99,7 +99,7 @@ import DocsLayout from "../layouts/DocsLayout.astro";
     </tbody>
   </table>
 
-  <pre><code>{`curl -X POST https://api.postinger.id/v1/api/posts \\
+  <pre><code>{`curl -X POST https://api.jadwaloka.id/v1/api/posts \\
   -H "Authorization: Bearer pst_your_token_here" \\
   -H "Content-Type: application/json" \\
   -H "Idempotency-Key: create-post-001" \\

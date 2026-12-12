@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
-import { createSupabaseAdmin, createSupabaseUser } from '@postinger/db';
-import { MESSAGES_ID } from '@postinger/shared';
+import { createSupabaseAdmin, createSupabaseUser } from '@jadwaloka/db';
+import { MESSAGES_ID } from '@jadwaloka/shared';
 import type { AppEnv } from '../types';
 
 /**

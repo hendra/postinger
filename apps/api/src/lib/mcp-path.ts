@@ -366,10 +366,10 @@ export type McpOriginDecision =
   | { ok: false; status: 403; error: string };
 
 const ALLOWED_MCP_ORIGINS = new Set([
-  'https://postinger.id',
-  'https://www.postinger.id',
-  'https://app.postinger.id',
-  'https://admin.postinger.id',
+  'https://jadwaloka.id',
+  'https://www.jadwaloka.id',
+  'https://app.jadwaloka.id',
+  'https://admin.jadwaloka.id',
 ]);
 
 function normalizeConfiguredOrigin(value: string | undefined): string | null {

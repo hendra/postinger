@@ -3,12 +3,12 @@ import DocsLayout from "../layouts/DocsLayout.astro";
 ---
 <DocsLayout
   title="Autentikasi & Error"
-  description="Autentikasi API Postinger, scope, rate limit, idempotency, dan format error RFC 9457."
+  description="Autentikasi API Jadwaloka, scope, rate limit, idempotency, dan format error RFC 9457."
   section="Auth & Error"
 >
   <h1>Autentikasi, error, dan limit</h1>
   <p class="lead">
-    Permukaan developer Postinger memakai Bearer token, otorisasi berbasis workspace, rate limit yang jelas,
+    Permukaan developer Jadwaloka memakai Bearer token, otorisasi berbasis workspace, rate limit yang jelas,
     dan respons problem RFC 9457 untuk REST API.
   </p>
 
@@ -19,8 +19,8 @@ import DocsLayout from "../layouts/DocsLayout.astro";
   <table>
     <thead><tr><th>Jenis token</th><th>Format / sumber</th><th>Penggunaan</th></tr></thead>
     <tbody>
-      <tr><td><strong>Workspace API token</strong></td><td>Token statis dengan prefix <code>pst_</code> (dibuat di pengaturan workspace Postinger)</td><td>Otomasi server-to-server, script, CI, CLI dengan <code>--api-key</code>.</td></tr>
-      <tr><td><strong>OAuth access token</strong></td><td>Diterbitkan lewat flow OAuth Postinger (<code>/oauth/*</code>, MCP OAuth)</td><td>MCP client dan aplikasi yang terintegrasi OAuth. Access token bisa kedaluwarsa; refresh ditangani oleh OAuth client.</td></tr>
+      <tr><td><strong>Workspace API token</strong></td><td>Token statis dengan prefix <code>pst_</code> (dibuat di pengaturan workspace Jadwaloka)</td><td>Otomasi server-to-server, script, CI, CLI dengan <code>--api-key</code>.</td></tr>
+      <tr><td><strong>OAuth access token</strong></td><td>Diterbitkan lewat flow OAuth Jadwaloka (<code>/oauth/*</code>, MCP OAuth)</td><td>MCP client dan aplikasi yang terintegrasi OAuth. Access token bisa kedaluwarsa; refresh ditangani oleh OAuth client.</td></tr>
     </tbody>
   </table>
 
@@ -49,7 +49,7 @@ import DocsLayout from "../layouts/DocsLayout.astro";
   <h2 id="errors">Format error</h2>
   <p>Error REST API (<code>/v1/api/*</code>) memakai format RFC 9457 <code>application/problem+json</code>:</p>
   <pre><code>{`{
-  "type": "https://api.postinger.id/problems/validation-error",
+  "type": "https://api.jadwaloka.id/problems/validation-error",
   "title": "Validation Error",
   "status": 400,
   "detail": "Caption wajib diisi.",
@@ -113,7 +113,7 @@ Retry-After: 42   (hanya saat 429)</code></pre>
 
   <h2 id="cors">CORS &amp; origin</h2>
   <p>
-    API publik mengizinkan request dari web app Postinger, localhost, dan browser extension untuk flow aplikasi normal.
+    API publik mengizinkan request dari web app Jadwaloka, localhost, dan browser extension untuk flow aplikasi normal.
     Pemanggilan server-to-server (tanpa Origin browser) didukung. MCP memiliki validasi origin yang lebih ketat untuk MCP client berbasis browser.
   </p>
 </DocsLayout>

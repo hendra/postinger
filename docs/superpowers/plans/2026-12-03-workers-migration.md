@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Migrate Postinger.id from Cloudflare Pages to Cloudflare Workers with Static Assets and fix the `workspaces in root package.json` build failure.
+**Goal:** Migrate Jadwaloka.id from Cloudflare Pages to Cloudflare Workers with Static Assets and fix the `workspaces in root package.json` build failure.
 
 **Architecture:** Keep Astro's static build (`output: 'static'` to `./dist`), replace `pages_build_output_dir` in `wrangler.toml` with `main = "worker/index.js"` and `[assets]`, move the `/api/subscribe` handler into `worker/index.js`, and remove `functions/` and `workspaces in root package.json`.
 
@@ -40,7 +40,7 @@
 Implement `export default { async fetch(request, env) }` in `worker/index.js`:
 - Parse `const url = new URL(request.url)`.
 - When `url.pathname === '/api/subscribe'`:
-  - `GET`: return `200` JSON `{ ok: true, message: 'Postinger API ready' }`.
+  - `GET`: return `200` JSON `{ ok: true, message: 'Jadwaloka API ready' }`.
   - `POST`: parse JSON safely (`await request.json().catch(() => ({}))`), validate `email` (trimmed string containing `@`), return `400` `{ ok: false, error: 'Email tidak valid' }` if invalid, log `console.log('New signup:', email)` and return `200` `{ ok: true, message: 'Berhasil! Cek email kamu.' }`, or `500` `{ ok: false, error: 'Server error' }` on unexpected error.
   - Any other method: return `405` JSON `{ ok: false, error: 'Method not allowed' }`.
 - For all other paths, return `env.ASSETS.fetch(request)`.
@@ -49,7 +49,7 @@ Implement `export default { async fetch(request, env) }` in `worker/index.js`:
 
 Replace `pages_build_output_dir = "./dist"` with:
 ```toml
-name = "postinger-id"
+name = "jadwaloka-id"
 main = "worker/index.js"
 compatibility_date = "2024-11-12"
 
@@ -71,7 +71,7 @@ Expected: Astro builds `./dist` cleanly and Wrangler completes the dry-run bundl
 
 Run a quick check against `npx wrangler dev` (or node/miniflare) for:
 - `GET /` -> `200` HTML
-- `GET /api/subscribe` -> `200` `{ ok: true, message: 'Postinger API ready' }`
+- `GET /api/subscribe` -> `200` `{ ok: true, message: 'Jadwaloka API ready' }`
 - `POST /api/subscribe` with `{ "email": "test@example.com" }` -> `200` `{ ok: true, message: 'Berhasil! Cek email kamu.' }`
 - `POST /api/subscribe` with invalid JSON or `{ "email": "bad" }` -> `400` `{ ok: false, error: 'Email tidak valid' }`
 - `PUT /api/subscribe` -> `405`

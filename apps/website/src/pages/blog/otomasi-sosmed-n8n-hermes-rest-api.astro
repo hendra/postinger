@@ -3,7 +3,7 @@ import BlogArticle from '../../components/BlogArticle.astro';
 import { getBlogPost } from '../../data/blog';
 
 const post = getBlogPost('otomasi-sosmed-n8n-hermes-rest-api')!;
-const apiDocsUrl = import.meta.env.PUBLIC_API_DOCS_URL || 'https://docs.postinger.id';
+const apiDocsUrl = import.meta.env.PUBLIC_API_DOCS_URL || 'https://docs.jadwaloka.id';
 
 const toc = [
   { id: 'kapan-pakai-rest-api-n8n', label: 'Kapan pakai n8n, Hermes, atau REST API?' },
@@ -15,31 +15,31 @@ const toc = [
 ];
 
 const howTo = {
-  name: 'Cara Mengotomasi Jadwal Posting dengan n8n dan REST API Postinger',
+  name: 'Cara Mengotomasi Jadwal Posting dengan n8n dan REST API Jadwaloka',
   steps: [
-    { name: 'Siapkan kredensial dari Dokumentasi API', text: 'Buka Dokumentasi API Postinger untuk melihat skema autentikasi dan daftar endpoint /v1/api/*.' },
+    { name: 'Siapkan kredensial dari Dokumentasi API', text: 'Buka Dokumentasi API Jadwaloka untuk melihat skema autentikasi dan daftar endpoint /v1/api/*.' },
     { name: 'Tambahkan HTTP Request Node di n8n atau Hermes', text: 'Arahkan request ke endpoint pembuatan draft atau penjadwalan dengan header Idempotency-Key.' },
     { name: 'Gunakan status Draft atau Pending Approval untuk kontrol', text: 'Kirim konten otomatis sebagai draft atau ajukan approval agar tim tetap meninjau sebelum tayang.' },
-    { name: 'Pantau status publikasi per target', text: 'Gunakan endpoint status atau dashboard Postinger untuk memantau hasil di 6 platform.' },
+    { name: 'Pantau status publikasi per target', text: 'Gunakan endpoint status atau dashboard Jadwaloka untuk memantau hasil di 6 platform.' },
   ],
 };
 
 const faqs = [
   {
-    q: 'Apakah n8n bisa menjadwalkan posting ke 6 platform sekaligus lewat Postinger?',
+    q: 'Apakah n8n bisa menjadwalkan posting ke 6 platform sekaligus lewat Jadwaloka?',
     a: 'Ya. Melalui Workspace REST API (/v1/api/*), satu payload dari n8n atau Hermes dapat membuat draft, mengajukan approval, atau menjadwalkan konten ke akun YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest yang terhubung.',
   },
   {
-    q: 'Apa fungsi Idempotency-Key di REST API Postinger?',
+    q: 'Apa fungsi Idempotency-Key di REST API Jadwaloka?',
     a: 'Idempotency-Key (berlaku 24 jam) mencegah posting ganda apabila workflow n8n atau jaringan melakukan retry otomatis pada request yang sama.',
   },
   {
     q: 'Apakah ada dokumentasi API resmi yang bisa langsung dibaca developer?',
-    a: 'Ada. Dokumentasi lengkap tersedia di docs.postinger.id dan ditautkan langsung dari header serta footer website Postinger.',
+    a: 'Ada. Dokumentasi lengkap tersedia di docs.jadwaloka.id dan ditautkan langsung dari header serta footer website Jadwaloka.',
   },
   {
     q: 'Bagaimana jika tim ingin otomasi dari terminal tanpa menulis node n8n?',
-    a: 'Postinger juga menyiapkan @postinger/cli dengan login OAuth 2.1 PKCE untuk mengelola akun, upload media, draft, approval, dan jadwal posting dari terminal.',
+    a: 'Jadwaloka juga menyiapkan @jadwaloka/cli dengan login OAuth 2.1 PKCE untuk mengelola akun, upload media, draft, approval, dan jadwal posting dari terminal.',
   },
 ];
 ---
@@ -47,24 +47,24 @@ const faqs = [
 <BlogArticle
   post={post}
   toc={toc}
-  tldr="Dengan Workspace REST API Postinger (/v1/api/*), tim dan developer bisa menghubungkan n8n, Hermes, atau script internal untuk mengotomasi pembuatan draft, team approval, import media URL, hingga penjadwalan ke 6 platform. API dilengkapi Idempotency-Key 24 jam, cursor pagination, dan standar error RFC 9457 (problem+json)."
+  tldr="Dengan Workspace REST API Jadwaloka (/v1/api/*), tim dan developer bisa menghubungkan n8n, Hermes, atau script internal untuk mengotomasi pembuatan draft, team approval, import media URL, hingga penjadwalan ke 6 platform. API dilengkapi Idempotency-Key 24 jam, cursor pagination, dan standar error RFC 9457 (problem+json)."
   howTo={howTo}
   faqs={faqs}
   ctaTitle="Bangun otomasi konten yang aman dan bebas duplikat"
-  ctaText="Pelajari endpoint lengkap di docs.postinger.id dan uji langsung dengan akun Gratis Postinger."
+  ctaText="Pelajari endpoint lengkap di docs.jadwaloka.id dan uji langsung dengan akun Gratis Jadwaloka."
   ctaHref={apiDocsUrl}
   ctaLabel="Buka API Docs →"
 >
-  <p>Untuk agensi, toko online dengan katalog aktif, atau developer yang menjalankan AI agent seperti <strong>Hermes</strong> dan workflow engine seperti <strong>n8n</strong>, menjadwalkan konten satu per satu di dashboard bisa terasa lambat. Postinger menyediakan <strong>Workspace REST API</strong> di bawah path <code>/v1/api/*</code> agar sistem eksternal kamu bisa berkomunikasi langsung dengan pipeline publikasi resmi.</p>
+  <p>Untuk agensi, toko online dengan katalog aktif, atau developer yang menjalankan AI agent seperti <strong>Hermes</strong> dan workflow engine seperti <strong>n8n</strong>, menjadwalkan konten satu per satu di dashboard bisa terasa lambat. Jadwaloka menyediakan <strong>Workspace REST API</strong> di bawah path <code>/v1/api/*</code> agar sistem eksternal kamu bisa berkomunikasi langsung dengan pipeline publikasi resmi.</p>
 
   <h2 id="kapan-pakai-rest-api-n8n" class="blog-h2">Kapan Pakai n8n, Hermes, atau REST API?</h2>
   <ul class="blog-ul">
     <li><strong>n8n:</strong> Ideal saat pemicunya adalah event dari aplikasi lain—misalnya artikel blog baru terbit di RSS/CMS, baris baru ditambahkan di Google Sheets/Notion, atau produk baru masuk ke katalog toko.</li>
-    <li><strong>Hermes &amp; AI Agent:</strong> Ideal saat agent perlu menyusun riset harian, merangkum berita industri, membuat caption, lalu mengirimnya sebagai <code>draft</code> atau <code>pending_approval</code> ke Postinger.</li>
+    <li><strong>Hermes &amp; AI Agent:</strong> Ideal saat agent perlu menyusun riset harian, merangkum berita industri, membuat caption, lalu mengirimnya sebagai <code>draft</code> atau <code>pending_approval</code> ke Jadwaloka.</li>
     <li><strong>Custom Script / Backend:</strong> Cocok untuk tim engineering yang ingin mengintegrasikan penjadwalan 6 platform langsung ke dashboard internal perusahaan.</li>
   </ul>
 
-  <h2 id="fitur-keamanan-api" class="blog-h2">Standar Keandalan Workspace REST API Postinger</h2>
+  <h2 id="fitur-keamanan-api" class="blog-h2">Standar Keandalan Workspace REST API Jadwaloka</h2>
   <p>Workflow otomasi sering gagal atau membuat posting ganda ketika koneksi putus di tengah jalan. Karena itu <code>/v1/api/*</code> dibangun dengan standar produksi:</p>
   <ul class="blog-ul">
     <li><strong>24-Hour Idempotency Key:</strong> Kirim header idempotency agar retry dari n8n tidak pernah membuat dua posting kembar.</li>
@@ -79,7 +79,7 @@ const faqs = [
       <tr>
         <th>Pemicu (Trigger)</th>
         <th>Proses AI / Transformasi</th>
-        <th>Aksi di Postinger API</th>
+        <th>Aksi di Jadwaloka API</th>
       </tr>
     </thead>
     <tbody>
@@ -102,7 +102,7 @@ const faqs = [
   </table>
 
   <h2 id="endpoint-utama" class="blog-h2">Ringkasan Kemampuan Endpoint <code>/v1/api/*</code></h2>
-  <p>Dokumentasi lengkap skema request dan respons tersedia di <a href={apiDocsUrl} target="_blank" rel="noopener noreferrer">docs.postinger.id</a>. Secara garis besar, kamu dapat mengelola:</p>
+  <p>Dokumentasi lengkap skema request dan respons tersedia di <a href={apiDocsUrl} target="_blank" rel="noopener noreferrer">docs.jadwaloka.id</a>. Secara garis besar, kamu dapat mengelola:</p>
   <ul class="blog-ul">
     <li><strong>Identitas &amp; Akun:</strong> Cek info workspace (<code>/v1/api/whoami</code>) dan daftar akun sosial media terhubung.</li>
     <li><strong>Posts &amp; Approval:</strong> Buat draft, ajukan approval, setujui/tolak, jadwalkan, atau terbitkan sekarang.</li>
@@ -110,5 +110,5 @@ const faqs = [
   </ul>
 
   <h2 id="cli-dan-mcp" class="blog-h2">Pilih REST API, MCP, atau CLI?</h2>
-  <p>Jika kamu membangun automasi berbasis webhook dan database, gunakan <strong>Workspace REST API</strong> di n8n. Jika kamu berinteraksi lewat chat AI seperti Claude, ChatGPT, atau Cursor, gunakan <a href="/blog/cara-hubungkan-claude-chatgpt-cursor-mcp-sosmed">integrasi MCP OAuth 2.1</a>. Sementara bagi developer yang lebih suka bekerja dari terminal, Postinger juga menyiapkan <code>@postinger/cli</code> (status rilis publik segera diumumkan di website).</p>
+  <p>Jika kamu membangun automasi berbasis webhook dan database, gunakan <strong>Workspace REST API</strong> di n8n. Jika kamu berinteraksi lewat chat AI seperti Claude, ChatGPT, atau Cursor, gunakan <a href="/blog/cara-hubungkan-claude-chatgpt-cursor-mcp-sosmed">integrasi MCP OAuth 2.1</a>. Sementara bagi developer yang lebih suka bekerja dari terminal, Jadwaloka juga menyiapkan <code>@jadwaloka/cli</code> (status rilis publik segera diumumkan di website).</p>
 </BlogArticle>

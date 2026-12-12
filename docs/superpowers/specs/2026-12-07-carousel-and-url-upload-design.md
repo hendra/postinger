@@ -7,7 +7,7 @@
 ---
 
 ## 1. Intent & Why
-Postinger currently limits posts to a single media attachment (`mediaAssetIds` max 1) and only supports local file uploads. Social media workflows—especially on Instagram and Pinterest—heavily rely on multi-slide carousels and importing assets from external links. Adding strict platform-rule-enforced carousel support plus URL-based media import across the Composer, CSV bulk import, REST API, MCP, and CLI brings Postinger to parity with modern scheduling tools like Buffer.
+Jadwaloka currently limits posts to a single media attachment (`mediaAssetIds` max 1) and only supports local file uploads. Social media workflows—especially on Instagram and Pinterest—heavily rely on multi-slide carousels and importing assets from external links. Adding strict platform-rule-enforced carousel support plus URL-based media import across the Composer, CSV bulk import, REST API, MCP, and CLI brings Jadwaloka to parity with modern scheduling tools like Buffer.
 
 ## 2. Goals, Non-Goals, Anti-Goals
 - **Goals:**
@@ -95,7 +95,7 @@ Postinger currently limits posts to a single media attachment (`mediaAssetIds` m
   - Add `media_import_url` MCP tool calling `importWorkspaceMediaFromUrl`.
 - **`apps/cli`:**
   - `apps/cli/src/commands/posts.ts`: make `--media <id>` repeatable (`multiple: true` in `parseArgs`) supporting 1–10 IDs.
-  - `apps/cli/src/commands/media.ts`: add `postinger media import-url <url>` subcommand calling `POST /api/v1/media/from-url`.
+  - `apps/cli/src/commands/media.ts`: add `jadwaloka media import-url <url>` subcommand calling `POST /api/v1/media/from-url`.
 
 ### 4.6 Composer UI (`apps/app/src/pages/Composer.tsx` & `styles.css`)
 - Replace single-media state with an ordered `mediaSlides` array (up to 10 items: pending local files, imported URL assets, or library assets).

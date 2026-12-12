@@ -1,7 +1,7 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
-import { resolvePlatformCaption } from '@postinger/shared';
-import { formatProviderDiagnostic, normalizeTikTokError } from '@postinger/observability';
+import { resolvePlatformCaption } from '@jadwaloka/shared';
+import { formatProviderDiagnostic, normalizeTikTokError } from '@jadwaloka/observability';
 
 function tiktokError(body: unknown, status: number, operation: string, fallback: string): PublisherError {
   const normalized = normalizeTikTokError(body, status);

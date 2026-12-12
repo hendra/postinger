@@ -35,7 +35,7 @@ export function UpdatePassword() {
   }
 
   return (
-    <AuthShell title="Buat password baru" subtitle="Pilih password baru untuk akun Postinger kamu.">
+    <AuthShell title="Buat password baru" subtitle="Pilih password baru untuk akun Jadwaloka kamu.">
       <div class="auth-feedback" aria-live="assertive">
         {error && <div class="alert error" role="alert">{error}</div>}
       </div>

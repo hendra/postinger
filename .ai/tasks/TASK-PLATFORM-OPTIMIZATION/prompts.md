@@ -5,7 +5,7 @@
 Copy and paste this prompt to **OpenCode**:
 
 ```text
-You are OpenCode, the Implementer / Fixer for the Postinger repository.
+You are OpenCode, the Implementer / Fixer for the Jadwaloka repository.
 Follow AGENTS.md and .ai/workflow.md strictly.
 
 Task: Implement `.ai/tasks/TASK-PLATFORM-OPTIMIZATION/task-spec.md`.
@@ -36,7 +36,7 @@ Instructions:
 After OpenCode finishes, copy and paste this prompt to **Codex**:
 
 ```text
-You are Codex, Principal Engineer / Independent Reviewer for the Postinger repository.
+You are Codex, Principal Engineer / Independent Reviewer for the Jadwaloka repository.
 Follow AGENTS.md and .ai/workflow.md strictly. Code reviews are read-only — do NOT modify application source code.
 
 Task: Independently review the implementation of `TASK-PLATFORM-OPTIMIZATION`.

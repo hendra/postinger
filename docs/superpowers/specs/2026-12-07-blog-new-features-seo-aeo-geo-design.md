@@ -1,4 +1,4 @@
-# Blog Expansion — SEO, AEO & GEO Articles for New Postinger Features
+# Blog Expansion — SEO, AEO & GEO Articles for New Jadwaloka Features
 
 **Date:** 2026-12-07  
 **Target Workspace:** `apps/website`  
@@ -8,7 +8,7 @@
 
 ## 1. Intent & Why
 
-Postinger’s blog currently reflects the 4-platform MVP era (for example, `ai-caption-bahasa-indonesia.astro` still says AI Caption is unavailable, and `blog/index.astro` still promotes 4-platform MVP). Meanwhile, Postinger now ships AI Caption & Templates, MCP OAuth 2.1 + REST API (`Claude`, `ChatGPT`, `Cursor`, `Hermes`, `n8n`), Threads, Pinterest, Carousels (10 items), Bulk CSV (20 rows), and Drafts & Team Approval.
+Jadwaloka’s blog currently reflects the 4-platform MVP era (for example, `ai-caption-bahasa-indonesia.astro` still says AI Caption is unavailable, and `blog/index.astro` still promotes 4-platform MVP). Meanwhile, Jadwaloka now ships AI Caption & Templates, MCP OAuth 2.1 + REST API (`Claude`, `ChatGPT`, `Cursor`, `Hermes`, `n8n`), Threads, Pinterest, Carousels (10 items), Bulk CSV (20 rows), and Drafts & Team Approval.
 
 Creating dedicated, high-keyword **SEO, AEO (Answer Engine Optimization), and GEO (Generative Engine Optimization)** articles captures search and AI-answer traffic across these new capabilities while keeping every claim 100% factual to the product.
 
@@ -26,11 +26,11 @@ Creating dedicated, high-keyword **SEO, AEO (Answer Engine Optimization), and GE
 ## 3. Article Lineup (6 New + 1 Refresh)
 
 1. **`cara-hubungkan-claude-chatgpt-cursor-mcp-sosmed`** (Kategori: `AI & MCP`)
-   - *Primary Keywords:* `MCP social media`, `hubungkan Claude ke Instagram TikTok`, `otomasi konten AI agent`, `Postinger MCP OAuth 2.1`
+   - *Primary Keywords:* `MCP social media`, `hubungkan Claude ke Instagram TikTok`, `otomasi konten AI agent`, `Jadwaloka MCP OAuth 2.1`
    - *Focus:* How creators, teams, and power users connect Claude, ChatGPT, Cursor, Hermes, and other MCP clients via OAuth 2.1 to read calendars, check analytics, generate captions, create drafts, submit for approval, and schedule across 6 platforms.
 2. **`otomasi-sosmed-n8n-hermes-rest-api`** (Kategori: `Otomasi`)
    - *Primary Keywords:* `n8n auto post social media`, `API jadwal posting media sosial`, `automasi konten AI REST API`
-   - *Focus:* Practical workflow automation using n8n, Hermes, and Postinger Workspace REST API (`/v1/api/*`, idempotency keys, `docs.postinger.id`) for agencies and developers.
+   - *Focus:* Practical workflow automation using n8n, Hermes, and Jadwaloka Workspace REST API (`/v1/api/*`, idempotency keys, `docs.jadwaloka.id`) for agencies and developers.
 3. **`cara-jadwalkan-postingan-threads`** (Kategori: `Threads`)
    - *Primary Keywords:* `cara jadwalkan postingan threads`, `auto post threads instagram`, `aplikasi scheduler threads indonesia`
    - *Focus:* Scheduling Threads posts (text, image, video) alongside Instagram/TikTok/X-style micro-content, daily limits (5/akun/hari), and WIB/WITA/WIT timing.
@@ -44,7 +44,7 @@ Creating dedicated, high-keyword **SEO, AEO (Answer Engine Optimization), and GE
    - *Primary Keywords:* `cara jadwalkan carousel instagram`, `bulk upload jadwal posting csv`, `cara import media url sosmed`
    - *Focus:* Uploading up to 10-item Carousels (Instagram & Pinterest), importing media via URL, and batching up to 20 posts via CSV (including draft/approval rows).
 7. **Refresh `ai-caption-bahasa-indonesia.astro` & `blog/index.astro`**
-   - Update `ai-caption-bahasa-indonesia.astro` (`dateModified: '2026-12-07'`) so it accurately states that **AI Caption & Template Generator** (ID/EN, 4 tones, 3 output sizes) is **now live** in Postinger, alongside MCP integration.
+   - Update `ai-caption-bahasa-indonesia.astro` (`dateModified: '2026-12-07'`) so it accurately states that **AI Caption & Template Generator** (ID/EN, 4 tones, 3 output sizes) is **now live** in Jadwaloka, alongside MCP integration.
    - Update `blog/index.astro` description & CTA copy to reflect 6 platforms and AI.
 
 ---
@@ -59,5 +59,5 @@ Creating dedicated, high-keyword **SEO, AEO (Answer Engine Optimization), and GE
 
 ## 5. Verification Plan
 
-1. Run `bun run --filter @postinger/website typecheck` (`astro check`).
-2. Run `bun run --filter @postinger/website build` and verify all new `/blog/<slug>/index.html`, `/blog/index.html`, `/sitemap.xml`, and `/blog/rss.xml` outputs build cleanly.
+1. Run `bun run --filter @jadwaloka/website typecheck` (`astro check`).
+2. Run `bun run --filter @jadwaloka/website build` and verify all new `/blog/<slug>/index.html`, `/blog/index.html`, `/sitemap.xml`, and `/blog/rss.xml` outputs build cleanly.

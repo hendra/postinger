@@ -1,4 +1,4 @@
-# Postinger Security & Auth Controls
+# Jadwaloka Security & Auth Controls
 
 ## Authentication & Authorization
 - **User API auth (`apps/api/src/middleware/auth.ts`)**:

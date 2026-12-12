@@ -8,7 +8,7 @@ import {
   type PlanDefinition,
   type PlanId,
   type PlanStatus,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 import type { WorkspaceContext } from '../types';
 
 export type PlanDbClient = {

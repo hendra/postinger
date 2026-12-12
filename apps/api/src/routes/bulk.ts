@@ -15,8 +15,8 @@ import {
   validateMediaMetadataList,
   validatePlatformOptionsForPost,
   type Phase1Platform,
-} from '@postinger/shared';
-import { createSupabaseAdmin } from '@postinger/db';
+} from '@jadwaloka/shared';
+import { createSupabaseAdmin } from '@jadwaloka/db';
 import { isDbError } from '../lib/db-errors';
 import { csvTemplate, parseCsv } from '../lib/csv';
 import { getWorkspacePlan } from '../lib/plans';
@@ -492,7 +492,7 @@ bulkRoutes.get('/template', async () => {
     status: 200,
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="postinger-bulk-template.csv"',
+      'Content-Disposition': 'attachment; filename="jadwaloka-bulk-template.csv"',
       'Cache-Control': 'no-store',
     },
   });

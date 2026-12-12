@@ -1,5 +1,5 @@
-import { createSupabaseAdmin } from '@postinger/db';
-import { ANALYTICS_SYNC_COOLDOWN_MS, MESSAGES_ID, type Platform } from '@postinger/shared';
+import { createSupabaseAdmin } from '@jadwaloka/db';
+import { ANALYTICS_SYNC_COOLDOWN_MS, MESSAGES_ID, type Platform } from '@jadwaloka/shared';
 import { decryptToken, encryptToken } from '../lib/crypto';
 import { refreshOAuthToken } from '../lib/oauth';
 import { AnalyticsFetchError, getAnalyticsFetcher } from '../analytics';

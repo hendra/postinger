@@ -1,8 +1,8 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
-import { resolvePlatformCaption } from '@postinger/shared';
+import { resolvePlatformCaption } from '@jadwaloka/shared';
 import { META_GRAPH_API } from '../lib/oauth';
-import { formatProviderDiagnostic, normalizeMetaError } from '@postinger/observability';
+import { formatProviderDiagnostic, normalizeMetaError } from '@jadwaloka/observability';
 
 const GRAPH = META_GRAPH_API;
 

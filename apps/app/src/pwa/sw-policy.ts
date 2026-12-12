@@ -18,7 +18,7 @@ export const STATIC_EXACT = ['/favicon.svg', '/manifest.webmanifest', '/offline.
 const STATIC_EXACT_SET = new Set(STATIC_EXACT);
 
 /**
- * Classifies an incoming fetch request for the Postinger Service Worker.
+ * Classifies an incoming fetch request for the Jadwaloka Service Worker.
  * Auth, OAuth, API, and cross-origin requests are strictly network-only.
  */
 export function classifySwRequest(
