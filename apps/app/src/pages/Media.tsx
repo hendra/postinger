@@ -13,7 +13,11 @@ function fmtBytes(n: number) {
 }
 
 export function Media() {
-  const { data, error, isLoading, mutate } = useSWR('/v1/media', (p) => api<{ items: MediaAsset[] }>(p));
+  const { data, error, isLoading, mutate } = useSWR(
+    '/v1/media',
+    (p) => api<{ items: MediaAsset[] }>(p),
+    { revalidateOnFocus: false, dedupingInterval: 60_000 }
+  );
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState<string | null>(null);

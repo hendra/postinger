@@ -31,9 +31,19 @@ export type MediaServiceError = {
 const DEFAULT_MEDIA_LIMIT = 50;
 const MAX_MEDIA_LIMIT = 50;
 const PRESIGN_EXPIRES_SECONDS = 300;
+const PREVIEW_PRESIGN_EXPIRES_SECONDS = 900;
+const PREVIEW_URL_CACHE_TTL_MS = 10 * 60 * 1000;
+const PREVIEW_URL_CACHE_MAX = 500;
 const MEDIA_SELECT =
   'id, user_id, object_key, content_type, size_bytes, status, attached_post_id, created_at';
 const VALID_MEDIA_STATUSES = new Set(['pending', 'attached', 'deleting']);
+
+type PreviewUrlCacheEntry = { url: string; expiresAt: number };
+const previewUrlCache = new Map<string, PreviewUrlCacheEntry>();
+
+export function clearPreviewUrlCache(): void {
+  previewUrlCache.clear();
+}
 
 async function storageCapacityError(
   db: DbClient,
@@ -79,8 +89,17 @@ async function signPreviewUrl(
   env: Env,
   row: { id: string; object_key: string; content_type: string }
 ): Promise<string | null> {
+  const now = Date.now();
+  const cached = previewUrlCache.get(row.object_key);
+  if (cached && cached.expiresAt > now) {
+    return cached.url;
+  }
+  if (cached) {
+    previewUrlCache.delete(row.object_key);
+  }
+
   try {
-    return await createPresignedGetUrl(
+    const url = await createPresignedGetUrl(
       {
         endpoint: env.TIGRIS_ENDPOINT,
         region: env.TIGRIS_REGION,
@@ -90,8 +109,20 @@ async function signPreviewUrl(
         objectKey: row.object_key,
         contentType: row.content_type,
       },
-      PRESIGN_EXPIRES_SECONDS
+      PREVIEW_PRESIGN_EXPIRES_SECONDS,
+      { responseCacheControl: 'private, max-age=600' }
     );
+
+    if (previewUrlCache.size >= PREVIEW_URL_CACHE_MAX) {
+      for (const [key, entry] of previewUrlCache) {
+        if (entry.expiresAt <= now) previewUrlCache.delete(key);
+        if (previewUrlCache.size < PREVIEW_URL_CACHE_MAX) break;
+      }
+      const oldest = previewUrlCache.keys().next().value;
+      if (oldest && previewUrlCache.size >= PREVIEW_URL_CACHE_MAX) previewUrlCache.delete(oldest);
+    }
+    previewUrlCache.set(row.object_key, { url, expiresAt: now + PREVIEW_URL_CACHE_TTL_MS });
+    return url;
   } catch {
     // preview is best-effort; metadata remains useful
     console.warn('media preview presign failed', { id: row.id });
