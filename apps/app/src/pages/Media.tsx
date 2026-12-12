@@ -21,7 +21,13 @@ export function Media() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'image' | 'video'>('all');
   const items = data?.items ?? [];
+  const visibleItems = items.filter((item) => {
+    const matchesType = typeFilter === 'all' || item.content_type.startsWith(`${typeFilter}/`);
+    return matchesType && item.object_key.split('/').pop()?.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
+  });
 
   async function remove(id: string) {
     if (!confirm('Hapus media ini? Media yang belum dipakai saja yang bisa dihapus.')) return;
@@ -52,7 +58,17 @@ export function Media() {
       {err && <div class="alert error" style="margin-bottom:16px">{err}</div>}
       {error && <div class="alert error" style="margin-bottom:16px">{(error as any)?.message || 'Gagal memuat media.'}</div>}
 
-      {!isLoading && items.length > 0 && <p class="media-count">{items.length} media tersimpan</p>}
+      {!isLoading && items.length > 0 && <p class="media-count">{items.length} media terbaru dimuat. Pencarian berlaku untuk daftar ini.</p>}
+      {!isLoading && items.length > 0 && <div class="media-toolbar" role="search">
+        <label>Cari media yang dimuat
+          <input type="search" value={search} onInput={(event) => setSearch((event.target as HTMLInputElement).value)} placeholder="Cari nama file dalam daftar" />
+        </label>
+        <label>Jenis media
+          <select value={typeFilter} onChange={(event) => setTypeFilter((event.target as HTMLSelectElement).value as 'all' | 'image' | 'video')}>
+            <option value="all">Semua</option><option value="image">Gambar</option><option value="video">Video</option>
+          </select>
+        </label>
+      </div>}
       {isLoading ? <div class="card"><p class="muted">Memuat media...</p></div> : items.length === 0 ? (
         <div class="card">
           <div class="empty-panel">
@@ -62,9 +78,9 @@ export function Media() {
             <Link href="/composer" class="btn primary">Buat postingan</Link>
           </div>
         </div>
-      ) : (
+      ) : visibleItems.length === 0 ? <div class="card empty">Tidak ada media yang cocok dalam daftar yang dimuat.</div> : (
         <div class="media-grid">
-          {items.map((m) => {
+          {visibleItems.map((m) => {
             const isImage = m.content_type.startsWith('image/');
             const isVideo = m.content_type.startsWith('video/');
             const attached = m.status === 'attached';

@@ -80,6 +80,7 @@ export function Calendar() {
   const [view, setView] = useState<View>('month');
   const [anchor, setAnchor] = useState(() => ymdInTz(new Date(), tz));
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [unscheduledFilter, setUnscheduledFilter] = useState<UnscheduledFilter>('all');
   const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
@@ -143,6 +144,8 @@ export function Calendar() {
   });
 
   function move(delta: number) {
+    setSelectedDay(null);
+    setSelectedId(null);
     if (view === 'week') setAnchor((a) => addDaysYmd(a, delta * 7));
     else {
       const d = new Date(`${startOfMonth(anchor)}T12:00:00Z`);
@@ -198,16 +201,16 @@ export function Calendar() {
                 const isToday = day === today;
                 const weekday = new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', weekday: 'short' }).format(new Date(`${day}T12:00:00Z`));
                 return (
-                  <div key={day} class={`cal-cell${!inMonth && view === 'month' ? ' muted-cell' : ''}${isToday ? ' today' : ''}`} role="gridcell">
+                  <div key={day} class={`cal-cell${!inMonth && view === 'month' ? ' muted-cell' : ''}${isToday ? ' today' : ''}${selectedDay === day ? ' day-selected' : ''}`} role="gridcell">
                     <div class="cal-day">
                       <div class="cal-day-left">
-                        <span class={`cal-day-num${isToday ? ' is-today' : ''}`}>{Number(day.slice(8, 10))}</span>
+                        <button type="button" class={`cal-day-num${isToday ? ' is-today' : ''}`} onClick={() => { setSelectedDay(day); setSelectedId(null); }} aria-label={`${dayLabel(day, tz)}, ${dayPosts.length} postingan`} aria-pressed={selectedDay === day}>{Number(day.slice(8, 10))}</button>
                         <span class="cal-day-weekday">{weekday}</span>
                       </div>
                       {dayPosts.length > 0 && <span class="cal-day-count">{dayPosts.length} post</span>}
                     </div>
                     <div class="cal-items">
-                      {dayPosts.map((p) => {
+                      {dayPosts.slice(0, view === 'week' ? 3 : 2).map((p) => {
                         const st = POST_STATUS[p.status] || { label: p.status, tone: 'muted' as const };
                         const uniqPlatforms = [...new Set((p.post_targets || []).map((t) => t.platform))];
                         const plats = uniqPlatforms.map((pl) => platformLabel(pl)).join(', ');
@@ -217,7 +220,7 @@ export function Calendar() {
                             key={p.id}
                             type="button"
                             class={`cal-item tone-${st.tone}${selectedId === p.id ? ' selected' : ''}`}
-                            onClick={() => setSelectedId(p.id)}
+                            onClick={() => { setSelectedDay(day); setSelectedId(p.id); }}
                             title={captionPreview(p.caption, 80).text}
                           >
                             <span class="row" style="justify-content:space-between;gap:4px">
@@ -234,6 +237,7 @@ export function Calendar() {
                           </button>
                         );
                       })}
+                      {dayPosts.length > (view === 'week' ? 3 : 2) && <button type="button" class="cal-more" onClick={() => { setSelectedDay(day); setSelectedId(null); }}>+{dayPosts.length - (view === 'week' ? 3 : 2)} lainnya</button>}
                     </div>
                   </div>
                 );
@@ -243,6 +247,18 @@ export function Calendar() {
         </div>
 
         <aside class="cal-sidebar">
+          {selectedDay && <section class="card cal-day-panel workspace-panel" aria-label="Postingan pada tanggal terpilih">
+            <h2>{dayLabel(selectedDay, tz)}</h2>
+            <p class="small muted">{(byDay.get(selectedDay) ?? []).length} postingan</p>
+            <div class="cal-day-posts">
+              {(byDay.get(selectedDay) ?? []).map((post) => <button key={post.id} type="button" class={`cal-day-post${selectedId === post.id ? ' selected' : ''}`} onClick={() => setSelectedId(post.id)}>
+                <strong>{formatScheduleDisplay(post.scheduled_at, tz)}</strong>
+                <span>{captionPreview(post.caption, 90).text || '(Tanpa caption)'}</span>
+                <small>{(post.post_targets || []).map((target) => targetDisplayName(target)).join(', ') || 'Belum ada akun target'} · {(POST_STATUS[post.status] || { label: post.status }).label}</small>
+              </button>)}
+              {(byDay.get(selectedDay) ?? []).length === 0 && <p class="small muted">Belum ada postingan pada tanggal ini.</p>}
+            </div>
+          </section>}
           <div class="card cal-detail workspace-panel" aria-live="polite">
             <div class="cal-detail-head">
               <h2>Detail postingan</h2>

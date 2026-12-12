@@ -12,6 +12,17 @@ type AiTemplateDraft = { title: string; caption: string; hashtags: string[] };
 const emptyDraft: TemplateDraft = { title: '', caption: '', hashtags: '' };
 
 export function Settings() {
+  const sectionIds = ['profil', 'password', 'template-caption', 'paket-penggunaan', 'paket-tagihan', 'workspace-tim', 'integrasi-agen', 'aplikasi-terhubung'] as const;
+  const sectionFromHash = () => {
+    const hash = window.location.hash.slice(1);
+    return sectionIds.find((id) => id === hash) ?? 'profil';
+  };
+  const [section, setSection] = useState<string>(sectionFromHash);
+  useEffect(() => {
+    const update = () => setSection(sectionFromHash());
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
   const { data, error, isLoading, mutate } = useSWR('/v1/me', (p) => api<{ profile: Profile }>(p));
   const profile = data?.profile;
   const savedTimezone = (profile?.timezone && profile.timezone in TIMEZONES ? profile.timezone : DEFAULT_TIMEZONE) as TimezoneId;
@@ -185,18 +196,11 @@ export function Settings() {
       {error && <div class="alert error" style="margin-bottom:16px">{(error as any).message}</div>}
 
       <nav class="settings-jump-nav" aria-label="Bagian pengaturan">
-        <a href="#profil">Profil</a>
-        <a href="#password">Password</a>
-        <a href="#template-caption">Template</a>
-        <a href="#paket-penggunaan">Paket dan penggunaan</a>
-        <a href="#paket-tagihan">Tagihan</a>
-        <a href="#workspace-tim">Workspace dan tim</a>
-        <a href="#integrasi-agen">Token agen</a>
-        <a href="#aplikasi-terhubung">Aplikasi terhubung</a>
+        {sectionIds.map((id, index) => <a key={id} href={`#${id}`} aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}>{['Profil', 'Password', 'Template', 'Paket dan penggunaan', 'Tagihan', 'Workspace dan tim', 'Token agen', 'Aplikasi terhubung'][index]}</a>)}
       </nav>
 
       <div class="settings-grid settings-page-grid">
-        <form id="profil" class="card stack settings-profile-card" onSubmit={onSubmit}>
+        <form id="profil" hidden={section !== 'profil'} class="card stack settings-profile-card" onSubmit={onSubmit}>
           <div>
             <h2>Profil</h2>
             <p class="muted small">Atur nama yang tampil dan zona waktu untuk penjadwalan.</p>
@@ -240,7 +244,7 @@ export function Settings() {
           </div>
         </form>
 
-        <aside class="card stack settings-timezone-card">
+        <aside hidden={section !== 'profil'} class="card stack settings-timezone-card">
           <div>
             <h2>Zona waktu aktif</h2>
             <p class="muted small">Periksa zona waktu sebelum menjadwalkan postingan untuk tim Anda.</p>
@@ -252,7 +256,7 @@ export function Settings() {
           <p class="small muted">Perubahan zona waktu berlaku setelah Anda menyimpan profil.</p>
         </aside>
 
-        <form id="password" class="card stack settings-password-card" onSubmit={onChangePassword}>
+        <form id="password" hidden={section !== 'password'} class="card stack settings-password-card" onSubmit={onChangePassword}>
           <div>
             <h2>Password</h2>
             <p class="muted small">Ubah password akun Anda. Gunakan minimal 8 karakter.</p>
@@ -294,7 +298,7 @@ export function Settings() {
           </div>
         </form>
 
-        <form id="template-caption" class="card stack settings-templates" onSubmit={saveTemplate} style="grid-column: 1 / -1;">
+        <form id="template-caption" hidden={section !== 'template-caption'} class="card stack settings-templates" onSubmit={saveTemplate} style="grid-column: 1 / -1;">
           <div>
             <h2>Template caption</h2>
             <p class="muted small">Simpan tulisan yang sering dipakai agar posting berikutnya lebih cepat dibuat.</p>
@@ -417,11 +421,11 @@ export function Settings() {
           </div>
         </form>
 
-        <PlanUsageSection />
-        <BillingSection />
-        <WorkspaceSection />
-        <AgentTokensSection />
-        <OAuthGrantsSection />
+        {section === 'paket-penggunaan' && <PlanUsageSection />}
+        {section === 'paket-tagihan' && <BillingSection />}
+        {section === 'workspace-tim' && <WorkspaceSection />}
+        {section === 'integrasi-agen' && <AgentTokensSection />}
+        {section === 'aplikasi-terhubung' && <OAuthGrantsSection />}
       </div>
     </Layout>
   );
