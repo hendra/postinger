@@ -1,4 +1,4 @@
-name = "postinger-api-docs-development"
+name = "jadwaloka-api-docs-development"
 compatibility_date = "2025-01-01"
 workers_dev = true
 
@@ -12,10 +12,10 @@ html_handling = "drop-trailing-slash"
 not_found_handling = "single-page-application"
 
 [env.staging]
-name = "postinger-api-docs"
+name = "jadwaloka-api-docs"
 
 [env.production]
-name = "postinger-api-docs-production"
+name = "jadwaloka-api-docs-production"
 workers_dev = false
 routes = [{ pattern = "docs.jadwaloka.id", custom_domain = true }]
 

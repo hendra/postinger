@@ -1,4 +1,4 @@
-name = "postinger-website-development"
+name = "jadwaloka-website-development"
 compatibility_date = "2025-01-01"
 workers_dev = true
 
@@ -12,10 +12,10 @@ html_handling = "drop-trailing-slash"
 not_found_handling = "single-page-application"
 
 [env.staging]
-name = "postinger-website"
+name = "jadwaloka-website"
 
 [env.production]
-name = "postinger-website-production"
+name = "jadwaloka-website-production"
 workers_dev = false
 routes = [
   { pattern = "jadwaloka.id", custom_domain = true },

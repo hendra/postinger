@@ -1,4 +1,4 @@
-name = "postinger-api-development"
+name = "jadwaloka-api-development"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
 compatibility_flags = ["nodejs_compat"]
@@ -34,7 +34,7 @@ FRONTEND_API_DOCS_URL = "http://localhost:5175"
 API_PUBLIC_URL = "http://localhost:8789"
 
 [env.staging]
-name = "postinger-api"
+name = "jadwaloka-api"
 
 [env.staging.vars]
 TIGRIS_ENDPOINT = "https://t3.storage.dev"
@@ -43,11 +43,11 @@ TIGRIS_BUCKET = "postinger-staging"
 MEDIA_PUBLIC_BASE_URL = "https://t3.storage.dev/postinger-staging"
 BREVO_SENDER_EMAIL = "noreply@jadwaloka.id"
 BREVO_SENDER_NAME = "No Reply"
-FRONTEND_SITE_URL = "https://postinger-website.nicholash3ndra.workers.dev"
-FRONTEND_APP_URL = "https://postinger-app.nicholash3ndra.workers.dev"
-FRONTEND_ADMIN_URL = "https://postinger-admin.nicholash3ndra.workers.dev"
-FRONTEND_API_DOCS_URL = "https://postinger-api-docs.nicholash3ndra.workers.dev"
-API_PUBLIC_URL = "https://postinger-api.nicholash3ndra.workers.dev"
+FRONTEND_SITE_URL = "https://jadwaloka-website.nicholash3ndra.workers.dev"
+FRONTEND_APP_URL = "https://jadwaloka-app.nicholash3ndra.workers.dev"
+FRONTEND_ADMIN_URL = "https://jadwaloka-admin.nicholash3ndra.workers.dev"
+FRONTEND_API_DOCS_URL = "https://jadwaloka-api-docs.nicholash3ndra.workers.dev"
+API_PUBLIC_URL = "https://jadwaloka-api.nicholash3ndra.workers.dev"
 
 # Staging has its own database and Tigris bucket, so publishing can run safely.
 [env.staging.triggers]
@@ -66,7 +66,7 @@ retry_delay = 60
 max_concurrency = 1
 
 [env.production]
-name = "postinger-api-production"
+name = "jadwaloka-api-production"
 workers_dev = false
 routes = [{ pattern = "api.jadwaloka.id", custom_domain = true }]
 
