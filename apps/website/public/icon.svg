@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title"><title id="title">Jadwaloka icon</title>
+<rect x="18" y="25" width="98" height="94" rx="23" fill="#C8B9FF"/>
+<rect x="10" y="18" width="98" height="94" rx="23" fill="#5B3DF5"/>
+<path d="M35 11V31 M83 11V31" fill="none" stroke="#A99AFF" stroke-width="13" stroke-linecap="round"/>
+<path d="M35 65L52 82L83 50" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
