@@ -18,8 +18,8 @@ Worker names: top-level config is `postinger-*-development`, `--env staging` tar
 
 - **API** — `apps/api/wrangler.toml` (`[vars]` for development, `[env.staging.vars]`, `[env.production.vars]`). `API_PUBLIC_URL` sets the OAuth redirect base. Secrets: `.dev.vars` locally, `wrangler secret put <NAME> --env <env>` for staging/production.
 - **Website / app / admin** — `PUBLIC_*` values are baked in at build time by Vite/Astro:
-  - `.env.development`, `.env.staging`, `.env.production`
-  - `.env*` files contain only public values (URLs + Supabase anon key). Never put service-role keys there.
+  - `.env.development` and `.env.production` hold local/production public defaults (URLs + Supabase anon key). Never put service-role keys there.
+  - **Staging builds read `PUBLIC_*` from the GitHub staging environment (CI workflow passes them).** No `.env.staging` file; keep staging values in one place (GitHub environment vars/secrets).
 
 ## Commands
 

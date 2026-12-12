@@ -188,6 +188,11 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Build website
+        env:
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || vars.SITE_URL }}
+          PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL || vars.API_URL }}
+          PUBLIC_APP_URL: ${{ vars.PUBLIC_APP_URL || vars.APP_URL }}
+          PUBLIC_API_DOCS_URL: ${{ vars.PUBLIC_API_DOCS_URL || vars.API_DOCS_URL }}
         run: bun run --filter @postinger/website "build:$DEPLOY_ENV"
       - name: Deploy website
         run: bunx wrangler deploy --config apps/website/wrangler.toml --env "$DEPLOY_ENV"
@@ -227,6 +232,10 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Build app
         env:
+          PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL || vars.API_URL }}
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || vars.SITE_URL }}
           VITE_POSTHOG_ENABLED: ${{ vars.VITE_POSTHOG_ENABLED }}
           VITE_POSTHOG_PROJECT_TOKEN: ${{ secrets.VITE_POSTHOG_PROJECT_TOKEN }}
           VITE_POSTHOG_HOST: ${{ vars.VITE_POSTHOG_HOST }}
@@ -254,6 +263,9 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Build admin
         env:
+          PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL || vars.API_URL }}
           VITE_POSTHOG_ENABLED: ${{ vars.VITE_POSTHOG_ENABLED }}
           VITE_POSTHOG_PROJECT_TOKEN: ${{ secrets.VITE_POSTHOG_PROJECT_TOKEN }}
           VITE_POSTHOG_HOST: ${{ vars.VITE_POSTHOG_HOST }}
