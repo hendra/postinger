@@ -305,6 +305,9 @@ postRoutes.patch('/:id', async (c) => {
   const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
+  const publishingConsent = rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
+    ? (rawBody as any).publishingConsent
+    : undefined;
   const result = await updateWorkspacePost({
     db: supabaseAdmin,
     adminDb: supabaseAdmin,
@@ -315,6 +318,9 @@ postRoutes.patch('/:id', async (c) => {
     role: workspace.role,
     planId: getWorkspacePlan(workspace),
     input: rawBody,
+    publishingConsent,
+    publishingConsentTrusted: true,
+    publishingConsentUserId: user.id,
   });
 
   if (!result.ok) {
@@ -393,6 +399,9 @@ postRoutes.post('/:id/approve', async (c) => {
   const user = c.get('user');
   const workspace = c.get('workspace');
   const supabaseAdmin = createSupabaseAdmin(c.env.SUPABASE_URL, c.env.SUPABASE_SERVICE_ROLE_KEY);
+  const publishingConsent = parsedBody.data && typeof parsedBody.data === 'object' && !Array.isArray(parsedBody.data)
+    ? (parsedBody.data as any).publishingConsent
+    : undefined;
   const result = await approveWorkspacePost({
     db: supabaseAdmin,
     adminDb: supabaseAdmin,
@@ -403,6 +412,9 @@ postRoutes.post('/:id/approve', async (c) => {
     role: workspace.role,
     planId: getWorkspacePlan(workspace),
     input: parsedBody.data,
+    publishingConsent,
+    publishingConsentTrusted: true,
+    publishingConsentUserId: user.id,
     getExecutionCtx: () => c.executionCtx,
     correlationId: c.get('correlationId'),
   });

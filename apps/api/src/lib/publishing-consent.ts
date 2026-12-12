@@ -33,6 +33,13 @@ export function canonicalJson(value: unknown): string {
   return `{${keys.map((k) => JSON.stringify(k) + ':' + canonicalJson(obj[k])).join(',')}}`;
 }
 
+export function normalizeScheduledAtForConsent(value: string | null | undefined): string | null {
+  if (value == null) return null;
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms).toISOString();
+}
+
 export async function computePublishingConsentFingerprint(params: {
   workspaceId: string;
   platform: Platform;
@@ -52,7 +59,7 @@ export async function computePublishingConsentFingerprint(params: {
     mediaAssetIds: params.mediaAssetIds,
     mediaVersions: params.mediaVersions,
     platformOptions: params.platformOptions ?? {},
-    scheduledAt: params.scheduledAt,
+    scheduledAt: normalizeScheduledAtForConsent(params.scheduledAt),
   }));
 }
 
@@ -85,6 +92,28 @@ export async function readConsentMediaVersions(params: {
     versions.push(`${head.etag}:${head.contentLength}`);
   }
   return versions;
+}
+
+export type PublishingConsentFailureReason =
+  | 'missing_consent_actor'
+  | 'missing_consent_fingerprint'
+  | 'missing_consent_accepted_at'
+  | 'media_identity_verification_failed'
+  | 'fingerprint_mismatch';
+
+export function getPublishingConsentFailureReason(params: {
+  consentUserId: unknown;
+  consentFingerprint: unknown;
+  consentAcceptedAt: unknown;
+  mediaIdentityVerified: boolean;
+  expectedFingerprint: string | null;
+}): PublishingConsentFailureReason | null {
+  if (!params.consentUserId) return 'missing_consent_actor';
+  if (!params.consentFingerprint) return 'missing_consent_fingerprint';
+  if (!params.consentAcceptedAt) return 'missing_consent_accepted_at';
+  if (!params.mediaIdentityVerified || !params.expectedFingerprint) return 'media_identity_verification_failed';
+  if (params.consentFingerprint !== params.expectedFingerprint) return 'fingerprint_mismatch';
+  return null;
 }
 
 export function validatePublishingConsentPayload(params: {

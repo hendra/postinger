@@ -508,6 +508,155 @@ export async function validatePublishablePost(params: {
   };
 }
 
+export async function applyPublishingConsentToPostTargets(params: {
+  db: DbClient;
+  workspaceId: string;
+  postId: string;
+  caption: string;
+  scheduledAt: string | null;
+  mediaAssetIds: string[];
+  targets: Array<{ id: string; platform: Platform; social_account_id: string; platform_options?: unknown }>;
+  consent: unknown;
+  consentTrusted: boolean;
+  consentUserId?: string | null;
+  env: TigrisEnv;
+}): Promise<{ ok: true; updated: number; rollback: () => Promise<void> } | { ok: false; status: number; error: string; code?: string }> {
+  const requiredTargets = params.targets.filter((t) => platformsRequiringPublishingConsent([t.platform]).length > 0);
+  if (requiredTargets.length === 0) return { ok: true, updated: 0, rollback: async () => {} };
+
+  if (!params.consentTrusted) {
+    return {
+      ok: false,
+      status: 409,
+      error: 'Persetujuan publikasi platform wajib dikonfirmasi oleh pengguna di dashboard sebelum menjadwalkan/mempublikasikan konten ini.',
+      code: 'PUBLISHING_CONSENT_REQUIRED',
+    };
+  }
+
+  const consentCheck = validatePublishingConsentPayload({
+    platforms: requiredTargets.map((t) => t.platform),
+    consent: params.consent,
+  });
+  if (!consentCheck.ok) {
+    return { ok: false, status: 400, error: consentCheck.error, code: 'PUBLISHING_CONSENT_INVALID' };
+  }
+
+  const uniqueMediaIds = [...new Set(params.mediaAssetIds)];
+  const { data: consentAssets, error: consentAssetsError } = await params.db
+    .from('media_assets')
+    .select('id, object_key')
+    .eq('workspace_id', params.workspaceId)
+    .in('id', uniqueMediaIds);
+  if (consentAssetsError) return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+
+  let mediaVersions: string[];
+  try {
+    const versions = await readConsentMediaVersions({
+      assets: (consentAssets ?? []) as Array<{ id: string; object_key: string }>,
+      mediaAssetIds: uniqueMediaIds,
+      storage: params.env,
+    });
+    if (!versions) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'Identitas media tidak dapat diverifikasi. Unggah ulang media sebelum mengizinkan publikasi.',
+        code: 'PUBLISHING_CONSENT_INVALID',
+      };
+    }
+    mediaVersions = versions;
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Identitas media tidak dapat diverifikasi saat ini.',
+      code: 'PUBLISHING_CONSENT_INVALID',
+    };
+  }
+
+  const targetIds = requiredTargets.map((t) => t.id);
+  const { data: existingRows, error: existingRowsError } = await params.db
+    .from('post_targets')
+    .select('id, consent_fingerprint, consent_accepted_at, consent_notice_version, consent_user_id, consent_payload')
+    .eq('post_id', params.postId)
+    .eq('workspace_id', params.workspaceId)
+    .in('id', targetIds);
+  if (existingRowsError) return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+  const previousById = new Map(((existingRows ?? []) as any[]).map((r) => [r.id, r]));
+
+  const acceptedAt = new Date().toISOString();
+  const updatedIds: string[] = [];
+  for (const target of requiredTargets) {
+    const consent = consentCheck.normalized[target.platform];
+    const fingerprint = await computePublishingConsentFingerprint({
+      workspaceId: params.workspaceId,
+      platform: target.platform,
+      socialAccountId: target.social_account_id,
+      caption: params.caption,
+      mediaAssetIds: uniqueMediaIds,
+      mediaVersions,
+      platformOptions: (target.platform_options && typeof target.platform_options === 'object') ? target.platform_options : {},
+      scheduledAt: params.scheduledAt,
+    });
+    const { error: updateError } = await params.db
+      .from('post_targets')
+      .update({
+        consent_fingerprint: fingerprint,
+        consent_accepted_at: acceptedAt,
+        consent_notice_version: consent?.noticeVersion ?? null,
+        consent_user_id: consent ? (params.consentUserId ?? null) : null,
+        consent_payload: consent ?? {},
+        updated_at: acceptedAt,
+      })
+      .eq('id', target.id)
+      .eq('post_id', params.postId)
+      .eq('workspace_id', params.workspaceId);
+    if (updateError) {
+      for (const updatedId of updatedIds) {
+        const prev = previousById.get(updatedId);
+        if (!prev) continue;
+        await params.db
+          .from('post_targets')
+          .update({
+            consent_fingerprint: prev.consent_fingerprint ?? null,
+            consent_accepted_at: prev.consent_accepted_at ?? null,
+            consent_notice_version: prev.consent_notice_version ?? null,
+            consent_user_id: prev.consent_user_id ?? null,
+            consent_payload: prev.consent_payload ?? {},
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', updatedId)
+          .eq('post_id', params.postId)
+          .eq('workspace_id', params.workspaceId);
+      }
+      return { ok: false, status: 500, error: MESSAGES_ID.INTERNAL_ERROR };
+    }
+    updatedIds.push(target.id);
+  }
+
+  const rollback = async () => {
+    for (const updatedId of updatedIds) {
+      const prev = previousById.get(updatedId);
+      if (!prev) continue;
+      await params.db
+        .from('post_targets')
+        .update({
+          consent_fingerprint: prev.consent_fingerprint ?? null,
+          consent_accepted_at: prev.consent_accepted_at ?? null,
+          consent_notice_version: prev.consent_notice_version ?? null,
+          consent_user_id: prev.consent_user_id ?? null,
+          consent_payload: prev.consent_payload ?? {},
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', updatedId)
+        .eq('post_id', params.postId)
+        .eq('workspace_id', params.workspaceId);
+    }
+  };
+
+  return { ok: true, updated: requiredTargets.length, rollback };
+}
+
 export async function createDraftPost(params: {
   db: DbClient;
   adminDb?: DbClient;
