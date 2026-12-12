@@ -1,5 +1,6 @@
 import type { ProfileRole, TypedSupabaseClient } from '@postinger/db';
 import type { PlanId, PlanStatus } from '@postinger/shared';
+import type { ServerObservability } from '@postinger/observability/server';
 
 export interface Env {
   SUPABASE_URL: string;
@@ -46,6 +47,11 @@ export interface Env {
   MIDTRANS_CLIENT_KEY?: string;
   MIDTRANS_SIGNATURE_SECRET_KEY?: string;
   MIDTRANS_IS_PRODUCTION?: string;
+  POSTHOG_ENABLED?: string;
+  POSTHOG_PROJECT_TOKEN?: string;
+  POSTHOG_HOST?: string;
+  POSTHOG_ENVIRONMENT?: string;
+  POSTHOG_RELEASE?: string;
 }
 
 export interface AuthUser {
@@ -85,6 +91,9 @@ export interface AppVariables {
   supabaseAdmin: TypedSupabaseClient;
   workspace: WorkspaceContext;
   agentToken?: AgentTokenContext;
+  requestId: string;
+  correlationId: string;
+  observability: ServerObservability;
 }
 
 export interface AppEnv {

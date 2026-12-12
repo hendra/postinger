@@ -1,0 +1,22 @@
+{
+  "name": "@postinger/observability",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts",
+    "./browser": "./src/browser.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "posthog-js": "^1.268.0",
+    "posthog-node": "^5.8.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}

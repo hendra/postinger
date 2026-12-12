@@ -179,6 +179,26 @@ Notes:
 - Slack delivery failure is logged safely and does not fail the webhook.
 - No passwords, OAuth tokens, request bodies, or stack traces are sent to Slack.
 
+## PostHog error tracking (server + frontend, optional)
+
+PostHog is used for exception tracking only (no analytics/session replay). Missing config disables telemetry safely.
+
+### API / Worker (per environment)
+- `POSTHOG_ENABLED` — `true`/`false` (default `false`)
+- `POSTHOG_PROJECT_TOKEN` — PostHog project ingestion token (secret)
+- `POSTHOG_HOST` — trusted PostHog ingestion host (e.g. `https://us.i.posthog.com`)
+- `POSTHOG_ENVIRONMENT` — `development` / `staging` / `production`
+- `POSTHOG_RELEASE` — release/commit SHA
+
+### Frontend (Vite build env)
+- `VITE_POSTHOG_ENABLED`
+- `VITE_POSTHOG_PROJECT_TOKEN`
+- `VITE_POSTHOG_HOST`
+- `VITE_POSTHOG_ENVIRONMENT`
+- `VITE_POSTHOG_RELEASE`
+
+Set separate PostHog projects for staging and production when available. See `docs/observability.md`.
+
 ## Shared resources (current limitation)
 
 Staging currently uses the **same Supabase project and Tigris bucket** as production. Before running staging against real users, provision separate staging resources and set them via `wrangler secret put ... --env staging`. The API publishing cron is enabled only in production, so staging will not publish posts.

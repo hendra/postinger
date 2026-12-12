@@ -1,17 +1,42 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
 import { resolvePlatformCaption } from '@postinger/shared';
+import { formatProviderDiagnostic, normalizeGoogleError } from '@postinger/observability';
+
+function youtubeError(body: unknown, status: number, operation: string, fallback: string): PublisherError {
+  const normalized = normalizeGoogleError(body, status);
+  const reason = (body as any)?.error?.errors?.[0]?.reason;
+  const isQuota = reason === 'quotaExceeded' || normalized.providerErrorCode === 'quotaExceeded';
+  return new PublisherError(
+    formatProviderDiagnostic({
+      platform: 'youtube',
+      operation,
+      httpStatus: normalized.httpStatus,
+      code: normalized.providerErrorCode,
+      type: normalized.providerErrorType,
+      category: isQuota ? 'quota_exceeded' : normalized.category,
+      message: isQuota ? 'YouTube quota exceeded' : (normalized.message || fallback),
+    }),
+    {
+      retryable: isQuota ? false : normalized.retryable,
+      status: normalized.httpStatus,
+      code: normalized.providerErrorCode ?? String(status),
+      deferral: isQuota ? 'youtube_quota' : undefined,
+      providerCode: normalized.providerErrorCode,
+      providerType: normalized.providerErrorType,
+      errorCategory: isQuota ? 'quota_exceeded' : normalized.category,
+    }
+  );
+}
 
 export const youtubePublisher: SocialPublisher = {
   async publish(input: PublishInput): Promise<PublishResult> {
-    if (!input.media) throw new PublisherError('Media required', { retryable: false });
+    if (!input.media) throw new PublisherError('Media required', { retryable: false, errorCategory: 'validation' });
     if (!input.media.contentType.startsWith('video/')) {
-      // The YouTube Data API videos.insert path only accepts video uploads.
-      // There is no supported image-post path in this product; validation must
-      // reject this earlier, so this is a defensive non-retryable guard.
       throw new PublisherError('YouTube image posts are not supported', {
         retryable: false,
         code: 'youtube_image_not_supported',
+        errorCategory: 'validation',
       });
     }
     const opts = (input.options ?? {}) as any;
@@ -38,18 +63,13 @@ export const youtubePublisher: SocialPublisher = {
       body: JSON.stringify({ snippet, status }),
     });
     const initBody = await readJson(initRes);
-    if (!initRes.ok) {
-      const reason = initBody?.error?.errors?.[0]?.reason;
-      if (reason === 'quotaExceeded') throw new PublisherError('YouTube quota exceeded', { retryable: false, status: initRes.status, code: 'quotaExceeded', deferral: 'youtube_quota' });
-      const retryable = initRes.status === 429 || initRes.status >= 500;
-      throw new PublisherError('YouTube init failed', { retryable, status: initRes.status, code: String(reason ?? initRes.status) });
-    }
+    if (!initRes.ok) throw youtubeError(initBody, initRes.status, 'youtube.upload.init', 'YouTube init failed');
 
     const location = initRes.headers.get('location');
-    if (!location) throw new PublisherError('Missing upload location', { retryable: true, status: initRes.status });
+    if (!location) throw new PublisherError('YouTube upload session missing location header', { retryable: true, status: initRes.status, errorCategory: 'provider_unavailable' });
 
     const mediaRes = await fetch(input.media.url);
-    if (!mediaRes.ok || !mediaRes.body) throw new PublisherError('Media fetch failed', { retryable: true, status: mediaRes.status });
+    if (!mediaRes.ok || !mediaRes.body) throw new PublisherError(`Media fetch failed (HTTP ${mediaRes.status})`, { retryable: true, status: mediaRes.status, errorCategory: 'network' });
 
     const uploadRes = await fetch(location, {
       method: 'PUT',
@@ -57,12 +77,7 @@ export const youtubePublisher: SocialPublisher = {
       body: mediaRes.body,
     });
     const uploadBody = await readJson(uploadRes);
-    if (!uploadRes.ok) {
-      const reason = uploadBody?.error?.errors?.[0]?.reason;
-      if (reason === 'quotaExceeded') throw new PublisherError('YouTube quota exceeded', { retryable: false, status: uploadRes.status, code: 'quotaExceeded', deferral: 'youtube_quota' });
-      const retryable = uploadRes.status === 429 || uploadRes.status >= 500;
-      throw new PublisherError('YouTube upload failed', { retryable, status: uploadRes.status, code: String(reason ?? uploadRes.status) });
-    }
+    if (!uploadRes.ok) throw youtubeError(uploadBody, uploadRes.status, 'youtube.upload.put', 'YouTube upload failed');
     return { externalPostId: String(uploadBody.id) };
   },
 };

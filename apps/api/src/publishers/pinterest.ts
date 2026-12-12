@@ -1,6 +1,7 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
 import { resolvePlatformCaption } from '@postinger/shared';
+import { formatProviderDiagnostic, normalizePinterestError } from '@postinger/observability';
 
 const API = 'https://api.pinterest.com/v5';
 const POLL_INTERVAL_MS = 2000;
@@ -15,22 +16,22 @@ function isImage(contentType: string | undefined): boolean {
 }
 
 function classifyPinterestError(status: number, body: any): PublisherError {
-  const code = body?.code ?? body?.error?.code;
-  const message = String(body?.message ?? body?.error?.message ?? 'Pinterest publish failed');
-  if (status === 401 || status === 403) {
-    return new PublisherError(message, { retryable: false, status, code: code != null ? String(code) : undefined });
-  }
-  if (status === 429) {
-    return new PublisherError(message, { retryable: true, status, code: code != null ? String(code) : undefined });
-  }
-  if (status >= 500) {
-    return new PublisherError(message, { retryable: true, status, code: code != null ? String(code) : undefined });
-  }
-  // 4xx validation/permission - not retryable
-  if (status >= 400) {
-    return new PublisherError(message, { retryable: false, status, code: code != null ? String(code) : undefined });
-  }
-  return new PublisherError(message, { retryable: true, status, code: code != null ? String(code) : undefined });
+  const normalized = normalizePinterestError(body, status);
+  const message = formatProviderDiagnostic({
+    platform: 'pinterest',
+    operation: 'pinterest.publish',
+    httpStatus: normalized.httpStatus,
+    code: normalized.providerErrorCode,
+    category: normalized.category,
+    message: normalized.message || 'Pinterest publish failed',
+  });
+  return new PublisherError(message, {
+    retryable: normalized.retryable,
+    status,
+    code: normalized.providerErrorCode,
+    providerCode: normalized.providerErrorCode,
+    errorCategory: normalized.category,
+  });
 }
 
 async function sleep(ms: number): Promise<void> {

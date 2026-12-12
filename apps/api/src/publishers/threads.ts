@@ -1,6 +1,7 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
 import { resolvePlatformCaption } from '@postinger/shared';
+import { formatProviderDiagnostic, normalizeThreadsError } from '@postinger/observability';
 
 const GRAPH = 'https://graph.threads.net/v1.0';
 const POLL_INTERVAL_MS = 2000;
@@ -15,25 +16,36 @@ function isImage(contentType: string | undefined): boolean {
 }
 
 function classifyThreadsError(status: number, body: any): PublisherError {
+  const normalized = normalizeThreadsError(body, status);
   const err = body?.error ?? {};
   const code = err.code ?? body?.error_code;
   const subcode = err.error_subcode;
-  const message = String(err.message ?? body?.error_message ?? 'Threads publish failed');
   const retryable =
-    status === 429 ||
-    status >= 500 ||
-    Number(code) === 1 || // transient
-    Number(code) === 2 || // transient
-    Number(subcode) === 2207027; // media not ready / transient in some cases
-  // Auth/permission errors
-  if (status === 401 || status === 403 || Number(code) === 190) {
-    return new PublisherError(message, { retryable: false, status, code: code != null ? String(code) : undefined });
-  }
-  // Rate limit
-  if (status === 429 || Number(code) === 613 || Number(code) === 4) {
-    return new PublisherError(message, { retryable: true, status, code: code != null ? String(code) : undefined });
-  }
-  return new PublisherError(message, { retryable, status, code: code != null ? String(code) : undefined });
+    normalized.retryable ||
+    Number(code) === 1 ||
+    Number(code) === 2 ||
+    Number(subcode) === 2207027;
+  const message = formatProviderDiagnostic({
+    platform: 'threads',
+    operation: 'threads.publish',
+    httpStatus: normalized.httpStatus,
+    code: normalized.providerErrorCode,
+    subcode: normalized.providerErrorSubcode,
+    type: normalized.providerErrorType,
+    traceId: normalized.providerTraceId,
+    category: normalized.category,
+    message: normalized.message || 'Threads publish failed',
+  });
+  return new PublisherError(message, {
+    retryable,
+    status,
+    code: normalized.providerErrorCode ?? (code != null ? String(code) : undefined),
+    providerCode: normalized.providerErrorCode,
+    providerSubcode: normalized.providerErrorSubcode,
+    providerType: normalized.providerErrorType,
+    providerTraceId: normalized.providerTraceId,
+    errorCategory: normalized.category,
+  });
 }
 
 async function sleep(ms: number): Promise<void> {

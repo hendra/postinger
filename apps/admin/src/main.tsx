@@ -1,5 +1,9 @@
 import { render } from 'preact';
 import { App } from './app';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { installGlobalErrorHandlers } from './lib/observability';
 import './styles.css';
 
-render(<App />, document.getElementById('app')!);
+installGlobalErrorHandlers();
+
+render(<ErrorBoundary><App /></ErrorBoundary>, document.getElementById('app')!);

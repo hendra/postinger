@@ -2,19 +2,50 @@ import { PublisherError, type PublishInput, type PublishResult, type SocialPubli
 import { readJson } from './http';
 import { resolvePlatformCaption } from '@postinger/shared';
 import { META_GRAPH_API } from '../lib/oauth';
+import { formatProviderDiagnostic, normalizeMetaError } from '@postinger/observability';
 
 const GRAPH = META_GRAPH_API;
+
+function igError(body: unknown, status: number, operation: string, fallback: string): PublisherError {
+  const normalized = normalizeMetaError(body, status);
+  return new PublisherError(
+    formatProviderDiagnostic({
+      platform: 'instagram',
+      operation,
+      httpStatus: normalized.httpStatus,
+      code: normalized.providerErrorCode,
+      subcode: normalized.providerErrorSubcode,
+      type: normalized.providerErrorType,
+      traceId: normalized.providerTraceId,
+      category: normalized.category,
+      message: normalized.message || fallback,
+    }),
+    {
+      retryable: normalized.retryable,
+      status: normalized.httpStatus,
+      code: normalized.providerErrorCode ?? String(status),
+      providerCode: normalized.providerErrorCode,
+      providerSubcode: normalized.providerErrorSubcode,
+      providerType: normalized.providerErrorType,
+      providerTraceId: normalized.providerTraceId,
+      errorCategory: normalized.category,
+    }
+  );
+}
 
 async function pollContainer(containerId: string, token: string): Promise<void> {
   for (let i = 0; i < 24; i++) {
     await new Promise((r) => setTimeout(r, 5000));
     const res = await fetch(`${GRAPH}/${containerId}?fields=status_code,status&access_token=${encodeURIComponent(token)}`);
     const body = await readJson(res);
-    if (!res.ok) throw new PublisherError('IG status check failed', { retryable: res.status >= 500 || res.status === 429, status: res.status });
+    if (!res.ok) throw igError(body, res.status, 'instagram.container.status', 'IG status check failed');
     if (body.status_code === 'FINISHED') return;
-    if (body.status_code === 'ERROR') throw new PublisherError('IG container error', { retryable: false, status: 400, code: String(body.status) });
+    if (body.status_code === 'ERROR') {
+      const statusText = typeof body.status === 'string' ? body.status : 'IG container error';
+      throw new PublisherError(statusText, { retryable: false, status: 400, code: String(body.status_code ?? 'container_error'), errorCategory: 'media_processing' });
+    }
   }
-  throw new PublisherError('IG container timeout', { retryable: true });
+  throw new PublisherError('IG container timeout', { retryable: true, errorCategory: 'timeout' });
 }
 
 async function createIgMediaContainer(
@@ -23,11 +54,7 @@ async function createIgMediaContainer(
 ): Promise<string> {
   const createRes = await fetch(`${GRAPH}/${platformAccountId}/media`, { method: 'POST', body: params });
   const createBody = await readJson(createRes);
-  if (!createRes.ok) {
-    const code = createBody?.error?.code;
-    const retryable = [4, 17, 32, 613].includes(Number(code)) || createRes.status >= 500 || createRes.status === 429;
-    throw new PublisherError('IG create failed', { retryable, status: createRes.status, code: String(code ?? '') });
-  }
+  if (!createRes.ok) throw igError(createBody, createRes.status, 'instagram.media.create', 'IG create failed');
   return String(createBody.id);
 }
 
@@ -41,11 +68,7 @@ async function publishIgContainer(
     body: new URLSearchParams({ creation_id: containerId, access_token: accessToken }),
   });
   const pubBody = await readJson(pubRes);
-  if (!pubRes.ok) {
-    const code = pubBody?.error?.code;
-    const retryable = [4, 17, 32, 613].includes(Number(code)) || pubRes.status >= 500 || pubRes.status === 429;
-    throw new PublisherError('IG publish failed', { retryable, status: pubRes.status, code: String(code ?? '') });
-  }
+  if (!pubRes.ok) throw igError(pubBody, pubRes.status, 'instagram.media.publish', 'IG publish failed');
   return String(pubBody.id);
 }
 
@@ -56,7 +79,7 @@ export const instagramPublisher: SocialPublisher = {
       : input.media
         ? [input.media]
         : [];
-    if (items.length === 0) throw new PublisherError('Media required', { retryable: false });
+    if (items.length === 0) throw new PublisherError('Media required', { retryable: false, errorCategory: 'validation' });
 
     const caption = resolvePlatformCaption(input.caption, input.options as any);
     const altText = typeof (input.options as any)?.altText === 'string' ? (input.options as any).altText.trim() : '';
@@ -64,7 +87,7 @@ export const instagramPublisher: SocialPublisher = {
 
     if (mode === 'story') {
       if (items.length !== 1) {
-        throw new PublisherError('IG Story requires exactly one item', { retryable: false });
+        throw new PublisherError('IG Story requires exactly one item', { retryable: false, errorCategory: 'validation' });
       }
       const single = items[0]!;
       const isVideo = single.contentType.startsWith('video/');
@@ -80,7 +103,7 @@ export const instagramPublisher: SocialPublisher = {
 
     if (items.length > 1) {
       if (items.length < 2 || items.length > 10) {
-        throw new PublisherError('IG carousel requires 2 to 10 items', { retryable: false });
+        throw new PublisherError('IG carousel requires 2 to 10 items', { retryable: false, errorCategory: 'validation' });
       }
       const childIds: string[] = [];
       for (const item of items) {
