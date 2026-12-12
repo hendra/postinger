@@ -114,7 +114,7 @@ export function usePostActionState({ tz, onSuccess, onError }: UsePostActionStat
       const msg = approvePublishNow
         ? res.dispatch === 'fallback'
           ? 'Postingan disetujui. Pemrosesan langsung akan dicoba ulang secara otomatis.'
-          : 'Postingan disetujui dan sedang diproses sekarang.'
+          : 'Postingan disetujui dan masuk antrean publikasi. Pemrosesan akan segera dimulai.'
         : 'Postingan disetujui dan dijadwalkan.';
       setApproveTarget(null);
       await onSuccess(msg, res.post);

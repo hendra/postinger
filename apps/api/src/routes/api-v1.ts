@@ -8,7 +8,7 @@ import {
   RestUpdatePostSchema,
 } from '@postinger/shared';
 import { runScheduledPublisher } from '../cron/publisher';
-import { dispatchInBackground } from '../lib/background';
+import { dispatchImmediatePublishing } from '../lib/background';
 import { paginatedJson, parsePaginationParams } from '../lib/pagination';
 import { getWorkspacePlan } from '../lib/plans';
 import {
@@ -368,12 +368,14 @@ apiV1Routes.post('/posts', async (c) => {
 
   let dispatch: 'scheduled' | 'immediate' | 'fallback' = 'scheduled';
   if (publishNow) {
-    dispatch = dispatchInBackground(
-      () => c.executionCtx,
-      () => runScheduledPublisher(c.env)
-    )
-      ? 'immediate'
-      : 'fallback';
+    dispatch = await dispatchImmediatePublishing({
+      env: c.env,
+      postId: created.post.id,
+      correlationId: c.get('correlationId'),
+      observability: c.get('observability'),
+      getDispatcher: () => c.executionCtx,
+      runPublisher: () => runScheduledPublisher(c.env),
+    });
   }
 
   return c.json({ post: created.post, targets: created.targets ?? [], dispatch }, 201);
@@ -488,6 +490,7 @@ apiV1Routes.post('/posts/:id/approve', async (c) => {
     planId: getWorkspacePlan(c.get('workspace')),
     input: parsedApprove.data,
     getExecutionCtx: () => c.executionCtx,
+    correlationId: c.get('correlationId'),
   });
 
   if (!result.ok) return serviceErrorResponse(c, result);
@@ -528,6 +531,7 @@ apiV1Routes.post('/posts/:id/publish', requireAgentScope('publish'), async (c) =
     role: c.get('workspace').role,
     planId: getWorkspacePlan(c.get('workspace')),
     getExecutionCtx: () => c.executionCtx,
+    correlationId: c.get('correlationId'),
   });
 
   if (!result.ok) return serviceErrorResponse(c, result);

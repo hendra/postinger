@@ -14,6 +14,7 @@ import {
   resolveWorkspaceUsageDate,
 } from '../lib/plans';
 import { createDraftPost, createScheduledPost } from '../lib/post-creation';
+import { isPublishingDisabledInStaging, STAGING_PUBLISHING_DISABLED_MESSAGE } from '../lib/publishing-environment';
 import { hasWorkspaceRole } from '../lib/workspace';
 import { importWorkspaceMediaFromUrl } from '../services/media';
 import {
@@ -699,6 +700,9 @@ async function handleToolCall(c: any, name: string, args: any) {
       const hasPatchFields = Object.keys(patchFields).length > 0;
 
       if (status === 'scheduled') {
+        if (isPublishingDisabledInStaging(c.env)) {
+          throw mapServiceError({ ok: false, status: 409, code: 'INVALID_STATE', message: STAGING_PUBLISHING_DISABLED_MESSAGE });
+        }
         if (hasPatchFields) {
           const upd = await updateWorkspacePost({
             db: supabaseAdmin,
@@ -874,6 +878,7 @@ async function handleToolCall(c: any, name: string, args: any) {
       planId: getWorkspacePlan(workspace),
       input: parsedApprove.data,
       getExecutionCtx: () => c.executionCtx,
+      correlationId: c.get('correlationId'),
     });
     if (!result.ok) throw mapServiceError(result);
     await recordWorkspaceAudit(c, { action: 'mcp.approve_post', targetType: 'post', targetId: postId, status: 'success' });

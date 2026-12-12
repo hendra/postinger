@@ -16,7 +16,8 @@ import {
   type UpdateDraftInput,
 } from '@postinger/shared';
 import { createSupabaseAdmin } from '@postinger/db';
-import { dispatchInBackground } from '../lib/background';
+import { dispatchImmediatePublishing } from '../lib/background';
+import { isPublishingDisabledInStaging, STAGING_PUBLISHING_DISABLED_MESSAGE } from '../lib/publishing-environment';
 import { decryptToken } from '../lib/crypto';
 import { decodeCursor, encodeCursor } from '../lib/pagination';
 import {
@@ -1045,6 +1046,9 @@ export async function updateWorkspacePost(params: {
 
   if (findError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
   if (!existing) return serviceErr(404, 'NOT_FOUND', MESSAGES_ID.INVALID_INPUT);
+  if (existing.status === 'scheduled' && env && isPublishingDisabledInStaging(env)) {
+    return serviceErr(409, 'INVALID_STATE', STAGING_PUBLISHING_DISABLED_MESSAGE);
+  }
 
   const actorRole: WorkspaceRole = params.role;
   const isApprover = hasWorkspaceRole(actorRole, ['owner', 'admin']);
@@ -1328,6 +1332,9 @@ export async function scheduleWorkspaceDraft(params: {
 
   if (!hasWorkspaceRole(role, ['owner', 'admin'])) {
     return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.APPROVAL_REQUIRED);
+  }
+  if (isPublishingDisabledInStaging(env)) {
+    return serviceErr(409, 'INVALID_STATE', STAGING_PUBLISHING_DISABLED_MESSAGE);
   }
 
   if (!IsoDateTimeSchema.safeParse(scheduledAt).success) {
@@ -1747,6 +1754,7 @@ export async function approveWorkspacePost(params: {
   timezone?: string | null;
   input?: unknown;
   getExecutionCtx?: () => { waitUntil: (promise: Promise<unknown>) => void } | undefined;
+  correlationId?: string;
 }): Promise<ApproveWorkspacePostResult> {
   const { db, env, workspaceId, postId, userId, role } = params;
 
@@ -1761,6 +1769,9 @@ export async function approveWorkspacePost(params: {
       'VALIDATION_ERROR',
       parsed.error.issues[0]?.message ?? MESSAGES_ID.INVALID_INPUT
     );
+  }
+  if (isPublishingDisabledInStaging(env)) {
+    return serviceErr(409, 'INVALID_STATE', STAGING_PUBLISHING_DISABLED_MESSAGE);
   }
 
   const { data: post, error: findError } = await db
@@ -1864,12 +1875,13 @@ export async function approveWorkspacePost(params: {
 
   let dispatch: 'scheduled' | 'immediate' | 'fallback' = 'scheduled';
   if (parsed.data.publishNow) {
-    dispatch = dispatchInBackground(
-      params.getExecutionCtx ?? (() => undefined),
-      () => runScheduledPublisher(env)
-    )
-      ? 'immediate'
-      : 'fallback';
+    dispatch = await dispatchImmediatePublishing({
+      env,
+      postId,
+      correlationId: params.correlationId ?? crypto.randomUUID(),
+      getDispatcher: params.getExecutionCtx ?? (() => undefined),
+      runPublisher: () => runScheduledPublisher(env),
+    });
   }
 
   return { ok: true, post: updated, dispatch };
@@ -2091,11 +2103,15 @@ export async function publishWorkspacePostNow(params: {
   planId?: PlanId;
   timezone?: string | null;
   getExecutionCtx: () => { waitUntil: (promise: Promise<unknown>) => void } | undefined;
+  correlationId?: string;
 }): Promise<PublishWorkspacePostNowResult> {
   const { db, env, workspaceId, postId, getExecutionCtx } = params;
 
   if (!hasWorkspaceRole(params.role, ['owner', 'admin'])) {
     return serviceErr(403, 'FORBIDDEN', MESSAGES_ID.FORBIDDEN);
+  }
+  if (isPublishingDisabledInStaging(env)) {
+    return serviceErr(409, 'INVALID_STATE', STAGING_PUBLISHING_DISABLED_MESSAGE);
   }
 
   const { data: existing, error: findError } = await db
@@ -2178,12 +2194,13 @@ export async function publishWorkspacePostNow(params: {
     await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: oldUsageDate, amount: publicationCount, billingAccountId });
   }
 
-  const dispatch: 'immediate' | 'fallback' = dispatchInBackground(
-    getExecutionCtx,
-    () => runScheduledPublisher(env)
-  )
-    ? 'immediate'
-    : 'fallback';
+  const dispatch = await dispatchImmediatePublishing({
+    env,
+    postId,
+    correlationId: params.correlationId ?? crypto.randomUUID(),
+    getDispatcher: getExecutionCtx,
+    runPublisher: () => runScheduledPublisher(env),
+  });
 
   return { ok: true, post: updated, dispatch };
 }

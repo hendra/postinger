@@ -27,6 +27,7 @@ import {
 import { headTigrisObject } from './tigris';
 import { fetchTikTokCreatorInfo, validateTikTokCreatorConstraints } from './tiktok-creator-info';
 import { computePublishingConsentFingerprint, platformsRequiringPublishingConsent, readConsentMediaVersions, validatePublishingConsentPayload, type PublishingConsentMap } from './publishing-consent';
+import { isPublishingDisabledInStaging, STAGING_PUBLISHING_DISABLED_MESSAGE } from './publishing-environment';
 
 export type DbClient = {
   from: (table: string) => any;
@@ -34,6 +35,8 @@ export type DbClient = {
 };
 
 export type TigrisEnv = {
+  API_PUBLIC_URL?: string;
+  POSTHOG_ENVIRONMENT?: string;
   TIGRIS_ACCESS_KEY_ID: string;
   TIGRIS_SECRET_ACCESS_KEY: string;
   TIGRIS_BUCKET: string;
@@ -655,6 +658,9 @@ export async function createScheduledPost(params: {
   input: CreateScheduledPostInput;
 }): Promise<CreateScheduledPostResult> {
   const { db, adminDb, env, workspaceId, userId, input } = params;
+  if (isPublishingDisabledInStaging(env)) {
+    return { ok: false, status: 409, error: STAGING_PUBLISHING_DISABLED_MESSAGE, code: 'INVALID_STATE' };
+  }
   const parsed = CreatePostSchema.safeParse({
     caption: input.caption,
     scheduledAt: input.scheduledAt,

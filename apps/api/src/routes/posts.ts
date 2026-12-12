@@ -7,7 +7,7 @@ import {
   isPlatformAvailable,
 } from '@postinger/shared';
 import { createSupabaseAdmin } from '@postinger/db';
-import { dispatchInBackground } from '../lib/background';
+import { dispatchImmediatePublishing } from '../lib/background';
 import { getBillingPublishableAccountIds, getWorkspacePlan } from '../lib/plans';
 import {
   createDraftPost,
@@ -282,12 +282,14 @@ postRoutes.post('/', userRateLimit('posts:create', 20, 60_000), async (c) => {
   // It is never a claim that the post was published.
   let dispatch: 'scheduled' | 'immediate' | 'fallback' = 'scheduled';
   if (publishNow) {
-    dispatch = dispatchInBackground(
-      () => c.executionCtx,
-      () => runScheduledPublisher(env)
-    )
-      ? 'immediate'
-      : 'fallback';
+    dispatch = await dispatchImmediatePublishing({
+      env,
+      postId: post.id,
+      correlationId: c.get('correlationId'),
+      observability: c.get('observability'),
+      getDispatcher: () => c.executionCtx,
+      runPublisher: () => runScheduledPublisher(env),
+    });
   }
 
   return c.json({ post, targets: targets ?? [], dispatch }, 201);
@@ -401,6 +403,7 @@ postRoutes.post('/:id/approve', async (c) => {
     planId: getWorkspacePlan(workspace),
     input: parsedBody.data,
     getExecutionCtx: () => c.executionCtx,
+    correlationId: c.get('correlationId'),
   });
 
   if (!result.ok) {

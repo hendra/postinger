@@ -159,6 +159,50 @@ describe('POST /v1/posts immediate publish dispatch', () => {
     expect(captured.targetInsert).toHaveLength(1);
   });
 
+  it('durably queues Publish Now after persistence without invoking the publisher in the request', async () => {
+    mockPostCreation('facebook');
+    const send = mock(async (message: unknown) => { void message; });
+    const env = { ...TEST_ENV, API_PUBLIC_URL: 'https://api.postinger.id', PUBLISHING_QUEUE: { send } } as any;
+    const { ctx, waitUntil } = fakeExecutionCtx();
+
+    const res = await app.request(
+      'http://localhost/v1/posts',
+      postRequest({ publishNow: true }),
+      env,
+      ctx
+    );
+
+    expect(res.status).toBe(201);
+    const body = await res.json() as { dispatch: string; post: { id: string } };
+    expect(body.dispatch).toBe('immediate');
+    expect(body.post.id).toBe(POST_ID);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]?.[0]).toMatchObject({ version: 1, postId: POST_ID });
+    expect(mockRunPublisher).not.toHaveBeenCalled();
+    expect(waitUntil).not.toHaveBeenCalled();
+  });
+
+  it('keeps the persisted immediate post recoverable when queue dispatch fails', async () => {
+    const captured = mockPostCreation('facebook');
+    const send = mock(async (message: unknown) => { void message; throw new Error('queue unavailable'); });
+    const env = { ...TEST_ENV, API_PUBLIC_URL: 'https://api.postinger.id', PUBLISHING_QUEUE: { send } } as any;
+
+    const res = await app.request(
+      'http://localhost/v1/posts',
+      postRequest({ publishNow: true }),
+      env,
+      fakeExecutionCtx().ctx
+    );
+
+    expect(res.status).toBe(201);
+    const body = await res.json() as { dispatch: string; post: { id: string } };
+    expect(body.dispatch).toBe('fallback');
+    expect(body.post.id).toBe(POST_ID);
+    expect(captured.postInsert?.status).toBe('scheduled');
+    expect(captured.targetInsert).toHaveLength(1);
+    expect(mockRunPublisher).not.toHaveBeenCalled();
+  });
+
   it('stores an immediate post as due now so the claim query can pick it up', async () => {
     const captured = mockPostCreation('facebook');
     const { ctx } = fakeExecutionCtx();

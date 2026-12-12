@@ -69,4 +69,16 @@ API_PUBLIC_URL = "https://api.postinger.id"
 
 # Publishing cron runs in production only, so staging never posts to real accounts.
 [env.production.triggers]
-crons = ["*/5 * * * *"]  # Every 5 minutes for auto-publishing
+crons = ["* * * * *"]  # Every minute for auto-publishing
+
+[[env.production.queues.producers]]
+binding = "PUBLISHING_QUEUE"
+queue = "postinger-publishing"
+
+[[env.production.queues.consumers]]
+queue = "postinger-publishing"
+max_batch_size = 1
+max_batch_timeout = 1
+max_retries = 24
+retry_delay = 60
+max_concurrency = 1
