@@ -148,13 +148,13 @@ async function handleLogin(
   const profileName =
     parsed.values.profile?.trim() ||
     opts.profile?.trim() ||
-    env.JADWALOKA_PROFILE?.trim() || env.POSTINGER_PROFILE?.trim() ||
+    env.JADWALOKA_PROFILE?.trim() ||
     'default';
 
   const apiUrl = normalizeAndValidateApiUrl(
     parsed.values['api-url']?.trim() ||
       opts.apiUrl?.trim() ||
-      env.JADWALOKA_API_URL?.trim() || env.POSTINGER_API_URL?.trim() ||
+      env.JADWALOKA_API_URL?.trim() ||
       DEFAULT_API_URL
   );
 
@@ -428,7 +428,7 @@ async function handleLogout(
   const targetProfile =
     parsed.values.profile?.trim() ||
     opts.profile?.trim() ||
-    env.JADWALOKA_PROFILE?.trim() || env.POSTINGER_PROFILE?.trim() ||
+    env.JADWALOKA_PROFILE?.trim() ||
     creds.default_profile;
 
   const profile = targetProfile ? creds.profiles[targetProfile] : undefined;
@@ -447,7 +447,7 @@ async function handleLogout(
   const apiUrl = normalizeAndValidateApiUrl(
     parsed.values['api-url']?.trim() ||
       opts.apiUrl?.trim() ||
-      env.JADWALOKA_API_URL?.trim() || env.POSTINGER_API_URL?.trim() ||
+      env.JADWALOKA_API_URL?.trim() ||
       profile.apiUrl ||
       DEFAULT_API_URL
   );
