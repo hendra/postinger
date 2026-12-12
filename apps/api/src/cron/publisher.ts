@@ -6,6 +6,7 @@ import { sendBrevoEmail } from '../lib/brevo';
 import { MESSAGES_ID, getDailyPublishLimit, isPlatformAvailable, type Phase1Platform } from '@postinger/shared';
 import { getBillingPublishableAccountIds } from '../lib/plans';
 import { nextPacificMidnight } from './time';
+import { isPublishingDisabledInStaging } from '../lib/publishing-environment';
 import type { Env } from '../types';
 import type { ServerObservability } from '@postinger/observability/server';
 import { formatProviderDiagnostic } from '@postinger/observability';
@@ -45,10 +46,15 @@ export async function runScheduledPublisher(
     dispatchReceivedAt?: number;
   }
 ): Promise<{ claimed: number; published: number; failed: number; deferred: number; cleaned: number; runId: string }> {
-  const db = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
   const runId = crypto.randomUUID();
-  const startedAt = Date.now();
   const stats = { claimed: 0, published: 0, failed: 0, deferred: 0, cleaned: 0, runId };
+  if (isPublishingDisabledInStaging(env)) {
+    console.log(JSON.stringify({ event: 'publisher.run.disabled', runId, reason: 'staging_publishing_disabled' }));
+    return stats;
+  }
+
+  const db = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+  const startedAt = Date.now();
   const obs = opts?.observability;
   const environment = (env.POSTHOG_ENVIRONMENT?.trim()) || ((env.API_PUBLIC_URL || '').includes('localhost') ? 'development'
     : (env.API_PUBLIC_URL || '').includes('workers.dev') ? 'staging'
