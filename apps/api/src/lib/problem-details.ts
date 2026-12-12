@@ -30,7 +30,7 @@ export interface ProblemResponseOptions {
   errors?: ProblemErrorItem[];
 }
 
-const PROBLEM_TYPE_BASE = 'https://api.postinger.id/problems';
+const PROBLEM_TYPE_BASE = 'https://api.jadwaloka.id/problems';
 
 const PROBLEM_TYPE_SLUGS: Record<ProblemCode, string> = {
   VALIDATION_ERROR: 'validation-error',

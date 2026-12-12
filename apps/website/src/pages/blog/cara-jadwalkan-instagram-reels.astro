@@ -6,7 +6,7 @@ const toc = [
   { id: 'kenapa-jadwalkan-instagram', label: 'Kenapa jadwalkan Instagram' },
   { id: 'metode-1-aplikasi-instagram', label: 'Metode 1: Aplikasi Instagram' },
   { id: 'metode-2-meta-business-suite', label: 'Metode 2: Meta Business Suite' },
-  { id: 'metode-3-postinger', label: 'Metode 3: Postinger' },
+  { id: 'metode-3-jadwaloka', label: 'Metode 3: Jadwaloka' },
   { id: 'perbandingan-metode', label: 'Perbandingan metode' },
   { id: 'troubleshooting', label: 'Kenapa jadwal tidak muncul?' },
   { id: 'checklist-reels', label: 'Checklist sebelum jadwalkan' },
@@ -17,25 +17,25 @@ const faqs = [
   { q: 'Apakah Reels yang dijadwalkan tetap bisa masuk Explore?', a: 'Bisa. Instagram tidak membedakan konten yang dipublikasikan manual vs lewat jalur resmi/API. Yang lebih berpengaruh adalah kualitas konten, retensi, interaksi awal, dan relevansi audiens.' },
   { q: 'Apa bedanya akun Business dan Creator untuk penjadwalan?', a: 'Keduanya termasuk akun profesional dan umumnya bisa memakai fitur penjadwalan. Bedanya lebih ke kebutuhan profil: Business cocok untuk brand/UMKM dengan fitur kontak & bisnis, Creator cocok untuk kreator/personal brand. Pilih yang sesuai tujuan akunmu.' },
   { q: 'Apakah Story Instagram bisa dijadwalkan?', a: 'Tergantung metode dan dukungan fitur yang tersedia saat ini. Fitur bawaan Instagram punya keterbatasan untuk beberapa jenis konten. Untuk workflow yang pasti, cek jenis konten yang didukung di tool yang kamu pakai sebelum mengandalkan jadwal Story.' },
-  { q: 'Kenapa jadwal posting Instagram gagal tayang?', a: 'Penyebab umum: koneksi akun kedaluwarsa, akun belum profesional, format media tidak sesuai, atau batasan platform. Kalau pakai Postinger, cek status dan detail error di Antrian Posting lalu reconnect akun jika perlu.' },
-  { q: 'Apakah menjadwalkan Instagram di Postinger gratis?', a: 'Ya, Paket Gratis MVP Postinger bisa dipakai tanpa kartu kredit. Kamu bisa hubungkan akun via login resmi, upload media, jadwalkan/terbitkan sekarang, dan pantau status. Paket berbayar belum dibuka.' },
+  { q: 'Kenapa jadwal posting Instagram gagal tayang?', a: 'Penyebab umum: koneksi akun kedaluwarsa, akun belum profesional, format media tidak sesuai, atau batasan platform. Kalau pakai Jadwaloka, cek status dan detail error di Antrian Posting lalu reconnect akun jika perlu.' },
+  { q: 'Apakah menjadwalkan Instagram di Jadwaloka gratis?', a: 'Ya, Paket Gratis MVP Jadwaloka bisa dipakai tanpa kartu kredit. Kamu bisa hubungkan akun via login resmi, upload media, jadwalkan/terbitkan sekarang, dan pantau status. Paket berbayar belum dibuka.' },
 ];
 const howTo = {
   name: 'Cara Jadwalkan Instagram Reels, Feed, dan Story',
   steps: [
     { name: 'Pastikan akun profesional', text: 'Gunakan akun Instagram Business atau Creator yang publik/aktif.' },
-    { name: 'Hubungkan akun secara resmi', text: 'Sambungkan Instagram ke Postinger lewat login resmi Meta (OAuth), tanpa password mentah.' },
+    { name: 'Hubungkan akun secara resmi', text: 'Sambungkan Instagram ke Jadwaloka lewat login resmi Meta (OAuth), tanpa password mentah.' },
     { name: 'Siapkan konten', text: 'Upload Reels/Feed, tulis caption, pilih cover, dan cek format media.' },
     { name: 'Atur jadwal', text: 'Pilih tanggal dan jam tayang sesuai audiens (WIB/WITA/WIT).' },
     { name: 'Pantau hasil', text: 'Klik Jadwalkan lalu cek status posting di Antrian Posting.' },
   ],
 };
 ---
-<BlogArticle post={post} toc={toc} tldr="Cara jadwalkan Instagram Reels, Feed, dan konten Instagram lainnya bisa lewat 3 metode aman: fitur bawaan aplikasi Instagram (untuk akun profesional), Meta Business Suite di desktop, atau Postinger dengan login resmi Meta untuk jadwal lintas platform. Siapkan konten, pilih jam, lalu jadwalkan agar kamu tidak harus online saat jam posting." faqs={faqs} howTo={howTo}
+<BlogArticle post={post} toc={toc} tldr="Cara jadwalkan Instagram Reels, Feed, dan konten Instagram lainnya bisa lewat 3 metode aman: fitur bawaan aplikasi Instagram (untuk akun profesional), Meta Business Suite di desktop, atau Jadwaloka dengan login resmi Meta untuk jadwal lintas platform. Siapkan konten, pilih jam, lalu jadwalkan agar kamu tidak harus online saat jam posting." faqs={faqs} howTo={howTo}
   ctaTitle="Jadwalkan Instagram bareng TikTok & platform lain"
-  ctaText="Pakai Postinger Gratis MVP untuk menjadwalkan Instagram, TikTok, Facebook, dan YouTube dari satu dashboard. Tanpa kartu kredit."
+  ctaText="Pakai Jadwaloka Gratis MVP untuk menjadwalkan Instagram, TikTok, Facebook, dan YouTube dari satu dashboard. Tanpa kartu kredit."
   ctaHref="/harga"
-  ctaLabel="Lihat Paket Postinger →"
+  ctaLabel="Lihat Paket Jadwaloka →"
 >
   <p>Kalau kamu sering lupa posting jam ramai, atau capek harus online tepat jam 19.00, solusinya adalah menjadwalkan konten. Masalahnya, banyak yang masih bingung: <strong>cara jadwalkan Instagram Reels</strong> itu dari mana, apa bisa untuk Feed dan Story juga, dan mana yang paling aman?</p>
   <p>Panduan ini merangkum 3 metode aman (pakai jalur resmi), plus troubleshooting kalau fitur jadwal tidak muncul, dan checklist sebelum kamu klik "Jadwalkan".</p>
@@ -72,8 +72,8 @@ const howTo = {
   </ol>
   <p>Kelemahannya: tidak mencakup TikTok/YouTube, jadi workflow tetap terpecah kalau kamu multi-platform.</p>
 
-  <h2 id="metode-3-postinger" class="blog-h2">Metode 3: Postinger (Login Resmi Meta + Multi-Platform)</h2>
-  <p>Kalau targetmu adalah satu alur kerja, Postinger lebih praktis. Kamu bisa jadwalkan Instagram bersama TikTok, Facebook, dan YouTube dari satu dashboard.</p>
+  <h2 id="metode-3-jadwaloka" class="blog-h2">Metode 3: Jadwaloka (Login Resmi Meta + Multi-Platform)</h2>
+  <p>Kalau targetmu adalah satu alur kerja, Jadwaloka lebih praktis. Kamu bisa jadwalkan Instagram bersama TikTok, Facebook, dan YouTube dari satu dashboard.</p>
   <ol class="blog-ol">
     <li><strong>Hubungkan akun Instagram</strong> lewat login resmi Meta (OAuth). Jangan pakai tool yang minta password mentah.</li>
     <li><strong>Upload media & tulis caption.</strong> Siapkan Reels/Feed dengan caption manual.</li>
@@ -83,13 +83,13 @@ const howTo = {
 
   <div class="blog-callout">
     <p class="blog-callout-title">Peringatan keamanan akun</p>
-    <p>Hindari layanan "auto post" yang meminta username/password Instagram kamu. Pakai login resmi (OAuth). Coba lihat <a href="/#demo">preview alur Postinger</a> untuk workflow yang transparan.</p>
+    <p>Hindari layanan "auto post" yang meminta username/password Instagram kamu. Pakai login resmi (OAuth). Coba lihat <a href="/#demo">preview alur Jadwaloka</a> untuk workflow yang transparan.</p>
   </div>
 
-  <h2 id="perbandingan-metode" class="blog-h2">Perbandingan: Aplikasi Instagram vs Meta Business Suite vs Postinger</h2>
+  <h2 id="perbandingan-metode" class="blog-h2">Perbandingan: Aplikasi Instagram vs Meta Business Suite vs Jadwaloka</h2>
   <div class="blog-table-wrap">
     <table class="blog-table">
-      <thead><tr><th>Aspek</th><th>Aplikasi Instagram</th><th>Meta Business Suite</th><th>Postinger</th></tr></thead>
+      <thead><tr><th>Aspek</th><th>Aplikasi Instagram</th><th>Meta Business Suite</th><th>Jadwaloka</th></tr></thead>
       <tbody>
         <tr><td>Akses</td><td>HP (mobile)</td><td>Desktop/web</td><td>Dashboard web</td></tr>
         <tr><td>Platform</td><td>Instagram</td><td>Instagram + Facebook</td><td>Instagram, Facebook, TikTok, YouTube</td></tr>

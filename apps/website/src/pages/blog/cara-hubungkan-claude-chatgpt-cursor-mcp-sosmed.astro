@@ -3,12 +3,12 @@ import BlogArticle from '../../components/BlogArticle.astro';
 import { getBlogPost } from '../../data/blog';
 
 const post = getBlogPost('cara-hubungkan-claude-chatgpt-cursor-mcp-sosmed')!;
-const apiDocsUrl = import.meta.env.PUBLIC_API_DOCS_URL || 'https://docs.postinger.id';
+const apiDocsUrl = import.meta.env.PUBLIC_API_DOCS_URL || 'https://docs.jadwaloka.id';
 
 const toc = [
-  { id: 'apa-itu-mcp-postinger', label: 'Apa itu MCP di Postinger?' },
+  { id: 'apa-itu-mcp-jadwaloka', label: 'Apa itu MCP di Jadwaloka?' },
   { id: 'ai-client-yang-didukung', label: 'AI client & agent yang didukung' },
-  { id: 'daftar-tools-mcp', label: 'Daftar tools MCP Postinger' },
+  { id: 'daftar-tools-mcp', label: 'Daftar tools MCP Jadwaloka' },
   { id: 'langkah-hubungkan-mcp', label: 'Cara menghubungkan via OAuth 2.1' },
   { id: 'contoh-prompt-workflow', label: 'Contoh prompt siap pakai' },
   { id: 'keamanan-izin', label: 'Keamanan & kontrol izin tim' },
@@ -16,31 +16,31 @@ const toc = [
 ];
 
 const howTo = {
-  name: 'Cara Menghubungkan AI Client ke Postinger via MCP OAuth 2.1',
+  name: 'Cara Menghubungkan AI Client ke Jadwaloka via MCP OAuth 2.1',
   steps: [
-    { name: 'Buka AI client yang mendukung MCP', text: 'Gunakan Claude, ChatGPT, Cursor, Hermes, atau MCP client lainnya lalu tambahkan server MCP Postinger.' },
-    { name: 'Otorisasi lewat OAuth 2.1 PKCE', text: 'Login ke akun Postinger dan setujui izin workspace pada layar consent resmi.' },
+    { name: 'Buka AI client yang mendukung MCP', text: 'Gunakan Claude, ChatGPT, Cursor, Hermes, atau MCP client lainnya lalu tambahkan server MCP Jadwaloka.' },
+    { name: 'Otorisasi lewat OAuth 2.1 PKCE', text: 'Login ke akun Jadwaloka dan setujui izin workspace pada layar consent resmi.' },
     { name: 'Jalankan prompt atau workflow konten', text: 'Minta AI membaca kalender, membuat caption, menyiapkan draft, mengajukan approval tim, atau menjadwalkan posting.' },
-    { name: 'Pantau hasil di dashboard Postinger', text: 'Periksa status Draft, Pending Approval, atau Terjadwal langsung di aplikasi web maupun PWA.' },
+    { name: 'Pantau hasil di dashboard Jadwaloka', text: 'Periksa status Draft, Pending Approval, atau Terjadwal langsung di aplikasi web maupun PWA.' },
   ],
 };
 
 const faqs = [
   {
-    q: 'Apakah MCP Postinger bisa langsung mempublikasikan posting tanpa review?',
+    q: 'Apakah MCP Jadwaloka bisa langsung mempublikasikan posting tanpa review?',
     a: 'Bisa jika akun kamu memiliki izin penjadwalan, tetapi untuk tim yang butuh kontrol lebih ketat, AI dapat diminta menggunakan create_draft dan submit_post_for_approval agar posting masuk antrian review editor atau admin terlebih dahulu.',
   },
   {
-    q: 'AI client apa saja yang kompatibel dengan MCP Postinger?',
+    q: 'AI client apa saja yang kompatibel dengan MCP Jadwaloka?',
     a: 'Semua AI client dan agent yang mendukung Model Context Protocol (MCP) over HTTP dengan OAuth 2.1—termasuk Claude, ChatGPT, Cursor, Hermes, serta integrasi workflow seperti n8n.',
   },
   {
     q: 'Platform sosial media apa saja yang bisa dikelola lewat MCP?',
-    a: 'Semua 6 platform yang didukung Postinger: YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest.',
+    a: 'Semua 6 platform yang didukung Jadwaloka: YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest.',
   },
   {
     q: 'Bagaimana cara mencabut akses AI jika sudah tidak dipakai?',
-    a: 'Kamu bisa mencabut grant OAuth 2.1 kapan saja langsung dari menu Pengaturan di dashboard Postinger tanpa memutus koneksi akun sosial media kamu.',
+    a: 'Kamu bisa mencabut grant OAuth 2.1 kapan saja langsung dari menu Pengaturan di dashboard Jadwaloka tanpa memutus koneksi akun sosial media kamu.',
   },
 ];
 ---
@@ -48,18 +48,18 @@ const faqs = [
 <BlogArticle
   post={post}
   toc={toc}
-  tldr="Model Context Protocol (MCP) di Postinger memungkinkan AI seperti Claude, ChatGPT, Cursor, dan Hermes terhubung aman lewat OAuth 2.1 PKCE ke workspace sosial media kamu. Dengan 13+ tools resmi, AI bisa membaca kalender konten, cek analitik, membuat caption, mengimpor media dari URL, membuat draft, mengajukan team approval, hingga menjadwalkan posting ke 6 platform."
+  tldr="Model Context Protocol (MCP) di Jadwaloka memungkinkan AI seperti Claude, ChatGPT, Cursor, dan Hermes terhubung aman lewat OAuth 2.1 PKCE ke workspace sosial media kamu. Dengan 13+ tools resmi, AI bisa membaca kalender konten, cek analitik, membuat caption, mengimpor media dari URL, membuat draft, mengajukan team approval, hingga menjadwalkan posting ke 6 platform."
   howTo={howTo}
   faqs={faqs}
   ctaTitle="Hubungkan AI favoritmu ke 6 platform sosial media"
-  ctaText="Mulai gratis di Postinger dan aktifkan koneksi MCP OAuth 2.1 atau AI Caption bawaan tanpa kartu kredit."
-  ctaHref="https://app.postinger.id/signup"
+  ctaText="Mulai gratis di Jadwaloka dan aktifkan koneksi MCP OAuth 2.1 atau AI Caption bawaan tanpa kartu kredit."
+  ctaHref="https://app.jadwaloka.id/signup"
   ctaLabel="Mulai Gratis →"
 >
-  <p>Mengelola konten di <strong>YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest</strong> biasanya berarti bolak-balik antara chat AI untuk riset ide, dokumen untuk draft, lalu dashboard scheduler untuk upload dan atur jam tayang. Dengan <strong>MCP (Model Context Protocol)</strong> di Postinger, seluruh alur itu bisa dijalankan langsung dari AI client yang sudah kamu pakai setiap hari.</p>
+  <p>Mengelola konten di <strong>YouTube, Instagram, Facebook, TikTok, Threads, dan Pinterest</strong> biasanya berarti bolak-balik antara chat AI untuk riset ide, dokumen untuk draft, lalu dashboard scheduler untuk upload dan atur jam tayang. Dengan <strong>MCP (Model Context Protocol)</strong> di Jadwaloka, seluruh alur itu bisa dijalankan langsung dari AI client yang sudah kamu pakai setiap hari.</p>
 
-  <h2 id="apa-itu-mcp-postinger" class="blog-h2">Apa Itu MCP di Postinger?</h2>
-  <p><strong>MCP (Model Context Protocol)</strong> adalah standar terbuka yang memungkinkan asisten AI membaca data dan menjalankan aksi terstruktur secara aman di aplikasi eksternal. Di Postinger, MCP server (<code>postinger-mcp</code>) berjalan di atas autentikasi <strong>OAuth 2.1 dengan PKCE</strong> dan layar persetujuan (consent screen) resmi.</p>
+  <h2 id="apa-itu-mcp-jadwaloka" class="blog-h2">Apa Itu MCP di Jadwaloka?</h2>
+  <p><strong>MCP (Model Context Protocol)</strong> adalah standar terbuka yang memungkinkan asisten AI membaca data dan menjalankan aksi terstruktur secara aman di aplikasi eksternal. Di Jadwaloka, MCP server (<code>jadwaloka-mcp</code>) berjalan di atas autentikasi <strong>OAuth 2.1 dengan PKCE</strong> dan layar persetujuan (consent screen) resmi.</p>
   <p>Artinya, kamu tidak perlu menyalin API key mentah ke mana-mana atau memberi password akun sosial media ke AI. Kamu cukup login sekali dan menyetujui akses workspace yang spesifik.</p>
 
   <h2 id="ai-client-yang-didukung" class="blog-h2">AI Client &amp; Agent yang Didukung</h2>
@@ -100,7 +100,7 @@ const faqs = [
     </tbody>
   </table>
 
-  <h2 id="daftar-tools-mcp" class="blog-h2">13+ Tools MCP yang Tersedia di Postinger</h2>
+  <h2 id="daftar-tools-mcp" class="blog-h2">13+ Tools MCP yang Tersedia di Jadwaloka</h2>
   <p>Setelah terhubung, AI client dapat memanggil tools resmi berikut sesuai izin workspace kamu:</p>
   <ul class="blog-ul">
     <li><strong>Riset &amp; Kalender:</strong> <code>list_social_accounts</code>, <code>list_posts</code>, <code>get_content_calendar</code>, dan <code>get_post_analytics</code> untuk melihat slot kosong, status antrian, dan performa konten sebelumnya.</li>
@@ -111,22 +111,22 @@ const faqs = [
 
   <h2 id="langkah-hubungkan-mcp" class="blog-h2">Cara Menghubungkan AI Client via OAuth 2.1</h2>
   <ol class="blog-ul">
-    <li><strong>Siapkan akun Postinger &amp; hubungkan sosial media:</strong> Pastikan minimal satu akun (YouTube, Instagram, Facebook, TikTok, Threads, atau Pinterest) sudah terhubung via OAuth di dashboard.</li>
-    <li><strong>Tambahkan endpoint MCP Postinger:</strong> Ikuti konfigurasi endpoint dan parameter di <a href={apiDocsUrl} target="_blank" rel="noopener noreferrer">Dokumentasi API &amp; MCP Postinger</a> sesuai AI client yang kamu pakai.</li>
-    <li><strong>Setujui OAuth 2.1 Consent Screen:</strong> Saat browser terbuka, masuk ke akun Postinger dan klik setujui untuk memberikan akses terenkripsi berbasis token OAuth 2.1.</li>
-    <li><strong>Uji dengan perintah baca dulu:</strong> Mulai dengan prompt ringan seperti <em>"Tampilkan daftar akun sosial media dan jadwal posting minggu ini di Postinger"</em> sebelum membuat draft.</li>
+    <li><strong>Siapkan akun Jadwaloka &amp; hubungkan sosial media:</strong> Pastikan minimal satu akun (YouTube, Instagram, Facebook, TikTok, Threads, atau Pinterest) sudah terhubung via OAuth di dashboard.</li>
+    <li><strong>Tambahkan endpoint MCP Jadwaloka:</strong> Ikuti konfigurasi endpoint dan parameter di <a href={apiDocsUrl} target="_blank" rel="noopener noreferrer">Dokumentasi API &amp; MCP Jadwaloka</a> sesuai AI client yang kamu pakai.</li>
+    <li><strong>Setujui OAuth 2.1 Consent Screen:</strong> Saat browser terbuka, masuk ke akun Jadwaloka dan klik setujui untuk memberikan akses terenkripsi berbasis token OAuth 2.1.</li>
+    <li><strong>Uji dengan perintah baca dulu:</strong> Mulai dengan prompt ringan seperti <em>"Tampilkan daftar akun sosial media dan jadwal posting minggu ini di Jadwaloka"</em> sebelum membuat draft.</li>
   </ol>
 
   <h2 id="contoh-prompt-workflow" class="blog-h2">Contoh Prompt Siap Pakai untuk Creator &amp; Tim</h2>
   <div class="blog-callout">
     <p class="blog-callout-title">Prompt 1 — Audit Slot Kosong &amp; Buat Draft UMKM</p>
-    <p>“Cek kalender konten Postinger untuk 7 hari ke depan. Untuk hari yang masih kosong, buatkan 3 draft caption promosi kopi susu dalam gaya santai Bahasa Indonesia untuk Instagram dan Threads, lalu simpan sebagai draft agar bisa saya review.”</p>
+    <p>“Cek kalender konten Jadwaloka untuk 7 hari ke depan. Untuk hari yang masih kosong, buatkan 3 draft caption promosi kopi susu dalam gaya santai Bahasa Indonesia untuk Instagram dan Threads, lalu simpan sebagai draft agar bisa saya review.”</p>
   </div>
   <div class="blog-callout">
     <p class="blog-callout-title">Prompt 2 — Workflow Agensi dengan Approval</p>
-    <p>“Lihat analitik posting terbaik bulan ini di Postinger. Buat 2 variasi lanjutan untuk Pinterest dan Instagram, impor gambar dari URL aset berikut, lalu kirim ke status Pending Approval supaya editor bisa menyetujuinya.”</p>
+    <p>“Lihat analitik posting terbaik bulan ini di Jadwaloka. Buat 2 variasi lanjutan untuk Pinterest dan Instagram, impor gambar dari URL aset berikut, lalu kirim ke status Pending Approval supaya editor bisa menyetujuinya.”</p>
   </div>
 
   <h2 id="keamanan-izin" class="blog-h2">Keamanan &amp; Kontrol Izin Tim</h2>
-  <p>Integrasi AI tidak boleh mengorbankan keamanan akun brand atau klien. Karena itu Postinger memisahkan akses menjadi dua lapis: <strong>OAuth resmi platform</strong> untuk koneksi YouTube/Meta/TikTok/Threads/Pinterest dengan token terenkripsi, dan <strong>OAuth 2.1 PKCE + Role Workspace</strong> untuk akses MCP. Jika seorang anggota tim hanya memiliki peran pembuat draft, ia tidak bisa langsung menyetujui atau menayangkan konten tanpa persetujuan reviewer.</p>
+  <p>Integrasi AI tidak boleh mengorbankan keamanan akun brand atau klien. Karena itu Jadwaloka memisahkan akses menjadi dua lapis: <strong>OAuth resmi platform</strong> untuk koneksi YouTube/Meta/TikTok/Threads/Pinterest dengan token terenkripsi, dan <strong>OAuth 2.1 PKCE + Role Workspace</strong> untuk akses MCP. Jika seorang anggota tim hanya memiliki peran pembuat draft, ia tidak bisa langsung menyetujui atau menayangkan konten tanpa persetujuan reviewer.</p>
 </BlogArticle>

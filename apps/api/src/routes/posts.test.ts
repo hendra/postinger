@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 import * as tigrisModule from '../lib/tigris';
 import * as cryptoModule from '../lib/crypto';
 import * as publisherModule from '../cron/publisher';
 import * as rateLimitModule from '../lib/rate-limit';
 import * as tiktokCreatorModule from '../lib/tiktok-creator-info';
-import { FREE_TIER_QUOTAS, MESSAGES_ID } from '@postinger/shared';
+import { FREE_TIER_QUOTAS, MESSAGES_ID } from '@jadwaloka/shared';
 import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 
@@ -168,11 +168,11 @@ describe('posts task5', () => {
       media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/jpeg', status:'pending' }, error: null }),
     });
     const bodyBase = { caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET] };
-    let res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ ...bodyBase, platformOptions:{ pinterest:{ link:'https://postinger.id' } } }) }, TEST_ENV);
+    let res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ ...bodyBase, platformOptions:{ pinterest:{ link:'https://jadwaloka.id' } } }) }, TEST_ENV);
     expect(res.status).toBe(400);
     res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ ...bodyBase, platformOptions:{ pinterest:{ boardId:'b1' } } }) }, TEST_ENV);
     expect(res.status).toBe(400);
-    res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ ...bodyBase, platformOptions:{ pinterest:{ boardId:'b1', link:'http://postinger.id' } } }) }, TEST_ENV);
+    res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ ...bodyBase, platformOptions:{ pinterest:{ boardId:'b1', link:'http://jadwaloka.id' } } }) }, TEST_ENV);
     expect(res.status).toBe(400);
   });
 
@@ -181,7 +181,7 @@ describe('posts task5', () => {
       social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'pinterest', status: 'connected' }], error: null }),
       media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/jpeg', status:'pending' }, error: null }),
     });
-    const body = { caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET], platformOptions:{ pinterest:{ boardId:'b1', link:'https://postinger.id' } } };
+    const body = { caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET], platformOptions:{ pinterest:{ boardId:'b1', link:'https://jadwaloka.id' } } };
     const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify(body) }, TEST_ENV);
     expect(res.status).toBe(409);
     expect((await res.json() as any).error).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
@@ -269,7 +269,7 @@ describe('posts task5', () => {
       social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'pinterest', status: 'connected' }], error: null }),
       media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/jpeg', status:'pending' }, error: null }),
     });
-    const res2 = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption: 'short', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET], platformOptions:{ pinterest:{ boardId:'b1', link:'https://postinger.id' } } }) }, TEST_ENV);
+    const res2 = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption: 'short', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET], platformOptions:{ pinterest:{ boardId:'b1', link:'https://jadwaloka.id' } } }) }, TEST_ENV);
     expect(res2.status).toBe(409);
     expect((await res2.json() as any).error).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
   });

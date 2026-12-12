@@ -11,7 +11,7 @@ import {
   PLATFORM_LABELS,
   POST_STATUSES,
   resolveEffectivePlan,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 import { authMiddleware, adminMiddleware } from '../middleware/auth';
 import { userRateLimit } from '../middleware/rate-limit';
 import type { AppEnv } from '../types';

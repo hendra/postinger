@@ -5,8 +5,8 @@ import {
   CreatePostSchema,
   MESSAGES_ID,
   isPlatformAvailable,
-} from '@postinger/shared';
-import { createSupabaseAdmin } from '@postinger/db';
+} from '@jadwaloka/shared';
+import { createSupabaseAdmin } from '@jadwaloka/db';
 import { dispatchImmediatePublishing } from '../lib/background';
 import { getBillingPublishableAccountIds, getWorkspacePlan } from '../lib/plans';
 import {

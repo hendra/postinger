@@ -1,6 +1,6 @@
 import { parseArgs, type ParseArgsConfig } from 'node:util';
-import { AnalyticsRangeSchema } from '@postinger/shared';
-import { CliError, PostingerClient, type FetchFn } from '../client';
+import { AnalyticsRangeSchema } from '@jadwaloka/shared';
+import { CliError, JadwalokaClient, type FetchFn } from '../client';
 import { getConfigPath, resolveAuth } from '../config';
 import { printError, printResult, printTable } from '../output';
 import { EXIT_CODES, type GlobalOptions } from '../types';
@@ -11,7 +11,7 @@ export interface AnalyticsCommandDeps {
   fetchFn?: FetchFn;
 }
 
-const ANALYTICS_HELP = `Usage: postinger analytics <command> [options]
+const ANALYTICS_HELP = `Usage: jadwaloka analytics <command> [options]
 
 Commands:
   overview          Show workspace analytics totals, platform breakdown, and top posts
@@ -160,9 +160,9 @@ function formatAnalyticsPostRow(row: Record<string, unknown>): string[] {
 async function resolveClient(
   opts: GlobalOptions,
   overrides: { profile?: string; apiUrl?: string },
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: AnalyticsCommandDeps
-): Promise<PostingerClient> {
+): Promise<JadwalokaClient> {
   if (providedClient) {
     return providedClient;
   }
@@ -178,7 +178,7 @@ async function resolveClient(
   const auth = await resolveAuth(effectiveOpts, env, configPath);
   if (!auth) {
     throw new CliError(
-      'Not authenticated. Run "postinger auth login" or set POSTINGER_API_KEY.',
+      'Not authenticated. Run "jadwaloka auth login" or set JADWALOKA_API_KEY.',
       {
         code: 'NOT_AUTHENTICATED',
         exitCode: EXIT_CODES.AUTH,
@@ -186,7 +186,7 @@ async function resolveClient(
     );
   }
 
-  return new PostingerClient({
+  return new JadwalokaClient({
     auth,
     fetchFn: deps.fetchFn,
     configPath,
@@ -196,7 +196,7 @@ async function resolveClient(
 async function handleOverview(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: AnalyticsCommandDeps
 ): Promise<number> {
   const parsed = parseFlags(args, {
@@ -279,7 +279,7 @@ async function handleOverview(
 async function handlePosts(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: AnalyticsCommandDeps
 ): Promise<number> {
   const parsed = parseFlags(args, {
@@ -340,7 +340,7 @@ async function handlePosts(
 async function handleSync(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: AnalyticsCommandDeps
 ): Promise<number> {
   const parsed = parseFlags(args, {});
@@ -378,7 +378,7 @@ async function handleSync(
 export async function runAnalyticsCommand(
   args: string[],
   opts: GlobalOptions,
-  client?: PostingerClient,
+  client?: JadwalokaClient,
   deps: AnalyticsCommandDeps = {}
 ): Promise<number> {
   const jsonMode = opts.json || args.includes('--json');

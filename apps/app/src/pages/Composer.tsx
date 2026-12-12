@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { Link, useLocation, useSearch } from 'wouter-preact';
-import { CAPTION_MAX_LENGTH, MAX_CAROUSEL_ITEMS, PLATFORM_RULES, resolvePlatformCaption, validateMediaFile } from '@postinger/shared';
+import { CAPTION_MAX_LENGTH, MAX_CAROUSEL_ITEMS, PLATFORM_RULES, resolvePlatformCaption, validateMediaFile } from '@jadwaloka/shared';
 import { Layout } from '../components/Layout';
 import { SocialIcon } from '../components/SocialIcon';
 import { Field, RequiredMark } from '../components/Field';
@@ -1927,7 +1927,7 @@ export function Composer() {
                     <label class="composer-check" style={{ alignItems: 'flex-start', gap: 10 }}>
                       <input type="checkbox" checked={tiktokPublishConsent} onChange={(e) => setTiktokPublishConsent((e.target as HTMLInputElement).checked)} />
                       <span class="small">
-                        <b>Konfirmasi TikTok:</b> Saya meninjau konten, akun tujuan, privasi, dan pengaturan TikTok yang dipilih. Jika konten komersial/musik berlaku, saya bertanggung jawab atas pengungkapan dan kepatuhan kebijakan TikTok. Saya memberi instruksi kepada Postinger untuk memproses/mempublikasikan konten ini sesuai pengaturan yang saya pilih.
+                        <b>Konfirmasi TikTok:</b> Saya meninjau konten, akun tujuan, privasi, dan pengaturan TikTok yang dipilih. Jika konten komersial/musik berlaku, saya bertanggung jawab atas pengungkapan dan kepatuhan kebijakan TikTok. Saya memberi instruksi kepada Jadwaloka untuk memproses/mempublikasikan konten ini sesuai pengaturan yang saya pilih.
                       </span>
                     </label>
                   )}
@@ -1935,7 +1935,7 @@ export function Composer() {
                     <label class="composer-check" style={{ alignItems: 'flex-start', gap: 10 }}>
                       <input type="checkbox" checked={youtubePublishConsent} onChange={(e) => setYoutubePublishConsent((e.target as HTMLInputElement).checked)} />
                       <span class="small">
-                        <b>Pemberitahuan YouTube:</b> Dengan melanjutkan, Anda memberi instruksi kepada Postinger untuk mengunggah/menjadwalkan video ini ke YouTube sesuai pengaturan Anda. Anda menyatakan memiliki hak yang diperlukan atas konten. Konten akan diproses sesuai <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube Terms of Service</a> dan <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a>.
+                        <b>Pemberitahuan YouTube:</b> Dengan melanjutkan, Anda memberi instruksi kepada Jadwaloka untuk mengunggah/menjadwalkan video ini ke YouTube sesuai pengaturan Anda. Anda menyatakan memiliki hak yang diperlukan atas konten. Konten akan diproses sesuai <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube Terms of Service</a> dan <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a>.
                       </span>
                     </label>
                   )}

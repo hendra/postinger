@@ -2,7 +2,7 @@
 
 ## Intent
 
-Make the Postinger dashboard easier to scan and faster to use for a social-media operator who needs to understand publishing status, create a post, and move between platform management surfaces quickly.
+Make the Jadwaloka dashboard easier to scan and faster to use for a social-media operator who needs to understand publishing status, create a post, and move between platform management surfaces quickly.
 
 ## Goals
 

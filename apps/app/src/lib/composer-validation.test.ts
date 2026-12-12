@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE, MESSAGES_ID } from '@postinger/shared';
+import { CAPTION_MAX_LENGTH, CAPTION_TOO_LONG_MESSAGE, MESSAGES_ID } from '@jadwaloka/shared';
 import {
   SCHEDULE_LEAD_ERROR,
   buildPlatformOptionsPayload,
@@ -192,7 +192,7 @@ describe('composer platform option validation', () => {
     expect(validateComposerInput(base).errors.pinterestBoard).toBe(MESSAGES_ID.PINTEREST_BOARD_REQUIRED);
     expect(validateComposerInput({ ...base, pinterestBoardId: 'board-1' }).errors.pinterestLink).toBe(MESSAGES_ID.PINTEREST_LINK_REQUIRED);
     expect(validateComposerInput({ ...base, pinterestBoardId: 'board-1', pinterestLink: 'http://x.com' }).errors.pinterestLink).toBe(MESSAGES_ID.PINTEREST_LINK_INVALID);
-    expect(validateComposerInput({ ...base, pinterestBoardId: 'board-1', pinterestLink: 'https://postinger.id' }).errors.pinterestLink).toBeUndefined();
+    expect(validateComposerInput({ ...base, pinterestBoardId: 'board-1', pinterestLink: 'https://jadwaloka.id' }).errors.pinterestLink).toBeUndefined();
   });
 
   it('allows Threads text post without extra options', () => {
@@ -317,14 +317,14 @@ describe('draft & approval composer helpers', () => {
         ttPrivacy: 'PUBLIC_TO_EVERYONE',
         ttMusicConsent: true,
         pinterestBoardId: 'board-1',
-        pinterestLink: 'https://postinger.id',
+        pinterestLink: 'https://jadwaloka.id',
         platformCaptions: { facebook: 'Halo FB' },
       },
       { strict: false }
     );
     expect(complete.youtube).toMatchObject({ title: 'Judul Video' });
     expect(complete.tiktok).toMatchObject({ privacyLevel: 'PUBLIC_TO_EVERYONE', musicConsent: true });
-    expect(complete.pinterest).toMatchObject({ boardId: 'board-1', link: 'https://postinger.id' });
+    expect(complete.pinterest).toMatchObject({ boardId: 'board-1', link: 'https://jadwaloka.id' });
     expect(complete.facebook).toEqual({ mode: 'post', captionOverride: 'Halo FB' });
   });
 

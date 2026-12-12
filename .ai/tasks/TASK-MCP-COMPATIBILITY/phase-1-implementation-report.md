@@ -35,8 +35,8 @@ Implemented Phase 1 (stateless Streamable HTTP MCP endpoint hardening) on `/v1/m
 ## Verification (exact commands & results)
 Run from repo root unless noted.
 
-1. `bunx turbo run typecheck --filter=@postinger/api`
-   - Result: PASS (`@postinger/api:typecheck` success)
+1. `bunx turbo run typecheck --filter=@jadwaloka/api`
+   - Result: PASS (`@jadwaloka/api:typecheck` success)
 
 2. `cd apps/api && bunx vitest run src/routes/mcp.test.ts src/routes/mcp.more.test.ts`
    - Result: PASS (`2 passed`, `30 passed` tests)
@@ -48,7 +48,7 @@ Run from repo root unless noted.
 - Did not run full root `bun run test` / full monorepo typecheck / full build (only targeted required API tests + API typecheck).
 - Did not run `wrangler dev` smoke test in this pass.
 - Did not add explicit runtime tests for every malformed-percent/double-encoded case name from the review text (e.g. `%252f`, `%256dcp`, invalid UTF-8/%00) beyond fail-closed classifier logic; added representative adversarial matrix + encoded-separator/dot-segment/case/duplicate-slash/query/method coverage. A follow-up should extend the matrix with those exact raw-byte cases in a controlled test harness.
-- No lint script exists for `@postinger/api`.
+- No lint script exists for `@jadwaloka/api`.
 - The background test runs I started earlier via root `bun run test ...` were mis-invoked (triggered root test script/turbo path) and appeared hung; I terminated them (SIGTERM) and reran the correct package-scoped vitest commands.
 
 ## Compatibility / security confirmation
@@ -71,7 +71,7 @@ IMPLEMENTED (Phase 1 code + targeted verification passed; see limitations for ch
 - Verification after fix:
   - `cd apps/api && bunx vitest run src/routes/mcp.test.ts src/routes/mcp.more.test.ts` — PASS (2 files, 45 tests)
   - `cd apps/api && bunx vitest run src/routes/ai.test.ts src/routes/posts.test.ts src/routes/posts-immediate.test.ts` — PASS (3 files, 24 tests)
-  - `bunx turbo run typecheck --filter=@postinger/api` — PASS
+  - `bunx turbo run typecheck --filter=@jadwaloka/api` — PASS
 - See `double-encoding-remediation-report.md` for details. No deploy/commit/push/DB change/production mutation.
 
 ## Addendum — Arbitrary-depth nested-encoding fail-closed fix (2026-12-06, follow-up)
@@ -87,7 +87,7 @@ IMPLEMENTED (Phase 1 code + targeted verification passed; see limitations for ch
 - Verification:
   - `cd apps/api && bunx vitest run src/routes/mcp.test.ts src/routes/mcp.more.test.ts` — PASS (2 files, 54 tests)
   - `cd apps/api && bunx vitest run src/routes/ai.test.ts src/routes/posts.test.ts src/routes/posts-immediate.test.ts` — PASS (3 files, 24 tests)
-  - `bunx turbo run typecheck --filter=@postinger/api` — PASS
+  - `bunx turbo run typecheck --filter=@jadwaloka/api` — PASS
 - No OAuth. No DB schema/migration changes. No deploy/commit/push. No production-mutating tests.
 - See `arbitrary-depth-encoding-remediation-report.md` for details. Fresh independent Codex review still required.
 
@@ -104,7 +104,7 @@ IMPLEMENTED (Phase 1 code + targeted verification passed; see limitations for ch
 - Verification:
   - `cd apps/api && bunx vitest run src/routes/mcp.test.ts src/routes/mcp.more.test.ts` — PASS (2 files, 58 tests)
   - `cd apps/api && bunx vitest run src/routes/ai.test.ts src/routes/posts.test.ts src/routes/posts-immediate.test.ts` — PASS (3 files, 24 tests)
-  - `bunx turbo run typecheck --filter=@postinger/api --force` — PASS (cache bypass)
+  - `bunx turbo run typecheck --filter=@jadwaloka/api --force` — PASS (cache bypass)
 - No OAuth. No DB schema/migration changes. No deploy/commit/push. No production-mutating tests.
 - See `linear-time-classifier-remediation-report.md`. Fresh independent Codex review still required.
 
@@ -112,11 +112,11 @@ IMPLEMENTED (Phase 1 code + targeted verification passed; see limitations for ch
 
 - Executor: OpenCode (Iceman Free)
 - Inputs: approved plan `phase-1-completion-plan.md`; supervisor review approval `TASK-PHASE-1-SUPERVISOR-IMPLEMENTATION/implementation-review-4.md`.
-- Evidence dir: `/tmp/postinger-mcp-evidence-8Iy5Zm` (external, unique).
+- Evidence dir: `/tmp/jadwaloka-mcp-evidence-8Iy5Zm` (external, unique).
 
 ### Stage 1 (root verification)
 - 1.1a `bun run test` (repo root, PATH prefixed with `/home/hendra/.bun/bin`): **EXIT 1 (FAIL)**.
-  - Passed before failure: migration validation passed (14 canonical migrations, 12 tables, 4 functions); `turbo run test` 3/3 successful (`@postinger/api` cache miss PASS 24 files/214 tests, `@postinger/app` cache hit PASS 5 files/43 tests, `@postinger/shared` cache hit PASS 1 file/56 tests).
+  - Passed before failure: migration validation passed (14 canonical migrations, 12 tables, 4 functions); `turbo run test` 3/3 successful (`@jadwaloka/api` cache miss PASS 24 files/214 tests, `@jadwaloka/app` cache hit PASS 5 files/43 tests, `@jadwaloka/shared` cache hit PASS 1 file/56 tests).
   - Failure: 3rd step `bunx vitest run scripts/seed-demo.test.ts` collected `.worktrees/bun-native-migration/scripts/seed-demo.test.ts` (imports `bun:test`, FAIL) alongside real `scripts/seed-demo.test.ts` (PASS 6 tests). Vitest summary: 1 failed | 1 passed (2 files), 6 tests passed.
   - Diagnostics: pre-existing registered in-repo worktree `.worktrees/bun-native-migration` (`dd18b45 [feat/bun-native-migration]`) caused duplicate test discovery. No code/config changed; no worktree removed.
 - 1.1b / 1.2a / 1.2b / 1.3a / 1.3b: **NOT RUN** (stopped on 1.1a failure per plan).
@@ -132,7 +132,7 @@ PHASE 1 VERIFICATION INCOMPLETE (blocked at Stage 1.1a by pre-existing nested wo
 ## Addendum — Stage 1.1a recovery rerun (2026-12-06)
 
 - Inspected nested worktree: clean (`feat/bun-native-migration...origin/feat/bun-native-migration`, dd18b45), no active processes referencing it, no runtime script/config refs (only .git/config + task docs).
-- Safe relocation (no deletion, no app/config change): `git worktree move .worktrees/bun-native-migration /home/hendra/Documents/projects/personal/postinger-worktrees/bun-native-migration-moved-8Iy5Zm` (exit 0). Cross-device `/tmp` move first failed with "Invalid cross-device link" (exit 128); no manual deletion. Worktree verified moved, clean, same commit/branch.
+- Safe relocation (no deletion, no app/config change): `git worktree move .worktrees/bun-native-migration /home/hendra/Documents/projects/personal/jadwaloka-worktrees/bun-native-migration-moved-8Iy5Zm` (exit 0). Cross-device `/tmp` move first failed with "Invalid cross-device link" (exit 128); no manual deletion. Worktree verified moved, clean, same commit/branch.
 - Stage 1 rerun (repo root, Bun 1.4.4, evidence `stage1-rerun/`):
   - 1.1a `bun run test`: EXIT 0. Migration validation PASS. Turbo 3/3 success but 3/3 cache hits (replay). Seed-demo freshly executed PASS 1 file/6 tests (only intended file collected).
   - 1.1b `bunx turbo run test --force`: EXIT 0. cache bypass/force executing 3/3, 0 cached. API 24 files/214 tests PASS; app 5/43 PASS; shared 1/56 PASS.
@@ -145,12 +145,12 @@ PHASE 1 VERIFICATION INCOMPLETE (blocked at Stage 1.1a by pre-existing nested wo
 
 ## Addendum — Stage 2 isolated Wrangler/workerd smoke execution (2026-12-06)
 
-- Evidence: `/tmp/postinger-mcp-evidence-8Iy5Zm/stage2-1796561697-1084393/` (external, unique). Stage 1 evidence preserved.
+- Evidence: `/tmp/jadwaloka-mcp-evidence-8Iy5Zm/stage2-1796561697-1084393/` (external, unique). Stage 1 evidence preserved.
 - Preflight: Bun 1.4.4, port 8799 free, worktree outside repo, approved supervisor/keeper/watchdog copies used (`smoke-keeper.ts`, `smoke-watchdog.sh`, `smoke-watchdog.ts` unchanged; `smoke-supervisor.approved.ts` preserved; executed `smoke-supervisor.ts` minimally adjusted with SMOKE_MATRIX_CMD hook + wrangler tsconfig-line omission due Wrangler 4.171.0 absolute-tsconfig path mangling; adjustment documented in `adjustment-note.txt`). First failed startup attempt preserved (`supervisor-evidence/`, `tmp-smoke/`).
 - Isolation: supervisor invoked via `env -i` with restricted PATH/HOME/TMPDIR and explicit evidence/tmp dirs; keeper ran with sanitized env (isolated HOME/XDG/TMPDIR, WRANGLER_SEND_METRICS=false, no inherited secrets). Wrangler config had only 7 inert vars (localhost/loopback Supabase), empty `.dev.vars`, no remote bindings, no `--remote`.
 - Wrangler startup: Ready on `http://127.0.0.1:8799`; bindings log showed only the 7 expected inert vars.
 - Matrix (`matrix2/`, 37 cases): **35 PASS, 2 FAIL, 0 HELD**.
-  - FAIL W13-trusted: expected 404 ambiguous; actual 401 + `Access-Control-Allow-Origin: https://app.postinger.id` (runtime normalized `%63` -> `c`, treated as exact `/v1/mcp` auth path). Plan/runtime mismatch; not altered.
+  - FAIL W13-trusted: expected 404 ambiguous; actual 401 + `Access-Control-Allow-Origin: https://app.jadwaloka.id` (runtime normalized `%63` -> `c`, treated as exact `/v1/mcp` auth path). Plan/runtime mismatch; not altered.
   - FAIL W11a: expected 404 no ACAO; actual 401 no ACAO (posts router `use('*', authMiddleware)` intercepted unmatched GET before notFound). Security invariants held (not 403, no ACAO) but status mismatched plan.
   - W8b/W8c deep paths asserted (500/1007, 2000/4007) and returned expected 403/404 within timeout.
 - Cleanup: shutdown sent; watchdog ready; wrangler exited 143; keeper SIGKILL observed (exit 137); port released (ss clear + curl exit 7); intent marker exists; but keeper reported `nonKeeperMembersRemaining:1` and cleanupResult.cleanupFailed=true => supervisor cleanupOutcome **failed** (evidence preserved, no success claimed).

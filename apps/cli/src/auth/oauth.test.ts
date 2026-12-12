@@ -49,7 +49,7 @@ describe('loginWithBrowserOAuth', () => {
     const mockFetch: FetchFn = async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
 
-      if (url === 'https://api.postinger.test/oauth/register') {
+      if (url === 'https://api.jadwaloka.test/oauth/register') {
         const body = JSON.parse(String(init?.body ?? '{}')) as {
           client_name?: string;
           redirect_uris?: string[];
@@ -77,7 +77,7 @@ describe('loginWithBrowserOAuth', () => {
         );
       }
 
-      if (url === 'https://api.postinger.test/oauth/token') {
+      if (url === 'https://api.jadwaloka.test/oauth/token') {
         expect(init?.method).toBe('POST');
         tokenBodySeen = String(init?.body ?? '');
         const form = new URLSearchParams(tokenBodySeen);
@@ -106,13 +106,13 @@ describe('loginWithBrowserOAuth', () => {
     };
 
     const result = await loginWithBrowserOAuth({
-      apiUrl: 'https://api.postinger.test/',
+      apiUrl: 'https://api.jadwaloka.test/',
       fetchFn: mockFetch,
       timeoutMs: 5000,
       openBrowser: async (url) => {
         authorizeUrlSeen = url;
         const parsed = new URL(url);
-        expect(parsed.origin).toBe('https://api.postinger.test');
+        expect(parsed.origin).toBe('https://api.jadwaloka.test');
         expect(parsed.pathname).toBe('/oauth/authorize');
         expect(parsed.searchParams.get('response_type')).toBe('code');
         expect(parsed.searchParams.get('client_id')).toBe('mcpc_cli_test_123');
@@ -170,7 +170,7 @@ describe('loginWithBrowserOAuth', () => {
     let caught: unknown;
     try {
       await loginWithBrowserOAuth({
-        apiUrl: 'https://api.postinger.test',
+        apiUrl: 'https://api.jadwaloka.test',
         fetchFn: mockFetch,
         timeoutMs: 5000,
         openBrowser: async (url) => {
@@ -220,7 +220,7 @@ describe('loginWithBrowserOAuth', () => {
     let caught: unknown;
     try {
       await loginWithBrowserOAuth({
-        apiUrl: 'https://api.postinger.test',
+        apiUrl: 'https://api.jadwaloka.test',
         fetchFn: mockFetch,
         timeoutMs: 5000,
         openBrowser: async (url) => {
@@ -270,7 +270,7 @@ describe('loginWithBrowserOAuth', () => {
     let caught: unknown;
     try {
       await loginWithBrowserOAuth({
-        apiUrl: 'https://api.postinger.test',
+        apiUrl: 'https://api.jadwaloka.test',
         fetchFn: mockFetch,
         timeoutMs: 40,
         openBrowser: async () => {},
@@ -307,12 +307,12 @@ describe('revokeOAuthToken', () => {
       });
     };
 
-    await revokeOAuthToken('https://api.postinger.test/', 'pst_oa_token_abc', {
+    await revokeOAuthToken('https://api.jadwaloka.test/', 'pst_oa_token_abc', {
       clientId: 'mcpc_123',
       fetchFn: mockFetch,
     });
 
-    expect(calledUrl).toBe('https://api.postinger.test/oauth/revoke');
+    expect(calledUrl).toBe('https://api.jadwaloka.test/oauth/revoke');
     const params = new URLSearchParams(calledBody);
     expect(params.get('token')).toBe('pst_oa_token_abc');
     expect(params.get('client_id')).toBe('mcpc_123');
@@ -321,19 +321,19 @@ describe('revokeOAuthToken', () => {
 
 describe('browser opener', () => {
   it('selects platform-specific browser command', () => {
-    const url = "https://api.postinger.test/oauth/authorize?state=1&client_id=abc'def";
+    const url = "https://api.jadwaloka.test/oauth/authorize?state=1&client_id=abc'def";
     expect(getBrowserSpawnArgs(url, 'darwin')).toEqual(['open', url]);
     expect(getBrowserSpawnArgs(url, 'linux')).toEqual(['xdg-open', url]);
     expect(getBrowserSpawnArgs(url, 'win32')).toEqual([
       'powershell',
       '-NoProfile',
       '-Command',
-      "Start-Process 'https://api.postinger.test/oauth/authorize?state=1&client_id=abc''def'",
+      "Start-Process 'https://api.jadwaloka.test/oauth/authorize?state=1&client_id=abc''def'",
     ]);
   });
 
   it('prints authorize URL to stderr when spawning browser fails', async () => {
-    const url = 'https://api.postinger.test/oauth/authorize?state=fallback';
+    const url = 'https://api.jadwaloka.test/oauth/authorize?state=fallback';
     const errors: string[] = [];
     const errSpy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
       errors.push(args.map(String).join(' '));

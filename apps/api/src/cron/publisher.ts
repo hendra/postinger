@@ -1,15 +1,15 @@
-import { createSupabaseAdmin } from '@postinger/db';
+import { createSupabaseAdmin } from '@jadwaloka/db';
 import { decryptToken, encryptToken } from '../lib/crypto';
 import { getPublisher, PublisherError } from '../publishers';
 import { createPresignedGetUrl, deleteTigrisObject } from '../lib/tigris';
 import { sendBrevoEmail } from '../lib/brevo';
-import { MESSAGES_ID, getDailyPublishLimit, isPlatformAvailable, type Phase1Platform } from '@postinger/shared';
+import { MESSAGES_ID, getDailyPublishLimit, isPlatformAvailable, type Phase1Platform } from '@jadwaloka/shared';
 import { getBillingPublishableAccountIds } from '../lib/plans';
 import { nextPacificMidnight } from './time';
 import { isPublishingDisabledInStaging } from '../lib/publishing-environment';
 import type { Env } from '../types';
-import type { ServerObservability } from '@postinger/observability/server';
-import { formatProviderDiagnostic } from '@postinger/observability';
+import type { ServerObservability } from '@jadwaloka/observability/server';
+import { formatProviderDiagnostic } from '@jadwaloka/observability';
 
 function utcDayStart(d = new Date()): Date {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
@@ -77,7 +77,7 @@ export async function runScheduledPublisher(
   }) => {
     try {
       obs?.captureException(error, {
-        service: 'postinger-publisher',
+        service: 'jadwaloka-publisher',
         environment,
         release: env.POSTHOG_RELEASE,
         requestId: runId,
@@ -650,7 +650,7 @@ async function reconcileAndSweep(db: any, env: Env, stats: any, obs?: ServerObse
     console.error(JSON.stringify({ event: 'publisher.stale_claim.ambiguous', correlationId, postId: row.post_id, targetId: row.id, platform: row.platform }));
     try {
       obs?.captureException(new Error(message), {
-        service: 'postinger-publisher', operation: 'publisher.stale_claim.ambiguous',
+        service: 'jadwaloka-publisher', operation: 'publisher.stale_claim.ambiguous',
         correlationId, postId: row.post_id, postTargetId: row.id, workspaceId: row.workspace_id,
         platform: String(row.platform), errorCategory: 'unknown', retryable: false,
       });

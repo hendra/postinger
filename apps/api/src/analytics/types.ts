@@ -1,4 +1,4 @@
-import type { NormalizedPostMetrics, Platform } from '@postinger/shared';
+import type { NormalizedPostMetrics, Platform } from '@jadwaloka/shared';
 
 export interface AnalyticsFetchInput {
   platform: Platform;

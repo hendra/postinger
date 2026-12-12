@@ -1,10 +1,10 @@
-# Postinger App Redesign & Social Icons — Design Specification
+# Jadwaloka App Redesign & Social Icons — Design Specification
 
 ## 1. Intent & Why
 
-Postinger's user dashboard (`apps/app`) currently feels visually dated: a dense 8-card stat strip on the queue page, a purple-tinted gradient background, no desktop workspace/user header bar, and text-only platform labels without social media brand icons.
+Jadwaloka's user dashboard (`apps/app`) currently feels visually dated: a dense 8-card stat strip on the queue page, a purple-tinted gradient background, no desktop workspace/user header bar, and text-only platform labels without social media brand icons.
 
-This redesign brings the calm, high-clarity operational SaaS structure of the ServisAC reference into Postinger—using a crisp white sidebar, a desktop workspace topbar, a `#F8FAFC` canvas, `1px` bordered cards, clean tabular KPIs, and structured two-column operational views—while **keeping Postinger's signature purple (`#6D5EFc`)** as the primary brand accent and adding **crisp brand icons for all 6 supported social media platforms**.
+This redesign brings the calm, high-clarity operational SaaS structure of the ServisAC reference into Jadwaloka—using a crisp white sidebar, a desktop workspace topbar, a `#F8FAFC` canvas, `1px` bordered cards, clean tabular KPIs, and structured two-column operational views—while **keeping Jadwaloka's signature purple (`#6D5EFc`)** as the primary brand accent and adding **crisp brand icons for all 6 supported social media platforms**.
 
 ## 2. Goals, Non-Goals & Anti-Goals
 
@@ -15,13 +15,13 @@ This redesign brings the calm, high-clarity operational SaaS structure of the Se
 - **Responsive & Accessible**: Keep mobile bottom tabbar + overflow sheet working seamlessly, with keyboard focus rings and clean mobile stacking.
 
 ### Non-Goals
-- No backend API, database, or `@postinger/shared` schema changes.
+- No backend API, database, or `@jadwaloka/shared` schema changes.
 - No redesign of `apps/website`, `apps/admin`, or unauthenticated auth pages (`SignIn`, `SignUp`, `ForgotPassword`, etc.).
 - No changes to existing business logic, SWR endpoints, validation rules, or `PostActionControls` workflows.
 
 ### Anti-Goals
 - Do not pack 8 KPI boxes into a single row on `Dashboard`.
-- Do not replace Postinger purple (`#6D5EFc`) with blue.
+- Do not replace Jadwaloka purple (`#6D5EFc`) with blue.
 - Do not introduce Tailwind or external UI/icon libraries; stay within Preact + custom CSS + inline SVG components.
 - Do not break existing `Layout.test.ts` or `Icon.test.ts` contracts.
 
@@ -33,7 +33,7 @@ This redesign brings the calm, high-clarity operational SaaS structure of the Se
 - `--text: #0F172A` — Primary high-contrast slate ink
 - `--muted: #64748B` — Secondary labels, subtitles, and metadata
 - `--line: #E2E8F0` — Hairline `1px` structural borders
-- `--primary: #6D5EFc` — Postinger purple primary accent (`--primary-dark: #5A49EE`, `--primary-soft: #F2F0FF`, `--primary-border: #DDD8FF`)
+- `--primary: #6D5EFc` — Jadwaloka purple primary accent (`--primary-dark: #5A49EE`, `--primary-soft: #F2F0FF`, `--primary-border: #DDD8FF`)
 
 Semantic status pills use soft-tinted backgrounds with accessible dark text:
 - `ok`: `#DCFCE7` / `#166534`
@@ -50,7 +50,7 @@ Semantic status pills use soft-tinted backgrounds with accessible dark text:
 ### Layout Concept & Wireframe (Desktop)
 ```text
 +----------------------+-------------------------------------------------------+
-| Postinger.id         | Workspace Name                       [Role] [Buat +]  |
+| Jadwaloka.id         | Workspace Name                       [Role] [Buat +]  |
 |                      | Social Workspace · Asia/Jakarta                       |
 | WORKSPACE AKTIF      +-------------------------------------------------------+
 | [Workspace]          | Antrian Posting                 [Impor CSV] [Buat +]  |
@@ -128,6 +128,6 @@ Semantic status pills use soft-tinted backgrounds with accessible dark text:
    - Clean 2-column grid for Profile/Timezone & Plan/Usage, plus AI Template Studio & Saved Templates cards using unified input/button/badge tokens.
 
 ## 6. Verification Plan
-- `bun run test -w @postinger/app` (including `Layout.test.ts`, `Icon.test.ts`, and new `SocialIcon.test.ts`).
+- `bun run test -w @jadwaloka/app` (including `Layout.test.ts`, `Icon.test.ts`, and new `SocialIcon.test.ts`).
 - `bun run typecheck` across the monorepo.
-- `bun run build -w @postinger/app` (and `bun run build` if appropriate).
+- `bun run build -w @jadwaloka/app` (and `bun run build` if appropriate).

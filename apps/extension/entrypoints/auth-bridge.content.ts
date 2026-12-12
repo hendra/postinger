@@ -1,6 +1,6 @@
 export default defineContentScript({
   matches: [
-    'https://app.postinger.id/extension-auth*',
+    'https://app.jadwaloka.id/extension-auth*',
     'http://localhost/extension-auth*',
   ],
   runAt: 'document_start',
@@ -11,7 +11,7 @@ export default defineContentScript({
       }
 
       const data = event.data as Record<string, unknown> | null;
-      if (!data || data.type !== 'POSTINGER_EXTENSION_AUTH') {
+      if (!data || data.type !== 'JADWALOKA_EXTENSION_AUTH') {
         return;
       }
 

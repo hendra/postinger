@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 import * as publisherModule from '../cron/publisher';
 import { app } from '../index';
 import { ACCOUNT_ID, TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
@@ -117,7 +117,7 @@ describe('POST /v1/posts immediate publish dispatch', () => {
     spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
     spyOn(publisherModule, 'runScheduledPublisher').mockImplementation((...args: any[]) => (mockRunPublisher as any)(...args));
     mockGetUser.mockResolvedValue({
-      data: { user: { id: USER_ID, email: 'user@postinger.id' } },
+      data: { user: { id: USER_ID, email: 'user@jadwaloka.id' } },
       error: null,
     });
     mockRunPublisher.mockResolvedValue({
@@ -162,7 +162,7 @@ describe('POST /v1/posts immediate publish dispatch', () => {
   it('durably queues Publish Now after persistence without invoking the publisher in the request', async () => {
     mockPostCreation('facebook');
     const send = mock(async (message: unknown) => { void message; });
-    const env = { ...TEST_ENV, API_PUBLIC_URL: 'https://api.postinger.id', PUBLISHING_QUEUE: { send } } as any;
+    const env = { ...TEST_ENV, API_PUBLIC_URL: 'https://api.jadwaloka.id', PUBLISHING_QUEUE: { send } } as any;
     const { ctx, waitUntil } = fakeExecutionCtx();
 
     const res = await app.request(
@@ -185,7 +185,7 @@ describe('POST /v1/posts immediate publish dispatch', () => {
   it('keeps the persisted immediate post recoverable when queue dispatch fails', async () => {
     const captured = mockPostCreation('facebook');
     const send = mock(async (message: unknown) => { void message; throw new Error('queue unavailable'); });
-    const env = { ...TEST_ENV, API_PUBLIC_URL: 'https://api.postinger.id', PUBLISHING_QUEUE: { send } } as any;
+    const env = { ...TEST_ENV, API_PUBLIC_URL: 'https://api.jadwaloka.id', PUBLISHING_QUEUE: { send } } as any;
 
     const res = await app.request(
       'http://localhost/v1/posts',

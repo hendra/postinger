@@ -7,7 +7,7 @@ import type {
   RejectPostInput,
   SubmitForApprovalInput,
   UpdateDraftInput,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 
 export class ApiError extends Error {
   readonly status: number;

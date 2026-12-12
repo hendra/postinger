@@ -37,8 +37,8 @@ document.addEventListener('keydown', (e) => {
 /* ------------------------------------------------------------------ */
 /* Auth-aware navigation (cross-origin session bridge)                 */
 /* ------------------------------------------------------------------ */
-// postinger.id cannot read the app origin's Supabase session, so the navbar
-// embeds app.postinger.id/session-bridge in a hidden iframe. The bridge posts
+// jadwaloka.id cannot read the app origin's Supabase session, so the navbar
+// embeds app.jadwaloka.id/session-bridge in a hidden iframe. The bridge posts
 // back only a boolean, and only to the app's own origin. Until that message
 // arrives the server-rendered anonymous nav stays untouched.
 const sessionBridge = $<HTMLIFrameElement>('[data-session-bridge]');
@@ -61,7 +61,7 @@ if (sessionBridge) {
     if (event.source !== sessionBridge.contentWindow) return;
 
     const data = event.data as { type?: unknown; authenticated?: unknown } | null;
-    if (!data || data.type !== 'postinger:session') return;
+    if (!data || data.type !== 'jadwaloka:session') return;
     if (typeof data.authenticated !== 'boolean') return;
 
     applyAuthState(data.authenticated);

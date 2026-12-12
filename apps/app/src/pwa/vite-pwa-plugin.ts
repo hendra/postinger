@@ -27,10 +27,10 @@ function collectFiles(dir: string, root: string): string[] {
  * Emits `dist/sw.js` at the end of Vite production/staging builds with all
  * static assets precached under a content-hashed cache version.
  */
-export function postingerPwaPlugin(): Plugin {
+export function jadwalokaPwaPlugin(): Plugin {
   let outDir = 'dist';
   return {
-    name: 'postinger-pwa',
+    name: 'jadwaloka-pwa',
     apply: 'build',
     configResolved(config) {
       outDir = resolve(config.root, config.build.outDir);

@@ -1,6 +1,6 @@
 import type { Context, MiddlewareHandler } from 'hono';
-import { createSupabaseAdmin, createSupabaseUser } from '@postinger/db';
-import { MESSAGES_ID } from '@postinger/shared';
+import { createSupabaseAdmin, createSupabaseUser } from '@jadwaloka/db';
+import { MESSAGES_ID } from '@jadwaloka/shared';
 import type { AgentTokenScope, AppEnv } from '../types';
 import { hashAgentToken, isAgentTokenFormat } from '../lib/agent-tokens';
 import { isOAuthAccessTokenFormat, resolveApiPublicUrl } from '../lib/mcp-oauth';

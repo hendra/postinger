@@ -49,7 +49,7 @@ describe('parsePaginationParams', () => {
       expect(res.status).toBe(400);
       expect(res.headers.get('content-type')).toBe('application/problem+json');
       const body = (await res.json()) as Record<string, unknown>;
-      expect(body.type).toBe('https://api.postinger.id/problems/validation-error');
+      expect(body.type).toBe('https://api.jadwaloka.id/problems/validation-error');
       expect(body.status).toBe(400);
       expect(body.code).toBe('VALIDATION_ERROR');
       expect(body.instance).toBe('/items');

@@ -4,7 +4,7 @@ import {
   AnalyticsRangeSchema,
   MESSAGES_ID,
   type Platform,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 import { syncWorkspaceAnalytics } from '../cron/analytics-sync';
 import { decodeCursor, encodeCursor } from '../lib/pagination';
 import type { ProblemCode } from '../lib/problem-details';

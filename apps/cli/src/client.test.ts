@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { CliError, PostingerClient, type FetchFn, type RefreshedTokens } from './client';
+import { CliError, JadwalokaClient, type FetchFn, type RefreshedTokens } from './client';
 import { loadCredentials, saveCredentials } from './config';
 import { EXIT_CODES, type ResolvedAuth } from './types';
 
 const tempDirs: string[] = [];
 
 async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), 'postinger-cli-client-test-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'jadwaloka-cli-client-test-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -68,7 +68,7 @@ function problemJsonResponse(
 ): Response {
   return jsonResponse(
     {
-      type: `https://api.postinger.id/problems/${body.code.toLowerCase()}`,
+      type: `https://api.jadwaloka.id/problems/${body.code.toLowerCase()}`,
       ...body,
     },
     body.status,
@@ -80,7 +80,7 @@ function problemJsonResponse(
 const staticAuth: ResolvedAuth = {
   profileName: 'default',
   source: 'profile',
-  apiUrl: 'https://api.postinger.id',
+  apiUrl: 'https://api.jadwaloka.id',
   authType: 'static',
   token: 'pst_live_testtoken1234',
 };
@@ -89,7 +89,7 @@ function makeOAuthAuth(overrides: Partial<ResolvedAuth> = {}): ResolvedAuth {
   return {
     profileName: 'work',
     source: 'profile',
-    apiUrl: 'https://api.postinger.id',
+    apiUrl: 'https://api.jadwaloka.id',
     authType: 'oauth',
     token: 'pst_oa_access_old_1234',
     refreshToken: 'pst_or_refresh_old_1234',
@@ -99,7 +99,7 @@ function makeOAuthAuth(overrides: Partial<ResolvedAuth> = {}): ResolvedAuth {
   };
 }
 
-describe('PostingerClient headers and idempotency', () => {
+describe('JadwalokaClient headers and idempotency', () => {
   it('injects Authorization Bearer and omits Idempotency-Key on GET requests', async () => {
     const { fetchFn, calls } = createMockFetch(() =>
       jsonResponse({
@@ -109,12 +109,12 @@ describe('PostingerClient headers and idempotency', () => {
       })
     );
 
-    const client = new PostingerClient({ auth: staticAuth, fetchFn });
+    const client = new JadwalokaClient({ auth: staticAuth, fetchFn });
     const res = await client.whoami();
 
     expect(res.workspace.name).toBe('Acme');
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.url).toBe('https://api.postinger.id/v1/api/whoami');
+    expect(calls[0]?.url).toBe('https://api.jadwaloka.id/v1/api/whoami');
     expect(calls[0]?.method).toBe('GET');
     expect(calls[0]?.headers.get('Authorization')).toBe('Bearer pst_live_testtoken1234');
     expect(calls[0]?.headers.get('Idempotency-Key')).toBeNull();
@@ -125,7 +125,7 @@ describe('PostingerClient headers and idempotency', () => {
       jsonResponse({ post: { id: 'post-1' }, targets: [], dispatch: 'scheduled' }, 201)
     );
 
-    const client = new PostingerClient({ auth: staticAuth, fetchFn });
+    const client = new JadwalokaClient({ auth: staticAuth, fetchFn });
     await client.createPost({
       caption: 'Hello world',
       targetAccountIds: ['11111111-1111-4111-8111-111111111111'],
@@ -144,7 +144,7 @@ describe('PostingerClient headers and idempotency', () => {
       jsonResponse({ synced: 2, permissionRequired: 0, unavailable: 0, failed: 0 })
     );
 
-    const client = new PostingerClient({ auth: staticAuth, fetchFn });
+    const client = new JadwalokaClient({ auth: staticAuth, fetchFn });
     await client.syncAnalytics({ idempotencyKey: 'custom-key-42' });
 
     expect(calls[0]?.headers.get('Idempotency-Key')).toBe('custom-key-42');
@@ -166,7 +166,7 @@ describe('RFC 9457 application/problem+json parsing', () => {
       })
     );
 
-    const client = new PostingerClient({ auth: staticAuth, fetchFn });
+    const client = new JadwalokaClient({ auth: staticAuth, fetchFn });
 
     let caught: unknown;
     try {
@@ -196,7 +196,7 @@ describe('RFC 9457 application/problem+json parsing', () => {
         detail: 'Invalid token',
       })
     );
-    const client401 = new PostingerClient({ auth: staticAuth, fetchFn: fetch401 });
+    const client401 = new JadwalokaClient({ auth: staticAuth, fetchFn: fetch401 });
 
     let err401: unknown;
     try {
@@ -218,7 +218,7 @@ describe('RFC 9457 application/problem+json parsing', () => {
         detail: 'Missing required scope: publish',
       })
     );
-    const client403 = new PostingerClient({ auth: staticAuth, fetchFn: fetch403 });
+    const client403 = new JadwalokaClient({ auth: staticAuth, fetchFn: fetch403 });
 
     let err403: unknown;
     try {
@@ -246,7 +246,7 @@ describe('RFC 9457 application/problem+json parsing', () => {
       )
     );
 
-    const client = new PostingerClient({ auth: staticAuth, fetchFn });
+    const client = new JadwalokaClient({ auth: staticAuth, fetchFn });
     let caught: unknown;
     try {
       await client.listPosts();
@@ -266,7 +266,7 @@ describe('RFC 9457 application/problem+json parsing', () => {
     const { fetchFn: fetch502 } = createMockFetch(
       () => new Response('Bad Gateway', { status: 502, statusText: 'Bad Gateway' })
     );
-    const client502 = new PostingerClient({ auth: staticAuth, fetchFn: fetch502 });
+    const client502 = new JadwalokaClient({ auth: staticAuth, fetchFn: fetch502 });
     await expect(client502.whoami()).rejects.toMatchObject({
       status: 502,
       code: 'INTERNAL_ERROR',
@@ -275,7 +275,7 @@ describe('RFC 9457 application/problem+json parsing', () => {
     });
 
     const { fetchFn: fetch204 } = createMockFetch(() => new Response(null, { status: 204 }));
-    const client204 = new PostingerClient({ auth: staticAuth, fetchFn: fetch204 });
+    const client204 = new JadwalokaClient({ auth: staticAuth, fetchFn: fetch204 });
     const result = await client204.request<undefined>('DELETE', '/posts/post-1');
     expect(result).toBeUndefined();
   });
@@ -302,7 +302,7 @@ describe('OAuth token refresh and retry behavior', () => {
     });
 
     const nowMs = 1_800_000_000_000;
-    const client = new PostingerClient({
+    const client = new JadwalokaClient({
       auth: expiredAuth,
       fetchFn,
       now: () => nowMs,
@@ -314,7 +314,7 @@ describe('OAuth token refresh and retry behavior', () => {
     await client.listAccounts();
 
     expect(calls).toHaveLength(2);
-    expect(calls[0]?.url).toBe('https://api.postinger.id/oauth/token');
+    expect(calls[0]?.url).toBe('https://api.jadwaloka.id/oauth/token');
     expect(calls[0]?.method).toBe('POST');
     expect(calls[0]?.headers.get('Content-Type')).toBe('application/x-www-form-urlencoded');
     const tokenParams = new URLSearchParams(calls[0]?.body ?? '');
@@ -322,7 +322,7 @@ describe('OAuth token refresh and retry behavior', () => {
     expect(tokenParams.get('refresh_token')).toBe('pst_or_refresh_old_1234');
     expect(tokenParams.get('client_id')).toBe('pst_oc_client_1234');
 
-    expect(calls[1]?.url).toBe('https://api.postinger.id/v1/api/accounts');
+    expect(calls[1]?.url).toBe('https://api.jadwaloka.id/v1/api/accounts');
     expect(calls[1]?.headers.get('Authorization')).toBe('Bearer pst_oa_access_new_5678');
 
     expect(refreshedRecords).toHaveLength(1);
@@ -362,7 +362,7 @@ describe('OAuth token refresh and retry behavior', () => {
       }, 201);
     });
 
-    const client = new PostingerClient({
+    const client = new JadwalokaClient({
       auth: oauthAuth,
       fetchFn,
       onTokenRefresh: (tokens) => {
@@ -380,10 +380,10 @@ describe('OAuth token refresh and retry behavior', () => {
 
     expect(result.post.id).toBe('post-1');
     expect(calls).toHaveLength(3);
-    expect(calls[0]?.url).toBe('https://api.postinger.id/v1/api/posts');
+    expect(calls[0]?.url).toBe('https://api.jadwaloka.id/v1/api/posts');
     expect(calls[0]?.headers.get('Idempotency-Key')).toBe('idem-retry-1');
-    expect(calls[1]?.url).toBe('https://api.postinger.id/oauth/token');
-    expect(calls[2]?.url).toBe('https://api.postinger.id/v1/api/posts');
+    expect(calls[1]?.url).toBe('https://api.jadwaloka.id/oauth/token');
+    expect(calls[2]?.url).toBe('https://api.jadwaloka.id/v1/api/posts');
     expect(calls[2]?.headers.get('Authorization')).toBe('Bearer pst_oa_rotated_9999');
     expect(calls[2]?.headers.get('Idempotency-Key')).toBe('idem-retry-1');
     expect(refreshed).toHaveLength(1);
@@ -411,7 +411,7 @@ describe('OAuth token refresh and retry behavior', () => {
       });
     });
 
-    const client = new PostingerClient({
+    const client = new JadwalokaClient({
       auth: oauthAuth,
       fetchFn,
       onTokenRefresh: () => {},
@@ -441,7 +441,7 @@ describe('OAuth token refresh and retry behavior', () => {
         )
       );
 
-      const client = new PostingerClient({
+      const client = new JadwalokaClient({
         auth: oauthAuth,
         fetchFn,
         onTokenRefresh: () => {},
@@ -460,20 +460,20 @@ describe('OAuth token refresh and retry behavior', () => {
       expect(cliErr.exitCode).toBe(EXIT_CODES.AUTH);
       expect(cliErr.message).toBe('Refresh token is expired or revoked.');
       expect(calls).toHaveLength(1);
-      expect(calls[0]?.url).toBe('https://api.postinger.id/oauth/token');
+      expect(calls[0]?.url).toBe('https://api.jadwaloka.id/oauth/token');
     }
   });
 
   it('persists rotated tokens to credentials.json (0600) by default when onTokenRefresh is not provided', async () => {
     const dir = await makeTempDir();
-    const credsPath = path.join(dir, 'postinger', 'credentials.json');
+    const credsPath = path.join(dir, 'jadwaloka', 'credentials.json');
 
     await saveCredentials(
       {
         default_profile: 'work',
         profiles: {
           work: {
-            apiUrl: 'https://api.postinger.id',
+            apiUrl: 'https://api.jadwaloka.id',
             authType: 'oauth',
             accessToken: 'pst_oa_access_old_1234',
             refreshToken: 'pst_or_refresh_old_1234',
@@ -497,12 +497,12 @@ describe('OAuth token refresh and retry behavior', () => {
       return jsonResponse({
         workspace: { id: 'ws-1', name: 'Acme', role: 'owner' },
         user: { id: 'u-1', email: 'alice@example.com' },
-        auth: { type: 'oauth', tokenId: 'grant-1', label: 'Postinger CLI', scopes: ['read'] },
+        auth: { type: 'oauth', tokenId: 'grant-1', label: 'Jadwaloka CLI', scopes: ['read'] },
       });
     });
 
     const nowMs = 1_800_000_000_000;
-    const client = new PostingerClient({
+    const client = new JadwalokaClient({
       auth: makeOAuthAuth({
         expiresAt: new Date(Date.now() - 5_000).toISOString(),
       }),
@@ -534,7 +534,7 @@ describe('OAuth token refresh and retry behavior', () => {
       })
     );
 
-    const client = new PostingerClient({
+    const client = new JadwalokaClient({
       auth: {
         ...staticAuth,
         refreshToken: 'should-never-be-used',
@@ -553,7 +553,7 @@ describe('OAuth token refresh and retry behavior', () => {
     expect(caught).toBeInstanceOf(CliError);
     expect((caught as CliError).exitCode).toBe(EXIT_CODES.AUTH);
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.url).toBe('https://api.postinger.id/v1/api/whoami');
+    expect(calls[0]?.url).toBe('https://api.jadwaloka.id/v1/api/whoami');
   });
 
   it('deduplicates concurrent OAuth refreshes to a single POST /oauth/token call', async () => {
@@ -576,7 +576,7 @@ describe('OAuth token refresh and retry behavior', () => {
       return jsonResponse({ ok: true });
     });
 
-    const client = new PostingerClient({
+    const client = new JadwalokaClient({
       auth: expiredAuth,
       fetchFn,
       onTokenRefresh: () => {},
@@ -588,7 +588,7 @@ describe('OAuth token refresh and retry behavior', () => {
 
   it('throws CliError with exitCode 3 when expired OAuth profile has no refreshToken', async () => {
     const { fetchFn, calls } = createMockFetch(() => jsonResponse({ ok: true }));
-    const client = new PostingerClient({
+    const client = new JadwalokaClient({
       auth: makeOAuthAuth({
         refreshToken: undefined,
         expiresAt: new Date(Date.now() - 5_000).toISOString(),
@@ -605,10 +605,10 @@ describe('OAuth token refresh and retry behavior', () => {
   });
 });
 
-describe('PostingerClient convenience methods', () => {
+describe('JadwalokaClient convenience methods', () => {
   it('dispatches expected endpoints, HTTP methods, query params, and bodies', async () => {
     const { fetchFn, calls } = createMockFetch(() => jsonResponse({ ok: true }));
-    const client = new PostingerClient({ auth: staticAuth, fetchFn });
+    const client = new JadwalokaClient({ auth: staticAuth, fetchFn });
 
     await client.whoami();
     await client.listAccounts({ platform: 'instagram', status: 'connected', limit: 10, cursor: 'cur-1' });
@@ -643,30 +643,30 @@ describe('PostingerClient convenience methods', () => {
     await client.syncAnalytics();
 
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
-      'GET https://api.postinger.id/v1/api/whoami',
-      'GET https://api.postinger.id/v1/api/accounts?platform=instagram&status=connected&limit=10&cursor=cur-1',
-      'GET https://api.postinger.id/v1/api/media?status=pending&limit=5&cursor=cur-2',
-      'GET https://api.postinger.id/v1/api/media/med-1',
-      'POST https://api.postinger.id/v1/api/media/uploads',
-      'DELETE https://api.postinger.id/v1/api/media/med-1',
-      'GET https://api.postinger.id/v1/api/posts?status=scheduled&from=2026-12-01T00%3A00%3A00Z&to=2026-12-31T00%3A00%3A00Z&limit=20&cursor=cur-3',
-      'GET https://api.postinger.id/v1/api/posts/post-1',
-      'POST https://api.postinger.id/v1/api/posts',
-      'POST https://api.postinger.id/v1/api/posts',
-      'PATCH https://api.postinger.id/v1/api/posts/post-1',
-      'POST https://api.postinger.id/v1/api/posts/post-1/submit',
-      'POST https://api.postinger.id/v1/api/posts/post-1/submit',
-      'POST https://api.postinger.id/v1/api/posts/post-1/withdraw',
-      'POST https://api.postinger.id/v1/api/posts/post-1/approve',
-      'POST https://api.postinger.id/v1/api/posts/post-1/approve',
-      'POST https://api.postinger.id/v1/api/posts/post-1/approve',
-      'POST https://api.postinger.id/v1/api/posts/post-1/reject',
-      'POST https://api.postinger.id/v1/api/posts/post-1/reject',
-      'POST https://api.postinger.id/v1/api/posts/post-1/publish',
-      'DELETE https://api.postinger.id/v1/api/posts/post-1',
-      'GET https://api.postinger.id/v1/api/analytics/overview?range=30d&platform=tiktok&accountId=acc-1',
-      'GET https://api.postinger.id/v1/api/analytics/posts?range=7d&platform=youtube&accountId=acc-2&limit=15&cursor=cur-4',
-      'POST https://api.postinger.id/v1/api/analytics/sync',
+      'GET https://api.jadwaloka.id/v1/api/whoami',
+      'GET https://api.jadwaloka.id/v1/api/accounts?platform=instagram&status=connected&limit=10&cursor=cur-1',
+      'GET https://api.jadwaloka.id/v1/api/media?status=pending&limit=5&cursor=cur-2',
+      'GET https://api.jadwaloka.id/v1/api/media/med-1',
+      'POST https://api.jadwaloka.id/v1/api/media/uploads',
+      'DELETE https://api.jadwaloka.id/v1/api/media/med-1',
+      'GET https://api.jadwaloka.id/v1/api/posts?status=scheduled&from=2026-12-01T00%3A00%3A00Z&to=2026-12-31T00%3A00%3A00Z&limit=20&cursor=cur-3',
+      'GET https://api.jadwaloka.id/v1/api/posts/post-1',
+      'POST https://api.jadwaloka.id/v1/api/posts',
+      'POST https://api.jadwaloka.id/v1/api/posts',
+      'PATCH https://api.jadwaloka.id/v1/api/posts/post-1',
+      'POST https://api.jadwaloka.id/v1/api/posts/post-1/submit',
+      'POST https://api.jadwaloka.id/v1/api/posts/post-1/submit',
+      'POST https://api.jadwaloka.id/v1/api/posts/post-1/withdraw',
+      'POST https://api.jadwaloka.id/v1/api/posts/post-1/approve',
+      'POST https://api.jadwaloka.id/v1/api/posts/post-1/approve',
+      'POST https://api.jadwaloka.id/v1/api/posts/post-1/approve',
+      'POST https://api.jadwaloka.id/v1/api/posts/post-1/reject',
+      'POST https://api.jadwaloka.id/v1/api/posts/post-1/reject',
+      'POST https://api.jadwaloka.id/v1/api/posts/post-1/publish',
+      'DELETE https://api.jadwaloka.id/v1/api/posts/post-1',
+      'GET https://api.jadwaloka.id/v1/api/analytics/overview?range=30d&platform=tiktok&accountId=acc-1',
+      'GET https://api.jadwaloka.id/v1/api/analytics/posts?range=7d&platform=youtube&accountId=acc-2&limit=15&cursor=cur-4',
+      'POST https://api.jadwaloka.id/v1/api/analytics/sync',
     ]);
 
     expect(JSON.parse(calls[4]?.body ?? '{}')).toEqual({

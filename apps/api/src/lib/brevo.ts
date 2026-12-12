@@ -1,4 +1,4 @@
-import type { TypedSupabaseClient } from '@postinger/db';
+import type { TypedSupabaseClient } from '@jadwaloka/db';
 
 const BREVO_SMTP_URL = 'https://api.brevo.com/v3/smtp/email';
 
@@ -26,8 +26,8 @@ export interface SendBrevoEmailResult {
 export async function sendBrevoEmail(
   params: SendBrevoEmailParams
 ): Promise<SendBrevoEmailResult> {
-  const senderEmail = params.senderEmail ?? 'noreply@postinger.id';
-  const senderName = params.senderName ?? 'Postinger.id';
+  const senderEmail = params.senderEmail ?? 'noreply@jadwaloka.id';
+  const senderName = params.senderName ?? 'Jadwaloka.id';
 
   let ok = false;
   let messageId: string | undefined;

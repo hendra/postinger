@@ -1,4 +1,4 @@
-import type { PlanId, PostStatus } from '@postinger/shared';
+import type { PlanId, PostStatus } from '@jadwaloka/shared';
 
 export type { PostStatus };
 export type Platform = 'youtube' | 'instagram' | 'facebook' | 'tiktok' | 'threads' | 'pinterest';

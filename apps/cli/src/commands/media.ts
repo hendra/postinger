@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { PresignUploadSchema, UploadFromUrlSchema } from '@postinger/shared';
-import { CliError, PostingerClient, type FetchFn } from '../client';
+import { PresignUploadSchema, UploadFromUrlSchema } from '@jadwaloka/shared';
+import { CliError, JadwalokaClient, type FetchFn } from '../client';
 import { getConfigPath, resolveAuth } from '../config';
 import { printError, printResult, printTable, confirmPrompt } from '../output';
 import { EXIT_CODES, type FieldError, type GlobalOptions } from '../types';
@@ -13,7 +13,7 @@ export interface MediaCommandDeps {
   confirm?: (message: string) => Promise<boolean>;
 }
 
-const MEDIA_HELP = `Usage: postinger media <command> [options]
+const MEDIA_HELP = `Usage: jadwaloka media <command> [options]
 
 Commands:
   list              List uploaded media assets
@@ -66,9 +66,9 @@ function formatBytes(bytes: number): string {
 async function resolveClient(
   opts: GlobalOptions,
   overrides: { profile?: string; apiUrl?: string },
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: MediaCommandDeps
-): Promise<PostingerClient> {
+): Promise<JadwalokaClient> {
   if (providedClient) {
     return providedClient;
   }
@@ -84,7 +84,7 @@ async function resolveClient(
   const auth = await resolveAuth(effectiveOpts, env, configPath);
   if (!auth) {
     throw new CliError(
-      'Not authenticated. Run "postinger auth login" or set POSTINGER_API_KEY.',
+      'Not authenticated. Run "jadwaloka auth login" or set JADWALOKA_API_KEY.',
       {
         code: 'NOT_AUTHENTICATED',
         exitCode: EXIT_CODES.AUTH,
@@ -92,7 +92,7 @@ async function resolveClient(
     );
   }
 
-  return new PostingerClient({
+  return new JadwalokaClient({
     auth,
     fetchFn: deps.fetchFn,
     configPath,
@@ -144,7 +144,7 @@ function requireSinglePositional(positionals: string[], label: string): string {
 async function handleList(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: MediaCommandDeps
 ): Promise<number> {
   const parsed = parseMediaFlags(args, {
@@ -212,7 +212,7 @@ async function handleList(
 async function handleGet(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: MediaCommandDeps
 ): Promise<number> {
   const parsed = parseMediaFlags(args, {});
@@ -255,7 +255,7 @@ async function handleGet(
 async function handleUpload(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: MediaCommandDeps
 ): Promise<number> {
   const parsed = parseMediaFlags(args, {});
@@ -367,7 +367,7 @@ async function handleUpload(
 async function handleDelete(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: MediaCommandDeps
 ): Promise<number> {
   const parsed = parseMediaFlags(args, {
@@ -413,7 +413,7 @@ async function handleDelete(
 async function handleImportUrl(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: MediaCommandDeps
 ): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -435,7 +435,7 @@ async function handleImportUrl(
 
   const rawUrl = positionals[0];
   if (!rawUrl || positionals.length > 1) {
-    throw new CliError('Usage: postinger media import-url <https-url>', {
+    throw new CliError('Usage: jadwaloka media import-url <https-url>', {
       code: 'INVALID_USAGE',
       exitCode: EXIT_CODES.USAGE,
     });
@@ -473,7 +473,7 @@ async function handleImportUrl(
 export async function runMediaCommand(
   args: string[],
   opts: GlobalOptions,
-  client?: PostingerClient,
+  client?: JadwalokaClient,
   deps: MediaCommandDeps = {}
 ): Promise<number> {
   const jsonMode = opts.json || args.includes('--json');

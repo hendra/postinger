@@ -1,18 +1,18 @@
-# Postinger Architecture
+# Jadwaloka Architecture
 
 ## Monorepo & Runtime
 - **Package manager / build**: Bun (`1.4.4`, `package.json`) + Turborepo (`turbo.json`).
 - **Workspaces**:
-  - `apps/website` (`@postinger/website`): Astro 5 + Tailwind CSS v4 static site deployed to Cloudflare Workers static assets (`output: 'static'`, `site: 'https://postinger.id'`, dev port `4321`).
-  - `apps/app` (`@postinger/app`): Preact + Vite SPA (`wouter-preact`, `swr`, `@supabase/supabase-js`) deployed to Cloudflare Workers static assets (`not_found_handling = "single-page-application"`, dev port `5173`).
-  - `apps/admin` (`@postinger/admin`): Preact + Vite admin SPA gated by `profiles.role === 'admin'` (dev port `5174`).
-  - `apps/api` (`@postinger/api`): Hono API on Cloudflare Workers (`compatibility_date = "2025-01-01"`, `compatibility_flags = ["nodejs_compat"]`, dev port `8789`).
-  - `packages/shared` (`@postinger/shared`): Shared Zod schemas, platform/quota constants, Indonesian error messages (`MESSAGES_ID`).
-  - `packages/db` (`@postinger/db`): Typed Supabase client factories (`createSupabaseAdmin`, `createSupabaseUser`), `Database` TypeScript interfaces, and canonical migrations in `packages/db/supabase/migrations/`.
+  - `apps/website` (`@jadwaloka/website`): Astro 5 + Tailwind CSS v4 static site deployed to Cloudflare Workers static assets (`output: 'static'`, `site: 'https://jadwaloka.id'`, dev port `4321`).
+  - `apps/app` (`@jadwaloka/app`): Preact + Vite SPA (`wouter-preact`, `swr`, `@supabase/supabase-js`) deployed to Cloudflare Workers static assets (`not_found_handling = "single-page-application"`, dev port `5173`).
+  - `apps/admin` (`@jadwaloka/admin`): Preact + Vite admin SPA gated by `profiles.role === 'admin'` (dev port `5174`).
+  - `apps/api` (`@jadwaloka/api`): Hono API on Cloudflare Workers (`compatibility_date = "2025-01-01"`, `compatibility_flags = ["nodejs_compat"]`, dev port `8789`).
+  - `packages/shared` (`@jadwaloka/shared`): Shared Zod schemas, platform/quota constants, Indonesian error messages (`MESSAGES_ID`).
+  - `packages/db` (`@jadwaloka/db`): Typed Supabase client factories (`createSupabaseAdmin`, `createSupabaseUser`), `Database` TypeScript interfaces, and canonical migrations in `packages/db/supabase/migrations/`.
 
 ## API (`apps/api`)
 - **Entrypoint (`apps/api/src/index.ts`)**:
-  - `fetch(request, env, ctx)`: Creates a Hono app per request with CORS allowlist (`postinger.id`, `www.postinger.id`, `app.postinger.id`, `admin.postinger.id`, configured `FRONTEND_*_URL`, and `localhost`/`127.0.0.1`), routes, 404 handler, and `onError` handler that sends sanitized 5xx alerts to Slack via `ctx.waitUntil` when `SLACK_BOT_TOKEN` and `SLACK_CHANNEL_ID` are configured.
+  - `fetch(request, env, ctx)`: Creates a Hono app per request with CORS allowlist (`jadwaloka.id`, `www.jadwaloka.id`, `app.jadwaloka.id`, `admin.jadwaloka.id`, configured `FRONTEND_*_URL`, and `localhost`/`127.0.0.1`), routes, 404 handler, and `onError` handler that sends sanitized 5xx alerts to Slack via `ctx.waitUntil` when `SLACK_BOT_TOKEN` and `SLACK_CHANNEL_ID` are configured.
   - `scheduled(_event, env, ctx)`: Runs `runScheduledPublisher(env)`. Cron (`*/5 * * * *`) is configured **only** in `[env.production.triggers]` in `apps/api/wrangler.toml`.
 - **Mounted Route Groups**:
   - `/v1/health`: Edge-cached JSON healthcheck (`ETag` + `Cache-Control`).
@@ -42,10 +42,10 @@
 - **Finalization & Sweep**: Calls `finalize_post(p_post_id)` per touched post, reconciles stuck `processing` posts, deletes Tigris objects for `published`/`cancelled` posts (and `failed`/`partial_failed` posts > 7 days after `finalized_at`), sends one failure email per failed post via Brevo, and prunes `pending` social accounts/media > 24 hours old.
 
 ## Cross-Origin Website ↔ App Auth Hand-off
-- `apps/website` embeds `${PUBLIC_APP_URL}/session-bridge` (`apps/app/src/pages/SessionBridge.tsx`) in a hidden `<iframe>` (`Navbar.astro`), which posts `{ type: 'postinger:session', authenticated: boolean }` only to allowlisted website origins.
+- `apps/website` embeds `${PUBLIC_APP_URL}/session-bridge` (`apps/app/src/pages/SessionBridge.tsx`) in a hidden `<iframe>` (`Navbar.astro`), which posts `{ type: 'jadwaloka:session', authenticated: boolean }` only to allowlisted website origins.
 - Sign-out from the website navigates to `${PUBLIC_APP_URL}/signout?next=...` (`SignOut.tsx`), which validates `next` against `websiteOrigins()` before redirecting.
 
 ## Environments & External Services
-- Environments: `development` (local), `staging` (`workers.dev`), `production` (`postinger.id`).
+- Environments: `development` (local), `staging` (`workers.dev`), `production` (`jadwaloka.id`).
 - Known limitation documented in `docs/environments.md`: **Staging currently shares the same Supabase project and Tigris bucket as production** (cron is disabled in staging).
 - External services: Supabase (Auth + Postgres), Cloudflare Workers, Tigris (S3-compatible object storage), Brevo (transactional email), Groq-compatible LLM API (optional), Slack (optional notifications), and social OAuth/publish APIs (Google/YouTube, Meta/Facebook/Instagram, TikTok, Threads, Pinterest).

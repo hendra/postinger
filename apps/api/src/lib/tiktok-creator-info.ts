@@ -1,4 +1,4 @@
-import { MESSAGES_ID } from '@postinger/shared';
+import { MESSAGES_ID } from '@jadwaloka/shared';
 
 export type TikTokCreatorConstraints = {
   creatorNickname: string | null;

@@ -13,7 +13,7 @@ import {
   validateMediaMetadataList,
   resolvePlatformCaption,
   type Phase1Platform,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 import { SCHEDULE_LEAD_MINUTES, datetimeLocalToIso } from './timezone';
 import type { Platform, PlatformOptions, Post, WorkspaceRole } from './types';
 

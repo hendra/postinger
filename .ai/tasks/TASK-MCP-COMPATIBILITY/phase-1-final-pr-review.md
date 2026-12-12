@@ -31,7 +31,7 @@ This is a protocol correctness issue, not an authentication, origin, path-bounda
 
 - **Severity:** Medium
 - **Location:** `.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-completion-report.md:52-72`
-- **Failure:** The completion report asserts successful root tests, forced uncached tests, typecheck, and build, but the supplied evidence directory `/tmp/postinger-mcp-evidence-1796570416-1302921` contains Stage 2 artifacts only. No retained Stage 1 command output or machine-readable result is available there to independently verify those claims.
+- **Failure:** The completion report asserts successful root tests, forced uncached tests, typecheck, and build, but the supplied evidence directory `/tmp/jadwaloka-mcp-evidence-1796570416-1302921` contains Stage 2 artifacts only. No retained Stage 1 command output or machine-readable result is available there to independently verify those claims.
 - **Evidence:** The evidence directory contains `matrix-result.txt`, `matrix-summary.tsv`, request/response artifacts, `cleanup-diagnostics.json`, and lifecycle logs, but no Stage 1 result files. The implementation report records earlier Stage 1 failures and later rerun assertions, but those assertions are not execution evidence by themselves.
 - **Minimum correction:** Preserve the Stage 1 command outputs/summaries in the reviewable evidence set, or link the exact immutable CI/job artifacts used for the reported exits and uncached counts. Do not change the reported results unless the retained artifacts disagree.
 

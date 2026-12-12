@@ -5,7 +5,7 @@ const post = getBlogPost('cara-jadwalkan-tiktok')!;
 const toc = [
   { id: 'kenapa-jadwalkan-tiktok', label: 'Kenapa jadwalkan TikTok' },
   { id: 'cara-1-tiktok-studio', label: 'Cara 1: TikTok Studio (desktop)' },
-  { id: 'cara-2-postinger', label: 'Cara 2: Postinger (multi-platform)' },
+  { id: 'cara-2-jadwaloka', label: 'Cara 2: Jadwaloka (multi-platform)' },
   { id: 'perbandingan', label: 'Perbandingan' },
   { id: 'template-jadwal-7-hari', label: 'Template jadwal 7 hari' },
   { id: 'checklist-dan-kesalahan', label: 'Checklist & kesalahan umum' },
@@ -13,16 +13,16 @@ const toc = [
   { id: 'faq', label: 'FAQ' },
 ];
 const faqs = [
-  { q: 'Apakah menjadwalkan TikTok mengurangi reach atau FYP?', a: 'Tidak, selama kamu memakai cara resmi. TikTok Studio adalah fitur bawaan TikTok, dan Postinger terhubung lewat login resmi (OAuth/API). Yang paling memengaruhi FYP adalah kualitas konten, hook 3 detik pertama, retensi, dan interaksi.' },
-  { q: 'Bisa jadwalkan postingan TikTok dari HP?', a: 'Penjadwalan native TikTok umumnya tersedia di TikTok Studio versi web/desktop, bukan di aplikasi HP. Kalau kamu ingin workflow yang rapi dari mana saja, siapkan video lalu jadwalkan lewat Postinger dari dashboard web dan pantau statusnya di Antrian Posting.' },
+  { q: 'Apakah menjadwalkan TikTok mengurangi reach atau FYP?', a: 'Tidak, selama kamu memakai cara resmi. TikTok Studio adalah fitur bawaan TikTok, dan Jadwaloka terhubung lewat login resmi (OAuth/API). Yang paling memengaruhi FYP adalah kualitas konten, hook 3 detik pertama, retensi, dan interaksi.' },
+  { q: 'Bisa jadwalkan postingan TikTok dari HP?', a: 'Penjadwalan native TikTok umumnya tersedia di TikTok Studio versi web/desktop, bukan di aplikasi HP. Kalau kamu ingin workflow yang rapi dari mana saja, siapkan video lalu jadwalkan lewat Jadwaloka dari dashboard web dan pantau statusnya di Antrian Posting.' },
   { q: 'Maksimal berapa hari ke depan TikTok bisa dijadwalkan di TikTok Studio?', a: 'Umumnya TikTok Studio membatasi penjadwalan sekitar 10 hari ke depan. Batas ini bisa berubah mengikuti update TikTok, jadi cek langsung di layar Schedule saat kamu menjadwalkan.' },
-  { q: 'Kenapa video TikTok yang dijadwalkan gagal terbit?', a: 'Penyebab umum: koneksi akun kedaluwarsa, file video tidak sesuai, privasi/pengaturan belum lengkap, atau batas/platform issue. Di Postinger, cek detail error di Antrian Posting, lalu perbaiki dan jadwalkan ulang.' },
-  { q: 'Apakah jadwalkan TikTok di Postinger gratis?', a: 'Ya. Paket Gratis MVP Postinger bisa dipakai tanpa kartu kredit. Kamu bisa menghubungkan akun, upload media, jadwalkan/terbitkan sekarang, dan pantau status. Paket berbayar belum dibuka.' },
+  { q: 'Kenapa video TikTok yang dijadwalkan gagal terbit?', a: 'Penyebab umum: koneksi akun kedaluwarsa, file video tidak sesuai, privasi/pengaturan belum lengkap, atau batas/platform issue. Di Jadwaloka, cek detail error di Antrian Posting, lalu perbaiki dan jadwalkan ulang.' },
+  { q: 'Apakah jadwalkan TikTok di Jadwaloka gratis?', a: 'Ya. Paket Gratis MVP Jadwaloka bisa dipakai tanpa kartu kredit. Kamu bisa menghubungkan akun, upload media, jadwalkan/terbitkan sekarang, dan pantau status. Paket berbayar belum dibuka.' },
 ];
 const howTo = {
   name: 'Cara Jadwalkan TikTok',
   steps: [
-    { name: 'Hubungkan akun TikTok', text: 'Login ke Postinger lalu hubungkan akun TikTok lewat OAuth resmi.' },
+    { name: 'Hubungkan akun TikTok', text: 'Login ke Jadwaloka lalu hubungkan akun TikTok lewat OAuth resmi.' },
     { name: 'Upload video', text: 'Unggah video vertikal (9:16) yang sudah siap tayang.' },
     { name: 'Tulis caption dan atur privasi', text: 'Isi caption/hashtag dan pilih opsi privasi TikTok yang sesuai.' },
     { name: 'Pilih jadwal', text: 'Tentukan tanggal dan jam (WIB/WITA/WIT) lalu klik Jadwalkan.' },
@@ -30,14 +30,14 @@ const howTo = {
   ],
 };
 ---
-<BlogArticle post={post} toc={toc} tldr="Cara jadwalkan TikTok paling aman ada dua: pakai TikTok Studio (desktop/web, umumnya bisa jadwal sampai ~10 hari ke depan) atau pakai Postinger untuk menjadwalkan TikTok lewat OAuth resmi sekaligus kelola YouTube, Instagram, dan Facebook. Siapkan video, atur caption/privasi, pilih jam (WIB/WITA/WIT), lalu pantau status di Antrian Posting." faqs={faqs} howTo={howTo}
+<BlogArticle post={post} toc={toc} tldr="Cara jadwalkan TikTok paling aman ada dua: pakai TikTok Studio (desktop/web, umumnya bisa jadwal sampai ~10 hari ke depan) atau pakai Jadwaloka untuk menjadwalkan TikTok lewat OAuth resmi sekaligus kelola YouTube, Instagram, dan Facebook. Siapkan video, atur caption/privasi, pilih jam (WIB/WITA/WIT), lalu pantau status di Antrian Posting." faqs={faqs} howTo={howTo}
   ctaTitle="Jadwalkan TikTok tanpa ribet tiap hari"
-  ctaText="Paket Gratis MVP Postinger bisa dipakai untuk jadwalkan TikTok, Instagram, Facebook, dan YouTube dari satu dashboard. Tanpa kartu kredit."
+  ctaText="Paket Gratis MVP Jadwaloka bisa dipakai untuk jadwalkan TikTok, Instagram, Facebook, dan YouTube dari satu dashboard. Tanpa kartu kredit."
   ctaHref="/harga"
-  ctaLabel="Lihat Paket Postinger →"
+  ctaLabel="Lihat Paket Jadwaloka →"
 >
   <p>Konsisten posting TikTok itu susah bukan karena kurang ide, tapi karena harus upload manual tiap hari. Kalau kamu lagi kerja, ketemu klien, atau memang tidak mau begadang, <strong>cara jadwalkan TikTok</strong> adalah solusi paling realistis.</p>
-  <p>Di panduan ini kamu dapat dua metode aman: lewat <strong>TikTok Studio</strong> (bawaan TikTok) dan lewat <strong>Postinger</strong> (untuk workflow multi-platform). Keduanya sama-sama resmi—jadi kamu tidak perlu pakai tool abu-abu yang minta password.</p>
+  <p>Di panduan ini kamu dapat dua metode aman: lewat <strong>TikTok Studio</strong> (bawaan TikTok) dan lewat <strong>Jadwaloka</strong> (untuk workflow multi-platform). Keduanya sama-sama resmi—jadi kamu tidak perlu pakai tool abu-abu yang minta password.</p>
 
   <h2 id="kenapa-jadwalkan-tiktok" class="blog-h2">Kenapa Perlu Menjadwalkan TikTok?</h2>
   <p>Menjadwalkan konten bukan cuma soal "auto post". Manfaat utamanya:</p>
@@ -61,10 +61,10 @@ const howTo = {
   </ol>
   <p>Kelebihan TikTok Studio: gratis dan resmi. Kekurangannya: hanya untuk TikTok, akses native-nya lebih nyaman di desktop, dan jangkauan jadwalnya terbatas.</p>
 
-  <h2 id="cara-2-postinger" class="blog-h2">Cara 2: Jadwalkan TikTok Pakai Postinger (OAuth Resmi + Multi-Platform)</h2>
+  <h2 id="cara-2-jadwaloka" class="blog-h2">Cara 2: Jadwalkan TikTok Pakai Jadwaloka (OAuth Resmi + Multi-Platform)</h2>
   <p>Kalau kamu juga posting ke Instagram, Facebook, atau YouTube, cara ini lebih hemat waktu karena satu dashboard untuk semua.</p>
   <ol class="blog-ol">
-    <li><strong>Hubungkan akun TikTok.</strong> Di Postinger, klik Hubungkan Akun → TikTok → izinkan lewat login resmi (OAuth). Tanpa password mentah.</li>
+    <li><strong>Hubungkan akun TikTok.</strong> Di Jadwaloka, klik Hubungkan Akun → TikTok → izinkan lewat login resmi (OAuth). Tanpa password mentah.</li>
     <li><strong>Upload video.</strong> Siapkan video vertikal 9:16 sesuai kebutuhan TikTok.</li>
     <li><strong>Tulis caption & atur privasi TikTok.</strong> Isi caption/hashtag secara manual dan pilih opsi privasi TikTok yang tersedia.</li>
     <li><strong>Pilih tanggal & jam.</strong> Atur waktu tayang sesuai zona waktu (WIB/WITA/WIT).</li>
@@ -73,13 +73,13 @@ const howTo = {
 
   <div class="blog-callout">
     <p class="blog-callout-title">Coba alur jadwalnya dulu</p>
-    <p>Kamu bisa lihat alur composer dan antrian di <a href="/#demo">preview Postinger di homepage</a>. Cocok buat ngetes workflow sebelum pindah semua konten.</p>
+    <p>Kamu bisa lihat alur composer dan antrian di <a href="/#demo">preview Jadwaloka di homepage</a>. Cocok buat ngetes workflow sebelum pindah semua konten.</p>
   </div>
 
-  <h2 id="perbandingan" class="blog-h2">Perbandingan: TikTok Studio vs Postinger</h2>
+  <h2 id="perbandingan" class="blog-h2">Perbandingan: TikTok Studio vs Jadwaloka</h2>
   <div class="blog-table-wrap">
     <table class="blog-table">
-      <thead><tr><th>Aspek</th><th>TikTok Studio (Bawaan)</th><th>Postinger</th></tr></thead>
+      <thead><tr><th>Aspek</th><th>TikTok Studio (Bawaan)</th><th>Jadwaloka</th></tr></thead>
       <tbody>
         <tr><td>Akses perangkat</td><td>Web/desktop (paling nyaman di laptop)</td><td>Dashboard web (bisa dipakai dari laptop/HP browser)</td></tr>
         <tr><td>Batas jadwal ke depan</td><td>Umumnya ~10 hari (bisa berubah)</td><td>Jadwal diatur dari dashboard; tetap ikuti aturan/batas platform</td></tr>

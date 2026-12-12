@@ -1,5 +1,5 @@
 {
-  "name": "@postinger/api",
+  "name": "@jadwaloka/api",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -13,12 +13,12 @@
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.1",
-    "@postinger/db": "workspace:*",
-    "@postinger/shared": "workspace:*",
+    "@jadwaloka/db": "workspace:*",
+    "@jadwaloka/shared": "workspace:*",
     "aws4fetch": "^1.0.20",
     "hono": "^4.6.0",
     "zod": "^3.23.8",
-    "@postinger/observability": "workspace:*"
+    "@jadwaloka/observability": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20241127.0",

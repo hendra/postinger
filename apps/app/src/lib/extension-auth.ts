@@ -1,5 +1,5 @@
 export interface ExtensionAuthPayload {
-  type: 'POSTINGER_EXTENSION_AUTH';
+  type: 'JADWALOKA_EXTENSION_AUTH';
   state: string;
   accessToken: string;
   refreshToken: string;
@@ -21,7 +21,7 @@ export function buildExtensionAuthPayload(params: {
   refreshToken: string;
 }): ExtensionAuthPayload {
   return {
-    type: 'POSTINGER_EXTENSION_AUTH',
+    type: 'JADWALOKA_EXTENSION_AUTH',
     state: params.state,
     accessToken: params.accessToken,
     refreshToken: params.refreshToken,

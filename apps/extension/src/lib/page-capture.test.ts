@@ -172,7 +172,7 @@ describe('page-capture', () => {
 
   it('extracts title, ogImage, selection, and candidate images from document', () => {
     const doc = createMockDocument({
-      title: '  Postinger Docs  ',
+      title: '  Jadwaloka Docs  ',
       selection: '  Selected paragraph  ',
       metas: {
         'og:image': '/images/og-hero.png',
@@ -205,7 +205,7 @@ describe('page-capture', () => {
 
     const ctx = extractPageContext(doc, 'https://example.com/blog/intro');
     expect(ctx).toEqual({
-      title: 'Postinger Docs',
+      title: 'Jadwaloka Docs',
       url: 'https://example.com/blog/intro',
       selectedText: 'Selected paragraph',
       ogImage: 'https://example.com/images/og-hero.png',

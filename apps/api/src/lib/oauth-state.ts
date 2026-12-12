@@ -1,4 +1,4 @@
-// OAuth state handling for postinger.id social publishing.
+// OAuth state handling for jadwaloka.id social publishing.
 //
 // Payload shape (encrypted at rest):
 //
@@ -6,8 +6,8 @@
 //
 // Encryption: AES-256-GCM via `apps/api/src/lib/crypto.encryptToken`, then base64url.
 // TTL: 10 minutes — exp is epoch milliseconds.
-import type { Platform } from '@postinger/db';
-import { PHASE1_PLATFORMS } from '@postinger/shared';
+import type { Platform } from '@jadwaloka/db';
+import { PHASE1_PLATFORMS } from '@jadwaloka/shared';
 import { decryptToken, encryptToken } from './crypto';
 
 export const OAUTH_STATE_PURPOSE = 'oauth_state';

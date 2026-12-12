@@ -14,8 +14,8 @@ import {
   type PlanId,
   type Platform,
   type UpdateDraftInput,
-} from '@postinger/shared';
-import { createSupabaseAdmin } from '@postinger/db';
+} from '@jadwaloka/shared';
+import { createSupabaseAdmin } from '@jadwaloka/db';
 import { dispatchImmediatePublishing } from '../lib/background';
 import { isPublishingDisabledInStaging, STAGING_PUBLISHING_DISABLED_MESSAGE } from '../lib/publishing-environment';
 import { decryptToken } from '../lib/crypto';

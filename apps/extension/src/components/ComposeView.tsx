@@ -1,4 +1,4 @@
-import type { CreateDraftInput, Phase1Platform, UpdateDraftInput } from '@postinger/shared';
+import type { CreateDraftInput, Phase1Platform, UpdateDraftInput } from '@jadwaloka/shared';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type {
   ApprovePostResponse,
@@ -902,9 +902,9 @@ export function ComposeView({
     : [];
 
   return (
-    <div class="postinger-body">
+    <div class="jadwaloka-body">
       {editingPost ? (
-        <div class="postinger-editing-banner">
+        <div class="jadwaloka-editing-banner">
           <span>
             Editing{' '}
             <strong>
@@ -917,7 +917,7 @@ export function ComposeView({
           </span>
           <button
             type="button"
-            class="postinger-link-btn"
+            class="jadwaloka-link-btn"
             style={{ padding: '2px 6px' }}
             disabled={submittingAction !== null}
             onClick={handleCancelEdit}
@@ -928,18 +928,18 @@ export function ComposeView({
       ) : null}
 
       {editingPost?.rejection_reason ? (
-        <div class="postinger-rejection-note" role="alert">
+        <div class="jadwaloka-rejection-note" role="alert">
           <strong>Rejected by reviewer:</strong> {editingPost.rejection_reason}
         </div>
       ) : null}
 
       {isMemberLockedPending ? (
-        <div class="postinger-alert postinger-alert-info" role="status">
+        <div class="jadwaloka-alert jadwaloka-alert-info" role="status">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
             <span>Pending approval posts cannot be edited directly. Withdraw to draft first.</span>
             <button
               type="button"
-              class="postinger-btn postinger-btn-secondary postinger-btn-sm"
+              class="jadwaloka-btn jadwaloka-btn-secondary jadwaloka-btn-sm"
               disabled={submittingAction !== null}
               onClick={() => void handleWithdrawEditing()}
             >
@@ -950,7 +950,7 @@ export function ComposeView({
       ) : null}
 
       {isMemberOtherDraft || isMemberLockedScheduled ? (
-        <div class="postinger-alert postinger-alert-error" role="alert">
+        <div class="jadwaloka-alert jadwaloka-alert-error" role="alert">
           {isMemberOtherDraft
             ? 'You can only edit drafts you created.'
             : 'Only workspace owners or admins can edit scheduled posts.'}
@@ -958,11 +958,11 @@ export function ComposeView({
       ) : null}
 
       {successMessage ? (
-        <div class="postinger-alert postinger-alert-success" role="status">
+        <div class="jadwaloka-alert jadwaloka-alert-success" role="status">
           {successMessage}{' '}
           <button
             type="button"
-            class="postinger-link-btn"
+            class="jadwaloka-link-btn"
             style={{ padding: 0, textDecoration: 'underline', color: '#15803d' }}
             onClick={() => onOpenQueue(successTargetTab)}
           >
@@ -972,24 +972,24 @@ export function ComposeView({
       ) : null}
 
       {submitError ? (
-        <div class="postinger-alert postinger-alert-error" role="alert">
+        <div class="jadwaloka-alert jadwaloka-alert-error" role="alert">
           {submitError}
         </div>
       ) : null}
 
-      <div class="postinger-section">
-        <span class="postinger-label">
+      <div class="jadwaloka-section">
+        <span class="jadwaloka-label">
           <span>Accounts</span>
           {state.activeWorkspaceRole ? (
-            <span class="postinger-role-badge">{state.activeWorkspaceRole}</span>
+            <span class="jadwaloka-role-badge">{state.activeWorkspaceRole}</span>
           ) : null}
         </span>
         {connectedAccounts.length === 0 ? (
-          <p class="postinger-hint">
-            No connected social accounts in this workspace. Connect one in the Postinger web app.
+          <p class="jadwaloka-hint">
+            No connected social accounts in this workspace. Connect one in the Jadwaloka web app.
           </p>
         ) : (
-          <div class="postinger-pills">
+          <div class="jadwaloka-pills">
             {connectedAccounts.map((account) => {
               const supported = isPlatformSupportedInExtension(account.platform);
               const selected = selectedAccountIds.includes(account.id);
@@ -1002,7 +1002,7 @@ export function ComposeView({
                 <button
                   key={account.id}
                   type="button"
-                  class={`postinger-pill${selected ? ' is-selected' : ''}`}
+                  class={`jadwaloka-pill${selected ? ' is-selected' : ''}`}
                   disabled={!canToggle || submittingAction !== null || !canMutate}
                   title={
                     supported
@@ -1013,7 +1013,7 @@ export function ComposeView({
                   }
                   onClick={() => toggleAccount(account.id, account.platform)}
                 >
-                  <span class="postinger-pill-tag">{account.platform}</span>
+                  <span class="jadwaloka-pill-tag">{account.platform}</span>
                   <span>{label}</span>
                 </button>
               );
@@ -1022,16 +1022,16 @@ export function ComposeView({
         )}
       </div>
 
-      <div class="postinger-section">
-        <label class="postinger-label" for="postinger-caption">
+      <div class="jadwaloka-section">
+        <label class="jadwaloka-label" for="jadwaloka-caption">
           <span>Caption</span>
-          <span class={`postinger-char-counter${isOverLimit ? ' is-over' : ''}`}>
+          <span class={`jadwaloka-char-counter${isOverLimit ? ' is-over' : ''}`}>
             {caption.length} / {charLimit}
           </span>
         </label>
         <textarea
-          id="postinger-caption"
-          class="postinger-textarea"
+          id="jadwaloka-caption"
+          class="jadwaloka-textarea"
           placeholder="Write your caption..."
           value={caption}
           onInput={(e) => {
@@ -1043,13 +1043,13 @@ export function ComposeView({
         />
       </div>
 
-      <div class="postinger-section">
-        <span class="postinger-label">Image</span>
+      <div class="jadwaloka-section">
+        <span class="jadwaloka-label">Image</span>
         {selectedImageUrl ? (
-          <div class="postinger-media-card">
-            <div class="postinger-media-row">
+          <div class="jadwaloka-media-card">
+            <div class="jadwaloka-media-row">
               <img
-                class="postinger-media-thumb"
+                class="jadwaloka-media-thumb"
                 src={selectedImageUrl}
                 alt="Selected media"
                 onLoad={(e) => {
@@ -1063,15 +1063,15 @@ export function ComposeView({
                   }
                 }}
               />
-              <div class="postinger-media-meta">
-                <span class="postinger-media-url" title={selectedImageUrl}>
+              <div class="jadwaloka-media-meta">
+                <span class="jadwaloka-media-url" title={selectedImageUrl}>
                   {selectedImageUrl}
                 </span>
-                <div class="postinger-media-actions">
+                <div class="jadwaloka-media-actions">
                   {candidateImages.length > 1 ? (
                     <button
                       type="button"
-                      class="postinger-btn postinger-btn-secondary postinger-btn-sm"
+                      class="jadwaloka-btn jadwaloka-btn-secondary jadwaloka-btn-sm"
                       onClick={handleSwapImage}
                       disabled={submittingAction !== null || !canMutate}
                     >
@@ -1080,7 +1080,7 @@ export function ComposeView({
                   ) : null}
                   <button
                     type="button"
-                    class="postinger-btn postinger-btn-danger postinger-btn-sm"
+                    class="jadwaloka-btn jadwaloka-btn-danger jadwaloka-btn-sm"
                     onClick={() => handleSelectImage(null)}
                     disabled={submittingAction !== null || !canMutate}
                   >
@@ -1091,12 +1091,12 @@ export function ComposeView({
             </div>
 
             {showImageGrid && candidateImages.length > 1 ? (
-              <div class="postinger-media-grid">
+              <div class="jadwaloka-media-grid">
                 {candidateImages.map((imgUrl) => (
                   <button
                     key={imgUrl}
                     type="button"
-                    class={`postinger-media-grid-item${imgUrl === selectedImageUrl ? ' is-active' : ''}`}
+                    class={`jadwaloka-media-grid-item${imgUrl === selectedImageUrl ? ' is-active' : ''}`}
                     onClick={() => {
                       handleSelectImage(imgUrl);
                       setShowImageGrid(false);
@@ -1110,28 +1110,28 @@ export function ComposeView({
             ) : null}
           </div>
         ) : preservedMediaAssetIds.length > 0 ? (
-          <div class="postinger-media-card">
-            <div class="postinger-media-row">
+          <div class="jadwaloka-media-card">
+            <div class="jadwaloka-media-row">
               {preservedMediaPreview?.previewUrl ? (
                 <img
-                  class="postinger-media-thumb"
+                  class="jadwaloka-media-thumb"
                   src={preservedMediaPreview.previewUrl}
                   alt="Saved media"
                 />
               ) : (
-                <div class="postinger-media-placeholder">MEDIA</div>
+                <div class="jadwaloka-media-placeholder">MEDIA</div>
               )}
-              <div class="postinger-media-meta">
-                <span class="postinger-media-url">
+              <div class="jadwaloka-media-meta">
+                <span class="jadwaloka-media-url">
                   {preservedMediaAssetIds.length > 1
                     ? `${preservedMediaAssetIds.length} saved media items`
                     : (preservedMediaPreview?.label ?? 'Saved media attachment')}
                 </span>
-                <div class="postinger-media-actions">
+                <div class="jadwaloka-media-actions">
                   {candidateImages[0] ? (
                     <button
                       type="button"
-                      class="postinger-btn postinger-btn-secondary postinger-btn-sm"
+                      class="jadwaloka-btn jadwaloka-btn-secondary jadwaloka-btn-sm"
                       onClick={() => handleSelectImage(candidateImages[0] ?? null)}
                       disabled={submittingAction !== null || !canMutate}
                     >
@@ -1140,7 +1140,7 @@ export function ComposeView({
                   ) : null}
                   <button
                     type="button"
-                    class="postinger-btn postinger-btn-danger postinger-btn-sm"
+                    class="jadwaloka-btn jadwaloka-btn-danger jadwaloka-btn-sm"
                     onClick={handleClearPreservedMedia}
                     disabled={submittingAction !== null || !canMutate}
                   >
@@ -1151,13 +1151,13 @@ export function ComposeView({
             </div>
           </div>
         ) : (
-          <div class="postinger-media-card">
-            <div class="postinger-media-row" style={{ justifyContent: 'space-between' }}>
-              <span class="postinger-hint">No image attached</span>
+          <div class="jadwaloka-media-card">
+            <div class="jadwaloka-media-row" style={{ justifyContent: 'space-between' }}>
+              <span class="jadwaloka-hint">No image attached</span>
               {candidateImages[0] ? (
                 <button
                   type="button"
-                  class="postinger-btn postinger-btn-secondary postinger-btn-sm"
+                  class="jadwaloka-btn jadwaloka-btn-secondary jadwaloka-btn-sm"
                   onClick={() => handleSelectImage(candidateImages[0] ?? null)}
                   disabled={submittingAction !== null || !canMutate}
                 >
@@ -1169,31 +1169,31 @@ export function ComposeView({
         )}
 
         {mediaError ? (
-          <div class="postinger-alert postinger-alert-error" role="alert">
+          <div class="jadwaloka-alert jadwaloka-alert-error" role="alert">
             {mediaError}
           </div>
         ) : instagramImageWarning ? (
-          <div class="postinger-alert postinger-alert-error" role="alert">
+          <div class="jadwaloka-alert jadwaloka-alert-error" role="alert">
             {instagramImageWarning}
           </div>
         ) : null}
 
         {hasInstagram && !hasAttachedImage ? (
-          <p class="postinger-hint" style={{ color: '#b45309' }}>
+          <p class="jadwaloka-hint" style={{ color: '#b45309' }}>
             Instagram requires an image attachment.
           </p>
         ) : null}
       </div>
 
       {hasPinterest ? (
-        <div class="postinger-section">
-          <div class="postinger-section">
-            <label class="postinger-label" for="postinger-pinterest-board">
+        <div class="jadwaloka-section">
+          <div class="jadwaloka-section">
+            <label class="jadwaloka-label" for="jadwaloka-pinterest-board">
               Pinterest Board
             </label>
             <select
-              id="postinger-pinterest-board"
-              class="postinger-select"
+              id="jadwaloka-pinterest-board"
+              class="jadwaloka-select"
               value={pinterestBoardId}
               onChange={(e) => setPinterestBoardId((e.target as HTMLSelectElement).value)}
               disabled={loadingBoardsFor !== null || submittingAction !== null || !canMutate}
@@ -1210,16 +1210,16 @@ export function ComposeView({
                 ))
               )}
             </select>
-            {boardsError ? <p class="postinger-hint" style={{ color: '#dc2626' }}>{boardsError}</p> : null}
+            {boardsError ? <p class="jadwaloka-hint" style={{ color: '#dc2626' }}>{boardsError}</p> : null}
           </div>
 
-          <div class="postinger-section">
-            <label class="postinger-label" for="postinger-pinterest-link">
+          <div class="jadwaloka-section">
+            <label class="jadwaloka-label" for="jadwaloka-pinterest-link">
               Pinterest Destination Link
             </label>
             <input
-              id="postinger-pinterest-link"
-              class="postinger-input"
+              id="jadwaloka-pinterest-link"
+              class="jadwaloka-input"
               type="url"
               placeholder="https://example.com/article"
               value={pinterestLink}
@@ -1230,15 +1230,15 @@ export function ComposeView({
         </div>
       ) : null}
 
-      <div class="postinger-section">
-        <span class="postinger-label">
+      <div class="jadwaloka-section">
+        <span class="jadwaloka-label">
           {isApprover ? 'Schedule' : 'Preferred Schedule (optional)'}
         </span>
-        <div class="postinger-schedule-presets">
+        <div class="jadwaloka-schedule-presets">
           {!isEditingScheduled ? (
             <button
               type="button"
-              class={`postinger-preset-btn${scheduleMode === 'none' ? ' is-active' : ''}`}
+              class={`jadwaloka-preset-btn${scheduleMode === 'none' ? ' is-active' : ''}`}
               onClick={() => setScheduleMode('none')}
               disabled={submittingAction !== null || !canMutate}
             >
@@ -1247,7 +1247,7 @@ export function ComposeView({
           ) : null}
           <button
             type="button"
-            class={`postinger-preset-btn${scheduleMode === 'in_1_hour' ? ' is-active' : ''}`}
+            class={`jadwaloka-preset-btn${scheduleMode === 'in_1_hour' ? ' is-active' : ''}`}
             onClick={() => setScheduleMode('in_1_hour')}
             disabled={submittingAction !== null || !canMutate}
           >
@@ -1255,7 +1255,7 @@ export function ComposeView({
           </button>
           <button
             type="button"
-            class={`postinger-preset-btn${scheduleMode === 'tomorrow_9am' ? ' is-active' : ''}`}
+            class={`jadwaloka-preset-btn${scheduleMode === 'tomorrow_9am' ? ' is-active' : ''}`}
             onClick={() => setScheduleMode('tomorrow_9am')}
             disabled={submittingAction !== null || !canMutate}
           >
@@ -1263,7 +1263,7 @@ export function ComposeView({
           </button>
           <button
             type="button"
-            class={`postinger-preset-btn${scheduleMode === 'custom' ? ' is-active' : ''}`}
+            class={`jadwaloka-preset-btn${scheduleMode === 'custom' ? ' is-active' : ''}`}
             onClick={() => setScheduleMode('custom')}
             disabled={submittingAction !== null || !canMutate}
           >
@@ -1272,7 +1272,7 @@ export function ComposeView({
         </div>
 
         {!isApprover ? (
-          <p class="postinger-hint">
+          <p class="jadwaloka-hint">
             Workspace owners/admins review and schedule posts submitted for approval.
           </p>
         ) : null}
@@ -1280,7 +1280,7 @@ export function ComposeView({
         {scheduleMode === 'custom' ? (
           <input
             type="datetime-local"
-            class="postinger-input"
+            class="jadwaloka-input"
             value={customScheduleLocal}
             onInput={(e) => setCustomScheduleLocal((e.target as HTMLInputElement).value)}
             disabled={submittingAction !== null || !canMutate}
@@ -1289,12 +1289,12 @@ export function ComposeView({
       </div>
 
       {canMutate ? (
-        <div class="postinger-actions-row">
+        <div class="jadwaloka-actions-row">
           {(!editingPost || isEditingDraft) ? (
             <>
               <button
                 type="button"
-                class="postinger-btn postinger-btn-secondary"
+                class="jadwaloka-btn jadwaloka-btn-secondary"
                 disabled={submittingAction !== null || !hasDraftContent}
                 onClick={() => void handleSaveDraft()}
               >
@@ -1304,7 +1304,7 @@ export function ComposeView({
                 <>
                   <button
                     type="button"
-                    class="postinger-btn postinger-btn-secondary"
+                    class="jadwaloka-btn jadwaloka-btn-secondary"
                     disabled={submittingAction !== null}
                     onClick={() => void handleApproverAction(false)}
                   >
@@ -1312,7 +1312,7 @@ export function ComposeView({
                   </button>
                   <button
                     type="button"
-                    class="postinger-btn postinger-btn-primary"
+                    class="jadwaloka-btn jadwaloka-btn-primary"
                     disabled={submittingAction !== null}
                     onClick={() => void handleApproverAction(true)}
                   >
@@ -1322,7 +1322,7 @@ export function ComposeView({
               ) : (
                 <button
                   type="button"
-                  class="postinger-btn postinger-btn-primary"
+                  class="jadwaloka-btn jadwaloka-btn-primary"
                   disabled={submittingAction !== null}
                   onClick={() => void handleSubmitForApproval()}
                 >
@@ -1334,7 +1334,7 @@ export function ComposeView({
             <>
               <button
                 type="button"
-                class="postinger-btn postinger-btn-secondary"
+                class="jadwaloka-btn jadwaloka-btn-secondary"
                 disabled={submittingAction !== null}
                 onClick={() => void handleApproverAction(false, true)}
               >
@@ -1342,7 +1342,7 @@ export function ComposeView({
               </button>
               <button
                 type="button"
-                class="postinger-btn postinger-btn-secondary"
+                class="jadwaloka-btn jadwaloka-btn-secondary"
                 disabled={submittingAction !== null}
                 onClick={() => void handleApproverAction(false)}
               >
@@ -1350,7 +1350,7 @@ export function ComposeView({
               </button>
               <button
                 type="button"
-                class="postinger-btn postinger-btn-primary"
+                class="jadwaloka-btn jadwaloka-btn-primary"
                 disabled={submittingAction !== null}
                 onClick={() => void handleApproverAction(true)}
               >
@@ -1360,7 +1360,7 @@ export function ComposeView({
           ) : isEditingScheduled && isApprover ? (
             <button
               type="button"
-              class="postinger-btn postinger-btn-primary"
+              class="jadwaloka-btn jadwaloka-btn-primary"
               disabled={submittingAction !== null}
               onClick={() => void handleApproverAction(false, true)}
             >

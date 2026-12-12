@@ -1,4 +1,4 @@
-import { TIMEZONES, type TimezoneId } from '@postinger/shared';
+import { TIMEZONES, type TimezoneId } from '@jadwaloka/shared';
 
 export function isSupportedTimezone(tz: string): tz is TimezoneId {
   return tz in TIMEZONES;

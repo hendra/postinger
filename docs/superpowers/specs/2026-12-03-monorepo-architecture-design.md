@@ -1,9 +1,9 @@
-# Postinger.id Monorepo Architecture Design
+# Jadwaloka.id Monorepo Architecture Design
 
 **Date:** 2026-12-03
 
 ## Intent & Why
-Refactor Postinger.id from a single Astro SSR prototype into a production-ready **bun + Turborepo monorepo** with clean team separation across 4 Cloudflare Workers (`website`, `app`, `admin`, `api`).
+Refactor Jadwaloka.id from a single Astro SSR prototype into a production-ready **bun + Turborepo monorepo** with clean team separation across 4 Cloudflare Workers (`website`, `app`, `admin`, `api`).
 
 - **Market & Language:** Buffer-style social media scheduling & publishing SaaS for the Indonesian market (**Bahasa Indonesia** UI, copy, errors, and emails).
 - **Phase 1 Scope:** Focus strictly on **scheduling and publishing** for **YouTube, Instagram, Facebook, and TikTok** (single image or single video per post, max 50 MB video / 10 MB image; data model extensible to LinkedIn, X, Threads, and Pinterest in later phases). Open public signup with per-user free quotas.
@@ -45,24 +45,24 @@ Refactor Postinger.id from a single Astro SSR prototype into a production-ready 
 ### 1. Monorepo Layout (`bun` + Turborepo)
 ```text
 apps/
-  website/   # Astro static site (postinger.id)
-  app/       # Preact + Vite SPA (app.postinger.id)
-  admin/     # Preact + Vite SPA (admin.postinger.id)
-  api/       # Hono Cloudflare Worker + Cron (api.postinger.id)
+  website/   # Astro static site (jadwaloka.id)
+  app/       # Preact + Vite SPA (app.jadwaloka.id)
+  admin/     # Preact + Vite SPA (admin.jadwaloka.id)
+  api/       # Hono Cloudflare Worker + Cron (api.jadwaloka.id)
 packages/
   shared/    # Zod schemas, TS types, platform limits, Bahasa Indonesia messages
   db/        # Supabase SQL migrations, indexes, RPCs, typed Supabase client factory
   ui/        # Shared Preact components & CSS design tokens
 ```
 - **Turborepo (`turbo.json`):** Tasks `build`, `dev`, `typecheck`, `lint`, `test` with dependency-aware caching (`^build`) and outputs (`dist/**`).
-- **Domain Routing:** `postinger.id` (`website`), `app.postinger.id` (`app`), `admin.postinger.id` (`admin`), `api.postinger.id` (`api`).
+- **Domain Routing:** `jadwaloka.id` (`website`), `app.jadwaloka.id` (`app`), `admin.jadwaloka.id` (`admin`), `api.jadwaloka.id` (`api`).
 
 ### 2. Apps
 - **`apps/website` (Astro `output: 'static'`):**
   - Migrates marketing landing page, `/harga`, `/blog/*`, `robots.txt`, `sitemap.xml`, `rss.xml`.
   - **SEO, GEO, AEO & CTR Optimization:** JSON-LD structured data (`SoftwareApplication`, `Organization`, `FAQPage`, `Article`, `BreadcrumbList`), CTR-optimized Bahasa Indonesia titles/meta descriptions, `public/llms.txt` for AI search/answer engines, canonical URLs, and Open Graph/Twitter cards.
   - **Compliance Legal Pages:** `/kebijakan-privasi` and `/syarat-ketentuan` updated to explicitly include **YouTube API Services Terms of Service**, **Google Privacy Policy** (including user revocation instructions), **Meta (Instagram/Facebook) Platform Terms**, and **TikTok Developer Terms** for OAuth app review.
-  - Waitlist/newsletter CTA posts to `https://api.postinger.id/v1/subscribe`; `/harga` CTAs route to `https://app.postinger.id/signup`.
+  - Waitlist/newsletter CTA posts to `https://api.jadwaloka.id/v1/subscribe`; `/harga` CTAs route to `https://app.jadwaloka.id/signup`.
   - Static assets served with long-lived `Cache-Control` headers via Cloudflare CDN (`0 ms` Worker CPU).
 - **`apps/app` (Preact + Vite SPA):**
   - Deployed to Workers Static Assets with `not_found_handling = "single-page-application"`.
@@ -75,7 +75,7 @@ packages/
   - Gated by Supabase Auth + `role = 'admin'` (enforced server-side in `apps/api` and RLS).
   - Features: aggregated system stats, user list/search, scheduled/failed post inspection, manual retry trigger, and email/publish logs.
 - **`apps/api` (Hono on Cloudflare Worker):**
-  - Middleware: CORS (allowing `postinger.id`, `app.postinger.id`, `admin.postinger.id`), Supabase JWT verification (`authMiddleware`), admin role guard (`adminMiddleware`), and `ETag` / `caches.default` helper for read endpoints.
+  - Middleware: CORS (allowing `jadwaloka.id`, `app.jadwaloka.id`, `admin.jadwaloka.id`), Supabase JWT verification (`authMiddleware`), admin role guard (`adminMiddleware`), and `ETag` / `caches.default` helper for read endpoints.
   - Endpoints (`/v1/*`):
     - `GET /v1/health`
     - `POST /v1/subscribe` (newsletter signup + Brevo welcome/confirmation)
@@ -86,7 +86,7 @@ packages/
   - **Scheduled Publishing & Media Cleanup (Cron Trigger `* * * * *`):**
     - Calls Postgres RPC `claim_due_posts(p_limit int)` using `FOR UPDATE SKIP LOCKED` to atomically move due `posts` from `scheduled`/`retrying` to `publishing`.
     - Dispatches each target through a uniform `SocialPublisher` interface (`youtube`, `instagram`, `facebook`, `tiktok`), refreshing expired OAuth tokens if needed:
-      - **Meta (IG/FB) & TikTok:** Uses public-read UUID-keyed URLs on `https://media.postinger.id/<tigris_key>` (CNAMEd to Tigris for TikTok `PULL_FROM_URL` domain verification and Meta Graph API access).
+      - **Meta (IG/FB) & TikTok:** Uses public-read UUID-keyed URLs on `https://media.jadwaloka.id/<tigris_key>` (CNAMEd to Tigris for TikTok `PULL_FROM_URL` domain verification and Meta Graph API access).
       - **YouTube:** Uses zero-copy `ReadableStream` pass-through (`fetch(tigrisUrl)` piped to YouTube Data API v3 upload) to stay within Workers Free CPU/memory limits.
     - Updates `post_targets` and `posts` status (`published`, `partial`, `retrying` with exponential backoff up to 3 attempts, or `failed`).
     - **Media Cleanup:** Auto-deletes Tigris objects (`DELETE` via `aws4fetch`) once all `post_targets` for a post reach a terminal state (`published` or `failed`), and prunes abandoned `pending` `media_assets` older than 24 hours.

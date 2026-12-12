@@ -86,4 +86,4 @@
 
 - [ ] **Step 1:** Upgrade `Composer.tsx` media section to a multi-slide carousel tray (multi-file upload, link/URL import via `POST /v1/uploads/from-url`, library multi-pick, slide reorder left/right, remove, live per-platform carousel compatibility feedback).
 - [ ] **Step 2:** Update `BulkImport.tsx` helper text/preview for multi-media CSVs.
-- [ ] **Step 3:** Run `bun run test`, `bunx turbo run typecheck build --filter=@postinger/shared --filter=@postinger/app --filter=@postinger/api`, and CLI tests.
+- [ ] **Step 3:** Run `bun run test`, `bunx turbo run typecheck build --filter=@jadwaloka/shared --filter=@jadwaloka/app --filter=@jadwaloka/api`, and CLI tests.

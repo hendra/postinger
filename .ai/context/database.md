@@ -1,4 +1,4 @@
-# Postinger Database & Migrations
+# Jadwaloka Database & Migrations
 
 ## Canonical Migration Source
 - **Canonical directory**: `packages/db/supabase/migrations/` (`0000` through `0012` on `main`).

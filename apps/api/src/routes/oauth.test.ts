@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 import { app } from '../index';
 import { hashAgentToken } from '../lib/agent-tokens';
 import {
@@ -27,15 +27,15 @@ async function sha256Base64Url(input: string): Promise<string> {
 describe('MCP OAuth 2.1 discovery endpoints & CORS', () => {
   it('GET /.well-known/oauth-protected-resource returns protected resource metadata', async () => {
     const res = await app.request(
-      'https://api.postinger.id/.well-known/oauth-protected-resource',
+      'https://api.jadwaloka.id/.well-known/oauth-protected-resource',
       { method: 'GET' },
-      { ...TEST_ENV, API_PUBLIC_URL: 'https://api.postinger.id/' }
+      { ...TEST_ENV, API_PUBLIC_URL: 'https://api.jadwaloka.id/' }
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body).toEqual({
-      resource: 'https://api.postinger.id/v1/mcp',
-      authorization_servers: ['https://api.postinger.id'],
+      resource: 'https://api.jadwaloka.id/v1/mcp',
+      authorization_servers: ['https://api.jadwaloka.id'],
       scopes_supported: ['read', 'draft', 'schedule', 'publish'],
       bearer_methods_supported: ['header'],
     });
@@ -43,15 +43,15 @@ describe('MCP OAuth 2.1 discovery endpoints & CORS', () => {
 
   it('GET /.well-known/oauth-protected-resource/v1/mcp returns the same protected resource metadata', async () => {
     const res = await app.request(
-      'https://api.postinger.id/.well-known/oauth-protected-resource/v1/mcp',
+      'https://api.jadwaloka.id/.well-known/oauth-protected-resource/v1/mcp',
       { method: 'GET' },
-      { ...TEST_ENV, API_PUBLIC_URL: 'https://api.postinger.id' }
+      { ...TEST_ENV, API_PUBLIC_URL: 'https://api.jadwaloka.id' }
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body).toEqual({
-      resource: 'https://api.postinger.id/v1/mcp',
-      authorization_servers: ['https://api.postinger.id'],
+      resource: 'https://api.jadwaloka.id/v1/mcp',
+      authorization_servers: ['https://api.jadwaloka.id'],
       scopes_supported: ['read', 'draft', 'schedule', 'publish'],
       bearer_methods_supported: ['header'],
     });
@@ -120,7 +120,7 @@ describe('MCP OAuth 2.1 discovery endpoints & CORS', () => {
       'http://localhost/v1/mcp/tools',
       {
         method: 'POST',
-        headers: { Origin: 'https://app.postinger.id' },
+        headers: { Origin: 'https://app.jadwaloka.id' },
       },
       TEST_ENV
     );
@@ -182,7 +182,7 @@ describe('mcp-oauth helpers', () => {
       codeChallenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
       codeChallengeMethod: 'S256' as const,
       state: 'xyz',
-      resource: 'https://api.postinger.id/v1/mcp',
+      resource: 'https://api.jadwaloka.id/v1/mcp',
       exp: now + 60_000,
       nonce: 'nonce-123',
     };
@@ -197,7 +197,7 @@ describe('mcp-oauth helpers', () => {
   });
 
   it('resolves API public URL from env or request URL', () => {
-    expect(resolveApiPublicUrl({ ...TEST_ENV, API_PUBLIC_URL: 'https://api.postinger.id///' }, 'http://localhost/foo')).toBe('https://api.postinger.id');
+    expect(resolveApiPublicUrl({ ...TEST_ENV, API_PUBLIC_URL: 'https://api.jadwaloka.id///' }, 'http://localhost/foo')).toBe('https://api.jadwaloka.id');
     expect(resolveApiPublicUrl(TEST_ENV, 'http://localhost:8789/foo')).toBe('http://localhost:8789');
   });
 });
@@ -421,7 +421,7 @@ describe('OAuth 2.1 Authorization, Consent, Token Exchange, Rotation & Revocatio
 
   beforeEach(() => {
     mockAuthGetUser = mock(async () => ({
-      data: { user: { id: USER_ID, email: 'owner@postinger.test' } },
+      data: { user: { id: USER_ID, email: 'owner@jadwaloka.test' } },
       error: null,
     }));
     mockFrom = mock(() => createBuilder({ data: null, error: null }));
@@ -467,13 +467,13 @@ describe('OAuth 2.1 Authorization, Consent, Token Exchange, Rotation & Revocatio
         code_challenge_method: 'S256',
         state: 'state-123',
         scope: 'read draft',
-        resource: 'https://api.postinger.id/v1/mcp',
+        resource: 'https://api.jadwaloka.id/v1/mcp',
       });
 
       const res = await app.request(
-        `https://api.postinger.id/oauth/authorize?${params.toString()}`,
+        `https://api.jadwaloka.id/oauth/authorize?${params.toString()}`,
         { method: 'GET' },
-        { ...TEST_ENV, API_PUBLIC_URL: 'https://api.postinger.id' }
+        { ...TEST_ENV, API_PUBLIC_URL: 'https://api.jadwaloka.id' }
       );
 
       expect(res.status).toBe(302);
@@ -493,7 +493,7 @@ describe('OAuth 2.1 Authorization, Consent, Token Exchange, Rotation & Revocatio
       expect(decoded!.codeChallenge).toBe(challenge);
       expect(decoded!.codeChallengeMethod).toBe('S256');
       expect(decoded!.state).toBe('state-123');
-      expect(decoded!.resource).toBe('https://api.postinger.id/v1/mcp');
+      expect(decoded!.resource).toBe('https://api.jadwaloka.id/v1/mcp');
     });
 
     it('returns 400 directly without redirecting on invalid authorize parameters', async () => {
@@ -502,9 +502,9 @@ describe('OAuth 2.1 Authorization, Consent, Token Exchange, Rotation & Revocatio
       // 1. Unknown client_id
       mockFrom.mockImplementation(() => createBuilder({ data: null, error: null }));
       const unknownClientRes = await app.request(
-        `https://api.postinger.id/oauth/authorize?response_type=code&client_id=mcpc_missing&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&code_challenge=${challenge}&code_challenge_method=S256&state=s1`,
+        `https://api.jadwaloka.id/oauth/authorize?response_type=code&client_id=mcpc_missing&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&code_challenge=${challenge}&code_challenge_method=S256&state=s1`,
         { method: 'GET' },
-        { ...TEST_ENV, API_PUBLIC_URL: 'https://api.postinger.id' }
+        { ...TEST_ENV, API_PUBLIC_URL: 'https://api.jadwaloka.id' }
       );
       expect(unknownClientRes.status).toBe(400);
       expect(unknownClientRes.headers.get('Location')).toBeNull();
@@ -523,14 +523,14 @@ describe('OAuth 2.1 Authorization, Consent, Token Exchange, Rotation & Revocatio
         // mismatched redirect_uri
         `response_type=code&client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent('https://evil.example/cb')}&code_challenge=${challenge}&code_challenge_method=S256&state=s1`,
         // mismatched resource
-        `response_type=code&client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&code_challenge=${challenge}&code_challenge_method=S256&state=s1&resource=${encodeURIComponent('https://api.postinger.id/v1/other')}`,
+        `response_type=code&client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&code_challenge=${challenge}&code_challenge_method=S256&state=s1&resource=${encodeURIComponent('https://api.jadwaloka.id/v1/other')}`,
       ];
 
       for (const qs of badCases) {
         const res = await app.request(
-          `https://api.postinger.id/oauth/authorize?${qs}`,
+          `https://api.jadwaloka.id/oauth/authorize?${qs}`,
           { method: 'GET' },
-          { ...TEST_ENV, API_PUBLIC_URL: 'https://api.postinger.id' }
+          { ...TEST_ENV, API_PUBLIC_URL: 'https://api.jadwaloka.id' }
         );
         expect(res.status).toBe(400);
         expect(res.headers.get('Location')).toBeNull();
@@ -686,7 +686,7 @@ describe('OAuth 2.1 Authorization, Consent, Token Exchange, Rotation & Revocatio
           codeChallenge: challenge,
           codeChallengeMethod: 'S256',
           state: 'state-approve',
-          resource: 'https://api.postinger.id/v1/mcp',
+          resource: 'https://api.jadwaloka.id/v1/mcp',
           exp: Date.now() + 60_000,
           nonce: 'n3',
         },
@@ -841,7 +841,7 @@ describe('OAuth 2.1 Authorization, Consent, Token Exchange, Rotation & Revocatio
                 scopes: ['read', 'draft'],
                 redirect_uri: REDIRECT_URI,
                 code_challenge: challenge,
-                resource: 'https://api.postinger.id/v1/mcp',
+                resource: 'https://api.jadwaloka.id/v1/mcp',
                 expires_at: new Date(Date.now() + 600_000).toISOString(),
                 used_at: new Date().toISOString(),
               },
@@ -880,7 +880,7 @@ describe('OAuth 2.1 Authorization, Consent, Token Exchange, Rotation & Revocatio
         code: rawCode,
         redirect_uri: REDIRECT_URI,
         code_verifier: CODE_VERIFIER,
-        resource: 'https://api.postinger.id/v1/mcp',
+        resource: 'https://api.jadwaloka.id/v1/mcp',
       });
 
       const res = await app.request(
@@ -1330,7 +1330,7 @@ describe('OAuth 2.1 Authorization, Consent, Token Exchange, Rotation & Revocatio
         {
           method: 'OPTIONS',
           headers: {
-            Origin: 'https://app.postinger.id',
+            Origin: 'https://app.jadwaloka.id',
             'Access-Control-Request-Method': 'POST',
             'Access-Control-Request-Headers': 'Content-Type, MCP-Protocol-Version',
           },

@@ -57,28 +57,28 @@ export default defineConfig({
     plugins: [preact(), compactHtmlProduction()],
   }),
   manifest: {
-    name: 'Postinger',
-    description: 'Quick-share articles, curate images, and manage your Postinger social queue.',
+    name: 'Jadwaloka',
+    description: 'Quick-share articles, curate images, and manage your Jadwaloka social queue.',
     permissions: ['activeTab', 'contextMenus', 'storage', 'scripting'],
     host_permissions: [
-      'https://api.postinger.id/*',
-      'https://app.postinger.id/*',
+      'https://api.jadwaloka.id/*',
+      'https://app.jadwaloka.id/*',
       'http://localhost/*',
     ],
     action: {
-      default_title: 'Postinger',
+      default_title: 'Jadwaloka',
     },
     commands: {
       _execute_action: {
         suggested_key: {
           default: 'Alt+Shift+P',
         },
-        description: 'Open Postinger composer',
+        description: 'Open Jadwaloka composer',
       },
     },
     browser_specific_settings: {
       gecko: {
-        id: 'extension@postinger.id',
+        id: 'extension@jadwaloka.id',
         strict_min_version: '121.0',
       },
     },

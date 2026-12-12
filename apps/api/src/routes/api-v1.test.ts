@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 import * as publisherModule from '../cron/publisher';
 import * as analyticsSyncModule from '../cron/analytics-sync';
 import * as tigrisModule from '../lib/tigris';
@@ -94,7 +94,7 @@ function setupBaseSupabase(
       return createBuilder({ data: { role: authState.role ?? 'owner' }, error: null });
     }
     if (table === 'profiles') {
-      return createBuilder({ data: { email: 'agent@postinger.id', role: 'user' }, error: null });
+      return createBuilder({ data: { email: 'agent@jadwaloka.id', role: 'user' }, error: null });
     }
     if (table === 'workspaces') {
       return createBuilder({ data: { id: WORKSPACE_ID, name: 'Test Workspace' }, error: null });
@@ -182,7 +182,7 @@ describe('/v1/api/* Workspace REST API', () => {
           scheduledAt: '2030-01-01T00:00:00.000Z',
           targetAccountIds: [ACCOUNT_ID],
           mediaAssetIds: [MEDIA_ID],
-          platformOptions: { pinterest: { boardId: 'b1', link: 'https://postinger.id' } },
+          platformOptions: { pinterest: { boardId: 'b1', link: 'https://jadwaloka.id' } },
         }),
       }, TEST_ENV);
       await expectProblem(res, 409, 'PLATFORM_UNAVAILABLE');
@@ -1501,7 +1501,7 @@ describe('/v1/api/* Workspace REST API', () => {
       };
       expect(body.asset.id).toBe(MEDIA_ID);
       expect(body.uploadUrl).toContain('https://tigris.test/put/');
-      expect(body.publicUrl).toContain('https://media.postinger.id/');
+      expect(body.publicUrl).toContain('https://media.jadwaloka.id/');
       expect(body.expiresIn).toBe(300);
     });
 
@@ -1898,7 +1898,7 @@ describe('/v1/api/* Workspace REST API', () => {
         {
           method: 'OPTIONS',
           headers: {
-            Origin: 'https://app.postinger.id',
+            Origin: 'https://app.jadwaloka.id',
             'Access-Control-Request-Method': 'POST',
             'Access-Control-Request-Headers': 'Authorization, Content-Type, Idempotency-Key',
           },
@@ -1906,18 +1906,18 @@ describe('/v1/api/* Workspace REST API', () => {
         TEST_ENV
       );
       expect(preflight.status).toBe(204);
-      expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe('https://app.postinger.id');
+      expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe('https://app.jadwaloka.id');
       expect(preflight.headers.get('Access-Control-Allow-Headers')).toContain('Idempotency-Key');
 
       const allowedRes = await app.request(
         'http://localhost/v1/api/posts',
         {
-          headers: apiHeaders({ Origin: 'https://app.postinger.id' }),
+          headers: apiHeaders({ Origin: 'https://app.jadwaloka.id' }),
         },
         TEST_ENV
       );
       expect(allowedRes.status).toBe(200);
-      expect(allowedRes.headers.get('Access-Control-Allow-Origin')).toBe('https://app.postinger.id');
+      expect(allowedRes.headers.get('Access-Control-Allow-Origin')).toBe('https://app.jadwaloka.id');
       const expose = allowedRes.headers.get('Access-Control-Expose-Headers') ?? '';
       expect(expose).toContain('X-RateLimit-Limit');
       expect(expose).toContain('X-RateLimit-Remaining');
@@ -1955,7 +1955,7 @@ describe('/v1/api/* Workspace REST API', () => {
       const body = (await res.json()) as Record<string, unknown>;
       expect(body).toEqual({
         workspace: { id: WORKSPACE_ID, name: 'Test Workspace', role: 'owner' },
-        user: { id: USER_ID, email: 'agent@postinger.id' },
+        user: { id: USER_ID, email: 'agent@jadwaloka.id' },
         auth: {
           type: 'static',
           tokenId: TOKEN_ID,
@@ -1992,7 +1992,7 @@ describe('/v1/api/* Workspace REST API', () => {
           return createBuilder({
             data: {
               id: grantId,
-              mcp_oauth_clients: { client_name: 'Postinger CLI' },
+              mcp_oauth_clients: { client_name: 'Jadwaloka CLI' },
             },
             error: null,
           });
@@ -2015,11 +2015,11 @@ describe('/v1/api/* Workspace REST API', () => {
       const body = (await res.json()) as Record<string, unknown>;
       expect(body).toEqual({
         workspace: { id: WORKSPACE_ID, name: 'Test Workspace', role: 'owner' },
-        user: { id: USER_ID, email: 'agent@postinger.id' },
+        user: { id: USER_ID, email: 'agent@jadwaloka.id' },
         auth: {
           type: 'oauth',
           tokenId: grantId,
-          label: 'Postinger CLI',
+          label: 'Jadwaloka CLI',
           scopes: ['read', 'publish'],
         },
       });
@@ -2043,7 +2043,7 @@ describe('/v1/api/* Workspace REST API', () => {
       const body = (await res.json()) as Record<string, unknown>;
       expect(body).toEqual({
         workspace: { id: WORKSPACE_ID, name: 'Test Workspace', role: 'owner' },
-        user: { id: USER_ID, email: 'agent@postinger.id' },
+        user: { id: USER_ID, email: 'agent@jadwaloka.id' },
         auth: {
           type: 'static',
           tokenId: TOKEN_ID,

@@ -9,8 +9,8 @@ import type { ExtensionMessage, PageContext } from '../src/lib/messages';
 import { extractPageContext } from '../src/lib/page-capture';
 import extensionCss from '../src/styles/extension.css?inline';
 
-const MODAL_GUARD_KEY = Symbol.for('postinger.extension.modal.initialized');
-const MODAL_HOST_TAG = 'postinger-modal';
+const MODAL_GUARD_KEY = Symbol.for('jadwaloka.extension.modal.initialized');
+const MODAL_HOST_TAG = 'jadwaloka-modal';
 
 export default defineUnlistedScript(() => {
   const globalRecord = globalThis as Record<symbol, unknown>;

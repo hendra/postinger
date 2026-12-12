@@ -352,8 +352,8 @@ async function requestShutdown(keeper: ReturnType<typeof Bun.spawn>, reason: str
 async function main(): Promise<void> {
   const { matrixRunner, matrixTimeoutMs } = parseSupervisorArgs(process.argv.slice(2));
   // Atomic unique dirs. Never reuse existing dirs.
-  const tmpSmokeDir = ensureUniqueFreshDir("postinger-mcp-smoke", process.env.TMP_SMOKE_DIR_EXPLICIT);
-  const evidenceDir = ensureUniqueFreshDir("postinger-mcp-evidence", process.env.EVIDENCE_DIR_EXPLICIT);
+  const tmpSmokeDir = ensureUniqueFreshDir("jadwaloka-mcp-smoke", process.env.TMP_SMOKE_DIR_EXPLICIT);
+  const evidenceDir = ensureUniqueFreshDir("jadwaloka-mcp-evidence", process.env.EVIDENCE_DIR_EXPLICIT);
 
   // Create required subdirs/files inside fresh dirs only.
   mkdirSync(join(tmpSmokeDir, "home"));
@@ -364,13 +364,13 @@ async function main(): Promise<void> {
   writeFileSync(join(tmpSmokeDir, ".dev.vars"), "");
 
   const wranglerConfig = join(tmpSmokeDir, "wrangler.toml");
-  const repoRoot = "/home/hendra/Documents/projects/personal/postinger";
+  const repoRoot = "/home/hendra/Documents/projects/personal/jadwaloka";
   // tsconfig is passed as wrangler CLI arg (--tsconfig) by keeper, not in toml.
   // Reason: wrangler 4.171.0 mangled absolute tsconfig path from wrangler.toml on dev
   // (missing leading slash in resolved path), causing startup failure. The --tsconfig
   // CLI arg is supported by `wrangler dev --help` and preserves the intended tsconfig.
   writeFileSync(wranglerConfig, [
-    'name = "postinger-api-smoke"',
+    'name = "jadwaloka-api-smoke"',
     `main = "${repoRoot}/apps/api/src/index.ts"`,
     'compatibility_date = "2025-01-01"',
     'compatibility_flags = ["nodejs_compat"]',

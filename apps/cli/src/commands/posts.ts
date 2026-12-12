@@ -6,8 +6,8 @@ import {
   RestCreatePostSchema,
   RestUpdatePostSchema,
   SubmitForApprovalSchema,
-} from '@postinger/shared';
-import { CliError, PostingerClient, type CreatePostRequest, type FetchFn } from '../client';
+} from '@jadwaloka/shared';
+import { CliError, JadwalokaClient, type CreatePostRequest, type FetchFn } from '../client';
 import { getConfigPath, resolveAuth } from '../config';
 import { confirmPrompt, printError, printResult, printTable } from '../output';
 import { EXIT_CODES, type FieldError, type GlobalOptions } from '../types';
@@ -19,7 +19,7 @@ export interface PostsCommandDeps {
   confirm?: (message: string) => Promise<boolean>;
 }
 
-const POSTS_HELP = `Usage: postinger posts <command> [options]
+const POSTS_HELP = `Usage: jadwaloka posts <command> [options]
 
 Commands:
   list              List posts in the workspace
@@ -198,9 +198,9 @@ function rejectPositionals(positionals: string[]): void {
 async function resolveClient(
   opts: GlobalOptions,
   overrides: { profile?: string; apiUrl?: string },
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: PostsCommandDeps
-): Promise<PostingerClient> {
+): Promise<JadwalokaClient> {
   if (providedClient) {
     return providedClient;
   }
@@ -216,7 +216,7 @@ async function resolveClient(
   const auth = await resolveAuth(effectiveOpts, env, configPath);
   if (!auth) {
     throw new CliError(
-      'Not authenticated. Run "postinger auth login" or set POSTINGER_API_KEY.',
+      'Not authenticated. Run "jadwaloka auth login" or set JADWALOKA_API_KEY.',
       {
         code: 'NOT_AUTHENTICATED',
         exitCode: EXIT_CODES.AUTH,
@@ -224,7 +224,7 @@ async function resolveClient(
     );
   }
 
-  return new PostingerClient({
+  return new JadwalokaClient({
     auth,
     fetchFn: deps.fetchFn,
     configPath,
@@ -358,7 +358,7 @@ function truncateCaption(caption: string, maxLength = 48): string {
 async function handleList(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: PostsCommandDeps
 ): Promise<number> {
   const parsed = parseFlags(args, {
@@ -430,7 +430,7 @@ async function handleList(
 async function handleGet(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: PostsCommandDeps
 ): Promise<number> {
   const parsed = parseFlags(args, {});
@@ -500,7 +500,7 @@ async function handleGet(
 async function handleCreate(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: PostsCommandDeps
 ): Promise<number> {
   const parsed = parseFlags(args, {
@@ -596,7 +596,7 @@ async function handleCreate(
 async function handleUpdate(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: PostsCommandDeps
 ): Promise<number> {
   const parsed = parseFlags(args, {
@@ -647,7 +647,7 @@ async function handleUpdate(
 async function handleSubmit(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: PostsCommandDeps
 ): Promise<number> {
   const parsed = parseFlags(args, {
@@ -695,7 +695,7 @@ async function handleSubmit(
 async function handleWithdraw(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: PostsCommandDeps
 ): Promise<number> {
   const parsed = parseFlags(args, {});
@@ -732,7 +732,7 @@ async function handleWithdraw(
 async function handleApprove(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: PostsCommandDeps
 ): Promise<number> {
   const parsed = parseFlags(args, {
@@ -792,7 +792,7 @@ async function handleApprove(
 async function handleReject(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: PostsCommandDeps
 ): Promise<number> {
   const parsed = parseFlags(args, {
@@ -842,7 +842,7 @@ async function handleReject(
 async function handlePublish(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: PostsCommandDeps
 ): Promise<number> {
   const parsed = parseFlags(args, {});
@@ -879,7 +879,7 @@ async function handlePublish(
 async function handleDelete(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: PostsCommandDeps
 ): Promise<number> {
   const parsed = parseFlags(args, {
@@ -925,7 +925,7 @@ async function handleDelete(
 export async function runPostsCommand(
   args: string[],
   opts: GlobalOptions,
-  client?: PostingerClient,
+  client?: JadwalokaClient,
   deps: PostsCommandDeps = {}
 ): Promise<number> {
   const jsonMode = opts.json || args.includes('--json');

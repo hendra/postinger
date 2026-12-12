@@ -2,13 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Note: Per `AGENTS.md`, do not `git commit` or `git push` without explicit human authorization.
 
-**Goal:** Enforce authentic, Buffer-style platform rules across Instagram, Facebook, TikTok, YouTube, Threads, and Pinterest in Postinger to prevent failed publishes and pass platform app reviews.
+**Goal:** Enforce authentic, Buffer-style platform rules across Instagram, Facebook, TikTok, YouTube, Threads, and Pinterest in Jadwaloka to prevent failed publishes and pass platform app reviews.
 
 **Architecture:** Centralize all six platforms' limits and validation helpers in `packages/shared/src/platform-rules.ts` and `packages/shared/src/schemas.ts`. Store per-platform `captionOverride` and compliance fields (`altText`, `replyControl`, `topicTag`, `selfDeclaredMadeForKids`, TikTok commercial disclosure & music consent) in `post_targets.platform_options` (zero DB migration). Enforce the same rules in `apps/api` (`createScheduledPost`, `bulk.ts`, `social-accounts.ts`, `publishers/*.ts`) and `apps/app` (browser media inspector, `composer-validation.ts`, and Buffer-style per-platform tabs in `Composer.tsx`).
 
 **Tech Stack:** Bun, TypeScript, Zod, Hono (`apps/api`), React + Vite (`apps/app`), Supabase Postgres (`packages/db`).
 
-**Spec:** [.ai/tasks/TASK-PLATFORM-RULES/design.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-PLATFORM-RULES/design.md)
+**Spec:** [.ai/tasks/TASK-PLATFORM-RULES/design.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-PLATFORM-RULES/design.md)
 
 ## Global Constraints
 
@@ -76,7 +76,7 @@ Define `PLATFORM_RULES` with exact bounds from `design.md` Section 5, plus `reso
 
 - [ ] **Step 5: Run tests and typecheck**
 
-Run: `bun test packages/shared/src/platform-rules.test.ts && bun run --filter @postinger/shared typecheck`
+Run: `bun test packages/shared/src/platform-rules.test.ts && bun run --filter @jadwaloka/shared typecheck`
 Expected: PASS.
 
 ---
@@ -114,7 +114,7 @@ Add `captionOverride` to all six platform option schemas, add `altText` (Instagr
 
 - [ ] **Step 4: Run tests and typecheck**
 
-Run: `bun test packages/shared/ && bun run --filter @postinger/shared typecheck`
+Run: `bun test packages/shared/ && bun run --filter @jadwaloka/shared typecheck`
 Expected: PASS.
 
 ---
@@ -130,7 +130,7 @@ Expected: PASS.
 - Test: `apps/api/src/routes/social-accounts.test.ts`
 
 **Interfaces:**
-- Consumes: `validatePlatformOptionsForPost`, `validateMediaMetadata`, `resolvePlatformCaption` from `@postinger/shared`
+- Consumes: `validatePlatformOptionsForPost`, `validateMediaMetadata`, `resolvePlatformCaption` from `@jadwaloka/shared`
 - Produces:
   - `GET /v1/social-accounts/:id/tiktok-creator-info` returning `{ creatorNickname, privacyLevelOptions, commentDisabled, duetDisabled, stitchDisabled, maxVideoPostDurationSec }`
   - `createScheduledPost` enforcing `validatePlatformOptionsForPost` and `validateMediaMetadata` (when `mediaMetadata` provided)
@@ -153,7 +153,7 @@ Expected: FAIL.
 
 - [ ] **Step 4: Run API tests and typecheck**
 
-Run: `bun test apps/api/src/routes/posts.test.ts apps/api/src/routes/social-accounts.test.ts apps/api/src/routes/bulk.test.ts && bun run --filter @postinger/api typecheck`
+Run: `bun test apps/api/src/routes/posts.test.ts apps/api/src/routes/social-accounts.test.ts apps/api/src/routes/bulk.test.ts && bun run --filter @jadwaloka/api typecheck`
 Expected: PASS.
 
 ---
@@ -170,7 +170,7 @@ Expected: PASS.
 - Test: `apps/api/src/publishers/publishers.test.ts`
 
 **Interfaces:**
-- Consumes: `resolvePlatformCaption` from `@postinger/shared`
+- Consumes: `resolvePlatformCaption` from `@jadwaloka/shared`
 
 - [ ] **Step 1: Write failing tests in `apps/api/src/publishers/publishers.test.ts`**
 
@@ -193,7 +193,7 @@ Use `resolvePlatformCaption(input.caption, input.options)` in each publisher, ma
 
 - [ ] **Step 4: Run publisher tests and typecheck**
 
-Run: `bun test apps/api/src/publishers/publishers.test.ts && bun run --filter @postinger/api typecheck`
+Run: `bun test apps/api/src/publishers/publishers.test.ts && bun run --filter @jadwaloka/api typecheck`
 Expected: PASS.
 
 ---
@@ -206,7 +206,7 @@ Expected: PASS.
 - Test: `apps/app/src/lib/composer-validation.test.ts`
 
 **Interfaces:**
-- Consumes: `validatePlatformCaption`, `validateMediaMetadata`, `resolvePlatformCaption`, `validateMediaSelection` from `@postinger/shared`
+- Consumes: `validatePlatformCaption`, `validateMediaMetadata`, `resolvePlatformCaption`, `validateMediaSelection` from `@jadwaloka/shared`
 - Produces:
   - `readBrowserMediaMetadata(file: File): Promise<{ width?: number; height?: number; durationSeconds?: number }>`
   - Extended `ComposerValidationInput` supporting `mediaMetadata`, `platformCaptions` (`Partial<Record<Phase1Platform, string>>`), `tiktokCreatorInfo`, `tiktokCommercialContent`, `tiktokMusicConsent`, `youtubeMadeForKids`, `threadsReplyControl`, `threadsTopicTag`, `altTexts`
@@ -231,7 +231,7 @@ Use `URL.createObjectURL` + `Image` (`naturalWidth`, `naturalHeight`) for images
 
 - [ ] **Step 4: Run tests and typecheck**
 
-Run: `bun test apps/app/src/lib/composer-validation.test.ts && bun run --filter @postinger/app typecheck`
+Run: `bun test apps/app/src/lib/composer-validation.test.ts && bun run --filter @jadwaloka/app typecheck`
 Expected: PASS.
 
 ---
@@ -244,7 +244,7 @@ Expected: PASS.
 - Modify: `apps/app/src/pages/Composer.tsx`
 
 **Interfaces:**
-- Consumes: `PLATFORM_RULES`, `resolvePlatformCaption`, `countHashtags` from `@postinger/shared`; `readBrowserMediaMetadata` and `validateComposerInput` from `apps/app/src/lib/`
+- Consumes: `PLATFORM_RULES`, `resolvePlatformCaption`, `countHashtags` from `@jadwaloka/shared`; `readBrowserMediaMetadata` and `validateComposerInput` from `apps/app/src/lib/`
 
 - [ ] **Step 1: Add `getTikTokCreatorInfo` to `apps/app/src/lib/api.ts` and types to `apps/app/src/lib/types.ts`**
 

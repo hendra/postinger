@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { Link } from 'wouter-preact';
-import { REJECTION_REASON_MAX_LENGTH } from '@postinger/shared';
+import { REJECTION_REASON_MAX_LENGTH } from '@jadwaloka/shared';
 import {
   approvePost,
   deleteOrCancelPost,

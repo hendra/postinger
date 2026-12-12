@@ -4,7 +4,7 @@
 
 **Goal:** Integrate one-go AI template generation (`title`, `caption`, `hashtags`) into the **Template Caption** section of `/settings`.
 
-**Architecture:** Extract shared Groq request/error handling in `apps/api/src/lib/ai-caption.ts`, expose `POST /v1/ai/template` in `apps/api/src/routes/ai.ts`, and add an embedded collapsible AI Template Studio in `apps/app/src/pages/Settings.tsx` styled with Postinger's existing design tokens in `apps/app/src/styles.css`.
+**Architecture:** Extract shared Groq request/error handling in `apps/api/src/lib/ai-caption.ts`, expose `POST /v1/ai/template` in `apps/api/src/routes/ai.ts`, and add an embedded collapsible AI Template Studio in `apps/app/src/pages/Settings.tsx` styled with Jadwaloka's existing design tokens in `apps/app/src/styles.css`.
 
 **Tech Stack:** TypeScript, Hono, Zod, Preact, Bun test (`bun:test`), Vite.
 
@@ -62,7 +62,7 @@
   - Preview card displaying **Judul**, **Caption**, and **Hashtag** clearly.
   - Non-destructive apply button: `Pakai ke form` when form is empty, `Ganti isi form` when any draft field is non-empty.
 - [ ] **Step 2: Add/refine CSS in `apps/app/src/styles.css` for `.settings-ai-preview-row`, `.settings-ai-controls`, and responsive stacking**
-- [ ] **Step 3: Run `bun run typecheck` and `bun run build -w @postinger/app` to verify compilation**
+- [ ] **Step 3: Run `bun run typecheck` and `bun run build -w @jadwaloka/app` to verify compilation**
 
 ---
 

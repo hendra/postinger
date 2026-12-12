@@ -1,4 +1,4 @@
-import { DEFAULT_TIMEZONE, TIMEZONES, type TimezoneId } from '@postinger/shared';
+import { DEFAULT_TIMEZONE, TIMEZONES, type TimezoneId } from '@jadwaloka/shared';
 
 export function resolveTimezone(tz?: string | null): TimezoneId {
   if (tz && tz in TIMEZONES) return tz as TimezoneId;

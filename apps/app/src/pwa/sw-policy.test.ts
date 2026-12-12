@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { classifySwRequest } from './sw-policy';
 import { buildServiceWorkerSource } from './sw-template';
 
-const ORIGIN = 'https://app.postinger.id';
+const ORIGIN = 'https://app.jadwaloka.id';
 
 describe('classifySwRequest', () => {
   it('routes POST /share-target to share-target handler', () => {
@@ -28,7 +28,7 @@ describe('classifySwRequest', () => {
 describe('buildServiceWorkerSource', () => {
   it('embeds precache URLs, cache version, and SKIP_WAITING listener', () => {
     const src = buildServiceWorkerSource(['/', '/offline.html'], 'v123');
-    expect(src).toContain('postinger-shell-v123');
+    expect(src).toContain('jadwaloka-shell-v123');
     expect(src).toContain('/offline.html');
     expect(src).toContain('SKIP_WAITING');
     expect(src).toContain('/share-target');

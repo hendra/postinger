@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import useSWR from 'swr';
 import { Link, useSearch } from 'wouter-preact';
-import { PLATFORM_AVAILABILITY } from '@postinger/shared';
+import { PLATFORM_AVAILABILITY } from '@jadwaloka/shared';
 import { Layout } from '../components/Layout';
 import { Icon } from '../components/Icon';
 import { SocialIcon } from '../components/SocialIcon';

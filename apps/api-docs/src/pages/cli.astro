@@ -3,32 +3,32 @@ import DocsLayout from "../layouts/DocsLayout.astro";
 ---
 <DocsLayout
   title="CLI"
-  description="Instalasi dan referensi Postinger CLI untuk autentikasi, akun sosial, media, post, dan analytics."
+  description="Instalasi dan referensi Jadwaloka CLI untuk autentikasi, akun sosial, media, post, dan analytics."
   section="CLI"
 >
-  <h1>CLI Postinger</h1>
+  <h1>CLI Jadwaloka</h1>
   <p class="lead">
-    Gunakan perintah <code>postinger</code> untuk mengelola akun, media, post, dan analytics dari terminal
+    Gunakan perintah <code>jadwaloka</code> untuk mengelola akun, media, post, dan analytics dari terminal
     atau workflow CI.
   </p>
 
   <h2 id="installation">Instalasi</h2>
-  <p>CLI tersedia sebagai workspace privat di monorepo Postinger. Build dari root repository menggunakan Bun:</p>
+  <p>CLI tersedia sebagai workspace privat di monorepo Jadwaloka. Build dari root repository menggunakan Bun:</p>
   <pre><code>bun install
-bun run --filter @postinger/cli build
+bun run --filter @jadwaloka/cli build
 bun apps/cli/dist/index.js --version</code></pre>
   <p>Perintah terakhir memastikan build dapat dijalankan. Paket ini belum tersedia untuk instalasi global melalui npm. Saat menjalankan dari source, awali command dengan <code>bun apps/cli/dist/index.js</code>:</p>
   <pre><code>bun apps/cli/dist/index.js auth login
 bun apps/cli/dist/index.js accounts list</code></pre>
   <p>Login dengan browser OAuth 2.1 PKCE, atau berikan workspace API key. Lihat <a href="#auth">autentikasi</a> untuk pilihan dan pengelolaan profil.</p>
-  <p>Default API URL adalah <code>https://api.postinger.id</code>. Gunakan <code>--api-url</code> untuk mengarah ke environment lain.</p>
+  <p>Default API URL adalah <code>https://api.jadwaloka.id</code>. Gunakan <code>--api-url</code> untuk mengarah ke environment lain.</p>
 
   <h2 id="global-options">Opsi global</h2>
   <table>
     <thead><tr><th>Opsi</th><th>Deskripsi</th></tr></thead>
     <tbody>
       <tr><td><code>--json</code></td><td>Output JSON yang mudah diparse mesin.</td></tr>
-      <tr><td><code>--api-url &lt;url&gt;</code></td><td>Override base URL API (default: <code>https://api.postinger.id</code>).</td></tr>
+      <tr><td><code>--api-url &lt;url&gt;</code></td><td>Override base URL API (default: <code>https://api.jadwaloka.id</code>).</td></tr>
       <tr><td><code>--profile &lt;name&gt;</code></td><td>Gunakan profil CLI tertentu (default: <code>default</code>).</td></tr>
       <tr><td><code>-h, --help</code></td><td>Tampilkan bantuan.</td></tr>
       <tr><td><code>-V, --version</code></td><td>Tampilkan versi CLI.</td></tr>
@@ -37,10 +37,10 @@ bun apps/cli/dist/index.js accounts list</code></pre>
 
   <h2 id="auth">auth</h2>
   <p>Kelola profil autentikasi.</p>
-  <pre><code>postinger auth login
-postinger auth login --api-key pst_your_token_here
-postinger auth status
-postinger auth logout</code></pre>
+  <pre><code>jadwaloka auth login
+jadwaloka auth login --api-key pst_your_token_here
+jadwaloka auth status
+jadwaloka auth logout</code></pre>
   <table>
     <thead><tr><th>Command / opsi</th><th>Deskripsi</th></tr></thead>
     <tbody>
@@ -52,12 +52,12 @@ postinger auth logout</code></pre>
   </table>
 
   <h2 id="whoami">whoami</h2>
-  <pre><code>postinger whoami</code></pre>
+  <pre><code>jadwaloka whoami</code></pre>
   <p>Menampilkan workspace aktif, user terautentikasi, metode auth, label, dan scope.</p>
 
   <h2 id="accounts">accounts</h2>
-  <pre><code>postinger accounts list
-postinger accounts list --platform instagram --status connected</code></pre>
+  <pre><code>jadwaloka accounts list
+jadwaloka accounts list --platform instagram --status connected</code></pre>
   <table>
     <thead><tr><th>Opsi</th><th>Deskripsi</th></tr></thead>
     <tbody>
@@ -69,11 +69,11 @@ postinger accounts list --platform instagram --status connected</code></pre>
   </table>
 
   <h2 id="media">media</h2>
-  <pre><code>postinger media list
-postinger media get &lt;id&gt;
-postinger media upload ./image.jpg
-postinger media import-url https://example.com/image.jpg
-postinger media delete &lt;id&gt; --yes</code></pre>
+  <pre><code>jadwaloka media list
+jadwaloka media get &lt;id&gt;
+jadwaloka media upload ./image.jpg
+jadwaloka media import-url https://example.com/image.jpg
+jadwaloka media delete &lt;id&gt; --yes</code></pre>
   <table>
     <thead><tr><th>Command / opsi</th><th>Deskripsi</th></tr></thead>
     <tbody>
@@ -85,18 +85,18 @@ postinger media delete &lt;id&gt; --yes</code></pre>
   </table>
 
   <h2 id="posts">posts</h2>
-  <pre><code>{`postinger posts list --status scheduled
-postinger posts get <id>
+  <pre><code>{`jadwaloka posts list --status scheduled
+jadwaloka posts get <id>
 
-postinger posts create \\
+jadwaloka posts create \\
   --account <account-id> \\
   --caption "Halo dari CLI" \\
   --schedule "2026-05-01T09:00:00+07:00"
 
-postinger posts create --account <account-id> --caption-file ./caption.txt --now
-postinger posts update <id> --schedule "2026-05-02T09:00:00+07:00"
-postinger posts publish <id>
-postinger posts delete <id> --yes`}</code></pre>
+jadwaloka posts create --account <account-id> --caption-file ./caption.txt --now
+jadwaloka posts update <id> --schedule "2026-05-02T09:00:00+07:00"
+jadwaloka posts publish <id>
+jadwaloka posts delete <id> --yes`}</code></pre>
 
   <h3 id="posts-create">Opsi create</h3>
   <table>
@@ -130,9 +130,9 @@ postinger posts delete <id> --yes`}</code></pre>
   </table>
 
   <h2 id="analytics">analytics</h2>
-  <pre><code>postinger analytics overview --range 30d
-postinger analytics posts --platform instagram --range 7d
-postinger analytics sync</code></pre>
+  <pre><code>jadwaloka analytics overview --range 30d
+jadwaloka analytics posts --platform instagram --range 7d
+jadwaloka analytics sync</code></pre>
   <table>
     <thead><tr><th>Command / opsi</th><th>Deskripsi</th></tr></thead>
     <tbody>

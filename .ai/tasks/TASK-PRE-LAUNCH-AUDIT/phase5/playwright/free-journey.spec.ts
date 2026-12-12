@@ -24,7 +24,7 @@ test('Free customer journey (browser)', async ({ page }) => {
   await page.locator('input[type="password"]').first().fill(password);
   await page.getByRole('button', { name: /masuk|sign in|login/i }).first().click();
   await page.waitForURL(url => !url.toString().includes('/signin'), { timeout: 15000 });
-  await expect(page.locator('body')).toContainText(/Dashboard|Beranda|Postinger/i);
+  await expect(page.locator('body')).toContainText(/Dashboard|Beranda|Jadwaloka/i);
 
   // dashboard/plan visible
   await page.goto(`${APP}/`, { waitUntil: 'domcontentloaded' });

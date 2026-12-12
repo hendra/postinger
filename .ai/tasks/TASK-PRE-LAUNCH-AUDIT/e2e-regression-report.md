@@ -7,7 +7,7 @@
 
 | Item | Evidence |
 |---|---|
-| DB target | Local disposable Postgres/Supabase at `127.0.0.1:54322` (docker `supabase_db_postinger`, db=`postgres`, port=5432). Verified by SQL query in harness. |
+| DB target | Local disposable Postgres/Supabase at `127.0.0.1:54322` (docker `supabase_db_jadwaloka`, db=`postgres`, port=5432). Verified by SQL query in harness. |
 | Supabase Auth/API | Local Kong/Auth at `http://127.0.0.1:54321` (health 200). Admin user create/signin executed. |
 | API under test | Real Hono worker app imported from `apps/api/src/index.ts` and exercised via `app.fetch` (actual HTTP request/response through real app stack) with isolated env. |
 | Browser harness | Not executed. Chrome exists on machine but no Playwright/browser E2E harness configured in repo; no safe isolated browser E2E run completed. |
@@ -207,7 +207,7 @@ Cleanup removed 138 synthetic `p5-*` users and their 138 owned workspaces. Final
 
 ## Email verification closure (2026-12-11)
 
-The local configuration issue was resolved temporarily without editing production settings or resetting any database. `packages/db/supabase/config.toml` contains only the project id and DB major version; the existing local Auth container had `GOTRUE_MAILER_AUTOCONFIRM=true`, SMTP host `supabase_inbucket_postinger:1025`, and a default callback allowlist that omitted the dashboard callback. Inbucket was reachable at `127.0.0.1:54324`.
+The local configuration issue was resolved temporarily without editing production settings or resetting any database. `packages/db/supabase/config.toml` contains only the project id and DB major version; the existing local Auth container had `GOTRUE_MAILER_AUTOCONFIRM=true`, SMTP host `supabase_inbucket_jadwaloka:1025`, and a default callback allowlist that omitted the dashboard callback. Inbucket was reachable at `127.0.0.1:54324`.
 
 Recreated only the stateless local Auth container with confirmation required and the exact local redirect `http://127.0.0.1:5173/auth/callback` allowlisted. PostgreSQL and Inbucket were left running and untouched. `/auth/v1/settings` reported `mailer_autoconfirm:false` during the test.
 

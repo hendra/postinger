@@ -78,18 +78,18 @@ bun run typecheck
 Actual result (final passing run):
 
 ```text
-@postinger/app:typecheck: cache miss, executing ae16b23297889796
-@postinger/api:typecheck: cache miss, executing 118b11f5a9e54bef
-@postinger/shared:typecheck: $ tsc --noEmit
-@postinger/app:typecheck: $ tsc --noEmit
-@postinger/api:typecheck: $ tsc --noEmit
+@jadwaloka/app:typecheck: cache miss, executing ae16b23297889796
+@jadwaloka/api:typecheck: cache miss, executing 118b11f5a9e54bef
+@jadwaloka/shared:typecheck: $ tsc --noEmit
+@jadwaloka/app:typecheck: $ tsc --noEmit
+@jadwaloka/api:typecheck: $ tsc --noEmit
 
  Tasks:    6 successful, 6 total
 Cached:    4 cached, 6 total
   Time:    3.017s 
 ```
 
-Cached vs executed: 4 cached, 2 executed fresh (`@postinger/app:typecheck`, `@postinger/api:typecheck`).
+Cached vs executed: 4 cached, 2 executed fresh (`@jadwaloka/app:typecheck`, `@jadwaloka/api:typecheck`).
 
 Note: first typecheck attempt failed due a TS narrowing issue in the new `media-metadata.test.ts` assertion (`applied` narrowed to `null`); fixed by widening the assertion type and reran typecheck to passing.
 
@@ -104,16 +104,16 @@ bun run build
 Actual result:
 
 ```text
-@postinger/website:build: 23:34:41 [build] Complete!
-@postinger/app:build: vite v6.4.6 building for production...
-@postinger/app:build: transforming...
-@postinger/app:build: ✓ 113 modules transformed.
-@postinger/app:build: rendering chunks...
-@postinger/app:build: computing gzip size...
-@postinger/app:build: dist/index.html                   0.46 kB │ gzip:   0.30 kB
-@postinger/app:build: dist/assets/index-BoW0sUfj.css   27.22 kB │ gzip:   6.03 kB
-@postinger/app:build: dist/assets/index-sZ73986T.js   446.61 kB │ gzip: 123.41 kB
-@postinger/app:build: ✓ built in 856ms
+@jadwaloka/website:build: 23:34:41 [build] Complete!
+@jadwaloka/app:build: vite v6.4.6 building for production...
+@jadwaloka/app:build: transforming...
+@jadwaloka/app:build: ✓ 113 modules transformed.
+@jadwaloka/app:build: rendering chunks...
+@jadwaloka/app:build: computing gzip size...
+@jadwaloka/app:build: dist/index.html                   0.46 kB │ gzip:   0.30 kB
+@jadwaloka/app:build: dist/assets/index-BoW0sUfj.css   27.22 kB │ gzip:   6.03 kB
+@jadwaloka/app:build: dist/assets/index-sZ73986T.js   446.61 kB │ gzip: 123.41 kB
+@jadwaloka/app:build: ✓ built in 856ms
 
  Tasks:    3 successful, 3 total
 Cached:    2 cached, 3 total

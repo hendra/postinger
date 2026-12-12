@@ -1,5 +1,5 @@
 {
-  "name": "@postinger/admin",
+  "name": "@jadwaloka/admin",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -14,12 +14,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@postinger/shared": "workspace:*",
+    "@jadwaloka/shared": "workspace:*",
     "@supabase/supabase-js": "^2.49.0",
     "preact": "^10.25.0",
     "swr": "^2.3.0",
     "wouter-preact": "^3.3.5",
-    "@postinger/observability": "workspace:*"
+    "@jadwaloka/observability": "workspace:*"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.9.0",

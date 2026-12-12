@@ -20,7 +20,7 @@ describe('problemResponse', () => {
 
     const body = (await res.json()) as Record<string, unknown>;
     expect(body).toEqual({
-      type: 'https://api.postinger.id/problems/rate-limit-exceeded',
+      type: 'https://api.jadwaloka.id/problems/rate-limit-exceeded',
       title: 'Too Many Requests',
       status: 429,
       detail: 'Rate limit of 120 requests per minute exceeded.',
@@ -51,7 +51,7 @@ describe('problemResponse', () => {
 
     const body = (await res.json()) as Record<string, unknown>;
     expect(body).toEqual({
-      type: 'https://api.postinger.id/problems/validation-error',
+      type: 'https://api.jadwaloka.id/problems/validation-error',
       title: 'Validation Failed',
       status: 400,
       detail: 'One or more request fields are invalid.',
@@ -97,7 +97,7 @@ describe('problemResponse', () => {
       expect(res.headers.get('content-type')).toBe('application/problem+json');
       expect(res.headers.get('x-custom-header')).toBe('kept');
       const body = (await res.json()) as Record<string, unknown>;
-      expect(body.type).toBe(`https://api.postinger.id/problems/${slug}`);
+      expect(body.type).toBe(`https://api.jadwaloka.id/problems/${slug}`);
       expect(body.code).toBe(code);
       expect(body.instance).toBe(`/v1/api/test/${code}`);
     }

@@ -2,7 +2,7 @@
 
 - **Author**: Antigravity (Architect / Planner)
 - **Status**: DRAFT | READY_FOR_REVIEW | APPROVED
-- **Affected Workspaces**: `<e.g. @postinger/shared, @postinger/db, @postinger/api, @postinger/app>`
+- **Affected Workspaces**: `<e.g. @jadwaloka/shared, @jadwaloka/db, @jadwaloka/api, @jadwaloka/app>`
 - **Requires Plan Review**: Yes | No
 
 ## 1. Problem & Requirements

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 import { classifyMcpPath } from '../lib/mcp-path';
@@ -57,10 +57,10 @@ describe('MCP origin validation and middleware ordering', () => {
     expect(post.status).toBe(200);
 
     mockFrom.mockClear();
-    const preflight = await makeReq('http://localhost/v1/mcp', { method: 'OPTIONS', headers: { Origin: 'https://app.postinger.id', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID' } });
+    const preflight = await makeReq('http://localhost/v1/mcp', { method: 'OPTIONS', headers: { Origin: 'https://app.jadwaloka.id', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID' } });
     expect(preflight.status).toBe(204);
     expect(mockFrom).not.toHaveBeenCalled();
-    expect(preflight.headers.get('access-control-allow-origin')).toBe('https://app.postinger.id');
+    expect(preflight.headers.get('access-control-allow-origin')).toBe('https://app.jadwaloka.id');
   });
 
   it('rejects disallowed Origin before CORS/auth/DB across methods', async () => {
@@ -75,7 +75,7 @@ describe('MCP origin validation and middleware ordering', () => {
   });
 
   it('rejects malformed Origin and DNS-rebinding patterns', async () => {
-    const badOrigins = ['null', 'not-a-url', 'https://app.postinger.id/path', 'http://169.254.169.254', 'http://app.localhost:3000', 'http://app.postinger.id'];
+    const badOrigins = ['null', 'not-a-url', 'https://app.jadwaloka.id/path', 'http://169.254.169.254', 'http://app.localhost:3000', 'http://app.jadwaloka.id'];
     for (const origin of badOrigins) {
       mockFrom.mockClear();
       const res = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify(INIT) });
@@ -86,9 +86,9 @@ describe('MCP origin validation and middleware ordering', () => {
   });
 
   it('keeps non-MCP CORS behavior unchanged', async () => {
-    const allowed = await makeReq('http://localhost/v1/health', { method: 'OPTIONS', headers: { Origin: 'https://app.postinger.id', 'Access-Control-Request-Method': 'GET' } });
+    const allowed = await makeReq('http://localhost/v1/health', { method: 'OPTIONS', headers: { Origin: 'https://app.jadwaloka.id', 'Access-Control-Request-Method': 'GET' } });
     expect(allowed.status).toBe(204);
-    expect(allowed.headers.get('access-control-allow-origin')).toBe('https://app.postinger.id');
+    expect(allowed.headers.get('access-control-allow-origin')).toBe('https://app.jadwaloka.id');
 
     const disallowed = await makeReq('http://localhost/v1/health', { method: 'OPTIONS', headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'GET' } });
     // existing global cors returns '' for disallowed origin; behavior preserved (no 403 boundary like MCP)
@@ -120,7 +120,7 @@ describe('MCP path normalization/adversarial matrix', () => {
   for (const tc of cases) {
     it(`classifies ${tc.note} (${tc.url})`, async () => {
       mockFrom.mockClear(); mockTokenAuth(['read']);
-      const trusted = await makeReq(tc.url, { method: tc.method ?? 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify(INIT) });
+      const trusted = await makeReq(tc.url, { method: tc.method ?? 'POST', headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify(INIT) });
       expect(trusted.status).toBe(tc.trustedStatus);
       if (!tc.authExpected) expect(mockFrom).not.toHaveBeenCalled();
 
@@ -154,7 +154,7 @@ describe('MCP path normalization/adversarial matrix', () => {
     ];
     for (const tc of normalizedCases) {
       mockFrom.mockClear(); mockTokenAuth(['read']);
-      const res = await makeReq(tc.url, { method: 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify(INIT) });
+      const res = await makeReq(tc.url, { method: 'POST', headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify(INIT) });
       expect(res.status).toBe(tc.expected);
     }
   });
@@ -171,7 +171,7 @@ describe('MCP path normalization/adversarial matrix', () => {
       mockFrom.mockClear(); mockTokenAuth(['read']);
       const trusted = await makeReq(`http://localhost${p}`, {
         method: 'POST',
-        headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` },
+        headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` },
         body: JSON.stringify(INIT),
       });
       expect(trusted.status).toBe(404);
@@ -195,51 +195,51 @@ describe('MCP protocol conformance', () => {
   afterEach(() => { mock.restore(); });
 
   it('negotiates initialize version and defaults omitted MCP-Protocol-Version to 2025-03-26', async () => {
-    const res = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify({ jsonrpc:'2.0', id:1, method:'initialize', params:{ protocolVersion:'2024-11-05', capabilities:{} } }) });
+    const res = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify({ jsonrpc:'2.0', id:1, method:'initialize', params:{ protocolVersion:'2024-11-05', capabilities:{} } }) });
     const body = await res.json() as any;
     expect(body.result.protocolVersion).toBe('2025-06-18');
 
     mockFrom.mockClear(); mockTokenAuth(['read']);
-    const list = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify({ jsonrpc:'2.0', id:2, method:'tools/call', params:{ name:'list_social_accounts', arguments:{} } }) });
+    const list = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify({ jsonrpc:'2.0', id:2, method:'tools/call', params:{ name:'list_social_accounts', arguments:{} } }) });
     const listBody = await list.json() as any;
     expect(listBody.result.structuredContent).toBeUndefined(); // omitted header => 2025-03-26
   });
 
   it('rejects unsupported MCP-Protocol-Version and notifications return 202', async () => {
-    const bad = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}`, 'MCP-Protocol-Version': '2024-11-05' }, body: JSON.stringify({ jsonrpc:'2.0', id:1, method:'tools/list' }) });
+    const bad = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}`, 'MCP-Protocol-Version': '2024-11-05' }, body: JSON.stringify({ jsonrpc:'2.0', id:1, method:'tools/list' }) });
     expect(bad.status).toBe(400);
     const badBody = await bad.json() as any;
     expect(badBody.error.code).toBe(-32600);
 
-    const notif = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}`, 'MCP-Protocol-Version': '2025-06-18' }, body: JSON.stringify({ jsonrpc:'2.0', method:'notifications/initialized', params:{} }) });
+    const notif = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}`, 'MCP-Protocol-Version': '2025-06-18' }, body: JSON.stringify({ jsonrpc:'2.0', method:'notifications/initialized', params:{} }) });
     expect(notif.status).toBe(202);
     expect(await notif.text()).toBe('');
   });
 
   it('handles malformed JSON, batch rejection, unknown method, and missing tool name', async () => {
-    const malformed = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: '{' });
+    const malformed = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: '{' });
     expect(malformed.status).toBe(400);
     expect((await malformed.json() as any).error.code).toBe(-32700);
 
-    const batch = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify([{ jsonrpc:'2.0', id:1, method:'ping' }]) });
+    const batch = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify([{ jsonrpc:'2.0', id:1, method:'ping' }]) });
     expect(batch.status).toBe(400);
     expect((await batch.json() as any).error.code).toBe(-32600);
 
-    const unknown = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}`, 'MCP-Protocol-Version': '2025-06-18' }, body: JSON.stringify({ jsonrpc:'2.0', id:9, method:'foo/bar' }) });
+    const unknown = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}`, 'MCP-Protocol-Version': '2025-06-18' }, body: JSON.stringify({ jsonrpc:'2.0', id:9, method:'foo/bar' }) });
     expect(unknown.status).toBe(200);
     expect((await unknown.json() as any).error.code).toBe(-32601);
 
-    const missingName = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}`, 'MCP-Protocol-Version': '2025-06-18' }, body: JSON.stringify({ jsonrpc:'2.0', id:10, method:'tools/call', params:{} }) });
+    const missingName = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}`, 'MCP-Protocol-Version': '2025-06-18' }, body: JSON.stringify({ jsonrpc:'2.0', id:10, method:'tools/call', params:{} }) });
     expect(missingName.status).toBe(200);
     expect((await missingName.json() as any).error.code).toBe(-32602);
   });
 
   it('returns 405 for GET/DELETE and 406 for incompatible Accept', async () => {
-    const get = await makeReq('http://localhost/v1/mcp', { method: 'GET', headers: { Origin: 'https://app.postinger.id', Authorization: `Bearer ${RAW_TOKEN}` } });
+    const get = await makeReq('http://localhost/v1/mcp', { method: 'GET', headers: { Origin: 'https://app.jadwaloka.id', Authorization: `Bearer ${RAW_TOKEN}` } });
     expect(get.status).toBe(405);
     expect(get.headers.get('allow')).toContain('POST');
 
-    const badAccept = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.postinger.id', Authorization: `Bearer ${RAW_TOKEN}`, Accept: 'text/plain', 'Content-Type': 'application/json' }, body: JSON.stringify(INIT) });
+    const badAccept = await makeReq('http://localhost/v1/mcp', { method: 'POST', headers: { Origin: 'https://app.jadwaloka.id', Authorization: `Bearer ${RAW_TOKEN}`, Accept: 'text/plain', 'Content-Type': 'application/json' }, body: JSON.stringify(INIT) });
     expect(badAccept.status).toBe(406);
   });
 });
@@ -309,7 +309,7 @@ describe('MCP double-encoding and malformed-encoding fail-closed classification'
     expect(health.status).not.toBe(403);
 
     mockFrom.mockClear();
-    const posts = await makeReq('http://localhost/v1/posts', { method: 'OPTIONS', headers: { Origin: 'https://app.postinger.id', 'Access-Control-Request-Method': 'GET' } });
+    const posts = await makeReq('http://localhost/v1/posts', { method: 'OPTIONS', headers: { Origin: 'https://app.jadwaloka.id', 'Access-Control-Request-Method': 'GET' } });
     expect(posts.status).toBe(204);
   });
 });
@@ -331,7 +331,7 @@ describe('MCP arbitrary-depth nested encoding fail-closed classification', () =>
       mockFrom.mockClear(); mockTokenAuth(['read']);
       const trusted = await makeReq(`http://localhost${p}`, {
         method: 'POST',
-        headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` },
+        headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` },
         body: JSON.stringify(INIT),
       });
       expect(trusted.status).toBe(404);
@@ -372,7 +372,7 @@ describe('MCP arbitrary-depth nested encoding fail-closed classification', () =>
     ];
     for (const p of paths) {
       mockFrom.mockClear(); mockTokenAuth(['read']);
-      const trusted = await makeReq(`http://localhost${p}`, { method: 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify(INIT) });
+      const trusted = await makeReq(`http://localhost${p}`, { method: 'POST', headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify(INIT) });
       expect(trusted.status).toBe(404);
       expect(mockFrom).not.toHaveBeenCalled();
 
@@ -395,7 +395,7 @@ describe('MCP arbitrary-depth nested encoding fail-closed classification', () =>
     ];
     for (const p of paths) {
       mockFrom.mockClear(); mockTokenAuth(['read']);
-      const trusted = await makeReq(`http://localhost${p}`, { method: 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify(INIT) });
+      const trusted = await makeReq(`http://localhost${p}`, { method: 'POST', headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify(INIT) });
       expect(trusted.status).toBe(404);
       expect(mockFrom).not.toHaveBeenCalled();
 
@@ -440,7 +440,7 @@ describe('MCP arbitrary-depth nested encoding fail-closed classification', () =>
     ];
     for (const url of cases) {
       mockFrom.mockClear(); mockTokenAuth(['read']);
-      const trusted = await makeReq(url, { method: 'POST', headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify(INIT) });
+      const trusted = await makeReq(url, { method: 'POST', headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` }, body: JSON.stringify(INIT) });
       expect(trusted.status).toBe(200);
 
       mockFrom.mockClear(); mockTokenAuth(['read']);
@@ -473,10 +473,10 @@ describe('MCP arbitrary-depth nested encoding fail-closed classification', () =>
     mockFrom.mockClear();
     const preflight = await makeReq('http://localhost/v1/posts?tag=foo%20bar', {
       method: 'OPTIONS',
-      headers: { Origin: 'https://app.postinger.id', 'Access-Control-Request-Method': 'GET' },
+      headers: { Origin: 'https://app.jadwaloka.id', 'Access-Control-Request-Method': 'GET' },
     });
     expect(preflight.status).toBe(204);
-    expect(preflight.headers.get('access-control-allow-origin')).toBe('https://app.postinger.id');
+    expect(preflight.headers.get('access-control-allow-origin')).toBe('https://app.jadwaloka.id');
   });
 });
 
@@ -539,7 +539,7 @@ describe('MCP classifier linear-time adversarial cases', () => {
     mockFrom.mockClear(); mockTokenAuth(['read']);
     const trusted = await makeReq(`http://localhost${p}`, {
       method: 'POST',
-      headers: { Origin: 'https://app.postinger.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` },
+      headers: { Origin: 'https://app.jadwaloka.id', 'Content-Type': 'application/json', Authorization: `Bearer ${RAW_TOKEN}` },
       body: JSON.stringify(INIT),
     });
     expect(trusted.status).toBe(404);

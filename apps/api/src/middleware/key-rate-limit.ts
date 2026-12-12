@@ -1,5 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
-import { MESSAGES_ID, computeMonthlyApiLimit } from '@postinger/shared';
+import { MESSAGES_ID, computeMonthlyApiLimit } from '@jadwaloka/shared';
 import type { AppEnv } from '../types';
 import { countActiveSocialAccounts, getUtcMonthWindow, getWorkspacePlan } from '../lib/plans';
 import { problemResponse } from '../lib/problem-details';

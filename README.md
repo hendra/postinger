@@ -1,4 +1,4 @@
-# Postinger.id
+# Jadwaloka.id
 
 MVP scheduler untuk creator dan UMKM Indonesia: hubungkan akun sosial, buat posting, jadwalkan/terbitkan sekarang, lalu pantau statusnya.
 
@@ -29,10 +29,10 @@ bun install
 cp apps/api/.dev.vars.example apps/api/.dev.vars  # then fill secrets
 
 # run services
-bun run dev -w @postinger/api      # http://localhost:8789
-bun run dev -w @postinger/app      # http://localhost:5173
-bun run dev -w @postinger/admin    # http://localhost:5174
-bun run dev -w @postinger/website  # http://localhost:4321
+bun run dev -w @jadwaloka/api      # http://localhost:8789
+bun run dev -w @jadwaloka/app      # http://localhost:5173
+bun run dev -w @jadwaloka/admin    # http://localhost:5174
+bun run dev -w @jadwaloka/website  # http://localhost:4321
 ```
 
 Public frontend env values live in `.env.development` / `.env.production` inside each web app (staging is sourced from GitHub environment vars in CI). Only public `PUBLIC_*` values belong there (no service-role secrets).
@@ -63,10 +63,10 @@ bun run build
 Build/deploy per environment (staging or production). See `docs/environments.md` for URL matrix, secrets, OAuth redirect URIs, and one-time setup.
 
 ```bash
-bun run deploy:staging -w @postinger/api
-bun run deploy:production -w @postinger/api
-bun run deploy:production -w @postinger/app
-bun run deploy:production -w @postinger/website
+bun run deploy:staging -w @jadwaloka/api
+bun run deploy:production -w @jadwaloka/api
+bun run deploy:production -w @jadwaloka/app
+bun run deploy:production -w @jadwaloka/website
 ```
 
 ## Demo workspace seed (development/staging only)
@@ -83,7 +83,7 @@ Required env vars:
 ```bash
 SUPABASE_URL=... \
 SUPABASE_SERVICE_ROLE_KEY=... \
-DEMO_EMAIL=demo@postinger.id \
+DEMO_EMAIL=demo@jadwaloka.id \
 DEMO_PASSWORD='use-a-strong-temp-password' \
 DEMO_SEED_ENV=development \
 bun run seed:demo

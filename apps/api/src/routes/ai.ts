@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { MESSAGES_ID, PHASE1_PLATFORMS } from '@postinger/shared';
+import { MESSAGES_ID, PHASE1_PLATFORMS } from '@jadwaloka/shared';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';

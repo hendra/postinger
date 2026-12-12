@@ -12,7 +12,7 @@ interface Props {
 }
 
 const {
-  title = "Postinger: Jadwalkan Konten Sosial Media dengan AI",
+  title = "Jadwaloka: Jadwalkan Konten Sosial Media dengan AI",
   description = "Siapkan konten dengan AI Caption, approval tim, MCP, dan REST API. Publikasi tersedia untuk Instagram dan Facebook.",
   jsonLd,
   image = "/og-image.jpg",
@@ -21,7 +21,7 @@ const {
   noindex = false,
 } = Astro.props;
 
-const site = Astro.site?.toString().replace(/\/$/, "") || import.meta.env.PUBLIC_SITE_URL || "https://postinger-website.nicholash3ndra.workers.dev";
+const site = Astro.site?.toString().replace(/\/$/, "") || import.meta.env.PUBLIC_SITE_URL || "https://jadwaloka-website.nicholash3ndra.workers.dev";
 const canonical = canonicalProp || new URL(Astro.url.pathname, site).toString();
 const imageUrl = new URL(image, site).toString();
 const defaultLd = noindex
@@ -31,18 +31,18 @@ const defaultLd = noindex
         "@context": "https://schema.org",
         "@type": "Organization",
         "@id": `${site}/#organization`,
-        name: "Postinger.id",
+        name: "Jadwaloka.id",
         url: `${site}/`,
         logo: {
           "@type": "ImageObject",
           url: `${site}/og-image.png`,
         },
-        email: "halo@postinger.id",
+        email: "halo@jadwaloka.id",
         areaServed: "ID",
         contactPoint: {
           "@type": "ContactPoint",
           contactType: "customer support",
-          email: "halo@postinger.id",
+          email: "halo@jadwaloka.id",
           availableLanguage: ["id", "en"],
         },
       },
@@ -50,7 +50,7 @@ const defaultLd = noindex
         "@context": "https://schema.org",
         "@type": "WebSite",
         "@id": `${site}/#website`,
-        name: "Postinger.id",
+        name: "Jadwaloka.id",
         url: `${site}/`,
         inLanguage: "id-ID",
         publisher: { "@id": `${site}/#organization` },
@@ -73,7 +73,7 @@ const pageJsonLd = [...defaultLd, ...(jsonLd ? (Array.isArray(jsonLd) ? jsonLd :
 
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="id_ID" />
-    <meta property="og:site_name" content="Postinger.id" />
+    <meta property="og:site_name" content="Jadwaloka.id" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />

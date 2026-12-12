@@ -1,29 +1,29 @@
-# Architecture Assessment: Postinger MCP Server
+# Architecture Assessment: Jadwaloka MCP Server
 
 ## 1. Existing Implementation Audit (Verified from Source)
 
 ### 1.1 Server Initialization & Transport
-- **File**: [apps/api/src/routes/mcp.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/mcp.ts) (mounted at `/v1/mcp` in [apps/api/src/index.ts#L73](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/index.ts#L73)).
-- **SDK**: No MCP SDK is installed in [apps/api/package.json](file:///home/hendra/Documents/projects/personal/postinger/apps/api/package.json), which currently pins `zod: ^3.23.8`.
+- **File**: [apps/api/src/routes/mcp.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/mcp.ts) (mounted at `/v1/mcp` in [apps/api/src/index.ts#L73](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/index.ts#L73)).
+- **SDK**: No MCP SDK is installed in [apps/api/package.json](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/package.json), which currently pins `zod: ^3.23.8`.
   - *Unverified*: `@modelcontextprotocol/sdk@1.32.2` and `@modelcontextprotocol/server@2.4.0` npm metadata and compatibility with `apps/api`'s `zod@^3.23.8` in `wrangler dev` + `vitest` are not verified.
-- **Protocol Version**: Hardcoded `protocolVersion: '2024-11-05'` in `initialize` ([mcp.ts#L541](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/mcp.ts#L541)). Does not inspect `params.protocolVersion` or `MCP-Protocol-Version`.
-- **Origin Validation**: None on `/v1/mcp`. Global `cors(...)` in [apps/api/src/index.ts#L39-L58](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/index.ts#L39-L58) returns `''` for disallowed origins (omitting CORS response headers) rather than rejecting requests with `403`.
+- **Protocol Version**: Hardcoded `protocolVersion: '2024-11-05'` in `initialize` ([mcp.ts#L541](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/mcp.ts#L541)). Does not inspect `params.protocolVersion` or `MCP-Protocol-Version`.
+- **Origin Validation**: None on `/v1/mcp`. Global `cors(...)` in [apps/api/src/index.ts#L39-L58](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/index.ts#L39-L58) returns `''` for disallowed origins (omitting CORS response headers) rather than rejecting requests with `403`.
 - **HTTP Methods**: Only `mcpRoutes.post('/')` is registered. `GET /v1/mcp` and `DELETE /v1/mcp` fall through to Hono's `app.notFound` (`404`).
 - **Content Negotiation**: Always returns `application/json` (or `204` for notifications). Does not negotiate `Accept: text/event-stream`.
-- **Runtime & Deployment**: Cloudflare Workers ([apps/api/wrangler.toml](file:///home/hendra/Documents/projects/personal/postinger/apps/api/wrangler.toml)) with `compatibility_date = "2025-01-01"` and `compatibility_flags = ["nodejs_compat"]`. **Staging shares the production Supabase project and Tigris bucket** (`.ai/context/architecture.md`).
+- **Runtime & Deployment**: Cloudflare Workers ([apps/api/wrangler.toml](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/wrangler.toml)) with `compatibility_date = "2025-01-01"` and `compatibility_flags = ["nodejs_compat"]`. **Staging shares the production Supabase project and Tigris bucket** (`.ai/context/architecture.md`).
 
 ### 1.2 Authentication & Authorization
-- **Middleware**: `mcpRoutes.use('*', agentTokenAuthMiddleware)` ([mcp.ts#L10](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/mcp.ts#L10), [agent-token-auth.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/middleware/agent-token-auth.ts)).
-- **Token Format**: Static workspace-scoped Bearer tokens (`pst_<32+ base64url chars>`), SHA-256 hashed via `hashAgentToken` ([agent-tokens.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/lib/agent-tokens.ts)).
-- **Checks**: Verifies `workspace_agent_tokens`, `revoked_at`, `expires_at`, `workspace_members.status = 'active'`, and `workspaces` row. Sets `Cache-Control: private, no-store`. Never uses `resolveWorkspaceForUser` personal-workspace fallback ([workspace.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/lib/workspace.ts)).
+- **Middleware**: `mcpRoutes.use('*', agentTokenAuthMiddleware)` ([mcp.ts#L10](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/mcp.ts#L10), [agent-token-auth.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/middleware/agent-token-auth.ts)).
+- **Token Format**: Static workspace-scoped Bearer tokens (`pst_<32+ base64url chars>`), SHA-256 hashed via `hashAgentToken` ([agent-tokens.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/lib/agent-tokens.ts)).
+- **Checks**: Verifies `workspace_agent_tokens`, `revoked_at`, `expires_at`, `workspace_members.status = 'active'`, and `workspaces` row. Sets `Cache-Control: private, no-store`. Never uses `resolveWorkspaceForUser` personal-workspace fallback ([workspace.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/lib/workspace.ts)).
 - **OAuth 2.1**: Not implemented.
 
 ### 1.3 Tools, Rate Limiting & Tests
 - **Tools**: 7 tools (`list_social_accounts`, `list_posts`, `get_content_calendar`, `get_post_analytics`, `generate_caption`, `create_draft` which inserts a `scheduled` row +365 days, `schedule_post`).
 - **Duplication**: `generate_caption` and `create_draft`/`schedule_post` replicate logic from `apps/api/src/routes/ai.ts` and `posts.ts`.
-- **Rate Limiting**: Not applied to `/v1/mcp`. Existing `userRateLimit` ([rate-limit.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/middleware/rate-limit.ts)) is **in-memory per Worker isolate only** (`.ai/context/security.md`) and does not emit `Retry-After`.
-- **CORS**: Global CORS in [apps/api/src/index.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/index.ts#L55) allows `['Content-Type', 'Authorization']`; missing `Mcp-Session-Id`, `MCP-Protocol-Version`, `Last-Event-ID`, and `exposeHeaders`.
-- **Tests**: [apps/api/src/routes/mcp.test.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/mcp.test.ts) has 7 mocked unit tests.
+- **Rate Limiting**: Not applied to `/v1/mcp`. Existing `userRateLimit` ([rate-limit.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/middleware/rate-limit.ts)) is **in-memory per Worker isolate only** (`.ai/context/security.md`) and does not emit `Retry-After`.
+- **CORS**: Global CORS in [apps/api/src/index.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/index.ts#L55) allows `['Content-Type', 'Authorization']`; missing `Mcp-Session-Id`, `MCP-Protocol-Version`, `Last-Event-ID`, and `exposeHeaders`.
+- **Tests**: [apps/api/src/routes/mcp.test.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/mcp.test.ts) has 7 mocked unit tests.
 
 ---
 
@@ -48,7 +48,7 @@
 - Replace reliance on per-isolate `userRateLimit` with **Cloudflare WAF Rate Limiting rules** (or Workers Rate Limiting binding) keyed by IP (pre-auth), `client_id` (CIMD/DCR), and `workspace_id:token_id` (post-auth, including `generate_caption` cap), returning `429` + `Retry-After`.
 
 ### 2.3 Phases 3–4: OAuth 2.1, Browser State Machine & CIMD/DCR *(Design-Only / Security-Gated)*
-- **Canonical Discovery (RFC 9728 & RFC 8414)**: `API_PUBLIC_URL`-derived `resource` (`https://api.postinger.id/v1/mcp` in prod), `/.well-known/oauth-protected-resource` + `/.well-known/oauth-protected-resource/v1/mcp`, `/.well-known/oauth-authorization-server`, and `WWW-Authenticate: Bearer resource_metadata="..."`.
+- **Canonical Discovery (RFC 9728 & RFC 8414)**: `API_PUBLIC_URL`-derived `resource` (`https://api.jadwaloka.id/v1/mcp` in prod), `/.well-known/oauth-protected-resource` + `/.well-known/oauth-protected-resource/v1/mcp`, `/.well-known/oauth-authorization-server`, and `WWW-Authenticate: Bearer resource_metadata="..."`.
 - **Browser/Session State Machine**:
   - `GET /oauth/authorize` sets a short-lived `HttpOnly; Secure; SameSite=Lax` signed authorization-session cookie binding `state`, `client_id`, `redirect_uri`, `code_challenge` (`S256` only), `resource`, `scope`, and CSRF nonce.
   - `POST /oauth/authorize/decision` requires Supabase JWT + signed auth-session cookie + CSRF nonce + active `workspace_members` for the single chosen workspace, atomically consumes the auth session, and mints a 120s single-use code.

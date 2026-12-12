@@ -1,4 +1,4 @@
-import { MAX_BULK_CSV_ROWS, MESSAGES_ID } from '@postinger/shared';
+import { MAX_BULK_CSV_ROWS, MESSAGES_ID } from '@jadwaloka/shared';
 
 export const BULK_CSV_MAX_FILE_BYTES = 256 * 1024;
 

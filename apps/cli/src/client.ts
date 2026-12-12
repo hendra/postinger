@@ -6,7 +6,7 @@ import type {
   RestCreatePostInput,
   RestUpdatePostInput,
   SubmitForApprovalInput,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 import { loadCredentials, saveCredentials } from './config';
 import { EXIT_CODES, type FieldError, type ResolvedAuth } from './types';
 
@@ -18,7 +18,7 @@ export interface RefreshedTokens {
   expiresAt?: string;
 }
 
-export interface PostingerClientOptions {
+export interface JadwalokaClientOptions {
   auth: ResolvedAuth;
   fetchFn?: FetchFn;
   onTokenRefresh?: (tokens: RefreshedTokens, auth: ResolvedAuth) => Promise<void> | void;
@@ -378,7 +378,7 @@ async function persistRefreshedProfile(
   await saveCredentials(creds, configPath);
 }
 
-export class PostingerClient {
+export class JadwalokaClient {
   private auth: ResolvedAuth;
   private readonly fetchFn: FetchFn;
   private readonly onTokenRefresh?: (
@@ -389,7 +389,7 @@ export class PostingerClient {
   private readonly now: () => number;
   private refreshPromise: Promise<void> | null = null;
 
-  constructor(opts: PostingerClientOptions) {
+  constructor(opts: JadwalokaClientOptions) {
     this.auth = { ...opts.auth };
     this.fetchFn = opts.fetchFn ?? globalThis.fetch.bind(globalThis);
     this.onTokenRefresh = opts.onTokenRefresh;
@@ -452,7 +452,7 @@ export class PostingerClient {
 
     if (!this.auth.refreshToken) {
       throw new CliError(
-        'OAuth access token expired and no refresh token is available. Run "postinger auth login" again.',
+        'OAuth access token expired and no refresh token is available. Run "jadwaloka auth login" again.',
         {
           status: 401,
           code: 'UNAUTHORIZED',

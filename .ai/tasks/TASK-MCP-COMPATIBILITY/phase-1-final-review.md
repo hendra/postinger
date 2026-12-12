@@ -49,7 +49,7 @@ Several rules are reasonable compatibility choices but are not established as MC
 - `400` for tool-call invalid params likewise needs a stated JSON-RPC/SDK mapping. A valid request-level response and a transport rejection are different cases.
 - The handoff’s `initialize` fallback for an unsupported body protocol version is compatible with the lifecycle counter-offer model, but it should state that the client decides whether to continue. It is not equivalent to accepting the client’s requested version.
 
-The handoff should include a small table distinguishing normative requirements, permissive compatibility behavior, and Postinger-specific policy for each status, media type, and version case.
+The handoff should include a small table distinguishing normative requirements, permissive compatibility behavior, and Jadwaloka-specific policy for each status, media type, and version case.
 
 ### High — Tenant-negative acceptance is not fully aligned with current business behavior
 
@@ -101,7 +101,7 @@ The 2025-06-18 lifecycle also requires initialization as the first interaction a
 - The seven tool names and scope categories match the current route: `list_social_accounts`, `list_posts`, `get_content_calendar`, `get_post_analytics`, `generate_caption`, `create_draft`, and `schedule_post` ([mcp.ts:21-123](../../../apps/api/src/routes/mcp.ts)).
 - The handoff correctly identifies the current `number` limits, loose `platformOptions`, and `create_draft` required-field mismatch. It also correctly requires explicit platform option sub-schemas based on `PlatformOptionsSchema` ([schemas.ts:75-127](../../../packages/shared/src/schemas.ts)).
 - The handoff’s “matching” requirement must specify whether each nested object is `additionalProperties: false`; the shared Zod schemas for `instagram` and `facebook` are currently empty non-strict objects, while `PlatformOptionsSchema` itself is strict. This is an actual JSON Schema contract decision, not just formatting.
-- `generate_caption` is read-only with respect to Postinger records but causes an external LLM request and cost. The annotation can remain `readOnlyHint: true`, but the description and test contract should make the external side effect/cost explicit; `readOnlyHint` must not be interpreted as “free” or “offline.”
+- `generate_caption` is read-only with respect to Jadwaloka records but causes an external LLM request and cost. The annotation can remain `readOnlyHint: true`, but the description and test contract should make the external side effect/cost explicit; `readOnlyHint` must not be interpreted as “free” or “offline.”
 - `agentTokenAuthMiddleware` preserves `pst_*` format validation, hash lookup, expiry/revocation checks, active membership, workspace existence, explicit workspace context, and private no-store response caching ([agent-token-auth.ts:7-78](../../../apps/api/src/middleware/agent-token-auth.ts)). The handoff’s requirement to leave it unchanged is compatible with backward compatibility.
 - The handoff correctly prevents representing the existing in-memory limiter as cross-isolate protection. Public exposure and OAuth must remain blocked until durable/upstream controls exist.
 - The required negative tests cover the most important foreign identifiers and header override. Add assertions that the Supabase query predicates always contain the token workspace and that no write is attempted after any ownership failure.
@@ -127,7 +127,7 @@ All checks were read-only with respect to application behavior; no deployment, m
 |---|---|
 | `git status --short` | Existing untracked `.ai/tasks/`, `packages/db/supabase/.temp/`, and `packages/db/supabase/packages/`; no tracked application diff observed before this review. |
 | `git worktree list` | One worktree on `main`; no PR/worktree cleanup was applicable. |
-| `bun run test -w @postinger/api` | Started with migration validation passed and repository/Turbo cache output showing passing suites, including the existing MCP tests, but no clean final exit was captured before the restricted session was interrupted. This is not evidence that the revised handoff tests exist or pass. |
+| `bun run test -w @jadwaloka/api` | Started with migration validation passed and repository/Turbo cache output showing passing suites, including the existing MCP tests, but no clean final exit was captured before the restricted session was interrupted. This is not evidence that the revised handoff tests exist or pass. |
 | `bun --cwd apps/api vitest run src/routes/mcp.test.ts` | **Blocked/failed in this managed read-only environment**: Vitest attempted to create `/tmp/...` and write `apps/api/node_modules/.vite/vitest/results.json` (`EROFS`). No test count was produced. |
 | `bun --cwd apps/api run typecheck` | Not executed: command form was rejected by Bun’s workspace CLI; no typecheck result claimed. |
 | `git diff --check` | Passed; no whitespace errors in the tracked diff. |

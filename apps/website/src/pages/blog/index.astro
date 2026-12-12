@@ -5,16 +5,16 @@ import Navbar from '../../components/Navbar.astro';
 import Footer from '../../components/Footer.astro';
 import { blogPosts, formatBlogDate } from '../../data/blog';
 
-const jsonLd = { "@context": "https://schema.org", "@type": "Blog", "name": "Blog Postinger.id", "url": `${(import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || "https://postinger-website.nicholash3ndra.workers.dev").replace(/\/$/, "")}/blog`, "description": "Panduan AI Caption, MCP OAuth 2.1, otomasi n8n/API, publikasi Instagram dan Facebook, serta update produk Postinger." };
+const jsonLd = { "@context": "https://schema.org", "@type": "Blog", "name": "Blog Jadwaloka.id", "url": `${(import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || "https://jadwaloka-website.nicholash3ndra.workers.dev").replace(/\/$/, "")}/blog`, "description": "Panduan AI Caption, MCP OAuth 2.1, otomasi n8n/API, publikasi Instagram dan Facebook, serta update produk Jadwaloka." };
 ---
-<Layout title="Blog Postinger: Panduan AI dan Penjadwalan Konten" description="Panduan AI Caption, integrasi MCP, persetujuan tim, dan publikasi Instagram serta Facebook dari tim Postinger." jsonLd={jsonLd}>
+<Layout title="Blog Jadwaloka: Panduan AI dan Penjadwalan Konten" description="Panduan AI Caption, integrasi MCP, persetujuan tim, dan publikasi Instagram serta Facebook dari tim Jadwaloka." jsonLd={jsonLd}>
   <div class="min-h-dvh overflow-x-clip bg-white font-sans text-[#0B0B1A]">
     <Announcement />
     <Navbar />
     <main class="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
       <p class="inline-flex rounded-full bg-[#E9E5FF] px-3 py-1 text-xs font-extrabold text-[#5B3DF5]">BLOG • PANDUAN & UPDATE</p>
       <h1 class="mt-4 font-display text-[clamp(2rem,5vw,3rem)] font-extrabold tracking-tight">Panduan biar<br />konsisten posting.</h1>
-      <p class="mt-4 max-w-2xl text-[16px] leading-relaxed text-[#5B5B72]">Artikel praktis untuk creator, UMKM, tim agensi, dan developer. Bahas AI Caption, integrasi MCP dan REST API, serta strategi konten. Publikasi Postinger saat ini tersedia untuk Instagram dan Facebook.</p>
+      <p class="mt-4 max-w-2xl text-[16px] leading-relaxed text-[#5B5B72]">Artikel praktis untuk creator, UMKM, tim agensi, dan developer. Bahas AI Caption, integrasi MCP dan REST API, serta strategi konten. Publikasi Jadwaloka saat ini tersedia untuk Instagram dan Facebook.</p>
 
       {blogPosts.length === 0 ? (
         <div class="blog-empty">
@@ -46,7 +46,7 @@ const jsonLd = { "@context": "https://schema.org", "@type": "Blog", "name": "Blo
           <h2 class="blog-cta-title" style="margin-top:8px">Coba jadwalkan posting dengan AI sekarang</h2>
           <p class="blog-cta-text" style="margin-top:8px">Mulai gratis tanpa kartu kredit. AI Caption, MCP OAuth 2.1, dan Team Approval membantu menyiapkan konten untuk publikasi Instagram dan Facebook.</p>
         </div>
-        <a href="https://app.postinger.id/signup" class="blog-cta-btn">Mulai Gratis →</a>
+        <a href="https://app.jadwaloka.id/signup" class="blog-cta-btn">Mulai Gratis →</a>
       </div>
     </main>
     <Footer />

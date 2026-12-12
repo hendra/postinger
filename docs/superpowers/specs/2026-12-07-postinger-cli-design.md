@@ -1,4 +1,4 @@
-# Postinger CLI (`postinger`) Design Document
+# Jadwaloka CLI (`jadwaloka`) Design Document
 
 **Date:** 2026-12-07
 **Status:** Draft (Pending Builder Check & Human Approval)
@@ -8,20 +8,20 @@
 
 ## 1. Intent & Why
 
-Postinger already exposes a workspace-scoped REST API at `/v1/api` (`apps/api/src/routes/api-v1.ts`) and an OAuth 2.1 PKCE server (`/oauth/*`). However, customers who prefer terminal workflows, scripting, or CI/CD automation have no official command-line client.
+Jadwaloka already exposes a workspace-scoped REST API at `/v1/api` (`apps/api/src/routes/api-v1.ts`) and an OAuth 2.1 PKCE server (`/oauth/*`). However, customers who prefer terminal workflows, scripting, or CI/CD automation have no official command-line client.
 
-This project introduces `postinger` (`apps/cli`), a Buffer-style customer-facing CLI built with Bun. It lets customers authenticate from their browser (OAuth 2.1 PKCE) or with a workspace API key, inspect their active workspace and connected social accounts, upload media, manage drafts/scheduled/published posts, and view account statistics and top-performing posts.
+This project introduces `jadwaloka` (`apps/cli`), a Buffer-style customer-facing CLI built with Bun. It lets customers authenticate from their browser (OAuth 2.1 PKCE) or with a workspace API key, inspect their active workspace and connected social accounts, upload media, manage drafts/scheduled/published posts, and view account statistics and top-performing posts.
 
 ---
 
 ## 2. Goals, Non-Goals, and Anti-Goals
 
 ### Goals
-- **Customer-ready installation:** Ship as `@postinger/cli` (`bunx` / `npm`) and as compiled standalone native binaries (`bun build --compile`) so customers do not need Bun installed.
-- **Dual authentication:** Support both browser-based OAuth 2.1 PKCE login (with automatic refresh token rotation) and static workspace API keys (`pst_...`), plus `POSTINGER_API_KEY` environment variable override.
+- **Customer-ready installation:** Ship as `@jadwaloka/cli` (`bunx` / `npm`) and as compiled standalone native binaries (`bun build --compile`) so customers do not need Bun installed.
+- **Dual authentication:** Support both browser-based OAuth 2.1 PKCE login (with automatic refresh token rotation) and static workspace API keys (`pst_...`), plus `JADWALOKA_API_KEY` environment variable override.
 - **Complete `/v1/api` coverage for the five core domains:** `whoami`, `accounts`, `media`, `posts`, and `analytics`.
 - **Great human + script ergonomics:** Clean, scannable tables/summaries by default, `--json` flag on every command for machine/script consumption, and meaningful exit codes.
-- **Zero schema drift:** Reuse `@postinger/shared` Zod schemas and platform constants (`PLATFORM_RULES`, `RestCreatePostSchema`, `RestUpdatePostSchema`, `PresignUploadSchema`, `AnalyticsRangeSchema`).
+- **Zero schema drift:** Reuse `@jadwaloka/shared` Zod schemas and platform constants (`PLATFORM_RULES`, `RestCreatePostSchema`, `RestUpdatePostSchema`, `PresignUploadSchema`, `AnalyticsRangeSchema`).
 
 ### Non-Goals
 - Interactive TUI (full-screen curses/ratatui-style dashboard). Commands are standard POSIX-style subcommands.
@@ -47,21 +47,21 @@ This project introduces `postinger` (`apps/cli`), a Buffer-style customer-facing
    - Requires `S256` PKCE (`code_challenge`, `code_challenge_method=S256`).
    - `POST /oauth/revoke` revokes tokens on logout.
 4. **API Gap:** `/v1/api` currently lacks a `whoami` endpoint. A small `GET /v1/api/whoami` route must be added to `apps/api/src/routes/api-v1.ts` (scoped with `requireAgentScope('read')`).
-5. **Security:** Config/credentials file must be written with `0600` permissions (directory `0700`) under XDG config (`$XDG_CONFIG_HOME/postinger/credentials.json` or `~/.config/postinger/credentials.json`, `%APPDATA%\postinger\credentials.json` on Windows).
+5. **Security:** Config/credentials file must be written with `0600` permissions (directory `0700`) under XDG config (`$XDG_CONFIG_HOME/jadwaloka/credentials.json` or `~/.config/jadwaloka/credentials.json`, `%APPDATA%\jadwaloka\credentials.json` on Windows).
 
 ---
 
 ## 4. Approaches Considered
 
-### Approach 1: Monorepo `apps/cli` reusing `@postinger/shared` + standalone binaries & `npm`/`bunx` *(Selected)*
-- **Design:** Create `apps/cli` in the workspace importing `@postinger/shared`. Use Bun's native `fetch`, `Bun.file`, and `Bun.serve` (for the ephemeral `127.0.0.1` OAuth callback). Compile standalone binaries via `bun build --compile` for macOS/Linux/Windows alongside `npm`/`bunx` distribution. Add `GET /v1/api/whoami` to `apps/api/src/routes/api-v1.ts`.
-- **Trade-offs:** Requires bundling `@postinger/shared` and a cross-compile release step, in exchange for zero-runtime customer installation and zero schema drift.
+### Approach 1: Monorepo `apps/cli` reusing `@jadwaloka/shared` + standalone binaries & `npm`/`bunx` *(Selected)*
+- **Design:** Create `apps/cli` in the workspace importing `@jadwaloka/shared`. Use Bun's native `fetch`, `Bun.file`, and `Bun.serve` (for the ephemeral `127.0.0.1` OAuth callback). Compile standalone binaries via `bun build --compile` for macOS/Linux/Windows alongside `npm`/`bunx` distribution. Add `GET /v1/api/whoami` to `apps/api/src/routes/api-v1.ts`.
+- **Trade-offs:** Requires bundling `@jadwaloka/shared` and a cross-compile release step, in exchange for zero-runtime customer installation and zero schema drift.
 
 ### Approach 2: Monorepo `apps/cli` as a Bun-only package (no compiled binaries)
 - **Design:** Same architecture as Approach 1, distributed solely via `bun install -g` / `bunx`.
 - **Trade-offs:** Simpler release pipeline, but forces every customer to install Bun first. Rejected because it creates unnecessary friction for external customers.
 
-### Approach 3: Decoupled REST client without `@postinger/shared`
+### Approach 3: Decoupled REST client without `@jadwaloka/shared`
 - **Design:** Standalone TypeScript CLI with duplicated request/response types and platform rules.
 - **Trade-offs:** Easy to extract into a separate repo, but duplicates validation and platform limits already maintained in `packages/shared`. Rejected due to drift risk.
 
@@ -70,9 +70,9 @@ This project introduces `postinger` (`apps/cli`), a Buffer-style customer-facing
 ## 5. Architecture & Detailed Design
 
 ### 5.1 Workspace Layout
-- `apps/cli/package.json` (`@postinger/cli`, `bin: { "postinger": "./dist/index.js" }` or `./src/index.ts` for Bun, workspace dep `@postinger/shared`).
+- `apps/cli/package.json` (`@jadwaloka/cli`, `bin: { "jadwaloka": "./dist/index.js" }` or `./src/index.ts` for Bun, workspace dep `@jadwaloka/shared`).
 - `apps/cli/src/index.ts` — CLI entrypoint, global flags (`--json`, `--api-url`, `--profile`, `--help`, `--version`), command dispatch.
-- `apps/cli/src/config.ts` — XDG config/credentials persistence (`0700` dir, `0600` file), profile resolution, env var overrides (`POSTINGER_API_KEY`, `POSTINGER_API_URL`, `POSTINGER_PROFILE`).
+- `apps/cli/src/config.ts` — XDG config/credentials persistence (`0700` dir, `0600` file), profile resolution, env var overrides (`JADWALOKA_API_KEY`, `JADWALOKA_API_URL`, `JADWALOKA_PROFILE`).
 - `apps/cli/src/client.ts` — Typed REST client over `fetch` targeting `/v1/api/*`:
   - Injects `Authorization: Bearer <token>`.
   - Automatically refreshes expired (or `401` on OAuth) access tokens using `refresh_token` via `POST /oauth/token`, persists rotated tokens, and retries the request once.
@@ -94,50 +94,50 @@ Add `GET /v1/api/whoami` protected by `agentTokenAuthMiddleware` + `requireAgent
     "auth": {
       "type": "oauth" | "static",
       "tokenId": "...",
-      "label": "Postinger CLI",
+      "label": "Jadwaloka CLI",
       "scopes": ["read", "draft", "schedule", "publish"]
     }
   }
   ```
 
 ### 5.3 Authentication & Profiles
-- **Default API base URL:** `https://api.postinger.id` (overridable via `--api-url`, `POSTINGER_API_URL`, or saved per profile for local dev like `http://localhost:8789`).
+- **Default API base URL:** `https://api.jadwaloka.id` (overridable via `--api-url`, `JADWALOKA_API_URL`, or saved per profile for local dev like `http://localhost:8789`).
 - **Resolution precedence:**
-  1. `POSTINGER_API_KEY` env var (stateless override; `authType: static`).
-  2. Active profile (from `--profile <name>`, `POSTINGER_PROFILE`, or `default_profile` in `credentials.json`).
+  1. `JADWALOKA_API_KEY` env var (stateless override; `authType: static`).
+  2. Active profile (from `--profile <name>`, `JADWALOKA_PROFILE`, or `default_profile` in `credentials.json`).
 - **Commands:**
-  - `postinger auth login` — Interactive or flag-driven:
+  - `jadwaloka auth login` — Interactive or flag-driven:
     - Default (no `--api-key`): Browser OAuth 2.1 PKCE flow. Registers client (or reuses cached `client_id` for `apiUrl`), starts `127.0.0.1` callback server, opens browser to `/oauth/authorize` requesting scopes `read draft schedule publish`, exchanges code for tokens, calls `GET /v1/api/whoami` to verify, and saves profile.
     - `--api-key <key>` (or `--api-key -` / prompt): Validates key format (`pst_...`), calls `GET /v1/api/whoami` to verify workspace & scopes, and saves profile.
-  - `postinger auth status` — Shows active profile, auth method, masked token, token expiry (if OAuth), and `apiUrl` without making a network call (or use `whoami` for live check).
-  - `postinger auth logout` — Revokes OAuth token via `POST /oauth/revoke` (if OAuth) and removes the profile from `credentials.json`.
+  - `jadwaloka auth status` — Shows active profile, auth method, masked token, token expiry (if OAuth), and `apiUrl` without making a network call (or use `whoami` for live check).
+  - `jadwaloka auth logout` — Revokes OAuth token via `POST /oauth/revoke` (if OAuth) and removes the profile from `credentials.json`.
 
 ### 5.4 Command Tree
 
 1. **`whoami`**
-   - `postinger whoami` — Calls `GET /v1/api/whoami`. Displays workspace name & ID, authenticated user email, auth type (`oauth` / `api-key`), key/client label, masked token prefix/suffix if local, and granted scopes.
+   - `jadwaloka whoami` — Calls `GET /v1/api/whoami`. Displays workspace name & ID, authenticated user email, auth type (`oauth` / `api-key`), key/client label, masked token prefix/suffix if local, and granted scopes.
 
 2. **`accounts`**
-   - `postinger accounts list [--platform <p>] [--status <s>] [--limit <n>] [--cursor <c>]` — Calls `GET /v1/api/accounts`. Lists connected social accounts (`id`, `platform`, `username`/`displayName`, `status`).
+   - `jadwaloka accounts list [--platform <p>] [--status <s>] [--limit <n>] [--cursor <c>]` — Calls `GET /v1/api/accounts`. Lists connected social accounts (`id`, `platform`, `username`/`displayName`, `status`).
 
 3. **`media`**
-   - `postinger media list [--status pending|attached] [--limit <n>] [--cursor <c>]` — Calls `GET /v1/api/media` *(aligned with existing `/v1/api/media` query contract — no `--type` filter)*.
-   - `postinger media get <id>` — Calls `GET /v1/api/media/:id`.
-   - `postinger media upload <file-path>` — Inspects file via `Bun.file` (determines filename, size, MIME type), calls `POST /v1/api/media/uploads` (`PresignUploadSchema`) to get `{ asset, uploadUrl, publicUrl }`, `PUT`s the file bytes directly to `uploadUrl` with `Content-Type`, and outputs the created `asset.id` and `publicUrl` ready to pass to `posts create --media <id>`.
-   - `postinger media delete <id> [--yes]` — Calls `DELETE /v1/api/media/:id`.
+   - `jadwaloka media list [--status pending|attached] [--limit <n>] [--cursor <c>]` — Calls `GET /v1/api/media` *(aligned with existing `/v1/api/media` query contract — no `--type` filter)*.
+   - `jadwaloka media get <id>` — Calls `GET /v1/api/media/:id`.
+   - `jadwaloka media upload <file-path>` — Inspects file via `Bun.file` (determines filename, size, MIME type), calls `POST /v1/api/media/uploads` (`PresignUploadSchema`) to get `{ asset, uploadUrl, publicUrl }`, `PUT`s the file bytes directly to `uploadUrl` with `Content-Type`, and outputs the created `asset.id` and `publicUrl` ready to pass to `posts create --media <id>`.
+   - `jadwaloka media delete <id> [--yes]` — Calls `DELETE /v1/api/media/:id`.
 
 4. **`posts`**
-   - `postinger posts list [--status <status>] [--limit <n>] [--cursor <c>]` — Calls `GET /v1/api/posts`. Supports filtering drafts, scheduled, published, failed, etc.
-   - `postinger posts get <id>` — Calls `GET /v1/api/posts/:id`.
-   - `postinger posts create --account <accountId>... (--caption <text> | --caption-file <path>) [--media <mediaId>] [--schedule <iso8601> | --now | --draft] [--platform-options <json|@file>] [--youtube-title <t>] [--tiktok-privacy <level>] [--tiktok-music-consent] [--pinterest-board <id>] [--pinterest-link <url>]` — Maps to `POST /v1/api/posts` (`RestCreatePostSchema`), merging any shorthand platform flags into `platformOptions` and validating locally with `@postinger/shared` before sending.
-   - `postinger posts update <id> [--caption <text>] [--schedule <iso8601>]` — Maps to `PATCH /v1/api/posts/:id` (`RestUpdatePostSchema`, which only supports `caption` and `scheduledAt`).
-   - `postinger posts publish <id>` — Maps to `POST /v1/api/posts/:id/publish`.
-   - `postinger posts delete <id> [--yes]` — Maps to `DELETE /v1/api/posts/:id` (cancels/deletes draft or scheduled post).
+   - `jadwaloka posts list [--status <status>] [--limit <n>] [--cursor <c>]` — Calls `GET /v1/api/posts`. Supports filtering drafts, scheduled, published, failed, etc.
+   - `jadwaloka posts get <id>` — Calls `GET /v1/api/posts/:id`.
+   - `jadwaloka posts create --account <accountId>... (--caption <text> | --caption-file <path>) [--media <mediaId>] [--schedule <iso8601> | --now | --draft] [--platform-options <json|@file>] [--youtube-title <t>] [--tiktok-privacy <level>] [--tiktok-music-consent] [--pinterest-board <id>] [--pinterest-link <url>]` — Maps to `POST /v1/api/posts` (`RestCreatePostSchema`), merging any shorthand platform flags into `platformOptions` and validating locally with `@jadwaloka/shared` before sending.
+   - `jadwaloka posts update <id> [--caption <text>] [--schedule <iso8601>]` — Maps to `PATCH /v1/api/posts/:id` (`RestUpdatePostSchema`, which only supports `caption` and `scheduledAt`).
+   - `jadwaloka posts publish <id>` — Maps to `POST /v1/api/posts/:id/publish`.
+   - `jadwaloka posts delete <id> [--yes]` — Maps to `DELETE /v1/api/posts/:id` (cancels/deletes draft or scheduled post).
 
 5. **`analytics`**
-   - `postinger analytics overview [--range 7d|30d|90d] [--platform <p>] [--account <id>]` — Calls `GET /v1/api/analytics/overview`. Displays workspace totals (published posts, views, impressions, reach, likes, comments, shares, saves), platform breakdown, and **best posts (`topPosts`)**.
-   - `postinger analytics posts [--range 7d|30d|90d] [--platform <p>] [--account <id>] [--limit <n>] [--cursor <c>]` — Calls `GET /v1/api/analytics/posts`. Lists per-post metrics.
-   - `postinger analytics sync` — Calls `POST /v1/api/analytics/sync` (requires `publish` scope) to trigger an on-demand analytics refresh.
+   - `jadwaloka analytics overview [--range 7d|30d|90d] [--platform <p>] [--account <id>]` — Calls `GET /v1/api/analytics/overview`. Displays workspace totals (published posts, views, impressions, reach, likes, comments, shares, saves), platform breakdown, and **best posts (`topPosts`)**.
+   - `jadwaloka analytics posts [--range 7d|30d|90d] [--platform <p>] [--account <id>] [--limit <n>] [--cursor <c>]` — Calls `GET /v1/api/analytics/posts`. Lists per-post metrics.
+   - `jadwaloka analytics sync` — Calls `POST /v1/api/analytics/sync` (requires `publish` scope) to trigger an on-demand analytics refresh.
 
 ### 5.5 Error Handling & Output
 - **Human mode (default):** Concise tables/key-value blocks to `stdout`; progress spinners/status and formatted errors to `stderr`.
@@ -146,7 +146,7 @@ Add `GET /v1/api/whoami` protected by `agentTokenAuthMiddleware` + `requireAgent
 
 ### 5.6 Build & Distribution
 - `bun run build` in `apps/cli` produces a Bun-targeted bundle (`dist/index.js` with `#!/usr/bin/env bun`) for `bunx` / `bun install -g` users.
-- `bun run build:binaries` produces standalone native executables via `bun build --compile` for `linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, and `windows-x64` so customers without Bun installed can run `postinger` directly.
+- `bun run build:binaries` produces standalone native executables via `bun build --compile` for `linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, and `windows-x64` so customers without Bun installed can run `jadwaloka` directly.
 
 ---
 

@@ -9,7 +9,7 @@
 
 ## 1. Intent & Why
 
-Postinger needs a Buffer-style, workspace-scoped REST API under `/v1/api/*` so external integrations, a future CLI, and the existing MCP server (`/v1/mcp`) share a single, predictable, machine-friendly HTTP contract without altering or breaking the existing web dashboard (`/v1/posts`, `/v1/media`, `/v1/uploads`, `/v1/social-accounts`, `/v1/analytics/*`).
+Jadwaloka needs a Buffer-style, workspace-scoped REST API under `/v1/api/*` so external integrations, a future CLI, and the existing MCP server (`/v1/mcp`) share a single, predictable, machine-friendly HTTP contract without altering or breaking the existing web dashboard (`/v1/posts`, `/v1/media`, `/v1/uploads`, `/v1/social-accounts`, `/v1/analytics/*`).
 
 Every API key (`workspace_agent_tokens`, prefix `pst_...`) belongs to exactly one workspace and authenticates both `/v1/api/*` and `/v1/mcp` under a unified per-key rate limit.
 
@@ -111,7 +111,7 @@ All non-2xx responses on `/v1/api/*` (including `notFound`, `onError`, validatio
 
 ```json
 {
-  "type": "https://api.postinger.id/problems/rate-limit-exceeded",
+  "type": "https://api.jadwaloka.id/problems/rate-limit-exceeded",
   "title": "Too Many Requests",
   "status": 429,
   "detail": "Rate limit of 120 requests per minute exceeded. Retry after 18 seconds.",
@@ -120,7 +120,7 @@ All non-2xx responses on `/v1/api/*` (including `notFound`, `onError`, validatio
 }
 ```
 
-- `type`: Stable URI under `https://api.postinger.id/problems/<slug>` (or `about:blank` for generic HTTP status).
+- `type`: Stable URI under `https://api.jadwaloka.id/problems/<slug>` (or `about:blank` for generic HTTP status).
 - `title`: Short human-readable summary for the problem type.
 - `status`: HTTP status code (integer).
 - `detail`: Specific, safe explanation for this occurrence (no secrets, SQL, or stack traces).
@@ -285,4 +285,4 @@ Existing dashboard routes (`/v1/posts`, `/v1/media`, `/v1/uploads`, `/v1/social-
 ## 11. Open Decisions Left to the Builder
 
 - Exact cleanup cadence/hook for expired rows in `api_rate_limits` and `api_idempotency_keys` (e.g., opportunistic delete in cron or RPC).
-- Exact problem type slug names under `https://api.postinger.id/problems/...` as long as they are consistent and documented.
+- Exact problem type slug names under `https://api.jadwaloka.id/problems/...` as long as they are consistent and documented.

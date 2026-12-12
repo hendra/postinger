@@ -85,10 +85,10 @@ Expected: all pass.
 - [ ] **Step 2: Wrangler dry-runs**
 
 ```bash
-bun run --filter @postinger/api exec wrangler deploy --dry-run
-bun run --filter @postinger/website exec wrangler deploy --dry-run
-bun run --filter @postinger/app exec wrangler deploy --dry-run
-bun run --filter @postinger/admin exec wrangler deploy --dry-run
+bun run --filter @jadwaloka/api exec wrangler deploy --dry-run
+bun run --filter @jadwaloka/website exec wrangler deploy --dry-run
+bun run --filter @jadwaloka/app exec wrangler deploy --dry-run
+bun run --filter @jadwaloka/admin exec wrangler deploy --dry-run
 ```
 Expected: all pass. If Bun cannot run a specific tool, document fallback and use `node`/`npx` only for that tool.
 

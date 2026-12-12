@@ -2,7 +2,7 @@ import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  site: 'https://docs.postinger.id',
+  site: 'https://docs.jadwaloka.id',
   output: 'static',
   trailingSlash: 'never',
   compressHTML: true,

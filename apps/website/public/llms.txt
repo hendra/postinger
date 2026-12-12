@@ -1,6 +1,6 @@
-# Postinger.id
+# Jadwaloka.id
 
-> Postinger.id adalah layanan penjadwalan dan publikasi media sosial untuk pasar Indonesia. Pengguna dapat menjadwalkan dan mempublikasikan konten ke akun sosial yang terhubung dari satu dashboard.
+> Jadwaloka.id adalah layanan penjadwalan dan publikasi media sosial untuk pasar Indonesia. Pengguna dapat menjadwalkan dan mempublikasikan konten ke akun sosial yang terhubung dari satu dashboard.
 
 ## Ringkasan
 
@@ -9,15 +9,15 @@
 - **Platform fase 1:** YouTube, Instagram, Facebook, TikTok
 - **Model:** Gratis dengan batas penggunaan; paket berbayar untuk fitur lanjutan
 - **Lokasi:** Bandung, Indonesia
-- **Kontak:** halo@postinger.id
+- **Kontak:** halo@jadwaloka.id
 
 ## Halaman Penting
 
-- Beranda: https://postinger.id/
-- Harga: https://postinger.id/harga
-- Blog: https://postinger.id/blog
-- Kebijakan Privasi: https://postinger.id/kebijakan-privasi
-- Syarat & Ketentuan: https://postinger.id/syarat-ketentuan
+- Beranda: https://jadwaloka.id/
+- Harga: https://jadwaloka.id/harga
+- Blog: https://jadwaloka.id/blog
+- Kebijakan Privasi: https://jadwaloka.id/kebijakan-privasi
+- Syarat & Ketentuan: https://jadwaloka.id/syarat-ketentuan
 
 ## Kepatuhan Platform
 

@@ -8,7 +8,7 @@
 
 ## 1. Intent & Why
 
-Postinger already exposes an MCP server at `/v1/mcp` (`apps/api/src/routes/mcp.ts`) supporting JSON-RPC 2.0 (`2025-03-26` and `2025-06-18`). Today, connecting an MCP client requires an owner/admin to manually generate a static `workspace_agent_tokens` bearer token in App Settings and paste it into client configuration.
+Jadwaloka already exposes an MCP server at `/v1/mcp` (`apps/api/src/routes/mcp.ts`) supporting JSON-RPC 2.0 (`2025-03-26` and `2025-06-18`). Today, connecting an MCP client requires an owner/admin to manually generate a static `workspace_agent_tokens` bearer token in App Settings and paste it into client configuration.
 
 Standard MCP clients (Claude Desktop, Cursor, ChatGPT, VS Code, etc.) expect to connect via **MCP OAuth 2.1**:
 1. Probe `/v1/mcp` and receive `401` with `WWW-Authenticate` pointing to Protected Resource Metadata (RFC 9728).
@@ -70,11 +70,11 @@ Standard MCP clients (Claude Desktop, Cursor, ChatGPT, VS Code, etc.) expect to 
 
 ### Approach 2: Supabase Auth as OAuth 2.1 Server *(Rejected)*
 Point `/.well-known/oauth-protected-resource` at Supabase's built-in OAuth 2.1 Server.
-- *Tradeoffs:* Offloads OAuth endpoints, but Supabase issues user-level tokens without Postinger's single-workspace selection or `read`/`draft`/`schedule` consent flow, couples local testing to Supabase project settings, and still requires custom workspace-binding plumbing.
+- *Tradeoffs:* Offloads OAuth endpoints, but Supabase issues user-level tokens without Jadwaloka's single-workspace selection or `read`/`draft`/`schedule` consent flow, couples local testing to Supabase project settings, and still requires custom workspace-binding plumbing.
 
 ### Approach 3: Cloudflare `workers-oauth-provider` + KV *(Rejected)*
 Front `apps/api` with `@cloudflare/workers-oauth-provider` using Cloudflare KV.
-- *Tradeoffs:* Reuses a Worker library, but introduces Cloudflare KV (unused in Postinger) and splits OAuth grant state away from Postgres (`workspace_members`, dashboard revocation, audit logs).
+- *Tradeoffs:* Reuses a Worker library, but introduces Cloudflare KV (unused in Jadwaloka) and splits OAuth grant state away from Postgres (`workspace_members`, dashboard revocation, audit logs).
 
 ---
 
@@ -171,7 +171,7 @@ Mounted at root (outside `/v1/mcp` path-confusion middleware, with permissive `G
      - Decrypts/verifies `req` (rejects expired/tampered requests).
      - Loads `client_name`, requested `scopes`, and the user's workspaces where `workspace_members.status = 'active'` and `role IN ('owner', 'admin')`.
    - Displays:
-     - Client name (`"<client_name> wants to access Postinger"`).
+     - Client name (`"<client_name> wants to access Jadwaloka"`).
      - Workspace selector (only workspaces where user is `owner` or `admin`; if none, shows an informative message and only allows Cancel/Deny).
      - Scope checkboxes (`read`, `draft`, `schedule`), pre-checked from requested scopes (at least one required to Approve).
      - **Approve** and **Deny** buttons.

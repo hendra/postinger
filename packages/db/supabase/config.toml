@@ -1,6 +1,6 @@
 # Minimal config so `supabase link` / `supabase db push --workdir packages/db` works in CI.
 # The real project is linked via SUPABASE_PROJECT_ID / SUPABASE_ACCESS_TOKEN.
-project_id = "postinger"
+project_id = "jadwaloka"
 
 [db]
 major_version = 15

@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { createSupabaseAdmin } from '@postinger/db';
+import { createSupabaseAdmin } from '@jadwaloka/db';
 import { authMiddleware } from '../middleware/auth';
 import { workspaceMiddleware } from '../lib/workspace';
 import { userRateLimit } from '../middleware/rate-limit';

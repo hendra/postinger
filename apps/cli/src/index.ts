@@ -30,7 +30,7 @@ const DEFAULT_HANDLERS: CliCommandHandlers = {
   analytics: (args, opts) => runAnalyticsCommand(args, opts),
 };
 
-export const MAIN_HELP = `Usage: postinger <command> [options]
+export const MAIN_HELP = `Usage: jadwaloka <command> [options]
 
 Commands:
   auth       Manage CLI authentication (login, status, logout)

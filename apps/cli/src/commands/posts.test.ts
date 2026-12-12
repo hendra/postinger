@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { PostingerClient, type FetchFn } from '../client';
+import { JadwalokaClient, type FetchFn } from '../client';
 import { EXIT_CODES, type ResolvedAuth } from '../types';
 import { runPostsCommand } from './posts';
 
 const tempDirs: string[] = [];
 
 async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), 'postinger-cli-posts-test-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'jadwaloka-cli-posts-test-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -41,7 +41,7 @@ function captureConsole(): {
 const TEST_AUTH: ResolvedAuth = {
   profileName: 'default',
   source: 'profile',
-  apiUrl: 'https://api.postinger.test',
+  apiUrl: 'https://api.jadwaloka.test',
   authType: 'static',
   token: 'pst_live_test_token_1234',
 };
@@ -126,7 +126,7 @@ describe('posts command', () => {
     };
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -183,7 +183,7 @@ describe('posts command', () => {
     };
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -228,7 +228,7 @@ describe('posts command', () => {
     };
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(responseBody, 201));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -291,7 +291,7 @@ describe('posts command', () => {
         201
       )
     );
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -354,7 +354,7 @@ describe('posts command', () => {
         201
       )
     );
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -420,7 +420,7 @@ describe('posts command', () => {
 
   it('posts create rejects malformed --platform-options JSON or missing @file with exit code 2', async () => {
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse({}));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     for (const rawOpt of ['{not-json', '[]', '@/tmp/does-not-exist-platform-opts.json']) {
       const io = captureConsole();
@@ -449,7 +449,7 @@ describe('posts command', () => {
 
   it('posts create rejects mutually exclusive flags with exit code 2 without network calls', async () => {
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse({}));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const cases: string[][] = [
       [
@@ -500,7 +500,7 @@ describe('posts command', () => {
 
   it('posts create rejects invalid RestCreatePostSchema inputs locally with exit code 2', async () => {
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse({}));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const invalidCases: string[][] = [
       // Invalid UUID for --account
@@ -561,7 +561,7 @@ describe('posts command', () => {
     };
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(updated));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io1 = captureConsole();
     try {
@@ -619,7 +619,7 @@ describe('posts command', () => {
       }
       return jsonResponse({ id: POST_UUID_1, status: 'cancelled' }, 200);
     });
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -644,7 +644,7 @@ describe('posts command', () => {
 
   it('posts delete <id> aborts without calling API when confirm returns false', async () => {
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse({}));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
     let promptMessage = '';
 
     const io = captureConsole();
@@ -668,7 +668,7 @@ describe('posts command', () => {
     const { fetchFn, requests } = createFetchRecorder(() =>
       jsonResponse({ id: POST_UUID_1, status: 'cancelled' }, 200)
     );
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
     let confirmCalled = false;
 
     const io = captureConsole();
@@ -692,7 +692,7 @@ describe('posts command', () => {
   it('posts delete <id> --json skips confirmation prompt and deletes post', async () => {
     const payload = { id: POST_UUID_1, status: 'cancelled' };
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload, 200));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
     let confirmCalled = false;
 
     const io = captureConsole();
@@ -749,7 +749,7 @@ describe('posts command', () => {
         201
       )
     );
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -818,7 +818,7 @@ describe('posts command', () => {
     };
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -866,7 +866,7 @@ describe('posts command', () => {
         },
       });
     });
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -918,7 +918,7 @@ describe('posts command', () => {
         },
       });
     });
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -973,7 +973,7 @@ describe('posts command', () => {
         dispatch: index === 2 ? 'immediate' : 'scheduled',
       })
     );
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -1032,7 +1032,7 @@ describe('posts command', () => {
         },
       })
     );
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {

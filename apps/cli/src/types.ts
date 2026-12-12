@@ -1,4 +1,4 @@
-export const DEFAULT_API_URL = 'https://api.postinger.id';
+export const DEFAULT_API_URL = 'https://api.jadwaloka.id';
 
 export const EXIT_CODES = {
   OK: 0,

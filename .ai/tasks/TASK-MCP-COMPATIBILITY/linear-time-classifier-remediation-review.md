@@ -68,7 +68,7 @@ The non-MCP cases in `mcp.more.test.ts:267-276` and `:415-441` remain outside th
 ## Independent verification
 
 - `cd apps/api && bunx vitest run src/routes/mcp.test.ts src/routes/mcp.more.test.ts` — **PASS**, 2 files, 58 tests.
-- `bunx turbo run typecheck --filter=@postinger/api --force` — **PASS**, one uncached successful task.
+- `bunx turbo run typecheck --filter=@jadwaloka/api --force` — **PASS**, one uncached successful task.
 - Direct classifier probes for nested encodings through depth 500 — **PASS**, all MCP-plausible cases were `ambiguous`.
 - Source/call-graph inspection of `classifyMcpPath()` and its sole production middleware caller — completed; no decoded value is used for dispatch.
 

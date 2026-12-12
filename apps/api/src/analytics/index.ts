@@ -1,4 +1,4 @@
-import type { Platform } from '@postinger/shared';
+import type { Platform } from '@jadwaloka/shared';
 import { META_GRAPH_API } from '../lib/oauth';
 import { AnalyticsFetchError, emptyMetrics, type AnalyticsFetchInput, type AnalyticsFetchResult, type AnalyticsFetcher } from './types';
 

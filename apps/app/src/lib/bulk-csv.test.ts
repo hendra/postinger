@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { MAX_BULK_CSV_ROWS } from '@postinger/shared';
+import { MAX_BULK_CSV_ROWS } from '@jadwaloka/shared';
 import {
   BULK_CSV_MAX_FILE_BYTES,
   BULK_IMPORT_GUIDANCE,

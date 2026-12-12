@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import useSWR from 'swr';
-import type { PlanDefinition, PlanId } from '@postinger/shared';
+import type { PlanDefinition, PlanId } from '@jadwaloka/shared';
 import {
   ActivityIcon,
   AlertTriangleIcon,

@@ -6,17 +6,17 @@ import Footer from '../components/Footer.astro';
 import Pricing from '../components/Pricing.astro';
 import { planComparison } from '../data/site';
 
-const appUrl = import.meta.env.PUBLIC_APP_URL || 'https://app.postinger.id';
+const appUrl = import.meta.env.PUBLIC_APP_URL || 'https://app.jadwaloka.id';
 const pageDescription =
-  'Harga Postinger: paket Free gratis selamanya, Plus (Rp 149.000/bulan), dan Pro (Rp 299.000/bulan) dengan uji coba gratis 14 hari. Kelola dan jadwalkan konten media sosial lebih mudah.';
+  'Harga Jadwaloka: paket Free gratis selamanya, Plus (Rp 149.000/bulan), dan Pro (Rp 299.000/bulan) dengan uji coba gratis 14 hari. Kelola dan jadwalkan konten media sosial lebih mudah.';
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
-  name: 'Harga Postinger.id',
+  name: 'Harga Jadwaloka.id',
   description: pageDescription,
 };
 ---
-<Layout title="Harga Postinger: Paket Gratis & Pro untuk Tim" description={pageDescription} jsonLd={jsonLd} includeLandingScript={true}>
+<Layout title="Harga Jadwaloka: Paket Gratis & Pro untuk Tim" description={pageDescription} jsonLd={jsonLd} includeLandingScript={true}>
   <div class="min-h-dvh overflow-x-clip bg-white font-sans text-[#0B0B1A]">
     <Announcement />
     <Navbar />
@@ -63,7 +63,7 @@ const jsonLd = {
             </tfoot>
           </table>
         </div>
-        <p class="mt-6 text-center text-sm text-[#5B5B72]">Butuh upgrade manual atau pertanyaan seputar paket? <a href="mailto:halo@postinger.id" class="font-bold text-[#7C5CFF] hover:underline">Hubungi halo@postinger.id →</a></p>
+        <p class="mt-6 text-center text-sm text-[#5B5B72]">Butuh upgrade manual atau pertanyaan seputar paket? <a href="mailto:halo@jadwaloka.id" class="font-bold text-[#7C5CFF] hover:underline">Hubungi halo@jadwaloka.id →</a></p>
       </section>
     </main>
     <Footer />

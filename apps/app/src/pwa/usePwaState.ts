@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 
-const DISMISS_KEY = 'postinger_pwa_install_dismissed_at';
+const DISMISS_KEY = 'jadwaloka_pwa_install_dismissed_at';
 const DISMISS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface BeforeInstallPromptEvent extends Event {

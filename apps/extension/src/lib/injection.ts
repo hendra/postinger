@@ -1,5 +1,5 @@
 export interface ExtensionAuthPayload {
-  type: 'POSTINGER_EXTENSION_AUTH';
+  type: 'JADWALOKA_EXTENSION_AUTH';
   state: string;
   accessToken: string;
   refreshToken: string;
@@ -75,7 +75,7 @@ export function verifyAuthHandoff(
 
   const candidate = payload as Record<string, unknown>;
   return (
-    candidate.type === 'POSTINGER_EXTENSION_AUTH' &&
+    candidate.type === 'JADWALOKA_EXTENSION_AUTH' &&
     candidate.state === expectedState &&
     typeof candidate.accessToken === 'string' &&
     candidate.accessToken.length > 0 &&

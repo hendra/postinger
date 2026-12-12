@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { CliError, PostingerClient, type FetchFn } from '../client';
+import { CliError, JadwalokaClient, type FetchFn } from '../client';
 import { getConfigPath, resolveAuth } from '../config';
 import { printError, printResult, printTable } from '../output';
 import { EXIT_CODES, type GlobalOptions } from '../types';
@@ -10,7 +10,7 @@ export interface AccountsCommandDeps {
   fetchFn?: FetchFn;
 }
 
-const ACCOUNTS_HELP = `Usage: postinger accounts <command> [options]
+const ACCOUNTS_HELP = `Usage: jadwaloka accounts <command> [options]
 
 Commands:
   list    List connected social media accounts in the workspace
@@ -51,9 +51,9 @@ function parseLimitOption(rawLimit: string | undefined): number | undefined {
 async function resolveClient(
   opts: GlobalOptions,
   overrides: { profile?: string; apiUrl?: string },
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: AccountsCommandDeps
-): Promise<PostingerClient> {
+): Promise<JadwalokaClient> {
   if (providedClient) {
     return providedClient;
   }
@@ -69,7 +69,7 @@ async function resolveClient(
   const auth = await resolveAuth(effectiveOpts, env, configPath);
   if (!auth) {
     throw new CliError(
-      'Not authenticated. Run "postinger auth login" or set POSTINGER_API_KEY.',
+      'Not authenticated. Run "jadwaloka auth login" or set JADWALOKA_API_KEY.',
       {
         code: 'NOT_AUTHENTICATED',
         exitCode: EXIT_CODES.AUTH,
@@ -77,7 +77,7 @@ async function resolveClient(
     );
   }
 
-  return new PostingerClient({
+  return new JadwalokaClient({
     auth,
     fetchFn: deps.fetchFn,
     configPath,
@@ -87,7 +87,7 @@ async function resolveClient(
 async function handleList(
   args: string[],
   opts: GlobalOptions,
-  providedClient: PostingerClient | undefined,
+  providedClient: JadwalokaClient | undefined,
   deps: AccountsCommandDeps
 ): Promise<number> {
   let parsed;
@@ -179,7 +179,7 @@ async function handleList(
 export async function runAccountsCommand(
   args: string[],
   opts: GlobalOptions,
-  client?: PostingerClient,
+  client?: JadwalokaClient,
   deps: AccountsCommandDeps = {}
 ): Promise<number> {
   const jsonMode = opts.json || args.includes('--json');

@@ -1,4 +1,4 @@
-name = "postinger-api-development"
+name = "jadwaloka-api-development"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
 compatibility_flags = ["nodejs_compat"]
@@ -9,7 +9,7 @@ compatibility_flags = ["nodejs_compat"]
 port = 8789
 
 # ---------------------------------------------------------------------------
-# Environments: development (local) / staging (workers.dev) / production (postinger.id)
+# Environments: development (local) / staging (workers.dev) / production (jadwaloka.id)
 #
 #   development : wrangler dev              (vars below, secrets in .dev.vars)
 #   staging     : wrangler deploy --env staging
@@ -25,7 +25,7 @@ TIGRIS_ENDPOINT = "https://t3.storage.dev"
 TIGRIS_REGION = "sin"
 TIGRIS_BUCKET = "postinger"
 MEDIA_PUBLIC_BASE_URL = "https://t3.storage.dev/postinger"
-BREVO_SENDER_EMAIL = "noreply@postinger.id"
+BREVO_SENDER_EMAIL = "noreply@jadwaloka.id"
 BREVO_SENDER_NAME = "No Reply"
 FRONTEND_SITE_URL = "http://localhost:4321"
 FRONTEND_APP_URL = "http://localhost:5173"
@@ -34,20 +34,20 @@ FRONTEND_API_DOCS_URL = "http://localhost:5175"
 API_PUBLIC_URL = "http://localhost:8789"
 
 [env.staging]
-name = "postinger-api"
+name = "jadwaloka-api"
 
 [env.staging.vars]
 TIGRIS_ENDPOINT = "https://t3.storage.dev"
 TIGRIS_REGION = "sin"
 TIGRIS_BUCKET = "postinger-staging"
 MEDIA_PUBLIC_BASE_URL = "https://t3.storage.dev/postinger-staging"
-BREVO_SENDER_EMAIL = "noreply@postinger.id"
+BREVO_SENDER_EMAIL = "noreply@jadwaloka.id"
 BREVO_SENDER_NAME = "No Reply"
-FRONTEND_SITE_URL = "https://postinger-website.nicholash3ndra.workers.dev"
-FRONTEND_APP_URL = "https://postinger-app.nicholash3ndra.workers.dev"
-FRONTEND_ADMIN_URL = "https://postinger-admin.nicholash3ndra.workers.dev"
-FRONTEND_API_DOCS_URL = "https://postinger-api-docs.nicholash3ndra.workers.dev"
-API_PUBLIC_URL = "https://postinger-api.nicholash3ndra.workers.dev"
+FRONTEND_SITE_URL = "https://jadwaloka-website.nicholash3ndra.workers.dev"
+FRONTEND_APP_URL = "https://jadwaloka-app.nicholash3ndra.workers.dev"
+FRONTEND_ADMIN_URL = "https://jadwaloka-admin.nicholash3ndra.workers.dev"
+FRONTEND_API_DOCS_URL = "https://jadwaloka-api-docs.nicholash3ndra.workers.dev"
+API_PUBLIC_URL = "https://jadwaloka-api.nicholash3ndra.workers.dev"
 
 # Staging has its own database and Tigris bucket, so publishing can run safely.
 [env.staging.triggers]
@@ -66,22 +66,22 @@ retry_delay = 60
 max_concurrency = 1
 
 [env.production]
-name = "postinger-api-production"
+name = "jadwaloka-api-production"
 workers_dev = false
-routes = [{ pattern = "api.postinger.id", custom_domain = true }]
+routes = [{ pattern = "api.jadwaloka.id", custom_domain = true }]
 
 [env.production.vars]
 TIGRIS_ENDPOINT = "https://t3.storage.dev"
 TIGRIS_REGION = "sin"
 TIGRIS_BUCKET = "postinger"
 MEDIA_PUBLIC_BASE_URL = "https://t3.storage.dev/postinger"
-BREVO_SENDER_EMAIL = "noreply@postinger.id"
+BREVO_SENDER_EMAIL = "noreply@jadwaloka.id"
 BREVO_SENDER_NAME = "No Reply"
-FRONTEND_SITE_URL = "https://postinger.id"
-FRONTEND_APP_URL = "https://app.postinger.id"
-FRONTEND_ADMIN_URL = "https://admin.postinger.id"
-FRONTEND_API_DOCS_URL = "https://docs.postinger.id"
-API_PUBLIC_URL = "https://api.postinger.id"
+FRONTEND_SITE_URL = "https://jadwaloka.id"
+FRONTEND_APP_URL = "https://app.jadwaloka.id"
+FRONTEND_ADMIN_URL = "https://admin.jadwaloka.id"
+FRONTEND_API_DOCS_URL = "https://docs.jadwaloka.id"
+API_PUBLIC_URL = "https://api.jadwaloka.id"
 
 # Publishing cron runs in production and staging (staging uses isolated DB/bucket).
 [env.production.triggers]

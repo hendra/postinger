@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 import * as brevoModule from '../lib/brevo';
-import { MESSAGES_ID } from '@postinger/shared';
+import { MESSAGES_ID } from '@jadwaloka/shared';
 import { app } from '../index';
 import { TEST_ENV, createBuilder } from '../test/helpers';
 
@@ -24,7 +24,7 @@ describe('unexpected API error Slack notification', () => {
     spyOn(dbModule, 'createSupabaseAdmin').mockImplementation((() => ({ auth: { getUser: mockGetUser }, from: mockFrom })) as any);
     spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
     spyOn(brevoModule, 'sendBrevoEmail').mockImplementation((...args: any[]) => mockSendBrevoEmail(...args));
-    mockGetUser.mockResolvedValue({ data: { user: { id: '11111111-1111-4111-8111-111111111111', email: 'user@postinger.id' } }, error: null });
+    mockGetUser.mockResolvedValue({ data: { user: { id: '11111111-1111-4111-8111-111111111111', email: 'user@jadwaloka.id' } }, error: null });
   });
   afterEach(() => {
     globalThis.fetch = originalFetch;
@@ -48,7 +48,7 @@ describe('unexpected API error Slack notification', () => {
     const res = await app.request('http://localhost/v1/subscribe?token=supersecret', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-jwt', Cookie: 'session=secret' },
-      body: JSON.stringify({ email: 'halo@postinger.id' }),
+      body: JSON.stringify({ email: 'halo@jadwaloka.id' }),
     }, ENV, { waitUntil: (p: Promise<unknown>) => waitUntilPromises.push(p) } as any);
     await Promise.all(waitUntilPromises);
 
@@ -60,7 +60,7 @@ describe('unexpected API error Slack notification', () => {
     expect(url).toBe('https://slack.com/api/chat.postMessage');
     const slackBody = JSON.parse(String(init.body));
     expect(slackBody.channel).toBe('C123');
-    expect(slackBody.text).toContain('Postinger API unexpected error');
+    expect(slackBody.text).toContain('Jadwaloka API unexpected error');
     expect(slackBody.text).toContain('Method: POST');
     expect(slackBody.text).toContain('Path: /v1/subscribe');
     expect(slackBody.text).toContain('Status: 500');
@@ -74,18 +74,18 @@ describe('unexpected API error Slack notification', () => {
     expect(slackPayload).not.toContain('supersecret');
     expect(slackPayload).not.toContain('user-jwt');
     expect(slackPayload).not.toContain('session=secret');
-    expect(slackPayload).not.toContain('halo@postinger.id'); // request body should not be included
+    expect(slackPayload).not.toContain('halo@jadwaloka.id'); // request body should not be included
     expect(slackPayload).not.toContain('Bearer secret');
     expect(slackBody.text).not.toContain('supersecret');
     expect(slackBody.text).not.toContain('user-jwt');
     expect(slackBody.text).not.toContain('session=secret');
-    expect(slackBody.text).not.toContain('halo@postinger.id');
+    expect(slackBody.text).not.toContain('halo@jadwaloka.id');
     expect(slackBody.text).not.toContain('Bearer secret');
     expect(logs).not.toContain('xoxb-secret-token');
     expect(logs).not.toContain('supersecret');
     expect(logs).not.toContain('user-jwt');
     expect(logs).not.toContain('session=secret');
-    expect(logs).not.toContain('halo@postinger.id');
+    expect(logs).not.toContain('halo@jadwaloka.id');
   });
 
   it('does not notify Slack for expected 4xx responses', async () => {
@@ -117,7 +117,7 @@ describe('unexpected API error Slack notification', () => {
     const res = await app.request('http://localhost/v1/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'halo@postinger.id' }),
+      body: JSON.stringify({ email: 'halo@jadwaloka.id' }),
     }, { ...ENV, SLACK_BOT_TOKEN: '', SLACK_CHANNEL_ID: '' });
 
     expect(res.status).toBe(500);

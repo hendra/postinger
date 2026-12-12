@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { Hono } from 'hono';
-import * as dbModule from '@postinger/db';
-import { MESSAGES_ID, type PlanId } from '@postinger/shared';
+import * as dbModule from '@jadwaloka/db';
+import { MESSAGES_ID, type PlanId } from '@jadwaloka/shared';
 import type { AppEnv } from '../types';
 import { getUtcMonthWindow } from '../lib/plans';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';

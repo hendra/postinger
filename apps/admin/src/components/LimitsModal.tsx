@@ -1,5 +1,5 @@
 import { useEffect } from 'preact/hooks';
-import { PLAN_DEFINITIONS, PLAN_IDS, type PlanDefinition, type PlanId } from '@postinger/shared';
+import { PLAN_DEFINITIONS, PLAN_IDS, type PlanDefinition, type PlanId } from '@jadwaloka/shared';
 import { XIcon } from './Icons';
 
 type LimitsModalProps = {
@@ -35,7 +35,7 @@ export function LimitsModal({ open, onClose, plans }: LimitsModalProps) {
           <div>
             <h2 id="limits-modal-title">Limit Paket Langganan (aktif)</h2>
             <p class="small">
-              Konfigurasi dibaca dari definisi paket saat ini. Batas internal Postinger tidak menggantikan batas resmi platform.
+              Konfigurasi dibaca dari definisi paket saat ini. Batas internal Jadwaloka tidak menggantikan batas resmi platform.
             </p>
           </div>
           <button type="button" class="icon-btn" onClick={onClose} aria-label="Tutup dialog">

@@ -8,7 +8,7 @@
 
 ## 1. Objective & Scope
 
-Upgrade Postinger's existing MCP endpoint (`/v1/mcp`) into a **stateless Streamable HTTP** server (MCP revisions `2025-03-26` and `2025-06-18` only; legacy `2024-11-05` HTTP+SSE excluded) with:
+Upgrade Jadwaloka's existing MCP endpoint (`/v1/mcp`) into a **stateless Streamable HTTP** server (MCP revisions `2025-03-26` and `2025-06-18` only; legacy `2024-11-05` HTTP+SSE excluded) with:
 1. **Mandatory server-side `Origin` validation** (DNS-rebinding protection) on `/v1/mcp`.
 2. **Preserved `pst_*` static Bearer token authentication** (`agentTokenAuthMiddleware`).
 3. **Shared business helpers** extracted from `ai.ts` and `posts.ts` without altering existing HTTP route behavior.
@@ -30,18 +30,18 @@ Upgrade Postinger's existing MCP endpoint (`/v1/mcp`) into a **stateless Streama
 
 | File | Purpose & Verified Facts |
 | :--- | :--- |
-| [apps/api/package.json](file:///home/hendra/Documents/projects/personal/postinger/apps/api/package.json) | Currently has `hono: ^4.6.0`, `zod: ^3.23.8`, `vitest: ^2.1.0`, `wrangler: ^3.60.0`. No MCP SDK installed. |
-| [apps/api/wrangler.toml](file:///home/hendra/Documents/projects/personal/postinger/apps/api/wrangler.toml) | `compatibility_date = "2025-01-01"`, `compatibility_flags = ["nodejs_compat"]`, `[dev] port = 8789`. |
-| [apps/api/src/index.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/index.ts#L25-L75) | Global `cors(...)` allows `['Content-Type', 'Authorization']` with no `exposeHeaders` and returns `''` (no `403`) for disallowed origins; mounts `mcpRoutes` at `/v1/mcp` (line 73). |
-| [apps/api/src/routes/mcp.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/mcp.ts) | 590-line custom JSON-RPC 2.0 `POST`-only handler; hardcodes `protocolVersion: '2024-11-05'`; returns `204` for notifications; duplicates AI/post logic; `create_draft` inserts a `scheduled` row +365 days; loose `platformOptions` and `limit: number`. |
-| [apps/api/src/routes/mcp.test.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/mcp.test.ts) | 7 mocked unit tests covering basic auth, `initialize`, `tools/list`, `list_social_accounts`, `get_post_analytics`, scope rejection, and revoked token. |
-| [apps/api/src/middleware/agent-token-auth.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/middleware/agent-token-auth.ts) | Validates `pst_<32+ base64url>` tokens, SHA-256 hash lookup in `workspace_agent_tokens`, checks `revoked_at`, `expires_at`, `workspace_members.status = 'active'`, `workspaces` existence, and sets `Cache-Control: private, no-store`. |
-| [apps/api/src/middleware/rate-limit.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/middleware/rate-limit.ts) | `userRateLimit` uses in-memory `Map` per isolate (`apps/api/src/lib/rate-limit.ts`); does not emit `Retry-After`. |
-| [apps/api/src/routes/ai.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/ai.ts) | Existing Groq caption-generation route (`/v1/ai/caption`). |
-| [apps/api/src/routes/posts.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/posts.ts) | Existing post creation/scheduling route (`/v1/posts`). |
-| [apps/api/src/routes/analytics.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/analytics.ts) | Existing `/v1/analytics/overview` route: filters `post_target_analytics` by `workspace_id` + optional `accountId`, returning an empty aggregate for unknown/foreign `accountId`. |
-| [apps/api/src/cron/publisher.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/cron/publisher.ts) | `runScheduledPublisher` calls `claim_due_targets` RPC on `scheduled` posts whose `scheduled_at` is due. |
-| [packages/shared/src/schemas.ts](file:///home/hendra/Documents/projects/personal/postinger/packages/shared/src/schemas.ts#L75-L226) | Defines `YouTubeOptionsSchema`, `TikTokOptionsSchema`, `ThreadsOptionsSchema`, `PinterestOptionsSchema`, `PlatformOptionsSchema` (`.strict()`), `CreatePostSchema`, `mediaRequirementError`. |
+| [apps/api/package.json](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/package.json) | Currently has `hono: ^4.6.0`, `zod: ^3.23.8`, `vitest: ^2.1.0`, `wrangler: ^3.60.0`. No MCP SDK installed. |
+| [apps/api/wrangler.toml](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/wrangler.toml) | `compatibility_date = "2025-01-01"`, `compatibility_flags = ["nodejs_compat"]`, `[dev] port = 8789`. |
+| [apps/api/src/index.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/index.ts#L25-L75) | Global `cors(...)` allows `['Content-Type', 'Authorization']` with no `exposeHeaders` and returns `''` (no `403`) for disallowed origins; mounts `mcpRoutes` at `/v1/mcp` (line 73). |
+| [apps/api/src/routes/mcp.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/mcp.ts) | 590-line custom JSON-RPC 2.0 `POST`-only handler; hardcodes `protocolVersion: '2024-11-05'`; returns `204` for notifications; duplicates AI/post logic; `create_draft` inserts a `scheduled` row +365 days; loose `platformOptions` and `limit: number`. |
+| [apps/api/src/routes/mcp.test.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/mcp.test.ts) | 7 mocked unit tests covering basic auth, `initialize`, `tools/list`, `list_social_accounts`, `get_post_analytics`, scope rejection, and revoked token. |
+| [apps/api/src/middleware/agent-token-auth.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/middleware/agent-token-auth.ts) | Validates `pst_<32+ base64url>` tokens, SHA-256 hash lookup in `workspace_agent_tokens`, checks `revoked_at`, `expires_at`, `workspace_members.status = 'active'`, `workspaces` existence, and sets `Cache-Control: private, no-store`. |
+| [apps/api/src/middleware/rate-limit.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/middleware/rate-limit.ts) | `userRateLimit` uses in-memory `Map` per isolate (`apps/api/src/lib/rate-limit.ts`); does not emit `Retry-After`. |
+| [apps/api/src/routes/ai.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/ai.ts) | Existing Groq caption-generation route (`/v1/ai/caption`). |
+| [apps/api/src/routes/posts.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/posts.ts) | Existing post creation/scheduling route (`/v1/posts`). |
+| [apps/api/src/routes/analytics.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/analytics.ts) | Existing `/v1/analytics/overview` route: filters `post_target_analytics` by `workspace_id` + optional `accountId`, returning an empty aggregate for unknown/foreign `accountId`. |
+| [apps/api/src/cron/publisher.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/cron/publisher.ts) | `runScheduledPublisher` calls `claim_due_targets` RPC on `scheduled` posts whose `scheduled_at` is due. |
+| [packages/shared/src/schemas.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/packages/shared/src/schemas.ts#L75-L226) | Defines `YouTubeOptionsSchema`, `TikTokOptionsSchema`, `ThreadsOptionsSchema`, `PinterestOptionsSchema`, `PlatformOptionsSchema` (`.strict()`), `CreatePostSchema`, `mediaRequirementError`. |
 
 ---
 
@@ -119,7 +119,7 @@ Execute middlewares in `createApp(env)` in this exact order:
           - Parse with `new URL(origin)`. Must satisfy `url.origin === origin` (rejects `'null'`, paths, queries, fragments, userinfo, trailing slashes) and protocol `https:` or `http:`.
           - If `http:`, **only** allow explicit loopback hosts (`localhost`, `127.0.0.1`, `[::1]`) — blocks non-loopback `http://` and arbitrary `*.localhost` DNS-rebinding origins.
           - Allow if `url.origin` matches:
-            - `https://postinger.id`, `https://www.postinger.id`, `https://app.postinger.id`, `https://admin.postinger.id`
+            - `https://jadwaloka.id`, `https://www.jadwaloka.id`, `https://app.jadwaloka.id`, `https://admin.jadwaloka.id`
             - Normalized origins of `c.env.FRONTEND_SITE_URL`, `c.env.FRONTEND_APP_URL`, `c.env.FRONTEND_ADMIN_URL`, `c.env.API_PUBLIC_URL` (when set)
             - Loopback `http://localhost(:port)`, `http://127.0.0.1(:port)`, `http://[::1](:port)`
           - **Otherwise (malformed or untrusted `Origin`)**: Return HTTP `403 Forbidden`, `Content-Type: application/json`, `{ error: 'Forbidden: untrusted Origin' }` immediately (**no `next()`, no CORS headers, no `Access-Control-Allow-Origin`, no `agentTokenAuthMiddleware`, no DB/token lookup, no MCP execution**).
@@ -173,14 +173,14 @@ Execute middlewares in `createApp(env)` in this exact order:
 
 ## 5. Required Test Cases & Fixtures (`apps/api/src/routes/mcp.test.ts`)
 
-All tests use mocked Supabase (`vi.mock('@postinger/db', ...)`), mocked `fetch` for Groq, and mocked `headTigrisObject` (zero live network or DB calls):
+All tests use mocked Supabase (`vi.mock('@jadwaloka/db', ...)`), mocked `fetch` for Groq, and mocked `headTigrisObject` (zero live network or DB calls):
 
 1. **Origin Validation, Middleware Ordering & DNS Rebinding**:
    - Missing `Origin` header -> allowed (`200` with valid token on `POST`; `204` on `OPTIONS` preflight without hitting `agentTokenAuthMiddleware`).
-   - Allowed `Origin` (`https://app.postinger.id`, `http://localhost:5173`, `http://127.0.0.1:8789`) -> allowed (`200` on `POST`; `204` on `OPTIONS` preflight without `Authorization` header).
-   - Disallowed `Origin` (`https://evil.example`, `http://169.254.169.254`, `http://app.localhost:3000`, `http://app.postinger.id`) on `OPTIONS`, `GET`, `POST`, `DELETE`, `PUT`, `PATCH`, `HEAD` -> `403` with **zero** `Access-Control-Allow-Origin` header, **and assert `mockFrom` (Supabase `workspace_agent_tokens` lookup) is NOT called (`expect(mockFrom).not.toHaveBeenCalled()`)**, proving Origin validation runs before CORS and before `agentTokenAuthMiddleware`.
-   - Malformed `Origin` (`null`, `not-a-url`, `https://app.postinger.id/path`) on `OPTIONS`, `GET`, `POST`, and `DELETE` -> `403` with `expect(mockFrom).not.toHaveBeenCalled()`.
-   - Non-MCP CORS regression check (`OPTIONS /v1/health`, `OPTIONS /v1/posts`, `OPTIONS /v1/mcp-other` with `Origin: https://app.postinger.id` and `Origin: https://evil.example`) -> preserves existing `globalCorsMiddleware` behavior unchanged.
+   - Allowed `Origin` (`https://app.jadwaloka.id`, `http://localhost:5173`, `http://127.0.0.1:8789`) -> allowed (`200` on `POST`; `204` on `OPTIONS` preflight without `Authorization` header).
+   - Disallowed `Origin` (`https://evil.example`, `http://169.254.169.254`, `http://app.localhost:3000`, `http://app.jadwaloka.id`) on `OPTIONS`, `GET`, `POST`, `DELETE`, `PUT`, `PATCH`, `HEAD` -> `403` with **zero** `Access-Control-Allow-Origin` header, **and assert `mockFrom` (Supabase `workspace_agent_tokens` lookup) is NOT called (`expect(mockFrom).not.toHaveBeenCalled()`)**, proving Origin validation runs before CORS and before `agentTokenAuthMiddleware`.
+   - Malformed `Origin` (`null`, `not-a-url`, `https://app.jadwaloka.id/path`) on `OPTIONS`, `GET`, `POST`, and `DELETE` -> `403` with `expect(mockFrom).not.toHaveBeenCalled()`.
+   - Non-MCP CORS regression check (`OPTIONS /v1/health`, `OPTIONS /v1/posts`, `OPTIONS /v1/mcp-other` with `Origin: https://app.jadwaloka.id` and `Origin: https://evil.example`) -> preserves existing `globalCorsMiddleware` behavior unchanged.
    - **Middleware-Order Assertions (against actual composed `app` from `../index`)**:
      - MCP Origin validation executes before MCP CORS on `OPTIONS`, `GET`, `POST`, `DELETE`, and unsupported methods.
      - Rejected requests do not call `next()`, emit zero `Access-Control-Allow-Origin` headers, and never invoke `agentTokenAuthMiddleware` or `mockFrom`.
@@ -189,7 +189,7 @@ All tests use mocked Supabase (`vi.mock('@postinger/db', ...)`), mocked `fetch` 
 
 ### 5.1 Adversarial Path Normalization & Bypass Test Matrix (`apps/api/src/routes/mcp.test.ts`)
 
-All cases below must be executed against the composed `app` (`app.request(...)`) for **both** trusted `Origin: https://app.postinger.id` (or missing `Origin`) and untrusted `Origin: https://evil.example`, asserting `expect(mockFrom).not.toHaveBeenCalled()` on every rejected/unauthenticated-preflight/404 case:
+All cases below must be executed against the composed `app` (`app.request(...)`) for **both** trusted `Origin: https://app.jadwaloka.id` (or missing `Origin`) and untrusted `Origin: https://evil.example`, asserting `expect(mockFrom).not.toHaveBeenCalled()` on every rejected/unauthenticated-preflight/404 case:
 
 | Raw Request URL | Parsed Pathname (`URL.pathname` / `c.req.path`) | Hono Route Behavior (`strict: true`) | MCP Classification | Origin Validation | CORS Behavior | Auth / Supabase Lookup? | Expected HTTP Status (Trusted/Missing vs Untrusted Origin) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -227,7 +227,7 @@ All cases below must be executed against the composed `app` (`app.request(...)`)
    - Malformed JSON -> `400` `-32700`; invalid JSON-RPC / batch array `[...]` -> `400` `-32600`.
    - Unknown method (`foo/bar` with `id`) -> `200` JSON-RPC `-32601`; `tools/call` missing `params.name` -> `200` JSON-RPC `-32602`.
    - `GET /v1/mcp` and `DELETE /v1/mcp`: unauthenticated -> `401`; authenticated -> `405`, `Allow: POST, OPTIONS`.
-   - Realistic CORS preflight: `OPTIONS /v1/mcp` with `Origin: https://app.postinger.id`, `Access-Control-Request-Method: POST`, `Access-Control-Request-Headers: Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID` -> `204` with all requested allow/expose headers.
+   - Realistic CORS preflight: `OPTIONS /v1/mcp` with `Origin: https://app.jadwaloka.id`, `Access-Control-Request-Method: POST`, `Access-Control-Request-Headers: Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID` -> `204` with all requested allow/expose headers.
 3. **Static `pst_*` Auth Regression**:
    - Valid token -> `200` + `Cache-Control: private, no-store`.
    - Missing `Authorization`, malformed (`bad`), unknown hash, `expires_at` in past, `revoked_at` set, inactive `workspace_members`, missing `workspaces` row -> `401`.
@@ -246,11 +246,11 @@ All cases below must be executed against the composed `app` (`app.request(...)`)
 ## 6. Commands to Execute & Expected Verification Results
 
 Run from repository root:
-1. `bun run test -w @postinger/api` — all existing and new API tests pass (0 failures, 0 skipped).
+1. `bun run test -w @jadwaloka/api` — all existing and new API tests pass (0 failures, 0 skipped).
 2. `bun run test` — full monorepo test suite passes.
 3. `bun run typecheck` — 0 TypeScript errors across all workspaces.
 4. `bun run build` — production build succeeds across all workspaces.
-5. `bun run dev -w @postinger/api` (or `npx wrangler dev` in `apps/api`) — starts cleanly on port `8789` and responds to `POST /v1/mcp` (`initialize`, `tools/list`) and `GET /v1/mcp` (`405`).
+5. `bun run dev -w @jadwaloka/api` (or `npx wrangler dev` in `apps/api`) — starts cleanly on port `8789` and responds to `POST /v1/mcp` (`initialize`, `tools/list`) and `GET /v1/mcp` (`405`).
 
 ---
 

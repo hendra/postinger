@@ -1,21 +1,21 @@
-# Postinger App Redesign & Social Icons Implementation Plan
+# Jadwaloka App Redesign & Social Icons Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Redesign `apps/app` with the clean operational SaaS shell and layout structure of the ServisAC reference—preserving Postinger's purple (`#6D5EFc`) accent—and add brand icons for all 6 supported social media platforms across all 8 app pages.
+**Goal:** Redesign `apps/app` with the clean operational SaaS shell and layout structure of the ServisAC reference—preserving Jadwaloka's purple (`#6D5EFc`) accent—and add brand icons for all 6 supported social media platforms across all 8 app pages.
 
 **Architecture:** Preact + custom CSS (`apps/app/src/styles.css`) + inline SVG components (`Icon.tsx`, new `SocialIcon.tsx`). `Layout.tsx` reads `/v1/me` from the shared SWR cache to populate the sidebar workspace/user blocks and desktop topbar without backend changes.
 
 **Tech Stack:** Preact, TypeScript, wouter-preact, SWR, Vite, Bun test runner (`bun:test`).
 
-**Spec:** [2026-12-08-app-redesign-design.md](file:///home/hendra/Documents/projects/personal/postinger/docs/superpowers/specs/2026-12-08-app-redesign-design.md)
+**Spec:** [2026-12-08-app-redesign-design.md](file:///home/hendra/Documents/projects/personal/jadwaloka/docs/superpowers/specs/2026-12-08-app-redesign-design.md)
 
 ## Global Constraints
 
-- Primary brand accent MUST stay Postinger purple (`--primary: #6D5EFc`, `--primary-dark: #5A49EE`, `--primary-soft: #F2F0FF`).
+- Primary brand accent MUST stay Jadwaloka purple (`--primary: #6D5EFc`, `--primary-dark: #5A49EE`, `--primary-soft: #F2F0FF`).
 - Canvas and structural tokens: `--bg: #F8FAFC`, `--card: #FFFFFF`, `--text: #0F172A`, `--muted: #64748B`, `--line: #E2E8F0`.
 - No Tailwind or external icon/UI packages; use inline SVG components and `styles.css`.
-- No backend API or `@postinger/shared` schema changes; preserve all existing routes, SWR keys, validation, and `PostActionControls` behavior.
+- No backend API or `@jadwaloka/shared` schema changes; preserve all existing routes, SWR keys, validation, and `PostActionControls` behavior.
 - Preserve existing `Layout.test.ts` and `Icon.test.ts` contracts.
 - Do not commit or push changes unless explicitly authorized by the user.
 
@@ -108,7 +108,7 @@ Expected: FAIL (`formatShellIdentity` not exported).
 - Update `:root` in `apps/app/src/styles.css` to `--bg: #F8FAFC`, `--card: #FFFFFF`, `--text: #0F172A`, `--muted: #64748B`, `--line: #E2E8F0`, `--line-strong: #CBD5E1`, `--primary: #6D5EFc`, `--primary-dark: #5A49EE`, `--primary-soft: #F2F0FF`, `--primary-border: #DDD8FF`, and add `tabular-nums` utility rules plus `.topbar`, `.sidebar-workspace`, `.sidebar-user`, `.kpi-grid`, `.kpi-card`, `.ops-grid`, `.empty-panel`, `.social-badge`, `.platform-chip`.
 - Update `apps/app/src/components/Layout.tsx` to:
   - Export `formatShellIdentity(me?: MeResponse)`.
-  - Render the desktop sidebar with brand (`Postinger.id`), `WORKSPACE AKTIF` card (workspace name, role pill, `+ Baru` link to `/composer`), grouped nav (`Workspace`, `Publikasi`, `Akun`), and bottom user profile (`userName`, `userEmail`, `Keluar`).
+  - Render the desktop sidebar with brand (`Jadwaloka.id`), `WORKSPACE AKTIF` card (workspace name, role pill, `+ Baru` link to `/composer`), grouped nav (`Workspace`, `Publikasi`, `Akun`), and bottom user profile (`userName`, `userEmail`, `Keluar`).
   - Render the desktop `.topbar` above `<main class="main">` showing `workspaceName`, subtitle `Social Workspace · ${timezone}`, role pill, offline indicator (when offline), and compact `Buat post` primary link.
   - Keep mobile topbar, bottom tabbar, and `Lainnya` sheet intact.
 
@@ -143,7 +143,7 @@ Render 4 `.kpi-card` tiles:
 
 - [ ] **Step 3: Verify typecheck**
 
-Run: `bun run typecheck -w @postinger/app`
+Run: `bun run typecheck -w @jadwaloka/app`
 Expected: Exit code 0.
 
 ---
@@ -172,7 +172,7 @@ Expected: Exit code 0.
 
 - [ ] **Step 3: Verify typecheck**
 
-Run: `bun run typecheck -w @postinger/app`
+Run: `bun run typecheck -w @jadwaloka/app`
 Expected: Exit code 0.
 
 ---
@@ -201,7 +201,7 @@ Expected: Exit code 0.
 
 - [ ] **Step 3: Verify typecheck**
 
-Run: `bun run typecheck -w @postinger/app`
+Run: `bun run typecheck -w @jadwaloka/app`
 Expected: Exit code 0.
 
 ---
@@ -220,12 +220,12 @@ Expected: Exit code 0.
 - `BulkImport.tsx`: Clean 2-step cards (template download + CSV upload/paste; dry-run 3-card `.kpi-grid` + validation table with status pills).
 - `Settings.tsx`: Clean 2-column grid for Profile/Timezone & Plan/Usage, plus AI Studio & Saved Templates cards matching the unified tokens.
 
-- [ ] **Step 2: Run full `@postinger/app` tests, monorepo typecheck, and production build**
+- [ ] **Step 2: Run full `@jadwaloka/app` tests, monorepo typecheck, and production build**
 
 Run:
 ```bash
-bun run test -w @postinger/app
+bun run test -w @jadwaloka/app
 bun run typecheck
-bun run build -w @postinger/app
+bun run build -w @jadwaloka/app
 ```
 Expected: All tests pass, `typecheck` exits 0, and `vite build` succeeds cleanly.

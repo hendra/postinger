@@ -13,8 +13,8 @@
 ## File Map
 
 **Create:**
-- `apps/website/package.json` — `@postinger/website`, Astro static build scripts.
-- `apps/website/astro.config.mjs` — `output: 'static'`, `site: https://postinger.id`.
+- `apps/website/package.json` — `@jadwaloka/website`, Astro static build scripts.
+- `apps/website/astro.config.mjs` — `output: 'static'`, `site: https://jadwaloka.id`.
 - `apps/website/wrangler.toml` — Workers Assets config.
 - `apps/website/tsconfig.json` — extends Astro/tsconfig strict.
 - `apps/website/public/llms.txt` — GEO/AEO summary for AI engines.
@@ -46,7 +46,7 @@
 `apps/website/package.json`:
 ```json
 {
-  "name": "@postinger/website",
+  "name": "@jadwaloka/website",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -74,7 +74,7 @@
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-  site: 'https://postinger.id',
+  site: 'https://jadwaloka.id',
   output: 'static',
   vite: { build: { cssMinify: true } }
 });
@@ -82,7 +82,7 @@ export default defineConfig({
 
 `apps/website/wrangler.toml`:
 ```toml
-name = "postinger-website"
+name = "jadwaloka-website"
 compatibility_date = "2025-01-01"
 workers_dev = true
 
@@ -91,9 +91,9 @@ directory = "./dist"
 not_found_handling = "single-page-application"
 
 [vars]
-PUBLIC_SITE_URL = "https://postinger.id"
-PUBLIC_API_URL = "https://api.postinger.id"
-PUBLIC_APP_URL = "https://app.postinger.id"
+PUBLIC_SITE_URL = "https://jadwaloka.id"
+PUBLIC_API_URL = "https://api.jadwaloka.id"
+PUBLIC_APP_URL = "https://app.jadwaloka.id"
 
 [observability]
 enabled = true
@@ -164,7 +164,7 @@ Update interface to accept `jsonLd?: Record<string, unknown> | Record<string, un
 
 - [ ] **Step 2: Build check**
 
-Run: `bun run --filter @postinger/website build`
+Run: `bun run --filter @jadwaloka/website build`
 Expected: build succeeds.
 
 - [ ] **Step 3: Commit**
@@ -184,11 +184,11 @@ git commit -m "feat(website): add seo metadata and json-ld layout support"
 
 - [ ] **Step 1: CTA uses PUBLIC_API_URL subscribe endpoint**
 
-Replace `/api/subscribe` with `${import.meta.env.PUBLIC_API_URL || 'https://api.postinger.id'}/v1/subscribe`. Keep Bahasa Indonesia messaging.
+Replace `/api/subscribe` with `${import.meta.env.PUBLIC_API_URL || 'https://api.jadwaloka.id'}/v1/subscribe`. Keep Bahasa Indonesia messaging.
 
 - [ ] **Step 2: Pricing/Navbar CTAs use PUBLIC_APP_URL**
 
-Starter/Pro/Business CTAs and Navbar "Coba Gratis"/"Masuk" point to `${import.meta.env.PUBLIC_APP_URL || 'https://app.postinger.id'}` (signup/signin paths as appropriate: `/signup`, `/signin`). Remove `#cta` anchors where they should go to app.
+Starter/Pro/Business CTAs and Navbar "Coba Gratis"/"Masuk" point to `${import.meta.env.PUBLIC_APP_URL || 'https://app.jadwaloka.id'}` (signup/signin paths as appropriate: `/signup`, `/signin`). Remove `#cta` anchors where they should go to app.
 
 - [ ] **Step 3: Footer legal/real links**
 
@@ -200,7 +200,7 @@ Remove `/signup`, `/signin`, `/dashboard`, `/checkout` from sitemap. Keep `/`, `
 
 - [ ] **Step 5: Build check**
 
-Run: `bun run --filter @postinger/website build`
+Run: `bun run --filter @jadwaloka/website build`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
@@ -224,15 +224,15 @@ Add/adjust sections to explicitly cover: YouTube API Services usage and complian
 
 - [ ] **Step 2: Update terms**
 
-Add explicit third-party platform terms section referencing YouTube API Services Terms, Meta Platform Terms, TikTok Developer Terms. Clarify Postinger is not affiliated with those platforms.
+Add explicit third-party platform terms section referencing YouTube API Services Terms, Meta Platform Terms, TikTok Developer Terms. Clarify Jadwaloka is not affiliated with those platforms.
 
 - [ ] **Step 3: Add llms.txt**
 
-Create `apps/website/public/llms.txt` with concise structured markdown: what Postinger is, target market (Indonesia), supported platforms, pricing summary, key pages, contact, and legal links.
+Create `apps/website/public/llms.txt` with concise structured markdown: what Jadwaloka is, target market (Indonesia), supported platforms, pricing summary, key pages, contact, and legal links.
 
 - [ ] **Step 4: Build check**
 
-Run: `bun run --filter @postinger/website build`
+Run: `bun run --filter @jadwaloka/website build`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -253,7 +253,7 @@ git commit -m "feat(website): update platform compliance and llms.txt"
 - [ ] **Step 1: Install deps and verify website builds**
 
 Run: `bun install`
-Run: `bun run --filter @postinger/website build`
+Run: `bun run --filter @jadwaloka/website build`
 Expected: PASS.
 
 - [ ] **Step 2: Remove legacy root files**
@@ -272,7 +272,7 @@ Remove root Astro app dependencies/scripts no longer needed (`dev/start/build/pr
 
 Run: `bun install`
 Run: `bunx turbo test typecheck`
-Run: `bun run --filter @postinger/website build`
+Run: `bun run --filter @jadwaloka/website build`
 Run: `(cd apps/website && bunx wrangler deploy --dry-run)`
 Expected: all pass.
 

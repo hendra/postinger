@@ -1,5 +1,5 @@
 {
-  "name": "@postinger/extension",
+  "name": "@jadwaloka/extension",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@postinger/shared": "workspace:*",
+    "@jadwaloka/shared": "workspace:*",
     "@supabase/supabase-js": "^2.49.0",
     "preact": "^10.25.0"
   },

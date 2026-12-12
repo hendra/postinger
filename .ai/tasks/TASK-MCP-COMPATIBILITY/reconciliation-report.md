@@ -1,17 +1,17 @@
 # Reconciliation Report: TASK-MCP-COMPATIBILITY
 
 - **Source Reviews (Preserved Untouched)**:
-  - [review-report.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/review-report.md) (Codex Principal Engineer Review — `APPROVED WITH CHANGES`)
-  - [reconciliation-review.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/reconciliation-review.md) (Codex Reconciliation Review — `NOT APPROVED`)
-  - [phase-1-final-review.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-final-review.md) (Codex Phase 1 Final Review — `NOT APPROVED`)
+  - [review-report.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/review-report.md) (Codex Principal Engineer Review — `APPROVED WITH CHANGES`)
+  - [reconciliation-review.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/reconciliation-review.md) (Codex Reconciliation Review — `NOT APPROVED`)
+  - [phase-1-final-review.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-final-review.md) (Codex Phase 1 Final Review — `NOT APPROVED`)
 - **Date**: `2026-12-06`
-- **Scope**: Remediation of all Phase 1 blockers in [phase-1-handoff.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-handoff.md) and alignment of `implementation-plan.md`, `task-spec.md`, `architecture-assessment.md`, `gap-analysis.md`, and `compatibility-matrix.md`. See [final-remediation-report.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/final-remediation-report.md) for the blocker-by-blocker audit.
+- **Scope**: Remediation of all Phase 1 blockers in [phase-1-handoff.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-handoff.md) and alignment of `implementation-plan.md`, `task-spec.md`, `architecture-assessment.md`, `gap-analysis.md`, and `compatibility-matrix.md`. See [final-remediation-report.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/final-remediation-report.md) for the blocker-by-blocker audit.
 
 ---
 
 ## 1. Phase 1 Remediation Summary
 
-Phase 1 is a **bounded, objectively testable Streamable HTTP (`2025-03-26`, `2025-06-18`) + `Origin` validation + static-token + tool-contract (`create_scheduled_post_placeholder`) + tenant-isolation implementation milestone** (`@postinger/api` only, mocked providers, legacy `2024-11-05` HTTP+SSE excluded, zero OAuth, zero DB migrations, zero production deployment, zero production-mutating tests).
+Phase 1 is a **bounded, objectively testable Streamable HTTP (`2025-03-26`, `2025-06-18`) + `Origin` validation + static-token + tool-contract (`create_scheduled_post_placeholder`) + tenant-isolation implementation milestone** (`@jadwaloka/api` only, mocked providers, legacy `2024-11-05` HTTP+SSE excluded, zero OAuth, zero DB migrations, zero production deployment, zero production-mutating tests).
 
 ---
 

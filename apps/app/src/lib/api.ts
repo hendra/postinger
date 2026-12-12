@@ -3,7 +3,7 @@ import {
   type PlanDefinition,
   type PlanId,
   type PlanStatus,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 import { supabase } from './supabase';
 import type { Post, PostTarget, TikTokCreatorInfo } from './types';
 
@@ -11,7 +11,7 @@ export { PLAN_DEFINITIONS, type PlanDefinition, type PlanId, type PlanStatus };
 
 export const UPGRADE_CTA_URL =
   (import.meta.env.PUBLIC_UPGRADE_WHATSAPP_URL as string | undefined)?.trim() ||
-  'mailto:halo@postinger.id?subject=Upgrade%20Postinger';
+  'mailto:halo@jadwaloka.id?subject=Upgrade%20Jadwaloka';
 
 export interface WorkspaceUsageResponse {
   workspaceId: string;
@@ -40,7 +40,7 @@ export interface WorkspaceUsageResponse {
   };
 }
 
-const rawApi = (import.meta.env.PUBLIC_API_URL as string || 'https://api.postinger.id').replace(/\/$/, '');
+const rawApi = (import.meta.env.PUBLIC_API_URL as string || 'https://api.jadwaloka.id').replace(/\/$/, '');
 const API_URL = /^https?:\/\//.test(rawApi) ? rawApi : `https://${rawApi}`;
 
 export class ApiError extends Error {

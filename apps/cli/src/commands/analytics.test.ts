@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { PostingerClient, type FetchFn } from '../client';
+import { JadwalokaClient, type FetchFn } from '../client';
 import { EXIT_CODES, type ResolvedAuth } from '../types';
 import { runAnalyticsCommand } from './analytics';
 
 const tempDirs: string[] = [];
 
 async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), 'postinger-cli-analytics-test-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'jadwaloka-cli-analytics-test-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -41,7 +41,7 @@ function captureConsole(): {
 const TEST_AUTH: ResolvedAuth = {
   profileName: 'default',
   source: 'profile',
-  apiUrl: 'https://api.postinger.test',
+  apiUrl: 'https://api.jadwaloka.test',
   authType: 'static',
   token: 'pst_live_test_token_1234',
 };
@@ -158,7 +158,7 @@ describe('analytics command', () => {
     };
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(overviewPayload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -204,7 +204,7 @@ describe('analytics command', () => {
     };
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(overviewPayload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const ioInvalid = captureConsole();
     try {
@@ -264,7 +264,7 @@ describe('analytics command', () => {
     };
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -300,7 +300,7 @@ describe('analytics command', () => {
     };
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(syncPayload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -329,7 +329,7 @@ describe('analytics command', () => {
         429
       )
     );
-    const client429 = new PostingerClient({ auth: TEST_AUTH, fetchFn: fetch429 });
+    const client429 = new JadwalokaClient({ auth: TEST_AUTH, fetchFn: fetch429 });
 
     const io429 = captureConsole();
     try {
@@ -348,7 +348,7 @@ describe('analytics command', () => {
         403
       )
     );
-    const client403 = new PostingerClient({ auth: TEST_AUTH, fetchFn: fetch403 });
+    const client403 = new JadwalokaClient({ auth: TEST_AUTH, fetchFn: fetch403 });
 
     const io403 = captureConsole();
     try {

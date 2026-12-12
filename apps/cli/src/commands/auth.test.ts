@@ -11,9 +11,9 @@ import { EXIT_CODES } from '../types';
 const tempDirs: string[] = [];
 
 async function makeTempConfigPath(): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), 'postinger-auth-cmd-test-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'jadwaloka-auth-cmd-test-'));
   tempDirs.push(dir);
-  return path.join(dir, 'postinger', 'credentials.json');
+  return path.join(dir, 'jadwaloka', 'credentials.json');
 }
 
 function captureConsole(): {
@@ -75,7 +75,7 @@ describe('auth command', () => {
 
     const mockFetch: FetchFn = async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      expect(url).toBe('https://api.postinger.test/v1/api/whoami');
+      expect(url).toBe('https://api.jadwaloka.test/v1/api/whoami');
       expect(init?.method).toBe('GET');
       seenAuthHeader = (init?.headers as Record<string, string>)?.Authorization ?? '';
       return new Response(JSON.stringify(SAMPLE_WHOAMI), {
@@ -88,7 +88,7 @@ describe('auth command', () => {
     try {
       const exitCode = await runAuthCommand(
         ['login', '--api-key', rawKey],
-        { apiUrl: 'https://api.postinger.test' },
+        { apiUrl: 'https://api.jadwaloka.test' },
         { configPath, fetchFn: mockFetch, env: {} }
       );
 
@@ -105,7 +105,7 @@ describe('auth command', () => {
     const saved = await loadCredentials(configPath);
     expect(saved.default_profile).toBe('default');
     expect(saved.profiles.default).toEqual({
-      apiUrl: 'https://api.postinger.test',
+      apiUrl: 'https://api.jadwaloka.test',
       authType: 'static',
       accessToken: rawKey,
       workspaceId: 'ws_123',
@@ -148,7 +148,7 @@ describe('auth command', () => {
 
     const mockFetch: FetchFn = async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      if (url === 'https://api.postinger.test/oauth/register') {
+      if (url === 'https://api.jadwaloka.test/oauth/register') {
         const body = JSON.parse(String(init?.body ?? '{}')) as { redirect_uris?: string[] };
         redirectUri = body.redirect_uris?.[0] ?? '';
         return new Response(JSON.stringify({ client_id: 'mcpc_browser_1' }), {
@@ -156,7 +156,7 @@ describe('auth command', () => {
           headers: { 'Content-Type': 'application/json' },
         });
       }
-      if (url === 'https://api.postinger.test/oauth/token') {
+      if (url === 'https://api.jadwaloka.test/oauth/token') {
         return new Response(
           JSON.stringify({
             access_token: 'pst_oa_browser_access_123456',
@@ -167,14 +167,14 @@ describe('auth command', () => {
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }
-      if (url === 'https://api.postinger.test/v1/api/whoami') {
+      if (url === 'https://api.jadwaloka.test/v1/api/whoami') {
         return new Response(
           JSON.stringify({
             ...SAMPLE_WHOAMI,
             auth: {
               type: 'oauth',
               tokenId: 'grant_1',
-              label: 'Postinger CLI',
+              label: 'Jadwaloka CLI',
               scopes: ['read', 'draft'],
             },
           }),
@@ -188,7 +188,7 @@ describe('auth command', () => {
     try {
       const exitCode = await runAuthCommand(
         ['login', '--profile', 'work'],
-        { apiUrl: 'https://api.postinger.test', json: true },
+        { apiUrl: 'https://api.jadwaloka.test', json: true },
         {
           configPath,
           fetchFn: mockFetch,
@@ -229,7 +229,7 @@ describe('auth command', () => {
         default_profile: 'default',
         profiles: {
           default: {
-            apiUrl: 'https://api.postinger.test',
+            apiUrl: 'https://api.jadwaloka.test',
             authType: 'static',
             accessToken: 'pst_secret_key_abcdef',
             workspaceId: 'ws_123',
@@ -275,14 +275,14 @@ describe('auth command', () => {
         default_profile: 'oauth-prof',
         profiles: {
           'oauth-prof': {
-            apiUrl: 'https://api.postinger.test',
+            apiUrl: 'https://api.jadwaloka.test',
             authType: 'oauth',
             accessToken: 'pst_oa_access_to_revoke',
             refreshToken: 'pst_or_refresh_to_revoke',
             clientId: 'mcpc_client_99',
           },
           backup: {
-            apiUrl: 'https://api.postinger.test',
+            apiUrl: 'https://api.jadwaloka.test',
             authType: 'static',
             accessToken: 'pst_backup_token_123456',
           },
@@ -296,7 +296,7 @@ describe('auth command', () => {
 
     const mockFetch: FetchFn = async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      expect(url).toBe('https://api.postinger.test/oauth/revoke');
+      expect(url).toBe('https://api.jadwaloka.test/oauth/revoke');
       revokeCalled = true;
       const params = new URLSearchParams(String(init?.body ?? ''));
       revokedToken = params.get('token') ?? '';
@@ -346,7 +346,7 @@ describe('auth command', () => {
     try {
       const loginCode = await runAuthCommand(
         ['login', '--api-key', '-'],
-        { apiUrl: 'https://api.postinger.test' },
+        { apiUrl: 'https://api.jadwaloka.test' },
         {
           configPath,
           fetchFn: mockFetch,
@@ -380,7 +380,7 @@ describe('whoami command', () => {
         default_profile: 'default',
         profiles: {
           default: {
-            apiUrl: 'https://api.postinger.test',
+            apiUrl: 'https://api.jadwaloka.test',
             authType: 'static',
             accessToken: 'pst_whoami_secret_1234',
           },
@@ -391,7 +391,7 @@ describe('whoami command', () => {
 
     const mockFetch: FetchFn = async (input) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      expect(url).toBe('https://api.postinger.test/v1/api/whoami');
+      expect(url).toBe('https://api.jadwaloka.test/v1/api/whoami');
       return new Response(JSON.stringify(SAMPLE_WHOAMI), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -438,8 +438,8 @@ describe('whoami command', () => {
           configPath,
           fetchFn: mockFetch,
           env: {
-            POSTINGER_API_KEY: 'pst_env_token_abcd',
-            POSTINGER_API_URL: 'https://api.postinger.test',
+            JADWALOKA_API_KEY: 'pst_env_token_abcd',
+            JADWALOKA_API_URL: 'https://api.jadwaloka.test',
           },
         }
       );

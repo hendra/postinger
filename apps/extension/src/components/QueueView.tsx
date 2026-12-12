@@ -1,4 +1,4 @@
-import { REJECTION_REASON_MAX_LENGTH } from '@postinger/shared';
+import { REJECTION_REASON_MAX_LENGTH } from '@jadwaloka/shared';
 import { useEffect, useState } from 'preact/hooks';
 import type { ApprovePostResponse, ScheduledPostItem, ScheduledPostsPage } from '../lib/api-client';
 import {
@@ -332,15 +332,15 @@ export function QueueView({
   ];
 
   return (
-    <div class="postinger-body">
-      <div class="postinger-subtabs" role="tablist" aria-label="Queue sections">
+    <div class="jadwaloka-body">
+      <div class="jadwaloka-subtabs" role="tablist" aria-label="Queue sections">
         {subTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
             aria-selected={activeSubTab === tab.id}
-            class={`postinger-subtab${activeSubTab === tab.id ? ' is-active' : ''}`}
+            class={`jadwaloka-subtab${activeSubTab === tab.id ? ' is-active' : ''}`}
             onClick={() => switchSubTab(tab.id)}
           >
             {tab.label}
@@ -350,19 +350,19 @@ export function QueueView({
       </div>
 
       {notice ? (
-        <div class="postinger-alert postinger-alert-success" role="status">
+        <div class="jadwaloka-alert jadwaloka-alert-success" role="status">
           {notice}
         </div>
       ) : null}
 
       {error ? (
-        <div class="postinger-alert postinger-alert-error" role="alert">
+        <div class="jadwaloka-alert jadwaloka-alert-error" role="alert">
           {error}
         </div>
       ) : null}
 
       {visiblePosts.length === 0 ? (
-        <div class="postinger-empty">
+        <div class="jadwaloka-empty">
           {loadingTab === activeSubTab
             ? 'Loading...'
             : activeSubTab === 'drafts'
@@ -372,7 +372,7 @@ export function QueueView({
                 : 'No scheduled posts in this workspace yet.'}
         </div>
       ) : (
-        <div class="postinger-queue-list">
+        <div class="jadwaloka-queue-list">
           {visiblePosts.map((post) => {
             const isBusy = busyPostId === post.id;
             const isRescheduling = reschedulingPostId === post.id;
@@ -398,46 +398,46 @@ export function QueueView({
             const allowDeleteCancel = canDeleteOrCancelExtensionPost(post, role, userId);
 
             return (
-              <div key={post.id} class="postinger-queue-item">
-                <p class="postinger-queue-caption">
+              <div key={post.id} class="jadwaloka-queue-item">
+                <p class="jadwaloka-queue-caption">
                   {post.caption.trim() || '(No caption)'}
                 </p>
 
-                <div class="postinger-queue-meta">
+                <div class="jadwaloka-queue-meta">
                   <span>{formatScheduleLabel(post.scheduled_at)}</span>
-                  <div class="postinger-queue-badges">
+                  <div class="jadwaloka-queue-badges">
                     {mediaCount > 0 ? (
-                      <span class="postinger-queue-badge">
+                      <span class="jadwaloka-queue-badge">
                         {mediaCount} media
                       </span>
                     ) : null}
                     {platforms.length > 0 ? (
                       <span>{platforms.join(', ')}</span>
                     ) : post.status === 'draft' ? (
-                      <span class="postinger-queue-badge">No accounts</span>
+                      <span class="jadwaloka-queue-badge">No accounts</span>
                     ) : null}
                   </div>
                 </div>
 
                 {post.rejection_reason ? (
-                  <div class="postinger-rejection-note" role="status">
+                  <div class="jadwaloka-rejection-note" role="status">
                     <strong>Rejected:</strong> {post.rejection_reason}
                   </div>
                 ) : null}
 
                 {isRescheduling ? (
-                  <div class="postinger-inline-panel">
+                  <div class="jadwaloka-inline-panel">
                     <input
                       type="datetime-local"
-                      class="postinger-input"
+                      class="jadwaloka-input"
                       value={rescheduleValue}
                       onInput={(e) => setRescheduleValue((e.target as HTMLInputElement).value)}
                       disabled={isBusy}
                     />
-                    <div class="postinger-queue-actions">
+                    <div class="jadwaloka-queue-actions">
                       <button
                         type="button"
-                        class="postinger-btn postinger-btn-primary postinger-btn-sm"
+                        class="jadwaloka-btn jadwaloka-btn-primary jadwaloka-btn-sm"
                         disabled={isBusy}
                         onClick={() => void saveReschedule(post.id)}
                       >
@@ -445,7 +445,7 @@ export function QueueView({
                       </button>
                       <button
                         type="button"
-                        class="postinger-btn postinger-btn-secondary postinger-btn-sm"
+                        class="jadwaloka-btn jadwaloka-btn-secondary jadwaloka-btn-sm"
                         disabled={isBusy}
                         onClick={() => setReschedulingPostId(null)}
                       >
@@ -454,11 +454,11 @@ export function QueueView({
                     </div>
                   </div>
                 ) : isApproving ? (
-                  <div class="postinger-inline-panel">
-                    <div class="postinger-schedule-presets">
+                  <div class="jadwaloka-inline-panel">
+                    <div class="jadwaloka-schedule-presets">
                       <button
                         type="button"
-                        class={`postinger-preset-btn${approveMode === 'in_1_hour' ? ' is-active' : ''}`}
+                        class={`jadwaloka-preset-btn${approveMode === 'in_1_hour' ? ' is-active' : ''}`}
                         onClick={() => setApproveMode('in_1_hour')}
                         disabled={isBusy}
                       >
@@ -466,7 +466,7 @@ export function QueueView({
                       </button>
                       <button
                         type="button"
-                        class={`postinger-preset-btn${approveMode === 'tomorrow_9am' ? ' is-active' : ''}`}
+                        class={`jadwaloka-preset-btn${approveMode === 'tomorrow_9am' ? ' is-active' : ''}`}
                         onClick={() => setApproveMode('tomorrow_9am')}
                         disabled={isBusy}
                       >
@@ -474,7 +474,7 @@ export function QueueView({
                       </button>
                       <button
                         type="button"
-                        class={`postinger-preset-btn${approveMode === 'custom' ? ' is-active' : ''}`}
+                        class={`jadwaloka-preset-btn${approveMode === 'custom' ? ' is-active' : ''}`}
                         onClick={() => setApproveMode('custom')}
                         disabled={isBusy}
                       >
@@ -482,7 +482,7 @@ export function QueueView({
                       </button>
                       <button
                         type="button"
-                        class={`postinger-preset-btn${approveMode === 'publish_now' ? ' is-active' : ''}`}
+                        class={`jadwaloka-preset-btn${approveMode === 'publish_now' ? ' is-active' : ''}`}
                         onClick={() => setApproveMode('publish_now')}
                         disabled={isBusy}
                       >
@@ -492,16 +492,16 @@ export function QueueView({
                     {approveMode === 'custom' ? (
                       <input
                         type="datetime-local"
-                        class="postinger-input"
+                        class="jadwaloka-input"
                         value={approveCustomLocal}
                         onInput={(e) => setApproveCustomLocal((e.target as HTMLInputElement).value)}
                         disabled={isBusy}
                       />
                     ) : null}
-                    <div class="postinger-queue-actions">
+                    <div class="jadwaloka-queue-actions">
                       <button
                         type="button"
-                        class="postinger-btn postinger-btn-primary postinger-btn-sm"
+                        class="jadwaloka-btn jadwaloka-btn-primary jadwaloka-btn-sm"
                         disabled={isBusy}
                         onClick={() => void confirmApprove(post.id)}
                       >
@@ -513,7 +513,7 @@ export function QueueView({
                       </button>
                       <button
                         type="button"
-                        class="postinger-btn postinger-btn-secondary postinger-btn-sm"
+                        class="jadwaloka-btn jadwaloka-btn-secondary jadwaloka-btn-sm"
                         disabled={isBusy}
                         onClick={() => setApprovingPostId(null)}
                       >
@@ -522,9 +522,9 @@ export function QueueView({
                     </div>
                   </div>
                 ) : isRejecting ? (
-                  <div class="postinger-inline-panel">
+                  <div class="jadwaloka-inline-panel">
                     <textarea
-                      class="postinger-textarea"
+                      class="jadwaloka-textarea"
                       style={{ minHeight: '64px' }}
                       maxLength={REJECTION_REASON_MAX_LENGTH}
                       placeholder="Optional rejection reason..."
@@ -532,10 +532,10 @@ export function QueueView({
                       onInput={(e) => setRejectReason((e.target as HTMLTextAreaElement).value)}
                       disabled={isBusy}
                     />
-                    <div class="postinger-queue-actions">
+                    <div class="jadwaloka-queue-actions">
                       <button
                         type="button"
-                        class="postinger-btn postinger-btn-danger postinger-btn-sm"
+                        class="jadwaloka-btn jadwaloka-btn-danger jadwaloka-btn-sm"
                         disabled={isBusy}
                         onClick={() => void confirmReject(post.id)}
                       >
@@ -543,7 +543,7 @@ export function QueueView({
                       </button>
                       <button
                         type="button"
-                        class="postinger-btn postinger-btn-secondary postinger-btn-sm"
+                        class="jadwaloka-btn jadwaloka-btn-secondary jadwaloka-btn-sm"
                         disabled={isBusy}
                         onClick={() => setRejectingPostId(null)}
                       >
@@ -552,11 +552,11 @@ export function QueueView({
                     </div>
                   </div>
                 ) : (
-                  <div class="postinger-queue-actions">
+                  <div class="jadwaloka-queue-actions">
                     {allowEdit ? (
                       <button
                         type="button"
-                        class="postinger-btn postinger-btn-secondary postinger-btn-sm"
+                        class="jadwaloka-btn jadwaloka-btn-secondary jadwaloka-btn-sm"
                         disabled={isBusy}
                         onClick={() => onEditPost(post)}
                       >
@@ -567,7 +567,7 @@ export function QueueView({
                     {activeSubTab === 'scheduled' && isApprover ? (
                       <button
                         type="button"
-                        class="postinger-btn postinger-btn-secondary postinger-btn-sm"
+                        class="jadwaloka-btn jadwaloka-btn-secondary jadwaloka-btn-sm"
                         disabled={isBusy}
                         onClick={() => startReschedule(post)}
                       >
@@ -578,7 +578,7 @@ export function QueueView({
                     {allowSubmit ? (
                       <button
                         type="button"
-                        class="postinger-btn postinger-btn-primary postinger-btn-sm"
+                        class="jadwaloka-btn jadwaloka-btn-primary jadwaloka-btn-sm"
                         disabled={isBusy}
                         onClick={() => void handleSubmitDraft(post)}
                       >
@@ -590,7 +590,7 @@ export function QueueView({
                       <>
                         <button
                           type="button"
-                          class="postinger-btn postinger-btn-primary postinger-btn-sm"
+                          class="jadwaloka-btn jadwaloka-btn-primary jadwaloka-btn-sm"
                           disabled={isBusy}
                           onClick={() => startApprove(post)}
                         >
@@ -598,7 +598,7 @@ export function QueueView({
                         </button>
                         <button
                           type="button"
-                          class="postinger-btn postinger-btn-danger postinger-btn-sm"
+                          class="jadwaloka-btn jadwaloka-btn-danger jadwaloka-btn-sm"
                           disabled={isBusy}
                           onClick={() => startReject(post)}
                         >
@@ -610,7 +610,7 @@ export function QueueView({
                     {allowWithdraw ? (
                       <button
                         type="button"
-                        class="postinger-btn postinger-btn-secondary postinger-btn-sm"
+                        class="jadwaloka-btn jadwaloka-btn-secondary jadwaloka-btn-sm"
                         disabled={isBusy}
                         onClick={() => void handleWithdraw(post.id)}
                       >
@@ -623,7 +623,7 @@ export function QueueView({
                         <>
                           <button
                             type="button"
-                            class="postinger-btn postinger-btn-danger postinger-btn-sm"
+                            class="jadwaloka-btn jadwaloka-btn-danger jadwaloka-btn-sm"
                             disabled={isBusy}
                             onClick={() => void confirmDeleteOrCancel(post)}
                           >
@@ -637,7 +637,7 @@ export function QueueView({
                           </button>
                           <button
                             type="button"
-                            class="postinger-btn postinger-btn-secondary postinger-btn-sm"
+                            class="jadwaloka-btn jadwaloka-btn-secondary jadwaloka-btn-sm"
                             disabled={isBusy}
                             onClick={() => setConfirmDeleteId(null)}
                           >
@@ -647,7 +647,7 @@ export function QueueView({
                       ) : (
                         <button
                           type="button"
-                          class="postinger-btn postinger-btn-danger postinger-btn-sm"
+                          class="jadwaloka-btn jadwaloka-btn-danger jadwaloka-btn-sm"
                           disabled={isBusy}
                           onClick={() => {
                             clearInlineEditors();

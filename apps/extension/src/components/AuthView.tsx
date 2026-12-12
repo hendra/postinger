@@ -49,16 +49,16 @@ export function AuthView({ sendMessage, onSignedIn, onRefreshState, onClose }: A
   }
 
   return (
-    <div class="postinger-card">
-      <div class="postinger-header">
-        <div class="postinger-brand">
-          <span class="postinger-brand-dot" aria-hidden="true" />
-          <span>Postinger</span>
+    <div class="jadwaloka-card">
+      <div class="jadwaloka-header">
+        <div class="jadwaloka-brand">
+          <span class="jadwaloka-brand-dot" aria-hidden="true" />
+          <span>Jadwaloka</span>
         </div>
         {onClose ? (
           <button
             type="button"
-            class="postinger-icon-btn"
+            class="jadwaloka-icon-btn"
             aria-label="Close"
             onClick={onClose}
           >
@@ -67,26 +67,26 @@ export function AuthView({ sendMessage, onSignedIn, onRefreshState, onClose }: A
         ) : null}
       </div>
 
-      <div class="postinger-body">
-        <div class="postinger-section">
-          <strong style={{ fontSize: '15px' }}>Sign in to Postinger</strong>
-          <p class="postinger-hint">
+      <div class="jadwaloka-body">
+        <div class="jadwaloka-section">
+          <strong style={{ fontSize: '15px' }}>Sign in to Jadwaloka</strong>
+          <p class="jadwaloka-hint">
             Connect your account to schedule posts and curate images from any page.
           </p>
         </div>
 
         {error ? (
-          <div class="postinger-alert postinger-alert-error" role="alert">
+          <div class="jadwaloka-alert jadwaloka-alert-error" role="alert">
             {error}
           </div>
         ) : null}
 
         {googlePending ? (
-          <div class="postinger-alert postinger-alert-info">
+          <div class="jadwaloka-alert jadwaloka-alert-info">
             Complete Google sign-in in the opened tab, then click{' '}
             <button
               type="button"
-              class="postinger-link-btn"
+              class="jadwaloka-link-btn"
               style={{ padding: 0, textDecoration: 'underline', color: '#1d4ed8' }}
               onClick={() => void onRefreshState()}
             >
@@ -96,14 +96,14 @@ export function AuthView({ sendMessage, onSignedIn, onRefreshState, onClose }: A
           </div>
         ) : null}
 
-        <form class="postinger-section" onSubmit={(e) => void handleEmailSignIn(e)}>
-          <div class="postinger-section">
-            <label class="postinger-label" for="postinger-auth-email">
+        <form class="jadwaloka-section" onSubmit={(e) => void handleEmailSignIn(e)}>
+          <div class="jadwaloka-section">
+            <label class="jadwaloka-label" for="jadwaloka-auth-email">
               Email
             </label>
             <input
-              id="postinger-auth-email"
-              class="postinger-input"
+              id="jadwaloka-auth-email"
+              class="jadwaloka-input"
               type="email"
               required
               autocomplete="email"
@@ -114,13 +114,13 @@ export function AuthView({ sendMessage, onSignedIn, onRefreshState, onClose }: A
             />
           </div>
 
-          <div class="postinger-section">
-            <label class="postinger-label" for="postinger-auth-password">
+          <div class="jadwaloka-section">
+            <label class="jadwaloka-label" for="jadwaloka-auth-password">
               Password
             </label>
             <input
-              id="postinger-auth-password"
-              class="postinger-input"
+              id="jadwaloka-auth-password"
+              class="jadwaloka-input"
               type="password"
               required
               autocomplete="current-password"
@@ -133,7 +133,7 @@ export function AuthView({ sendMessage, onSignedIn, onRefreshState, onClose }: A
 
           <button
             type="submit"
-            class="postinger-btn postinger-btn-primary"
+            class="jadwaloka-btn jadwaloka-btn-primary"
             disabled={submitting}
             style={{ marginTop: '4px' }}
           >
@@ -141,11 +141,11 @@ export function AuthView({ sendMessage, onSignedIn, onRefreshState, onClose }: A
           </button>
         </form>
 
-        <div class="postinger-divider">or</div>
+        <div class="jadwaloka-divider">or</div>
 
         <button
           type="button"
-          class="postinger-btn postinger-btn-secondary"
+          class="jadwaloka-btn jadwaloka-btn-secondary"
           disabled={submitting || googlePending}
           onClick={() => void handleGoogleAuth()}
         >

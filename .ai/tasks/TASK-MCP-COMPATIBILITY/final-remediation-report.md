@@ -1,6 +1,6 @@
 # Final Remediation Report: TASK-MCP-COMPATIBILITY (Phase 1)
 
-- **Source Review**: [phase-1-final-review.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-final-review.md) (Codex Principal Engineer Review — `NOT APPROVED`, preserved untouched)
+- **Source Review**: [phase-1-final-review.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-final-review.md) (Codex Principal Engineer Review — `NOT APPROVED`, preserved untouched)
 - **Date**: `2026-12-06`
 - **Scope**: Planning and specification remediation only. Zero application source, migration, dependency, runtime-configuration, or deployment changes were made.
 
@@ -23,17 +23,17 @@
 
 ## 2. Exact Source Files Inspected
 
-- [apps/api/src/index.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/index.ts) (lines 1–120: global `cors` config, `ALLOWED_ORIGINS`, route mounting)
-- [apps/api/src/middleware/agent-token-auth.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/middleware/agent-token-auth.ts) (lines 1–88: `pst_*` validation, membership/workspace checks, `Cache-Control: private, no-store`)
-- [apps/api/src/routes/mcp.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/mcp.ts) (lines 1–590: `TOOLS`, `handleToolCall`, `create_draft`, `schedule_post`, `POST /v1/mcp`)
-- [apps/api/src/routes/mcp.test.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/mcp.test.ts) (lines 1–138: existing 7 mocked tests)
-- [apps/api/src/routes/analytics.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/analytics.ts) (lines 1–62: `/v1/analytics/overview` workspace-scoped empty-aggregate behavior)
-- [apps/api/src/routes/posts.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/posts.ts) (lines 1–373: post creation, media attachment, rollback, immediate publish dispatch)
-- [apps/api/src/routes/ai.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/ai.ts) (lines 1–143: `/v1/ai/caption` Groq request/response handling)
-- [apps/api/src/cron/publisher.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/cron/publisher.ts) (lines 1–100: `runScheduledPublisher` and `claim_due_targets` RPC)
-- [apps/api/src/lib/workspace.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/lib/workspace.ts) (lines 1–94: `resolveWorkspaceForUser` personal-workspace fallback, not used by `agentTokenAuthMiddleware`)
-- [apps/api/src/types.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/types.ts) (lines 1–75: `Env` bindings including `FRONTEND_*_URL`, `API_PUBLIC_URL`, `AgentTokenScope`)
-- [packages/shared/src/schemas.ts](file:///home/hendra/Documents/projects/personal/postinger/packages/shared/src/schemas.ts) (lines 70–230: `PlatformOptionsSchema`, `CreatePostSchema`, `mediaRequirementError`)
+- [apps/api/src/index.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/index.ts) (lines 1–120: global `cors` config, `ALLOWED_ORIGINS`, route mounting)
+- [apps/api/src/middleware/agent-token-auth.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/middleware/agent-token-auth.ts) (lines 1–88: `pst_*` validation, membership/workspace checks, `Cache-Control: private, no-store`)
+- [apps/api/src/routes/mcp.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/mcp.ts) (lines 1–590: `TOOLS`, `handleToolCall`, `create_draft`, `schedule_post`, `POST /v1/mcp`)
+- [apps/api/src/routes/mcp.test.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/mcp.test.ts) (lines 1–138: existing 7 mocked tests)
+- [apps/api/src/routes/analytics.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/analytics.ts) (lines 1–62: `/v1/analytics/overview` workspace-scoped empty-aggregate behavior)
+- [apps/api/src/routes/posts.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/posts.ts) (lines 1–373: post creation, media attachment, rollback, immediate publish dispatch)
+- [apps/api/src/routes/ai.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/ai.ts) (lines 1–143: `/v1/ai/caption` Groq request/response handling)
+- [apps/api/src/cron/publisher.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/cron/publisher.ts) (lines 1–100: `runScheduledPublisher` and `claim_due_targets` RPC)
+- [apps/api/src/lib/workspace.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/lib/workspace.ts) (lines 1–94: `resolveWorkspaceForUser` personal-workspace fallback, not used by `agentTokenAuthMiddleware`)
+- [apps/api/src/types.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/types.ts) (lines 1–75: `Env` bindings including `FRONTEND_*_URL`, `API_PUBLIC_URL`, `AgentTokenScope`)
+- [packages/shared/src/schemas.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/packages/shared/src/schemas.ts) (lines 70–230: `PlatformOptionsSchema`, `CreatePostSchema`, `mediaRequirementError`)
 
 ---
 
@@ -82,4 +82,4 @@ All 7 tools are returned in `tools/list` with `outputSchema` omitted in Phase 1 
 
 ## 7. Readiness for Independent Codex Review
 
-**YES — Phase 1 is ready for another independent Codex review.** All P0, High, and Medium blockers from [phase-1-final-review.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-final-review.md) have been resolved in the planning and handoff specifications without modifying application source, migrations, dependencies, or runtime configuration.
+**YES — Phase 1 is ready for another independent Codex review.** All P0, High, and Medium blockers from [phase-1-final-review.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-final-review.md) have been resolved in the planning and handoff specifications without modifying application source, migrations, dependencies, or runtime configuration.

@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import type { TypedSupabaseClient } from '@postinger/db';
+import type { TypedSupabaseClient } from '@jadwaloka/db';
 import type { AppEnv } from '../types';
 import { problemResponse } from '../lib/problem-details';
 

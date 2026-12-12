@@ -37,7 +37,7 @@ describe('CLI entrypoint (index.ts)', () => {
         expect(code).toBe(EXIT_CODES.OK);
         expect(io.errors).toHaveLength(0);
         const out = io.logs.join('\n');
-        expect(out).toContain('Usage: postinger');
+        expect(out).toContain('Usage: jadwaloka');
         expect(out).toContain('auth');
         expect(out).toContain('whoami');
         expect(out).toContain('accounts');
@@ -81,7 +81,7 @@ describe('CLI entrypoint (index.ts)', () => {
         expect(code).toBe(EXIT_CODES.USAGE);
         expect(io.logs).toHaveLength(0);
         const err = io.errors.join('\n');
-        expect(err).toContain('Usage: postinger');
+        expect(err).toContain('Usage: jadwaloka');
       } finally {
         io.restore();
       }
@@ -269,7 +269,7 @@ describe('CLI entrypoint (index.ts)', () => {
       const code = await runCli(['posts', '--help']);
       expect(code).toBe(EXIT_CODES.OK);
       expect(io.errors).toHaveLength(0);
-      expect(io.logs.join('\n')).toContain('Usage: postinger posts');
+      expect(io.logs.join('\n')).toContain('Usage: jadwaloka posts');
     } finally {
       io.restore();
     }

@@ -42,9 +42,9 @@ export function ProtectedRoute({ path, component: Component }: { path: string; c
       {!ready ? (
         <main class="auth-wrap">
           <div class="auth-card" role="status" aria-live="polite">
-            <div class="brand-mark" aria-label="Postinger Admin">
+            <div class="brand-mark" aria-label="Jadwaloka Admin">
               <span class="brand-dot" aria-hidden="true" />
-              <span>Postinger</span>
+              <span>Jadwaloka</span>
               <span class="admin-pill">Admin</span>
             </div>
             <h1 style="font-size:20px;margin-bottom:6px">Memeriksa akses</h1>
@@ -56,9 +56,9 @@ export function ProtectedRoute({ path, component: Component }: { path: string; c
       ) : !isAdmin ? (
         <main class="auth-wrap">
           <div class="auth-card" role="alert">
-            <div class="brand-mark" aria-label="Postinger Admin">
+            <div class="brand-mark" aria-label="Jadwaloka Admin">
               <span class="brand-dot" aria-hidden="true" />
-              <span>Postinger</span>
+              <span>Jadwaloka</span>
               <span class="admin-pill">Akses dibatasi</span>
             </div>
             <h1 style="font-size:20px;display:flex;align-items:center;gap:8px">

@@ -101,7 +101,7 @@ Exact commands run:
 
 - `cd apps/api && bunx vitest run src/routes/mcp.test.ts src/routes/mcp.more.test.ts` — **30 passed**.
 - `cd apps/api && bunx vitest run src/routes/ai.test.ts src/routes/posts.test.ts src/routes/posts-immediate.test.ts` — **24 passed**.
-- `bunx turbo run typecheck --filter=@postinger/api` — **passed** (Turbo replayed a cached successful typecheck).
+- `bunx turbo run typecheck --filter=@jadwaloka/api` — **passed** (Turbo replayed a cached successful typecheck).
 - Direct local classifier probe using Bun against `apps/api/src/lib/mcp-path.ts` — reproduced H1 above.
 
 Not run, as required by the review scope and implementation report limitations:

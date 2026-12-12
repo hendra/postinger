@@ -2,7 +2,7 @@ import {
   CAPTION_MAX_LENGTH,
   TEMPLATE_HASHTAGS_MAX_LENGTH,
   TEMPLATE_TITLE_MAX_LENGTH,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 
 export type CaptionTone = 'santai' | 'profesional' | 'promosi' | 'informatif';
 export type CaptionLanguage = 'id' | 'en';

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 import * as tigrisModule from '../lib/tigris';
 import * as rateLimitModule from '../lib/rate-limit';
 import * as publisherModule from '../cron/publisher';
-import { MESSAGES_ID, type PlanId } from '@postinger/shared';
+import { MESSAGES_ID, type PlanId } from '@jadwaloka/shared';
 import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 

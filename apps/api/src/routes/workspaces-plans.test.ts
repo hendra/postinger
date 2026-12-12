@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
-import { MESSAGES_ID } from '@postinger/shared';
+import * as dbModule from '@jadwaloka/db';
+import { MESSAGES_ID } from '@jadwaloka/shared';
 import { app } from '../index';
 import { hashAgentToken } from '../lib/agent-tokens';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
@@ -28,7 +28,7 @@ describe('workspace plan enforcement routes', () => {
     );
     spyOn(dbModule, 'createSupabaseUser').mockImplementation((() => ({ from: mockFrom })) as any);
     mockGetUser.mockResolvedValue({
-      data: { user: { id: USER_ID, email: 'owner@postinger.id' } },
+      data: { user: { id: USER_ID, email: 'owner@jadwaloka.id' } },
       error: null,
     });
   });
@@ -276,7 +276,7 @@ describe('workspace plan enforcement routes', () => {
         {
           method: 'POST',
           headers: authHeaders(),
-          body: JSON.stringify({ email: 'teammate@postinger.id', role: 'member' }),
+          body: JSON.stringify({ email: 'teammate@jadwaloka.id', role: 'member' }),
         },
         TEST_ENV
       );
@@ -321,7 +321,7 @@ describe('workspace plan enforcement routes', () => {
           return createBuilder({
             data: {
               id: 'inv-new',
-              email: 'third@postinger.id',
+              email: 'third@jadwaloka.id',
               role: 'member',
               status: 'pending',
               expires_at: futureExpiry,
@@ -338,7 +338,7 @@ describe('workspace plan enforcement routes', () => {
         {
           method: 'POST',
           headers: authHeaders(),
-          body: JSON.stringify({ email: 'third@postinger.id', role: 'member' }),
+          body: JSON.stringify({ email: 'third@jadwaloka.id', role: 'member' }),
         },
         TEST_ENV
       );
@@ -382,7 +382,7 @@ describe('workspace plan enforcement routes', () => {
         {
           method: 'POST',
           headers: authHeaders(),
-          body: JSON.stringify({ email: 'fourth@postinger.id', role: 'member' }),
+          body: JSON.stringify({ email: 'fourth@jadwaloka.id', role: 'member' }),
         },
         TEST_ENV
       );
@@ -417,7 +417,7 @@ describe('workspace plan enforcement routes', () => {
         {
           method: 'POST',
           headers: authHeaders(),
-          body: JSON.stringify({ email: 'teammate@postinger.id', role: 'member' }),
+          body: JSON.stringify({ email: 'teammate@jadwaloka.id', role: 'member' }),
         },
         TEST_ENV
       );
@@ -463,7 +463,7 @@ describe('workspace plan enforcement routes', () => {
         {
           method: 'POST',
           headers: authHeaders(),
-          body: JSON.stringify({ email: 'sixth@postinger.id', role: 'member' }),
+          body: JSON.stringify({ email: 'sixth@jadwaloka.id', role: 'member' }),
         },
         TEST_ENV
       );
@@ -481,7 +481,7 @@ describe('workspace plan enforcement routes', () => {
       const futureExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
       mockGetUser.mockResolvedValue({
-        data: { user: { id: INVITEE_ID, email: 'invitee@postinger.id' } },
+        data: { user: { id: INVITEE_ID, email: 'invitee@jadwaloka.id' } },
         error: null,
       });
 
@@ -495,7 +495,7 @@ describe('workspace plan enforcement routes', () => {
               data: {
                 id: 'inv-1',
                 workspace_id: WS_ID,
-                email: 'invitee@postinger.id',
+                email: 'invitee@jadwaloka.id',
                 role: 'member',
                 token_hash: tokenHash,
                 status: 'pending',
@@ -548,7 +548,7 @@ describe('workspace plan enforcement routes', () => {
       const futureExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
       mockGetUser.mockResolvedValue({
-        data: { user: { id: INVITEE_ID, email: 'invitee@postinger.id' } },
+        data: { user: { id: INVITEE_ID, email: 'invitee@jadwaloka.id' } },
         error: null,
       });
 
@@ -558,7 +558,7 @@ describe('workspace plan enforcement routes', () => {
             data: {
               id: 'inv-1',
               workspace_id: WS_ID,
-              email: 'invitee@postinger.id',
+              email: 'invitee@jadwaloka.id',
               role: 'member',
               token_hash: tokenHash,
               status: 'pending',
@@ -605,7 +605,7 @@ describe('workspace plan enforcement routes', () => {
       const pastTrial = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
       mockGetUser.mockResolvedValue({
-        data: { user: { id: INVITEE_ID, email: 'invitee@postinger.id' } },
+        data: { user: { id: INVITEE_ID, email: 'invitee@jadwaloka.id' } },
         error: null,
       });
 
@@ -615,7 +615,7 @@ describe('workspace plan enforcement routes', () => {
             data: {
               id: 'inv-1',
               workspace_id: WS_ID,
-              email: 'invitee@postinger.id',
+              email: 'invitee@jadwaloka.id',
               role: 'member',
               token_hash: tokenHash,
               status: 'pending',
@@ -661,7 +661,7 @@ describe('workspace plan enforcement routes', () => {
       const futureExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
       mockGetUser.mockResolvedValue({
-        data: { user: { id: INVITEE_ID, email: 'invitee@postinger.id' } },
+        data: { user: { id: INVITEE_ID, email: 'invitee@jadwaloka.id' } },
         error: null,
       });
 
@@ -675,7 +675,7 @@ describe('workspace plan enforcement routes', () => {
               data: {
                 id: 'inv-1',
                 workspace_id: WS_ID,
-                email: 'invitee@postinger.id',
+                email: 'invitee@jadwaloka.id',
                 role: 'admin',
                 token_hash: tokenHash,
                 status: 'pending',

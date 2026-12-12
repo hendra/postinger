@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { PresignUploadSchema } from '@postinger/shared';
-import { PostingerClient, type FetchFn } from '../client';
+import { PresignUploadSchema } from '@jadwaloka/shared';
+import { JadwalokaClient, type FetchFn } from '../client';
 import { EXIT_CODES, type ResolvedAuth } from '../types';
 import { runAccountsCommand } from './accounts';
 import { runMediaCommand } from './media';
@@ -11,7 +11,7 @@ import { runMediaCommand } from './media';
 const tempDirs: string[] = [];
 
 async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), 'postinger-cli-media-test-'));
+  const dir = await mkdtemp(path.join(tmpdir(), 'jadwaloka-cli-media-test-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -43,7 +43,7 @@ function captureConsole(): {
 const TEST_AUTH: ResolvedAuth = {
   profileName: 'default',
   source: 'profile',
-  apiUrl: 'https://api.postinger.test',
+  apiUrl: 'https://api.jadwaloka.test',
   authType: 'static',
   token: 'pst_live_test_token_1234',
 };
@@ -127,7 +127,7 @@ describe('accounts command', () => {
     };
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -176,7 +176,7 @@ describe('accounts command', () => {
     };
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -197,7 +197,7 @@ describe('accounts command', () => {
 
   it('accounts list rejects invalid --limit with exit code 2 without network call', async () => {
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse({}));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -223,7 +223,7 @@ describe('media command', () => {
           status: 'pending',
           attached_post_id: null,
           created_at: '2026-12-02T10:00:00.000Z',
-          previewUrl: 'https://cdn.postinger.test/photo.png',
+          previewUrl: 'https://cdn.jadwaloka.test/photo.png',
         },
       ],
       pagination: {
@@ -234,7 +234,7 @@ describe('media command', () => {
     };
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -265,12 +265,12 @@ describe('media command', () => {
         status: 'attached',
         attached_post_id: 'post_12',
         created_at: '2026-12-02T10:00:00.000Z',
-        previewUrl: 'https://cdn.postinger.test/clip.mp4',
+        previewUrl: 'https://cdn.jadwaloka.test/clip.mp4',
       },
     };
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -289,7 +289,7 @@ describe('media command', () => {
     const dir = await makeTempDir();
     const missingPath = path.join(dir, 'does-not-exist.png');
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse({}));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -308,7 +308,7 @@ describe('media command', () => {
     await writeFile(emptyPath, new Uint8Array(0));
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse({}));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -327,7 +327,7 @@ describe('media command', () => {
     await writeFile(txtPath, 'hello world');
 
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse({}));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -357,7 +357,7 @@ describe('media command', () => {
         created_at: '2026-12-02T11:00:00.000Z',
       },
       uploadUrl: 'https://storage.tigris.test/presigned/banner.png?sig=abc',
-      publicUrl: 'https://cdn.postinger.test/uploads/ws_1/banner.png',
+      publicUrl: 'https://cdn.jadwaloka.test/uploads/ws_1/banner.png',
       expiresIn: 300,
     };
 
@@ -383,7 +383,7 @@ describe('media command', () => {
       putFetchFn as unknown as typeof fetch
     );
 
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn: apiFetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn: apiFetchFn });
     const io = captureConsole();
     try {
       const exitCode = await runMediaCommand(['upload', filePath], {}, client);
@@ -425,7 +425,7 @@ describe('media command', () => {
         created_at: '2026-12-02T11:00:00.000Z',
       },
       uploadUrl: 'https://storage.tigris.test/presigned/photo.jpg?sig=xyz',
-      publicUrl: 'https://cdn.postinger.test/uploads/ws_1/photo.jpg',
+      publicUrl: 'https://cdn.jadwaloka.test/uploads/ws_1/photo.jpg',
       expiresIn: 300,
     };
 
@@ -435,7 +435,7 @@ describe('media command', () => {
       putFetchFn as unknown as typeof fetch
     );
 
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn: apiFetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn: apiFetchFn });
     const io = captureConsole();
     try {
       const exitCode = await runMediaCommand(['upload', filePath, '--json'], {}, client);
@@ -468,7 +468,7 @@ describe('media command', () => {
         created_at: '2026-12-02T11:00:00.000Z',
       },
       uploadUrl: 'https://storage.tigris.test/presigned/clip.mp4?sig=expired',
-      publicUrl: 'https://cdn.postinger.test/uploads/ws_1/clip.mp4',
+      publicUrl: 'https://cdn.jadwaloka.test/uploads/ws_1/clip.mp4',
       expiresIn: 300,
     };
 
@@ -480,7 +480,7 @@ describe('media command', () => {
       putFetchFn as unknown as typeof fetch
     );
 
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn: apiFetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn: apiFetchFn });
     const io = captureConsole();
     try {
       const exitCode = await runMediaCommand(['upload', filePath], {}, client);
@@ -495,7 +495,7 @@ describe('media command', () => {
   it('media delete <id> deletes asset via DELETE /v1/api/media/:id when confirmed', async () => {
     const payload = { id: 'med_del_1', deleted: true };
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
 
     const io = captureConsole();
     try {
@@ -515,7 +515,7 @@ describe('media command', () => {
   it('media delete <id> defaults to proceeding without prompt when stdin is not a TTY', async () => {
     const payload = { id: 'med_del_nontty', deleted: true };
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
     const originalIsTTY = process.stdin.isTTY;
     Object.defineProperty(process.stdin, 'isTTY', { value: false, configurable: true });
 
@@ -533,7 +533,7 @@ describe('media command', () => {
 
   it('media delete <id> aborts without calling API when confirm returns false', async () => {
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse({}));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
     let promptMessage = '';
 
     const io = captureConsole();
@@ -556,7 +556,7 @@ describe('media command', () => {
   it('media delete <id> --yes skips confirmation prompt and deletes asset', async () => {
     const payload = { id: 'med_del_yes', deleted: true };
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
     let confirmCalled = false;
 
     const io = captureConsole();
@@ -580,7 +580,7 @@ describe('media command', () => {
   it('media delete <id> --json skips confirmation prompt and deletes asset', async () => {
     const payload = { id: 'med_del_json', deleted: true };
     const { fetchFn, requests } = createFetchRecorder(() => jsonResponse(payload));
-    const client = new PostingerClient({ auth: TEST_AUTH, fetchFn });
+    const client = new JadwalokaClient({ auth: TEST_AUTH, fetchFn });
     let confirmCalled = false;
 
     const io = captureConsole();

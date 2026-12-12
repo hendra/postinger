@@ -2,7 +2,7 @@
 
 - **Author**: Antigravity (Architect / Planner)
 - **Status**: APPROVED
-- **Affected Workspaces**: `@postinger/app`
+- **Affected Workspaces**: `@jadwaloka/app`
 - **Requires Plan Review**: No (frontend UI-only change; preserves all existing Supabase auth, redirect, and route-guard behavior)
 
 ---
@@ -13,9 +13,9 @@
 - `apps/app` currently renders `SignIn`, `SignUp`, and `ForgotPassword` inside a single-column centered `440px` card (`AuthShell.tsx` + `.auth-*` rules in `apps/app/src/styles.css`).
 - Visually, `apps/app` uses `Inter` and `--primary: #6D5EFc`, creating a noticeable brand disconnect from `apps/website` (`apps/website/src/styles/global.css`), which uses `Sora` (display) + `Plus Jakarta Sans` (body), `#7C5CFF` (primary violet), `#0B0B1A` (ink), `#F7F5FF` (soft lavender-cream), `#C6F24E` (lime accent), and the lightning-bolt SVG brand mark (`apps/app/public/favicon.svg`).
 - UX gaps compared to the approved reference (`https://app.servisac.id/login`) and social-media SaaS best practices:
-  1. **Desktop dead space & missing value proposition:** Single-column layout wastes desktop viewport width and misses the chance to reinforce Postinger's multi-channel publishing workflow and security trust signals.
+  1. **Desktop dead space & missing value proposition:** Single-column layout wastes desktop viewport width and misses the chance to reinforce Jadwaloka's multi-channel publishing workflow and security trust signals.
   2. **Missing form ergonomics:** No segmented `Masuk | Daftar` switcher inside the card, no password visibility toggle (`show/hide`), no leading input icons (`mail`, `lock`), and `Lupa password?` sits below the password input rather than inline with the Password label.
-  3. **Incomplete recovery & onboarding cues:** `SignUp` lacks a concise Terms & Privacy Policy notice (`syarat-ketentuan` / `kebijakan-privasi` on `postinger.id`); `ForgotPassword` lacks a clear post-submit state showing the target email and recovery next steps.
+  3. **Incomplete recovery & onboarding cues:** `SignUp` lacks a concise Terms & Privacy Policy notice (`syarat-ketentuan` / `kebijakan-privasi` on `jadwaloka.id`); `ForgotPassword` lacks a clear post-submit state showing the target email and recovery next steps.
 
 ### Design Direction & Approaches Considered
 - **Pendekatan A — Branded 50/50 Split-Screen (Approved):** Adopt `app.servisac.id/login`'s 50/50 split-screen architecture on desktop (`>= 1024px`) while unifying visual tokens with `apps/website` (`Sora` + `Plus Jakarta Sans`, `#7C5CFF`, `#0B0B1A`, `#F7F5FF`, `#C6F24E` accent). Preserves 100% of existing auth logic and `apps/app` dashboard styles.
@@ -73,7 +73,7 @@ Desktop (>= 1024px): 50/50 split-screen (min-height: 100dvh, grid-template-colum
 +----------------------------------+----------------------------------+
 | <aside class="auth-showcase">    | <main class="auth-stage">        |
 | 1. Top: Brand link to SITE_URL   |   (Mobile <1024px: compact       |
-|    [⚡] Postinger.id             |    centered brand lockup above)  |
+|    [⚡] Jadwaloka.id             |    centered brand lockup above)  |
 | 2. Hero:                         |   <section class="auth-card">    |
 |    "Jadwalkan sekali, terbit     |     [Masuk | Daftar] (optional)  |
 |     serentak di semua kanal."    |     <h1>Title</h1>               |
@@ -83,7 +83,7 @@ Desktop (>= 1024px): 50/50 split-screen (min-height: 100dvh, grid-template-colum
 |    - Kalender & Antrean          |   </section>                     |
 |    - Media Library               |   <- Kembali ke Beranda          |
 |    - Analitik Ringkas            | </main>                          |
-| 4. Bottom: © 2026 Postinger.id   |                                  |
+| 4. Bottom: © 2026 Jadwaloka.id   |                                  |
 |    + [🛡] Akses aman Supabase    |                                  |
 +----------------------------------+----------------------------------+
 ```
@@ -109,7 +109,7 @@ Desktop (>= 1024px): 50/50 split-screen (min-height: 100dvh, grid-template-colum
    - Password field: `PasswordInput` (`name="new-password"`, `autocomplete="new-password"`, `minLength={8}`, placeholder `"Minimal 8 karakter"`, hint `"Minimal 8 karakter."`).
    - Primary button: `"Daftar Gratis"` (`"Memproses..."` while `loading`).
    - Divider `"atau"` + Google OAuth button `"Daftar dengan Google"`.
-   - Legal microcopy (12px muted): `"Dengan mendaftar, kamu menyetujui Syarat & Ketentuan serta Kebijakan Privasi Postinger.id."` linking to `${SITE_URL}/syarat-ketentuan` and `${SITE_URL}/kebijakan-privasi`.
+   - Legal microcopy (12px muted): `"Dengan mendaftar, kamu menyetujui Syarat & Ketentuan serta Kebijakan Privasi Jadwaloka.id."` linking to `${SITE_URL}/syarat-ketentuan` and `${SITE_URL}/kebijakan-privasi`.
    - Success state (`ok === true`): Clear status card/alert `"Cek inbox email kamu"` explaining that a confirmation link was sent to `email.trim()`, with a link back to `/signin`.
    - Card footer: `"Sudah punya akun? "` + `<Link href="/signin">Masuk</Link>`.
 
@@ -143,8 +143,8 @@ Desktop (>= 1024px): 50/50 split-screen (min-height: 100dvh, grid-template-colum
 
 ## 5. Acceptance Criteria
 
-1. [ ] Desktop (`>= 1024px`) renders a balanced 50/50 split-screen on `/signin`, `/signup`, and `/forgot-password` with Postinger's `#7C5CFF` / `#F7F5FF` / `#0B0B1A` palette and `Sora` + `Plus Jakarta Sans` typography.
-2. [ ] Mobile/tablet (`< 1024px`) hides the left showcase panel, displays a compact centered `Postinger.id` logo lockup above the card, and renders cleanly down to `375px` without horizontal overflow.
+1. [ ] Desktop (`>= 1024px`) renders a balanced 50/50 split-screen on `/signin`, `/signup`, and `/forgot-password` with Jadwaloka's `#7C5CFF` / `#F7F5FF` / `#0B0B1A` palette and `Sora` + `Plus Jakarta Sans` typography.
+2. [ ] Mobile/tablet (`< 1024px`) hides the left showcase panel, displays a compact centered `Jadwaloka.id` logo lockup above the card, and renders cleanly down to `375px` without horizontal overflow.
 3. [ ] `SignIn` and `SignUp` display the segmented `Masuk | Daftar` switcher inside the card; `ForgotPassword` omits it.
 4. [ ] Password fields on `SignIn` and `SignUp` include a working show/hide toggle (`type="button"`) with dynamic `aria-label` and `aria-pressed`.
 5. [ ] `Lupa password?` on `SignIn` is aligned with the Password label row; `SignUp` displays links to `Syarat & Ketentuan` and `Kebijakan Privasi`.
@@ -154,7 +154,7 @@ Desktop (>= 1024px): 50/50 split-screen (min-height: 100dvh, grid-template-colum
 
 ## 6. Verification Plan
 
-- `bun run test -w @postinger/app` (verifies `auth-gate.test.ts`, `redirect.test.ts`, and all app unit tests pass)
-- `bun run typecheck -w @postinger/app`
-- `bun run build -w @postinger/app`
+- `bun run test -w @jadwaloka/app` (verifies `auth-gate.test.ts`, `redirect.test.ts`, and all app unit tests pass)
+- `bun run typecheck -w @jadwaloka/app`
+- `bun run build -w @jadwaloka/app`
 - Visual verification at `1440×900` and `375×812` on `/signin`, `/signup`, and `/forgot-password` (checking keyboard focus, password toggle, and error/success alert states).

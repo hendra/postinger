@@ -8,7 +8,7 @@ import {
 function createMockApiClient(overrides: Partial<ExtensionApiClient> = {}): ExtensionApiClient {
   return {
     getMe: mock(async () => ({
-      profile: { id: 'user-1', email: 'member@postinger.id' },
+      profile: { id: 'user-1', email: 'member@jadwaloka.id' },
       workspace: { id: 'ws-team', name: 'Team WS', role: 'member' as const },
     })),
     listWorkspaces: mock(async () => [
@@ -139,7 +139,7 @@ describe('extension background actions', () => {
     const state = await buildWorkspaceExtensionState({
       apiClient,
       userId: null,
-      userEmail: 'fallback@postinger.id',
+      userEmail: 'fallback@jadwaloka.id',
       getStoredWorkspaceId: async () => storedWorkspaceId,
       setStoredWorkspaceId: async (id) => {
         storedWorkspaceId = id;
@@ -148,7 +148,7 @@ describe('extension background actions', () => {
 
     expect(state.authenticated).toBe(true);
     expect(state.userId).toBe('user-1');
-    expect(state.userEmail).toBe('member@postinger.id');
+    expect(state.userEmail).toBe('member@jadwaloka.id');
     expect(state.activeWorkspaceId).toBe('ws-team');
     expect(state.activeWorkspaceRole).toBe('member');
     expect(state.scheduledPosts.map((p) => p.id)).toEqual(['p-sched']);

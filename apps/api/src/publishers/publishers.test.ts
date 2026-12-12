@@ -323,17 +323,17 @@ describe('publishers', () => {
       calls.push({ url: String(url), init });
       return jsonRes({ id: 'pin-1' }, 201);
     }));
-    const r = await pinterestPublisher.publish({ ...base, platform:'pinterest', options:{ boardId:'b1', link:'https://postinger.id' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
+    const r = await pinterestPublisher.publish({ ...base, platform:'pinterest', options:{ boardId:'b1', link:'https://jadwaloka.id' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
     expect(r.externalPostId).toBe('pin-1');
     const body = JSON.parse(calls[0].init.body);
     expect(body.board_id).toBe('b1');
-    expect(body.link).toBe('https://postinger.id');
+    expect(body.link).toBe('https://jadwaloka.id');
     expect(body.media_source).toEqual({ source_type: 'image_url', url: 'https://m/i.jpg' });
   });
 
   it('pinterest rejects missing board/link/media and invalid response', async () => {
     stubFetch(mock(async () => jsonRes({ id: 'pin-x' }, 201)));
-    await expect(pinterestPublisher.publish({ ...base, platform:'pinterest', options:{ link:'https://postinger.id' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any)).rejects.toMatchObject({ retryable: false, code: 'missing_board' });
+    await expect(pinterestPublisher.publish({ ...base, platform:'pinterest', options:{ link:'https://jadwaloka.id' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any)).rejects.toMatchObject({ retryable: false, code: 'missing_board' });
     await expect(pinterestPublisher.publish({ ...base, platform:'pinterest', options:{ boardId:'b1' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any)).rejects.toMatchObject({ retryable: false, code: 'missing_link' });
     await expect(pinterestPublisher.publish({ ...base, platform:'pinterest', options:{ boardId:'b1', link:'https://x.com' }, media:null } as any)).rejects.toMatchObject({ retryable: false, code: 'missing_media' });
 
@@ -356,7 +356,7 @@ describe('publishers', () => {
       if (u === 'https://api.pinterest.com/v5/pins') return jsonRes({ id: 'pin-video-1' }, 201);
       return jsonRes({}, 404);
     }));
-    const p = pinterestPublisher.publish({ ...base, platform:'pinterest', options:{ boardId:'b1', link:'https://postinger.id' }, media:{ url:'https://m/v.mp4', contentType:'video/mp4', sizeBytes:10 } } as any);
+    const p = pinterestPublisher.publish({ ...base, platform:'pinterest', options:{ boardId:'b1', link:'https://jadwaloka.id' }, media:{ url:'https://m/v.mp4', contentType:'video/mp4', sizeBytes:10 } } as any);
     
     const r = await p;
     expect(r.externalPostId).toBe('pin-video-1');
@@ -405,7 +405,7 @@ describe('publishers', () => {
     // pinterest
     const pinCalls: any[] = [];
     stubFetch(mock(async (url: string, init: any) => { pinCalls.push({ url: String(url), init }); return jsonRes({ id: 'pin-1' }, 201); }));
-    await pinterestPublisher.publish({ ...base, platform:'pinterest', caption:'base', options:{ boardId:'b1', link:'https://postinger.id', captionOverride:'pin override' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
+    await pinterestPublisher.publish({ ...base, platform:'pinterest', caption:'base', options:{ boardId:'b1', link:'https://jadwaloka.id', captionOverride:'pin override' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
     expect(JSON.parse(pinCalls[0].init.body).description).toBe('pin override');
 
     // youtube
@@ -496,7 +496,7 @@ describe('publishers', () => {
     // pinterest alt_text
     const pinCalls: any[] = [];
     stubFetch(mock(async (url: string, init: any) => { pinCalls.push({ url: String(url), init }); return jsonRes({ id: 'pin-1' }, 201); }));
-    await pinterestPublisher.publish({ ...base, platform:'pinterest', options:{ boardId:'b1', link:'https://postinger.id', altText:'pin alt' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
+    await pinterestPublisher.publish({ ...base, platform:'pinterest', options:{ boardId:'b1', link:'https://jadwaloka.id', altText:'pin alt' }, media:{ url:'https://m/i.jpg', contentType:'image/jpeg', sizeBytes:1 } } as any);
     expect(JSON.parse(pinCalls[0].init.body).alt_text).toBe('pin alt');
   });
 
@@ -543,7 +543,7 @@ describe('publishers', () => {
       ...base,
       platform: 'pinterest',
       caption: 'Carousel Pin',
-      options: { boardId: 'b1', link: 'https://postinger.id' },
+      options: { boardId: 'b1', link: 'https://jadwaloka.id' },
       media: { url: 'https://m/1.jpg', contentType: 'image/jpeg', sizeBytes: 10 },
       mediaItems: [
         { url: 'https://m/1.jpg', contentType: 'image/jpeg', sizeBytes: 10 },
@@ -560,7 +560,7 @@ describe('publishers', () => {
       ...base,
       platform: 'pinterest',
       caption: 'Bad',
-      options: { boardId: 'b1', link: 'https://postinger.id' },
+      options: { boardId: 'b1', link: 'https://jadwaloka.id' },
       media: { url: 'https://m/1.jpg', contentType: 'image/jpeg', sizeBytes: 10 },
       mediaItems: [
         { url: 'https://m/1.jpg', contentType: 'image/jpeg', sizeBytes: 10 },

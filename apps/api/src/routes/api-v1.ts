@@ -6,7 +6,7 @@ import {
   PresignUploadSchema,
   RestCreatePostSchema,
   RestUpdatePostSchema,
-} from '@postinger/shared';
+} from '@jadwaloka/shared';
 import { runScheduledPublisher } from '../cron/publisher';
 import { dispatchImmediatePublishing } from '../lib/background';
 import { paginatedJson, parsePaginationParams } from '../lib/pagination';

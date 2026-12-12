@@ -8,4 +8,4 @@ Allow: /
 # Content Signals (draft standard, https://contentsignals.org): yes to search indexing and AI input use
 Content-Signal: search=yes, ai-input=yes, ai-train=yes
 
-Sitemap: https://postinger.id/sitemap.xml
+Sitemap: https://jadwaloka.id/sitemap.xml

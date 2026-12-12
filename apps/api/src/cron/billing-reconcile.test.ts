@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 import { applyDueBillingPlanChanges, reconcilePendingBillingPayments } from './billing-reconcile';
 
 const mockFrom = mock();

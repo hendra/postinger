@@ -1,7 +1,7 @@
 export const prerender = true;
 import { blogPosts } from '../data/blog';
 
-const site = (import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || 'https://postinger-website.nicholash3ndra.workers.dev').replace(/\/$/, '');
+const site = (import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || 'https://jadwaloka-website.nicholash3ndra.workers.dev').replace(/\/$/, '');
 const staticRoutes = ['', '/harga', '/blog', '/kebijakan-privasi', '/syarat-ketentuan', '/penghapusan-data'];
 
 export async function GET() {

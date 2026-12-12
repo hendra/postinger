@@ -34,5 +34,5 @@ test('Free user can sign in via browser and reach dashboard', async ({ page }) =
   expect(prodHits).toHaveLength(0);
   // local supabase was used
   expect(requests.some(u => u.includes('127.0.0.1:54321'))).toBeTruthy();
-  await expect(page.locator('body')).toContainText(/Postinger|Dashboard|Beranda|Workspace/i);
+  await expect(page.locator('body')).toContainText(/Jadwaloka|Dashboard|Beranda|Workspace/i);
 });

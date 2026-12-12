@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
-import { CAPTION_MAX_LENGTH, MESSAGES_ID } from '@postinger/shared';
+import * as dbModule from '@jadwaloka/db';
+import { CAPTION_MAX_LENGTH, MESSAGES_ID } from '@jadwaloka/shared';
 import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 

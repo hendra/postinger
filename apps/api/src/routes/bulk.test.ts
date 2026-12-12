@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
-import * as dbModule from '@postinger/db';
+import * as dbModule from '@jadwaloka/db';
 import * as tigrisModule from '../lib/tigris';
-import { MAX_BULK_CSV_ROWS, MESSAGES_ID } from '@postinger/shared';
+import { MAX_BULK_CSV_ROWS, MESSAGES_ID } from '@jadwaloka/shared';
 import { app } from '../index';
 import { TEST_ENV, USER_ID, createBuilder } from '../test/helpers';
 

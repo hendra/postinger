@@ -120,21 +120,21 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
   }
 
   const wrapperClass =
-    mode === 'modal' ? 'postinger-modal-backdrop' : 'postinger-popup-container';
+    mode === 'modal' ? 'jadwaloka-modal-backdrop' : 'jadwaloka-popup-container';
 
   if (loading) {
     return (
       <div class={wrapperClass} onKeyDown={handleEscapeKeyDown}>
-        <div class="postinger-card">
-          <div class="postinger-header">
-            <div class="postinger-brand">
-              <span class="postinger-brand-dot" aria-hidden="true" />
-              <span>Postinger</span>
+        <div class="jadwaloka-card">
+          <div class="jadwaloka-header">
+            <div class="jadwaloka-brand">
+              <span class="jadwaloka-brand-dot" aria-hidden="true" />
+              <span>Jadwaloka</span>
             </div>
             {onClose ? (
               <button
                 type="button"
-                class="postinger-icon-btn"
+                class="jadwaloka-icon-btn"
                 aria-label="Close"
                 onClick={onClose}
               >
@@ -142,7 +142,7 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
               </button>
             ) : null}
           </div>
-          <div class="postinger-empty">Loading...</div>
+          <div class="jadwaloka-empty">Loading...</div>
         </div>
       </div>
     );
@@ -151,16 +151,16 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
   if (!state) {
     return (
       <div class={wrapperClass} onKeyDown={handleEscapeKeyDown}>
-        <div class="postinger-card">
-          <div class="postinger-header">
-            <div class="postinger-brand">
-              <span class="postinger-brand-dot" aria-hidden="true" />
-              <span>Postinger</span>
+        <div class="jadwaloka-card">
+          <div class="jadwaloka-header">
+            <div class="jadwaloka-brand">
+              <span class="jadwaloka-brand-dot" aria-hidden="true" />
+              <span>Jadwaloka</span>
             </div>
             {onClose ? (
               <button
                 type="button"
-                class="postinger-icon-btn"
+                class="jadwaloka-icon-btn"
                 aria-label="Close"
                 onClick={onClose}
               >
@@ -168,14 +168,14 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
               </button>
             ) : null}
           </div>
-          <div class="postinger-body">
-            <div class="postinger-alert postinger-alert-error" role="alert">
-              {loadError ?? 'Unable to connect to Postinger.'}
+          <div class="jadwaloka-body">
+            <div class="jadwaloka-alert jadwaloka-alert-error" role="alert">
+              {loadError ?? 'Unable to connect to Jadwaloka.'}
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button
                 type="button"
-                class="postinger-btn postinger-btn-primary"
+                class="jadwaloka-btn jadwaloka-btn-primary"
                 onClick={() => {
                   setLoading(true);
                   void refreshState();
@@ -185,7 +185,7 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
               </button>
               <button
                 type="button"
-                class="postinger-btn postinger-btn-secondary"
+                class="jadwaloka-btn jadwaloka-btn-secondary"
                 onClick={() => void handleSignOut()}
               >
                 Sign in again
@@ -212,18 +212,18 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
 
   return (
     <div class={wrapperClass} onKeyDown={handleEscapeKeyDown}>
-      <div class="postinger-card">
-        <div class="postinger-header">
-          <div class="postinger-brand">
-            <span class="postinger-brand-dot" aria-hidden="true" />
-            <span>Postinger</span>
+      <div class="jadwaloka-card">
+        <div class="jadwaloka-header">
+          <div class="jadwaloka-brand">
+            <span class="jadwaloka-brand-dot" aria-hidden="true" />
+            <span>Jadwaloka</span>
           </div>
 
-          <div class="postinger-header-controls">
+          <div class="jadwaloka-header-controls">
             {state.workspaces.length > 0 ? (
               <select
                 aria-label="Workspace"
-                class="postinger-workspace-select"
+                class="jadwaloka-workspace-select"
                 value={state.activeWorkspaceId ?? ''}
                 disabled={switchingWorkspace}
                 onChange={(e) =>
@@ -240,7 +240,7 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
 
             <button
               type="button"
-              class="postinger-link-btn"
+              class="jadwaloka-link-btn"
               onClick={() => void handleSignOut()}
               title={state.userEmail ? `Signed in as ${state.userEmail}` : 'Sign out'}
             >
@@ -250,7 +250,7 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
             {onClose ? (
               <button
                 type="button"
-                class="postinger-icon-btn"
+                class="jadwaloka-icon-btn"
                 aria-label="Close"
                 onClick={onClose}
               >
@@ -260,12 +260,12 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
           </div>
         </div>
 
-        <div class="postinger-tabs" role="tablist">
+        <div class="jadwaloka-tabs" role="tablist">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'compose'}
-            class={`postinger-tab${activeTab === 'compose' ? ' is-active' : ''}`}
+            class={`jadwaloka-tab${activeTab === 'compose' ? ' is-active' : ''}`}
             onClick={() => setActiveTab('compose')}
           >
             Compose
@@ -274,7 +274,7 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
             type="button"
             role="tab"
             aria-selected={activeTab === 'queue'}
-            class={`postinger-tab${activeTab === 'queue' ? ' is-active' : ''}`}
+            class={`jadwaloka-tab${activeTab === 'queue' ? ' is-active' : ''}`}
             onClick={() => setActiveTab('queue')}
           >
             {(() => {
@@ -288,8 +288,8 @@ export function ExtensionApp({ initialContext, mode, onClose }: ExtensionAppProp
         </div>
 
         {loadError ? (
-          <div class="postinger-body" style={{ paddingBottom: 0 }}>
-            <div class="postinger-alert postinger-alert-error" role="alert">
+          <div class="jadwaloka-body" style={{ paddingBottom: 0 }}>
+            <div class="jadwaloka-alert jadwaloka-alert-error" role="alert">
               {loadError}
             </div>
           </div>

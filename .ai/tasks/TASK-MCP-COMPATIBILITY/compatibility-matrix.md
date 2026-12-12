@@ -1,9 +1,9 @@
 # MCP Client & Transport Compatibility Matrix
 
 > **Evidence Classification (Strict)**
-> - **`live-tested`**: Executed end-to-end (`initialize` + `tools/list` + `tools/call`) against Postinger `/v1/mcp` with recorded client version, plan, and observed output. **Zero clients are `live-tested` as of `2026-12-06`.**
+> - **`live-tested`**: Executed end-to-end (`initialize` + `tools/list` + `tools/call`) against Jadwaloka `/v1/mcp` with recorded client version, plan, and observed output. **Zero clients are `live-tested` as of `2026-12-06`.**
 > - **`source-confirmed`**: Transport/auth requirements noted from vendor documentation (checked `2026-12-06`; broad documentation URLs only, not pinned to specific sections/versions or captured exchanges).
-> - **`code-inferred`**: Expected behavior inferred by comparing `source-confirmed` client behavior against Postinger's inspected `apps/api/src/routes/mcp.ts` code.
+> - **`code-inferred`**: Expected behavior inferred by comparing `source-confirmed` client behavior against Jadwaloka's inspected `apps/api/src/routes/mcp.ts` code.
 > - **`unknown`**: Insufficient official documentation or unverified client behavior.
 >
 > **Support Status**: `Compatible` | `Partially compatible` | `Not compatible` | `Not verified` | `Out of scope` (unofficial wrappers).
@@ -20,7 +20,7 @@
 
 ## 2. Target Client Scope (8 Requested Platforms; Grok & Claude Split by Official Mode)
 
-| # | Client / Mode | Remote / Local | Supported Transports (`source-confirmed`) | Auth Methods (`source-confirmed`) | Current Postinger Status | Evidence Level | Missing Requirements / Risks |
+| # | Client / Mode | Remote / Local | Supported Transports (`source-confirmed`) | Auth Methods (`source-confirmed`) | Current Jadwaloka Status | Evidence Level | Missing Requirements / Risks |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **1** | **ChatGPT** (Custom Connectors: Business/Enterprise/Edu & Dev Mode) | Remote HTTPS required | Streamable HTTP, SSE | OAuth 2.1 (PKCE `S256`, RFC 9728 PRM, RFC 8414, CIMD/DCR, RFC 8707) | **Not compatible** | `source-confirmed` | Blocked on Phases 2–4 (OAuth 2.1, PRM, CIMD/DCR) + Phase 1 Streamable HTTP |
 | **2a** | **Claude Web (`claude.ai`) & Desktop Custom Connectors** | Remote HTTPS required | Streamable HTTP, SSE | OAuth 2.1 or UI `static_headers` | **Not compatible** (OAuth); **Partially compatible** (UI static header) | `source-confirmed` / `code-inferred` | Phase 1 Streamable HTTP (`405`/`Accept`) + Phases 2–4 (OAuth) |

@@ -52,7 +52,7 @@ Also retained existing legitimate non-MCP regression checks (`/v1/health` GET wi
    - **PASS** (2 files, 45 tests passed)
 2. `cd apps/api && bunx vitest run src/routes/ai.test.ts src/routes/posts.test.ts src/routes/posts-immediate.test.ts`
    - **PASS** (3 files, 24 tests passed)
-3. `bunx turbo run typecheck --filter=@postinger/api`
+3. `bunx turbo run typecheck --filter=@jadwaloka/api`
    - **PASS**
 
 ## Remaining limitations

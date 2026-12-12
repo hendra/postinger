@@ -20,7 +20,7 @@ describe('extension-auth helpers', () => {
         refreshToken: 'rt-1',
       })
     ).toEqual({
-      type: 'POSTINGER_EXTENSION_AUTH',
+      type: 'JADWALOKA_EXTENSION_AUTH',
       state: 'state-1',
       accessToken: 'at-1',
       refreshToken: 'rt-1',

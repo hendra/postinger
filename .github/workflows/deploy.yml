@@ -26,7 +26,7 @@ concurrency:
 
 env:
   # Pushes to main deploy staging (workers.dev). Production is deployed manually
-  # via workflow_dispatch once the postinger.id domain is registered and its zone
+  # via workflow_dispatch once the jadwaloka.id domain is registered and its zone
   # is on the Cloudflare account.
   DEPLOY_ENV: ${{ github.event.inputs.environment || 'staging' }}
   DEPLOY_TARGET: ${{ github.event.inputs.target || 'all' }}
@@ -204,7 +204,7 @@ jobs:
           PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL || vars.API_URL }}
           PUBLIC_APP_URL: ${{ vars.PUBLIC_APP_URL || vars.APP_URL }}
           PUBLIC_API_DOCS_URL: ${{ vars.PUBLIC_API_DOCS_URL || vars.API_DOCS_URL }}
-        run: bun run --filter @postinger/website "build:$DEPLOY_ENV"
+        run: bun run --filter @jadwaloka/website "build:$DEPLOY_ENV"
       - name: Deploy website
         run: bunx wrangler deploy --config apps/website/wrangler.toml --env "$DEPLOY_ENV"
       - name: Purge Cloudflare CDN cache
@@ -252,7 +252,7 @@ jobs:
           VITE_POSTHOG_HOST: ${{ vars.VITE_POSTHOG_HOST }}
           VITE_POSTHOG_ENVIRONMENT: ${{ vars.VITE_POSTHOG_ENVIRONMENT }}
           VITE_POSTHOG_RELEASE: ${{ github.sha }}
-        run: bun run --filter @postinger/app "build:$DEPLOY_ENV"
+        run: bun run --filter @jadwaloka/app "build:$DEPLOY_ENV"
       - name: Deploy app
         run: bunx wrangler deploy --config apps/app/wrangler.toml --env "$DEPLOY_ENV"
 
@@ -282,7 +282,7 @@ jobs:
           VITE_POSTHOG_HOST: ${{ vars.VITE_POSTHOG_HOST }}
           VITE_POSTHOG_ENVIRONMENT: ${{ vars.VITE_POSTHOG_ENVIRONMENT }}
           VITE_POSTHOG_RELEASE: ${{ github.sha }}
-        run: bun run --filter @postinger/admin "build:$DEPLOY_ENV"
+        run: bun run --filter @jadwaloka/admin "build:$DEPLOY_ENV"
       - name: Deploy admin
         run: bunx wrangler deploy --config apps/admin/wrangler.toml --env "$DEPLOY_ENV"
 
@@ -303,7 +303,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Build API docs
-        run: bun run --filter @postinger/api-docs "build:$DEPLOY_ENV"
+        run: bun run --filter @jadwaloka/api-docs "build:$DEPLOY_ENV"
       - name: Deploy API docs
         run: bunx wrangler deploy --config apps/api-docs/wrangler.toml --env "$DEPLOY_ENV"
       - name: Purge Cloudflare CDN cache
@@ -357,17 +357,17 @@ jobs:
           }
 
           if [ "$DEPLOY_ENV" = "production" ]; then
-            API_URL="https://api.postinger.id/v1/health"
-            WEBSITE_URL="https://postinger.id/"
-            APP_URL="https://app.postinger.id/"
-            ADMIN_URL="https://admin.postinger.id/"
-            API_DOCS_URL="https://docs.postinger.id/"
+            API_URL="https://api.jadwaloka.id/v1/health"
+            WEBSITE_URL="https://jadwaloka.id/"
+            APP_URL="https://app.jadwaloka.id/"
+            ADMIN_URL="https://admin.jadwaloka.id/"
+            API_DOCS_URL="https://docs.jadwaloka.id/"
           else
-            API_URL="https://postinger-api.nicholash3ndra.workers.dev/v1/health"
-            WEBSITE_URL="https://postinger-website.nicholash3ndra.workers.dev/"
-            APP_URL="https://postinger-app.nicholash3ndra.workers.dev/"
-            ADMIN_URL="https://postinger-admin.nicholash3ndra.workers.dev/"
-            API_DOCS_URL="https://postinger-api-docs.nicholash3ndra.workers.dev/"
+            API_URL="https://jadwaloka-api.nicholash3ndra.workers.dev/v1/health"
+            WEBSITE_URL="https://jadwaloka-website.nicholash3ndra.workers.dev/"
+            APP_URL="https://jadwaloka-app.nicholash3ndra.workers.dev/"
+            ADMIN_URL="https://jadwaloka-admin.nicholash3ndra.workers.dev/"
+            API_DOCS_URL="https://jadwaloka-api-docs.nicholash3ndra.workers.dev/"
           fi
 
           failed=0

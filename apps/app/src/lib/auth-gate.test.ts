@@ -18,33 +18,33 @@ describe('publicOnlyDecision', () => {
 
 describe('websiteOrigins', () => {
   it('allows the www variant in production', () => {
-    expect(websiteOrigins('https://postinger.id')).toEqual([
-      'https://postinger.id',
-      'https://www.postinger.id',
+    expect(websiteOrigins('https://jadwaloka.id')).toEqual([
+      'https://jadwaloka.id',
+      'https://www.jadwaloka.id',
     ]);
   });
 
   it('keeps non-production environments to their configured origin', () => {
     expect(websiteOrigins('http://localhost:4321')).toEqual(['http://localhost:4321']);
-    expect(websiteOrigins('https://postinger-website.example.workers.dev')).toEqual([
-      'https://postinger-website.example.workers.dev',
+    expect(websiteOrigins('https://jadwaloka-website.example.workers.dev')).toEqual([
+      'https://jadwaloka-website.example.workers.dev',
     ]);
   });
 
   it('falls back to production when the configured value is unusable', () => {
-    expect(websiteOrigins(undefined)).toEqual(['https://postinger.id', 'https://www.postinger.id']);
-    expect(websiteOrigins('not a url')).toEqual(['https://postinger.id', 'https://www.postinger.id']);
+    expect(websiteOrigins(undefined)).toEqual(['https://jadwaloka.id', 'https://www.jadwaloka.id']);
+    expect(websiteOrigins('not a url')).toEqual(['https://jadwaloka.id', 'https://www.jadwaloka.id']);
   });
 });
 
 describe('sanitizeNextUrl', () => {
-  const allowed = ['https://postinger.id', 'https://www.postinger.id'];
-  const fallback = 'https://app.postinger.id/signin';
+  const allowed = ['https://jadwaloka.id', 'https://www.jadwaloka.id'];
+  const fallback = 'https://app.jadwaloka.id/signin';
 
   it('keeps an allowlisted website target', () => {
-    expect(sanitizeNextUrl('https://postinger.id/', fallback, allowed)).toBe('https://postinger.id/');
-    expect(sanitizeNextUrl('https://www.postinger.id/harga', fallback, allowed)).toBe(
-      'https://www.postinger.id/harga'
+    expect(sanitizeNextUrl('https://jadwaloka.id/', fallback, allowed)).toBe('https://jadwaloka.id/');
+    expect(sanitizeNextUrl('https://www.jadwaloka.id/harga', fallback, allowed)).toBe(
+      'https://www.jadwaloka.id/harga'
     );
   });
 
@@ -58,7 +58,7 @@ describe('sanitizeNextUrl', () => {
   });
 
   it('rejects the same host on a different port', () => {
-    expect(sanitizeNextUrl('https://postinger.id:8443/', fallback, allowed)).toBe(fallback);
+    expect(sanitizeNextUrl('https://jadwaloka.id:8443/', fallback, allowed)).toBe(fallback);
   });
 });
 
@@ -77,7 +77,7 @@ describe('performPasswordSignIn redirect preservation', () => {
     };
 
     await performPasswordSignIn({
-      email: 'owner@postinger.id',
+      email: 'owner@jadwaloka.id',
       password: 'secret',
       getSearch: () => currentSearch,
       signInWithPassword: async () => {
@@ -110,7 +110,7 @@ describe('performPasswordSignIn redirect preservation', () => {
     };
 
     await performPasswordSignIn({
-      email: 'owner@postinger.id',
+      email: 'owner@jadwaloka.id',
       password: 'secret',
       getSearch: () => currentSearch,
       signInWithPassword: async () => {

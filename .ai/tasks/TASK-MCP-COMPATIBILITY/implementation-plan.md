@@ -10,7 +10,7 @@ This plan separates a bounded, objectively testable **Phase 1 (Streamable HTTP, 
 
 ## Phase 1: Stateless Streamable HTTP, Origin Validation, Static-Token Preservation, Tool Contracts & Tenant Isolation
 
-Detailed OpenCode execution contract: [phase-1-handoff.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-handoff.md).
+Detailed OpenCode execution contract: [phase-1-handoff.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-handoff.md).
 
 ### 1.1 SDK Verification & Hono Adapter Decision
 - **Evidence Ledger**:
@@ -61,7 +61,7 @@ Detailed OpenCode execution contract: [phase-1-handoff.md](file:///home/hendra/D
 - **Rate-Limiting Decision**: `userRateLimit` is in-memory per Worker isolate only and omits `Retry-After`. Public/OAuth exposure remains **blocked** until Phase 2 configures cross-isolate rate limiting.
 
 ### Phase 1 Acceptance Criteria
-- [ ] `apps/api/src/routes/mcp.ts` boots under `wrangler dev` and passes all `vitest` tests (`bun run test -w @postinger/api`, `bun run typecheck`, `bun run build`), with existing `ai.test.ts`, `posts.test.ts`, `posts-immediate.test.ts` green.
+- [ ] `apps/api/src/routes/mcp.ts` boots under `wrangler dev` and passes all `vitest` tests (`bun run test -w @jadwaloka/api`, `bun run typecheck`, `bun run build`), with existing `ai.test.ts`, `posts.test.ts`, `posts-immediate.test.ts` green.
 - [ ] `Origin` validation & middleware-order tests pass (missing allowed, allowlisted allowed, disallowed/malformed/rebinding `403` across `OPTIONS`/`GET`/`POST`/`DELETE` before CORS and before `agentTokenAuthMiddleware` DB lookup, legitimate `OPTIONS` preflight `204` without auth, non-MCP CORS unchanged).
 - [ ] Streamable HTTP (`2025-03-26`, `2025-06-18`) conformance tests pass (`initialize` echo & counter-offer for `2024-11-05`/`2099-01-01`, stateless `tools/list` without `initialize`, `MCP-Protocol-Version` omitted/valid/`400` on `2024-11-05`, `Accept` combined/SSE/`406`, `GET`/`DELETE` `405` + `Allow: POST, OPTIONS`, `202` notifications, `-32700`/`-32600` `400`, `-32601`/`-32602` `200`, realistic CORS preflight).
 - [ ] Static `pst_*` regression tests pass + `Cache-Control: private, no-store`.

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Postinger uses a lightweight, error-tracking-only observability layer:
+Jadwaloka uses a lightweight, error-tracking-only observability layer:
 
 | Component | Responsibility |
 |---|---|
@@ -16,9 +16,9 @@ PostHog is used for **exception tracking only**. Product analytics, session repl
 ## Architecture
 
 - Shared package: `packages/observability/`
-  - `@postinger/observability` - types/config/sanitize/logger/error normalization
-  - `@postinger/observability/server` - PostHog Node/Edge server client (Cloudflare Workers compatible)
-  - `@postinger/observability/browser` - PostHog JS browser client (Preact/Vite)
+  - `@jadwaloka/observability` - types/config/sanitize/logger/error normalization
+  - `@jadwaloka/observability/server` - PostHog Node/Edge server client (Cloudflare Workers compatible)
+  - `@jadwaloka/observability/browser` - PostHog JS browser client (Preact/Vite)
 - API Worker (`apps/api`): request-scoped observability middleware + Hono `app.onError` capture for unexpected 5xx errors.
 - Scheduled Worker (`apps/api`): per-run observability client; cron task failures captured with operation context.
 - Publisher (`apps/api/src/cron/publisher.ts`): terminal publishing failures captured with sanitized provider diagnostics and correlation IDs.
@@ -92,7 +92,7 @@ posthog-cli sourcemap upload --directory ./apps/app/dist --project <project> --v
 Use PostHog's native alerting/destination integration (no custom Slack service).
 
 Recommended setup:
-- Channel: `#postinger-errors`
+- Channel: `#jadwaloka-errors`
 - Alert on new issues/regressions for production.
 - Prioritize: unexpected publishing failures, payment processing exceptions, critical OAuth failures, background job failures.
 - Avoid alerting on every repeated exception or routine validation error.
@@ -135,7 +135,7 @@ Owner action: configure PostHog billing limits/usage alerts in the PostHog dashb
 1. Find the post/target in Supabase (`posts`, `post_targets`, `publish_logs`).
 2. Check `publish_logs.error_message` and `response_code` for sanitized provider diagnostics.
 3. In PostHog, filter by:
-   - `service = postinger-publisher`
+   - `service = jadwaloka-publisher`
    - `platform`, `operation = publisher.publish_post`
    - `postId`, `postTargetId`, `workspaceId`, `correlationId`/`requestId` (run ID)
 4. Correlate with Cloudflare Worker logs using the same request/correlation/run ID and timestamp.

@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { CliError, PostingerClient, type FetchFn } from '../client';
+import { CliError, JadwalokaClient, type FetchFn } from '../client';
 import { getConfigPath, maskToken, resolveAuth } from '../config';
 import { printError, printResult } from '../output';
 import { EXIT_CODES, type GlobalOptions } from '../types';
@@ -10,7 +10,7 @@ export interface WhoamiCommandDeps {
   fetchFn?: FetchFn;
 }
 
-const WHOAMI_HELP = `Usage: postinger whoami [options]
+const WHOAMI_HELP = `Usage: jadwaloka whoami [options]
 
 Display the active workspace, authenticated user, auth method, label, and scopes.
 
@@ -75,7 +75,7 @@ export async function runWhoamiCommand(
     const auth = await resolveAuth(effectiveOpts, env, configPath);
     if (!auth) {
       throw new CliError(
-        'Not authenticated. Run "postinger auth login" or set POSTINGER_API_KEY.',
+        'Not authenticated. Run "jadwaloka auth login" or set JADWALOKA_API_KEY.',
         {
           code: 'NOT_AUTHENTICATED',
           exitCode: EXIT_CODES.AUTH,
@@ -83,7 +83,7 @@ export async function runWhoamiCommand(
       );
     }
 
-    const client = new PostingerClient({
+    const client = new JadwalokaClient({
       auth,
       fetchFn: deps.fetchFn,
       configPath,

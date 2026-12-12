@@ -1,4 +1,4 @@
-import type { Platform } from '@postinger/shared';
+import type { Platform } from '@jadwaloka/shared';
 import type { SocialPublisher } from './types';
 import { youtubePublisher } from './youtube';
 import { instagramPublisher } from './instagram';

@@ -70,7 +70,7 @@ The classifier intentionally allows a possible false positive for an encoded/nor
 Executed independently:
 
 - `cd apps/api && bunx vitest run src/routes/mcp.test.ts src/routes/mcp.more.test.ts` — **PASS**, 2 files, 54 tests.
-- `bunx turbo run typecheck --filter=@postinger/api` — **PASS**, with Turbo replaying a cached successful API typecheck result.
+- `bunx turbo run typecheck --filter=@jadwaloka/api` — **PASS**, with Turbo replaying a cached successful API typecheck result.
 - Direct Bun classifier probes for nested MCP encodings through 16 layers — **PASS**, all `ambiguous`.
 - Direct composed-app probes for representative deep encodings — **PASS**, untrusted Origin `403` before downstream work.
 - Local CPU probes for near-limit nested encodings — **RISK CONFIRMED**, no functional bypass.

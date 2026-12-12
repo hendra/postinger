@@ -65,13 +65,13 @@ export function BulkImport() {
     setErr('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const base = (import.meta.env.PUBLIC_API_URL as string || 'https://api.postinger.id').replace(/\/$/, '');
+      const base = (import.meta.env.PUBLIC_API_URL as string || 'https://api.jadwaloka.id').replace(/\/$/, '');
       const res = await fetch(`${base}/v1/bulk/template`, { headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {} });
       if (!res.ok) throw new Error('Gagal mengunduh template.');
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = 'postinger-bulk-template.csv'; a.click();
+      a.href = url; a.download = 'jadwaloka-bulk-template.csv'; a.click();
       URL.revokeObjectURL(url);
     } catch (e: any) {
       setErr(e.message || 'Gagal mengunduh template.');
@@ -158,7 +158,7 @@ export function BulkImport() {
           <div class="bulk-template-action">
             <div>
               <strong>Belum punya file?</strong>
-              <p class="small muted">Mulai dari template Postinger.</p>
+              <p class="small muted">Mulai dari template Jadwaloka.</p>
             </div>
             <button type="button" class="btn" onClick={() => void downloadTemplate()}>Unduh template CSV</button>
           </div>

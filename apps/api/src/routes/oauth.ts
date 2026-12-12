@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { createSupabaseAdmin, type TypedSupabaseClient } from '@postinger/db';
+import { createSupabaseAdmin, type TypedSupabaseClient } from '@jadwaloka/db';
 import { hashAgentToken, isValidScope, normalizeScopes } from '../lib/agent-tokens';
 import { recordWorkspaceAudit } from '../lib/audit';
 import {
@@ -407,7 +407,7 @@ oauthRoutes.get('/authorize', async (c) => {
     c.env.TOKEN_ENCRYPTION_KEY
   );
 
-  const frontendAppUrl = (c.env.FRONTEND_APP_URL || 'https://app.postinger.id').replace(/\/+$/, '');
+  const frontendAppUrl = (c.env.FRONTEND_APP_URL || 'https://app.jadwaloka.id').replace(/\/+$/, '');
   const redirectTarget = new URL(`${frontendAppUrl}/oauth/authorize`);
   redirectTarget.searchParams.set('req', reqToken);
   return c.redirect(redirectTarget.toString(), 302);

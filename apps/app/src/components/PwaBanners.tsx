@@ -14,7 +14,7 @@ export function PwaBanners({ state }: { state: PwaState }) {
 
       {state.updateAvailable ? (
         <div class="pwa-banner update" role="status">
-          <span>Versi baru Postinger tersedia.</span>
+          <span>Versi baru Jadwaloka tersedia.</span>
           <button type="button" class="btn primary pwa-update-btn" onClick={state.applyUpdate}>
             Perbarui
           </button>

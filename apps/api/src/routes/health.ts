@@ -9,7 +9,7 @@ healthRoutes.get('/', (c) => {
     c,
     {
       ok: true,
-      service: 'postinger-api',
+      service: 'jadwaloka-api',
       timestamp: new Date().toISOString(),
     },
     { maxAge: 60, sMaxAge: 60 }

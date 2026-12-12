@@ -1,14 +1,14 @@
-# Postinger Admin Redesign Implementation Plan
+# Jadwaloka Admin Redesign Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Redesign `@postinger/admin` into a fast-loading, icon-rich, triage-first command console on top of existing `/v1/admin/*` endpoints.
+**Goal:** Redesign `@jadwaloka/admin` into a fast-loading, icon-rich, triage-first command console on top of existing `/v1/admin/*` endpoints.
 
 **Architecture:** Split the monolithic `AdminDashboard.tsx` into focused Preact components (`Topbar`, `LimitsModal`, `PostsPanel`, `UsersPanel`, `LogsPanel`, `Icons`), extract pure formatting/status/query helpers into `src/lib/admin-helpers.ts` with `bun test` coverage, and upgrade `src/styles.css` with crisp hairline-border design tokens. All data flows through existing `api()` + `swr` calls with zero new npm dependencies.
 
 **Tech Stack:** Preact 10, `swr`, `wouter-preact`, TypeScript 5.6, Vite 6, `bun test`, inline SVG icons.
 
-**Spec:** [docs/superpowers/specs/2026-12-07-admin-redesign-design.md](file:///home/hendra/Documents/projects/personal/postinger/docs/superpowers/specs/2026-12-07-admin-redesign-design.md)
+**Spec:** [docs/superpowers/specs/2026-12-07-admin-redesign-design.md](file:///home/hendra/Documents/projects/personal/jadwaloka/docs/superpowers/specs/2026-12-07-admin-redesign-design.md)
 
 ## Global Constraints
 
@@ -103,7 +103,7 @@ Move and type the existing helpers (`fmt`, `shortId`, `statusTone`, `statusLabel
 
 - [ ] **Step 4: Run test and typecheck to verify pass**
 
-Run: `bun test apps/admin/src/lib/admin-helpers.test.ts && bun run typecheck -w @postinger/admin`
+Run: `bun test apps/admin/src/lib/admin-helpers.test.ts && bun run typecheck -w @jadwaloka/admin`
 Expected: PASS (4 tests pass, 0 TypeScript errors).
 
 ---
@@ -128,7 +128,7 @@ Replace the current styles with the spec's token system:
 
 - [ ] **Step 2: Verify build**
 
-Run: `bun run build -w @postinger/admin`
+Run: `bun run build -w @jadwaloka/admin`
 Expected: `vite build` succeeds with 0 CSS/build errors.
 
 ---
@@ -150,7 +150,7 @@ Implement crisp, minimal inline SVGs (`width={size}`, `height={size}`, `aria-hid
 
 - [ ] **Step 2: Verify typecheck**
 
-Run: `bun run typecheck -w @postinger/admin`
+Run: `bun run typecheck -w @jadwaloka/admin`
 Expected: 0 TypeScript errors.
 
 ---
@@ -170,7 +170,7 @@ Expected: 0 TypeScript errors.
 - [ ] **Step 1: Create `apps/admin/src/components/Topbar.tsx`**
 
 Render compact sticky topbar with:
-- Brand mark (`Postinger` + `Admin` pill).
+- Brand mark (`Jadwaloka` + `Admin` pill).
 - Live Publisher Health Pill showing status dot/icon, label, last publish time (`fmt`), failed/pending counts, clickable shortcut to jump to failed posts when `failedTargets > 0`, and manual refresh button (`RefreshIcon`).
 - `Info Limit` button (`InfoIcon`) and `Keluar` button (`LogOutIcon`).
 
@@ -182,7 +182,7 @@ Render accessible modal (`role="dialog"`, `aria-modal="true"`, `aria-labelledby=
 
 - [ ] **Step 3: Verify typecheck and build**
 
-Run: `bun run typecheck -w @postinger/admin && bun run build -w @postinger/admin`
+Run: `bun run typecheck -w @jadwaloka/admin && bun run build -w @jadwaloka/admin`
 Expected: PASS with 0 errors.
 
 ---
@@ -220,7 +220,7 @@ Expected: PASS with 0 errors.
 
 - [ ] **Step 4: Verify typecheck**
 
-Run: `bun run typecheck -w @postinger/admin`
+Run: `bun run typecheck -w @jadwaloka/admin`
 Expected: PASS with 0 errors.
 
 ---
@@ -234,7 +234,7 @@ Expected: PASS with 0 errors.
 
 **Interfaces:**
 - Consumes: `Topbar`, `LimitsModal`, `PostsPanel`, `UsersPanel`, `LogsPanel`, `Icons`, `admin-helpers`.
-- Produces: Complete redesigned `@postinger/admin` app.
+- Produces: Complete redesigned `@jadwaloka/admin` app.
 
 - [ ] **Step 1: Rewrite `apps/admin/src/pages/AdminDashboard.tsx`**
 
@@ -251,5 +251,5 @@ Add `MailIcon`, `LockIcon`, `EyeIcon`/`EyeOffIcon` password visibility toggle in
 
 - [ ] **Step 3: Run full verification**
 
-Run: `bun test apps/admin/src/lib/admin-helpers.test.ts && bun run typecheck -w @postinger/admin && bun run build -w @postinger/admin`
+Run: `bun test apps/admin/src/lib/admin-helpers.test.ts && bun run typecheck -w @jadwaloka/admin && bun run build -w @jadwaloka/admin`
 Expected: All unit tests pass, `tsc --noEmit` passes with 0 errors, and `vite build` succeeds cleanly.

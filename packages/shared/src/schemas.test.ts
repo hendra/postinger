@@ -135,7 +135,7 @@ describe('CreatePostSchema', () => {
 
 describe('SubscribeSchema', () => {
   it('accepts valid email', () => {
-    const res = SubscribeSchema.safeParse({ email: 'kreator@postinger.id' });
+    const res = SubscribeSchema.safeParse({ email: 'kreator@jadwaloka.id' });
     expect(res.success).toBe(true);
   });
 
@@ -169,15 +169,15 @@ describe('PlatformOptionsSchema', () => {
     expect(PlatformOptionsSchema.safeParse({ threads: {} }).success).toBe(true);
     expect(
       PlatformOptionsSchema.safeParse({
-        pinterest: { boardId: '123', link: 'https://postinger.id/promo', title: 'Promo' },
+        pinterest: { boardId: '123', link: 'https://jadwaloka.id/promo', title: 'Promo' },
       }).success
     ).toBe(true);
   });
 
   it('rejects pinterest options without board/link and invalid links', () => {
-    expect(PlatformOptionsSchema.safeParse({ pinterest: { link: 'https://postinger.id' } }).success).toBe(false);
+    expect(PlatformOptionsSchema.safeParse({ pinterest: { link: 'https://jadwaloka.id' } }).success).toBe(false);
     expect(PlatformOptionsSchema.safeParse({ pinterest: { boardId: '123' } }).success).toBe(false);
-    expect(PlatformOptionsSchema.safeParse({ pinterest: { boardId: '123', link: 'http://postinger.id' } }).success).toBe(false);
+    expect(PlatformOptionsSchema.safeParse({ pinterest: { boardId: '123', link: 'http://jadwaloka.id' } }).success).toBe(false);
     expect(PlatformOptionsSchema.safeParse({ pinterest: { boardId: '123', link: 'not-a-url' } }).success).toBe(false);
   });
 
@@ -615,10 +615,10 @@ describe('Platform options compliance (TASK-PLATFORM-RULES)', () => {
 
   it('Pinterest rejects captionOverride/altText over 500 chars', () => {
     expect(
-      PlatformOptionsSchema.safeParse({ pinterest: { boardId: 'b1', link: 'https://postinger.id', captionOverride: 'a'.repeat(501) } }).success
+      PlatformOptionsSchema.safeParse({ pinterest: { boardId: 'b1', link: 'https://jadwaloka.id', captionOverride: 'a'.repeat(501) } }).success
     ).toBe(false);
     expect(
-      PlatformOptionsSchema.safeParse({ pinterest: { boardId: 'b1', link: 'https://postinger.id', altText: 'a'.repeat(501) } }).success
+      PlatformOptionsSchema.safeParse({ pinterest: { boardId: 'b1', link: 'https://jadwaloka.id', altText: 'a'.repeat(501) } }).success
     ).toBe(false);
   });
 

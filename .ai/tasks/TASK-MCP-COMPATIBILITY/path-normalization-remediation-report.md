@@ -3,7 +3,7 @@
 - **Task ID**: `TASK-MCP-COMPATIBILITY`
 - **Role**: Senior Application Security Engineer
 - **Date**: `2026-12-06`
-- **Target Finding**: High-severity blocker `H1` in [phase-1-final-approval-review.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-final-approval-review.md)
+- **Target Finding**: High-severity blocker `H1` in [phase-1-final-approval-review.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-final-approval-review.md)
 - **Scope**: Planning and handoff documentation only. Zero application source files, migrations, schemas, dependencies, or runtime configurations were modified.
 
 ---
@@ -11,7 +11,7 @@
 ## 1. Verified Hono & Application Routing Behavior
 
 ### Verified from Source Inspection
-Inspected [apps/api/src/index.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/index.ts), [apps/api/src/routes/mcp.ts](file:///home/hendra/Documents/projects/personal/postinger/apps/api/src/routes/mcp.ts), [apps/api/package.json](file:///home/hendra/Documents/projects/personal/postinger/apps/api/package.json), and the installed `hono@4.13.23` runtime in `apps/api/node_modules/hono`:
+Inspected [apps/api/src/index.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/index.ts), [apps/api/src/routes/mcp.ts](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/src/routes/mcp.ts), [apps/api/package.json](file:///home/hendra/Documents/projects/personal/jadwaloka/apps/api/package.json), and the installed `hono@4.13.23` runtime in `apps/api/node_modules/hono`:
 
 1. **Router & Strict Mode (`hono.js`, `hono-base.js:40-76,261-271`)**:
    - `new Hono()` instantiates `SmartRouter({ routers: [new RegExpRouter(), new TrieRouter()] })` with `strict: true` (default).
@@ -83,7 +83,7 @@ Instead of separate `app.use('/v1/mcp', ...)` and `app.use('/v1/mcp/*', ...)` re
 
 ## 4. Updated Handoff & Specified Tests (Not Yet Executed)
 
-Updated [phase-1-handoff.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-handoff.md) (§4.2 and §5.1) with:
+Updated [phase-1-handoff.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-handoff.md) (§4.2 and §5.1) with:
 - The unified `classifyMcpPath(c)` boundary design.
 - A 25-row adversarial test matrix covering `/v1/mcp`, `/v1/mcp/`, `/v1/mcp/tools`, `/v1/mcp//tools`, `/v1/./mcp`, `/v1/foo/../mcp`, `/v1/%2e/mcp`, `/v1/foo/%2e%2e/mcp`, `/v1/%6dcp`, `/v1/%6Dcp`, `/v1/mcp%2f`, `/v1/mcp%2ftools`, `/v1%2fmcp`, `/v1\mcp`, `/v1/mcp\tools`, `/v1/mcp%5ctools`, `/v1//mcp`, `/v1/MCP`, `/v1/Mcp`, `/v1/mcp?foo=bar`, `/v1/mcp/?foo=bar`, `OPTIONS` preflights, `PUT`/`PATCH`, and `HEAD`, for both trusted/missing and untrusted `Origin` values.
 - Explicit middleware-order assertions against the composed `app` (`app.request(...)`) proving Origin validation runs before CORS, rejected requests do not call `next()`, rejected requests and preflights never invoke `agentTokenAuthMiddleware` or `mockFrom`, and non-MCP CORS remains unchanged.
@@ -103,4 +103,4 @@ All specified tests are **planned for OpenCode** and have **not** been executed 
 
 ## 6. Conclusion
 
-**YES — Ready for another independent Codex review.** The `H1` path-normalization and middleware-bypass blocker is fully analyzed against `hono@4.13.23` and `apps/api/src/index.ts`, remediated with a single canonical boundary predicate in [phase-1-handoff.md](file:///home/hendra/Documents/projects/personal/postinger/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-handoff.md), and backed by an explicit adversarial test matrix and middleware-order assertions.
+**YES — Ready for another independent Codex review.** The `H1` path-normalization and middleware-bypass blocker is fully analyzed against `hono@4.13.23` and `apps/api/src/index.ts`, remediated with a single canonical boundary predicate in [phase-1-handoff.md](file:///home/hendra/Documents/projects/personal/jadwaloka/.ai/tasks/TASK-MCP-COMPATIBILITY/phase-1-handoff.md), and backed by an explicit adversarial test matrix and middleware-order assertions.
