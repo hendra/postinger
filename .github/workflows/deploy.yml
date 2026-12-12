@@ -100,7 +100,7 @@ jobs:
         # Only values that are NOT defined in apps/api/wrangler.toml per-environment
         # [vars]. Public config (URLs, sender identity, and Tigris endpoint/bucket) lives there.
         env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL || vars.PUBLIC_SUPABASE_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_DB_URL: ${{ vars.SUPABASE_DB_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -232,8 +232,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Build app
         env:
-          PUBLIC_SUPABASE_URL: ${{ vars.PUBLIC_SUPABASE_URL || vars.SUPABASE_URL }}
-          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+          PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL || vars.API_URL }}
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || vars.SITE_URL }}
           VITE_POSTHOG_ENABLED: ${{ vars.VITE_POSTHOG_ENABLED }}
@@ -263,8 +263,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Build admin
         env:
-          PUBLIC_SUPABASE_URL: ${{ vars.PUBLIC_SUPABASE_URL || vars.SUPABASE_URL }}
-          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+          PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL || vars.API_URL }}
           VITE_POSTHOG_ENABLED: ${{ vars.VITE_POSTHOG_ENABLED }}
           VITE_POSTHOG_PROJECT_TOKEN: ${{ secrets.VITE_POSTHOG_PROJECT_TOKEN }}
