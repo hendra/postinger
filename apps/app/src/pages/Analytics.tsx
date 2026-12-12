@@ -58,7 +58,7 @@ export function Analytics() {
           <h1>Analitik</h1>
           <p class="muted">Pantau jangkauan dan interaksi postingan yang sudah terbit.</p>
         </div>
-        <button class="btn primary" type="button" onClick={refresh} disabled={syncing}>
+        <button class="btn primary" type="button" onClick={refresh} disabled={syncing || data?.totals.publishedPosts === 0}>
           <span class="icon"><Icon name="analytics" size={16} /></span>
           {syncing ? 'Memperbarui…' : 'Perbarui data'}
         </button>
