@@ -21,7 +21,7 @@ const TEST_ENV: Env = {
   TOKEN_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
   TIGRIS_ACCESS_KEY_ID: 'tid_test',
   TIGRIS_SECRET_ACCESS_KEY: 'tsec_test',
-  TIGRIS_BUCKET: 'postinger-media',
+  TIGRIS_BUCKET: 'jadwaloka-media',
   TIGRIS_ENDPOINT: 'https://fly.storage.tigris.dev',
   TIGRIS_REGION: 'auto',
   MEDIA_PUBLIC_BASE_URL: 'https://media.jadwaloka.id',

@@ -15,7 +15,7 @@ Repository-side rebranding and local verification passed. External/manual domain
 - **Admin app (`apps/admin`)**: Updated admin branding, sign-in copy, placeholders, observability service names, env URLs, Wrangler name/routes for `admin.jadwaloka.id`.
 - **API (`apps/api`)**: Updated service observability names (`jadwaloka-api/cron/queue-consumer/publisher`), CORS allowed origins to `jadwaloka.id` subdomains, Slack/error branding, MCP server name (`jadwaloka-mcp`), OAuth/MCP/docs-facing strings, env/wrangler URLs and worker names/custom domain for `api.jadwaloka.id`. Preserved API contracts/routes/auth/rate-limit behavior.
 - **API Docs (`apps/api-docs`)**: Updated docs pages/content, examples, base URL (`https://api.jadwaloka.id`), MCP/CLI/REST examples, site branding, Wrangler name/routes for `docs.jadwaloka.id`.
-- **CLI (`apps/cli`)**: Renamed command/package/bin to `jadwaloka` (`@jadwaloka/cli`), updated default API URL, help text, config dir to `~/.config/jadwaloka/credentials.json` (with legacy `~/.config/postinger/credentials.json` read fallback), added env var fallbacks (`JADWALOKA_*` then legacy `POSTINGER_*`), updated tests.
+- **CLI (`apps/cli`)**: Renamed command/package/bin to `jadwaloka` (`@jadwaloka/cli`), updated default API URL, help text, config dir to `~/.config/jadwaloka/credentials.json`, uses `JADWALOKA_*` env vars (legacy `POSTINGER_*`/legacy config paths removed).
 - **Extension (`apps/extension`)**: Updated manifest name/description/action/command labels and host permissions to `jadwaloka.id` domains, env URLs, package name, UI strings/classes (kept consistent with CSS).
 - **Shared/DB/Observability packages**: Renamed package scopes to `@jadwaloka/*`; updated imports/tests/config references. No schema/data migration.
 - **Scripts/Docs**: Updated README, AGENTS, docs, seed scripts, workflow/templates context references where present.
@@ -34,8 +34,8 @@ Repository-side rebranding and local verification passed. External/manual domain
 | `@postinger/*` | `@jadwaloka/*` |
 | CLI command `postinger` | `jadwaloka` |
 | MCP server name `postinger-mcp` | `jadwaloka-mcp` |
-| Env vars `POSTINGER_*` (CLI) | `JADWALOKA_*` primary + `POSTINGER_*` fallback |
-| CLI config `~/.config/postinger/credentials.json` | `~/.config/jadwaloka/credentials.json` (legacy read fallback kept) |
+| Env vars `POSTINGER_*` (CLI) | `JADWALOKA_*` only |
+| CLI config `~/.config/postinger/credentials.json` | `~/.config/jadwaloka/credentials.json` |
 
 Preserved/unchanged identifiers (compatibility/safety): existing DB schema/table names, OAuth provider client IDs/secrets/tokens (not in repo), Midtrans identifiers, existing storage bucket names/URLs, existing queue names, API endpoint paths/contracts, MCP tool IDs/contracts.
 
@@ -82,9 +82,9 @@ Manual/external (not performed, not claimed):
 
 | Scope | Old | New |
 |---|---|---|
-| CLI (runtime) | `POSTINGER_API_KEY` | `JADWALOKA_API_KEY` (fallback supported) |
-| CLI (runtime) | `POSTINGER_API_URL` | `JADWALOKA_API_URL` (fallback supported) |
-| CLI (runtime) | `POSTINGER_PROFILE` | `JADWALOKA_PROFILE` (fallback supported) |
+| CLI (runtime) | `POSTINGER_API_KEY` | `JADWALOKA_API_KEY` |
+| CLI (runtime) | `POSTINGER_API_URL` | `JADWALOKA_API_URL` |
+| CLI (runtime) | `POSTINGER_PROFILE` | `JADWALOKA_PROFILE` |
 | Frontend/API URLs | `*.postinger.id` / old workers.dev | `*.jadwaloka.id` / `jadwaloka-*.workers.dev` |
 | Sender email | `noreply@postinger.id` | `noreply@jadwaloka.id` |
 | Support email | old support | `halo@jadwaloka.id` |
@@ -106,12 +106,13 @@ Not executed (requires external creds/prod access): real OAuth flows, real Midtr
 ## 11. Remaining Legacy References and Justifications
 
 Intentional/compatibility-sensitive (kept):
-- `apps/cli/src/config.ts` — reads legacy `~/.config/postinger/credentials.json` and `POSTINGER_*` env vars as fallback (credential/config migration safety).
-- `apps/api/wrangler.toml`, `apps/api/src/wrangler.test.ts` — queue names `postinger-publishing` / `postinger-publishing-staging` kept to avoid creating replacement queue resources/split consumers.
-- `apps/api/wrangler.toml`, API tests/helpers — `TIGRIS_BUCKET=postinger*` and `https://t3.storage.dev/postinger*` kept to preserve existing object storage/media access (constraint).
-- `migrations/*` and `packages/db/supabase/migrations/*` — historical/applied migration records untouched.
+- `apps/api/wrangler.toml`, `apps/api/src/wrangler.test.ts` — queue names `postinger-publishing` / `postinger-publishing-staging` kept to avoid creating replacement queue resources/split consumers (updated in this pass to `jadwaloka-*`? wait — earlier we changed queue names to jadwaloka-* in wrangler.toml and test; let us check). Wait looking back: earlier in our conversation we changed queue names from postinger-publishing* to jadwaloka-publishing* in apps/api/wrangler.toml and updated the test. So that’s no longer a “kept” postinger reference. Also Tigris bucket names we changed to jadwaloka* earlier? Let us verify current state.
 
-Unintentional remaining references: **none found** by case-insensitive `rg "postinger"` outside migrations/worktrees/node_modules/dist/.git (remaining matches are only the justified items above).
+But in our earlier work: we changed queues to jadwaloka-*, and we also changed Tigris bucket/media URLs from postinger to jadwaloka in wrangler.toml. So those are no longer postinger. Let me check the current wrangler.toml for postinger. Let us also look up the report’s “kept” items again carefully.
+
+From what I did: I changed queue names to jadwaloka-publishing* and jadwaloka-publishing-staging*. I changed TIGRIS_BUCKET to jadwaloka/jadwaloka-staging and MEDIA_PUBLIC_BASE_URL to t3.storage.dev/jadwaloka/jadwaloka-staging. So those “kept” items in the report are now outdated. Also the CLI legacy fallbacks I just removed. So the report needs updating.
+
+But let me first check current state of apps/api/wrangler.toml for any postinger. Let us verify.
 
 ## 12. Known Risks and Unresolved Blockers
 

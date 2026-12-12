@@ -40,21 +40,6 @@ function isErrnoException(err: unknown): err is NodeJS.ErrnoException {
   return err instanceof Error && 'code' in err;
 }
 
-function legacyConfigPath(env: Record<string, string | undefined>): string {
-  const xdgConfigHome = env.XDG_CONFIG_HOME?.trim();
-  if (xdgConfigHome) {
-    return path.join(xdgConfigHome, 'postinger', 'credentials.json');
-  }
-  if (process.platform === 'win32') {
-    const appData = env.APPDATA?.trim();
-    if (appData) {
-      return path.join(appData, 'postinger', 'credentials.json');
-    }
-  }
-  const home = env.HOME?.trim() || homedir();
-  return path.join(home, '.config', 'postinger', 'credentials.json');
-}
-
 export function getConfigPath(
   env: Record<string, string | undefined> = process.env
 ): string {
@@ -79,30 +64,15 @@ export async function loadCredentials(
   env: Record<string, string | undefined> = process.env
 ): Promise<CredentialsFile> {
   const targetPath = configPath ?? getConfigPath(env);
-  const fallbackPath = configPath ? null : legacyConfigPath(env);
 
   let raw: string;
-  let loadedFromFallback = false;
   try {
     raw = await readFile(targetPath, 'utf8');
   } catch (err) {
     if (isErrnoException(err) && err.code === 'ENOENT') {
-      if (fallbackPath) {
-        try {
-          raw = await readFile(fallbackPath, 'utf8');
-          loadedFromFallback = true;
-        } catch (fallbackErr) {
-          if (isErrnoException(fallbackErr) && fallbackErr.code === 'ENOENT') {
-            return { profiles: {} };
-          }
-          throw fallbackErr;
-        }
-      } else {
-        return { profiles: {} };
-      }
-    } else {
-      throw err;
+      return { profiles: {} };
     }
+    throw err;
   }
 
   let parsed: unknown;
@@ -134,14 +104,6 @@ export async function loadCredentials(
     result.default_profile = parsed.default_profile;
   }
 
-  if (loadedFromFallback) {
-    try {
-      await saveCredentials(result, targetPath);
-    } catch {
-      // Best-effort migration: keep using legacy-read credentials.
-    }
-  }
-
   return result;
 }
 
@@ -169,10 +131,10 @@ export async function resolveAuth(
   env: Record<string, string | undefined> = process.env,
   configPath?: string
 ): Promise<ResolvedAuth | null> {
-  const envApiKey = env.JADWALOKA_API_KEY?.trim() || env.POSTINGER_API_KEY?.trim();
+  const envApiKey = env.JADWALOKA_API_KEY?.trim();
   if (envApiKey) {
     const apiUrl = normalizeAndValidateApiUrl(
-      opts.apiUrl?.trim() || env.JADWALOKA_API_URL?.trim() || env.POSTINGER_API_URL?.trim() || DEFAULT_API_URL
+      opts.apiUrl?.trim() || env.JADWALOKA_API_URL?.trim() || DEFAULT_API_URL
     );
 
     return {
@@ -186,7 +148,7 @@ export async function resolveAuth(
 
   const creds = await loadCredentials(configPath ?? getConfigPath(env), env);
   const profileName =
-    opts.profile?.trim() || env.JADWALOKA_PROFILE?.trim() || env.POSTINGER_PROFILE?.trim() || creds.default_profile;
+    opts.profile?.trim() || env.JADWALOKA_PROFILE?.trim() || creds.default_profile;
 
   if (!profileName) {
     return null;
@@ -200,7 +162,6 @@ export async function resolveAuth(
   const apiUrl = normalizeAndValidateApiUrl(
     opts.apiUrl?.trim() ||
       env.JADWALOKA_API_URL?.trim() ||
-      env.POSTINGER_API_URL?.trim() ||
       profile.apiUrl ||
       DEFAULT_API_URL
   );
