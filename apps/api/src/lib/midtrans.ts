@@ -40,6 +40,8 @@ export interface MidtransStatusResponse {
   settlement_time?: string;
   expiry_time?: string;
   signature_key?: string;
+  status_message?: string;
+  currency?: string;
 }
 
 export type NormalizedPaymentStatus = 'pending' | 'processing' | 'succeeded' | 'failed' | 'expired' | 'canceled';
@@ -123,6 +125,22 @@ export async function getMidtransTransactionStatus(
   });
 }
 
+export async function cancelMidtransTransaction(
+  config: MidtransConfig,
+  orderId: string
+): Promise<MidtransStatusResponse> {
+  const base = midtransBaseUrl(config.isProduction);
+  return fetchJson<MidtransStatusResponse>(`${base.api}/v2/${encodeURIComponent(orderId)}/cancel`, {
+    method: 'POST',
+    headers: {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': authHeader(config.serverKey),
+    },
+    body: '{}',
+  });
+}
+
 export async function sha512Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);
   const digest = await crypto.subtle.digest('SHA-512', bytes);
@@ -162,4 +180,13 @@ export function normalizeMidtransStatus(tx: { transaction_status: string; fraud_
 
 export function isMidtransSuccess(tx: { transaction_status: string; fraud_status?: string }): boolean {
   return normalizeMidtransStatus(tx) === 'succeeded';
+}
+
+export function isMidtransCancelableStatus(tx: { transaction_status: string; fraud_status?: string }): boolean {
+  const status = (tx.transaction_status || '').toLowerCase();
+  const fraud = (tx.fraud_status || '').toLowerCase();
+  if (status === 'pending') return true;
+  if (status === 'capture' && fraud === 'challenge') return true;
+  if (status === 'authorize') return true;
+  return false;
 }

@@ -12,8 +12,9 @@ export function matchesMidtransPayment(
   expectedOrderId: string,
   expectedAmountIdr: number
 ): boolean {
+  const currencyOk = status.currency === undefined || status.currency === null || status.currency === '' || status.currency === 'IDR';
   return status.order_id === expectedOrderId
-    && status.currency === 'IDR'
+    && currencyOk
     && isValidMidtransGrossAmount(status.gross_amount, expectedAmountIdr);
 }
 

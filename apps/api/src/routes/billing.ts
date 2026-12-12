@@ -6,8 +6,10 @@ import { workspaceMiddleware } from '../lib/workspace';
 import { isBillingPaymentExpired, isValidMidtransGrossAmount, matchesMidtransPayment } from '../lib/billing-payment';
 import { getPlanDefinition, normalizePlanId } from '@postinger/shared';
 import {
+  cancelMidtransTransaction,
   createMidtransSnapTransaction,
   getMidtransTransactionStatus,
+  isMidtransCancelableStatus,
   isMidtransSuccess,
   normalizeMidtransStatus,
   resolveMidtransConfig,
@@ -115,6 +117,130 @@ async function respondWithOpenCheckout(
   });
 }
 
+async function createCheckoutPayment(
+  c: any,
+  auth: { workspace: any; user: any; admin: any; billingAccountId: string },
+  input: { plan: 'plus' | 'pro'; billingInterval: 'monthly' | 'yearly'; billingMode: 'manual' | 'automatic' },
+  config: ReturnType<typeof resolveMidtransConfig>
+): Promise<{ ok: true; payment: any } | { error: Response }> {
+  const { plan, billingInterval, billingMode } = input;
+  if (billingMode === 'automatic') {
+    return { error: jsonError(c, 400, 'Perpanjangan otomatis belum tersedia di sandbox ini. Gunakan perpanjangan manual.') };
+  }
+
+  const planDef = getPlanDefinition(plan);
+  const amount = billingInterval === 'yearly' ? planDef.priceIdrYearly : planDef.priceIdrMonthly;
+  if (!Number.isFinite(amount) || amount <= 0) return { error: jsonError(c, 400, 'Harga paket tidak valid.') };
+
+  const { data: billingAccount, error: billingAccountError } = await auth.admin
+    .from('billing_accounts')
+    .select('plan, plan_status, current_period_end, scheduled_plan_id')
+    .eq('id', auth.billingAccountId)
+    .maybeSingle();
+  if (billingAccountError || !billingAccount) return { error: jsonError(c, 500, 'Gagal memeriksa periode paket aktif.') };
+  if (billingAccount.scheduled_plan_id) {
+    return { error: jsonError(c, 409, 'Perubahan paket sudah dijadwalkan. Tunggu hingga perubahan tersebut berlaku sebelum membuat transaksi baru.') };
+  }
+  const activePeriodEnd = billingAccount.current_period_end ? Date.parse(billingAccount.current_period_end) : Number.NaN;
+  const hasActivePaidPeriod = Number.isFinite(activePeriodEnd)
+    && activePeriodEnd > Date.now()
+    && ['plus', 'pro'].includes(billingAccount.plan)
+    && ['active', 'trialing'].includes(billingAccount.plan_status);
+  if (hasActivePaidPeriod && plan !== billingAccount.plan) {
+    return { error: jsonError(c, 409, 'Perubahan paket tersedia setelah periode aktif berakhir. Perpanjang paket yang sama atau coba lagi setelah periode berakhir.') };
+  }
+
+  const openCheckout = await respondWithOpenCheckout(c, auth.admin, auth.billingAccountId, plan, billingInterval, config);
+  if (openCheckout) return { error: openCheckout };
+
+  const now = new Date();
+  const orderId = `pst_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+  const idempotencyKey = `checkout:${auth.billingAccountId}:${plan}:${billingInterval}:${billingMode}:${crypto.randomUUID()}`;
+  const expiresMinutes = 24 * 60;
+  const appBase = getAppBaseUrl(c);
+  const finishUrl = `${appBase}/settings?payment=finish&order_id=${encodeURIComponent(orderId)}#paket-tagihan`;
+
+  const { error: insertError } = await auth.admin.from('billing_payments').insert({
+    billing_account_id: auth.billingAccountId,
+    workspace_id: auth.workspace.id,
+    created_by_user_id: auth.user.id,
+    provider: 'midtrans',
+    provider_order_id: orderId,
+    idempotency_key: idempotencyKey,
+    plan_id: plan,
+    billing_interval: billingInterval,
+    billing_mode: billingMode,
+    amount_idr: amount,
+    currency: 'IDR',
+    status: 'pending',
+    expires_at: new Date(now.getTime() + expiresMinutes * 60_000).toISOString(),
+    metadata: { created_from: 'app_settings' },
+  });
+
+  if (insertError) {
+    if (insertError.code === '23505') {
+      const racedCheckout = await respondWithOpenCheckout(c, auth.admin, auth.billingAccountId, plan, billingInterval, config);
+      if (racedCheckout) return { error: racedCheckout };
+    }
+    console.error('billing_payments.insert failed', insertError);
+    return { error: jsonError(c, 500, 'Gagal memulai transaksi pembayaran.') };
+  }
+
+  let snap;
+  try {
+    snap = await createMidtransSnapTransaction(config, {
+      transaction_details: { order_id: orderId, gross_amount: amount },
+      item_details: [{ id: `${plan}_${billingInterval}`, price: amount, quantity: 1, name: `Postinger ${planDef.name} (${billingInterval === 'yearly' ? 'Tahunan' : 'Bulanan'})` }],
+      customer_details: { email: auth.user.email, first_name: auth.user.email?.split('@')[0] || 'Postinger User' },
+      callbacks: { finish: finishUrl },
+      expiry: { unit: 'minute', duration: expiresMinutes },
+    });
+  } catch (err: any) {
+    console.error('midtrans.createSnapTransaction failed', err);
+    if (Number(err?.status) >= 400 && Number(err?.status) < 500) {
+      await auth.admin.from('billing_payments').update({
+        status: 'failed',
+        failure_reason: 'provider_rejected_checkout',
+        updated_at: new Date().toISOString(),
+      }).eq('provider_order_id', orderId);
+    }
+    return { error: jsonError(c, 502, 'Gagal membuat transaksi pembayaran. Silakan coba lagi.') };
+  }
+
+  const { error: updateError } = await auth.admin.from('billing_payments').update({
+    checkout_url: snap.redirect_url,
+    snap_token: snap.token,
+    snap_redirect_url: snap.redirect_url,
+    expires_at: new Date(now.getTime() + expiresMinutes * 60_000).toISOString(),
+    raw_provider_response: snap as any,
+    updated_at: new Date().toISOString(),
+  }).eq('provider_order_id', orderId);
+
+  if (updateError) {
+    console.error('billing_payments.checkout update failed', updateError);
+    return { error: jsonError(c, 500, 'Gagal menyimpan transaksi pembayaran.') };
+  }
+
+  return {
+    ok: true,
+    payment: {
+      provider: 'midtrans',
+      orderId,
+      plan,
+      billingInterval,
+      billingMode,
+      amountIdr: amount,
+      currency: 'IDR',
+      status: 'pending',
+      snapToken: snap.token,
+      redirectUrl: snap.redirect_url,
+      clientKey: (c.env as any).MIDTRANS_CLIENT_KEY || undefined,
+      isProduction: config.isProduction,
+      expiresAt: new Date(now.getTime() + expiresMinutes * 60_000).toISOString(),
+    },
+  };
+}
+
 billingRoutes.use('/checkout', authMiddleware, workspaceMiddleware);
 billingRoutes.use('/payments', authMiddleware, workspaceMiddleware);
 billingRoutes.use('/payments/*', authMiddleware, workspaceMiddleware);
@@ -157,139 +283,19 @@ billingRoutes.post('/checkout', async (c) => {
   const parsed = CheckoutSchema.safeParse(body);
   if (!parsed.success) return jsonError(c, 400, 'Input tidak valid.');
 
-  const { plan, billingInterval, billingMode } = parsed.data;
-  if (billingMode === 'automatic') {
-    // Only card recurring can be truly automatic via Midtrans; block for now until activated.
-    return jsonError(c, 400, 'Perpanjangan otomatis belum tersedia di sandbox ini. Gunakan perpanjangan manual.');
-  }
-
-  const planDef = getPlanDefinition(plan);
-  const amount = billingInterval === 'yearly' ? planDef.priceIdrYearly : planDef.priceIdrMonthly;
-  if (!Number.isFinite(amount) || amount <= 0) return jsonError(c, 400, 'Harga paket tidak valid.');
-
-  let config;
+  let config: ReturnType<typeof resolveMidtransConfig>;
   try {
     config = resolveMidtransConfig(c.env as any);
   } catch (err: any) {
     return jsonError(c, 503, err?.message || 'Konfigurasi payment gateway belum lengkap.');
   }
-
   if (config.isProduction) {
     return jsonError(c, 503, 'Pembayaran produksi belum diaktifkan.');
   }
 
-  const { data: billingAccount, error: billingAccountError } = await auth.admin
-    .from('billing_accounts')
-    .select('plan, plan_status, current_period_end, scheduled_plan_id')
-    .eq('id', auth.billingAccountId)
-    .maybeSingle();
-  if (billingAccountError || !billingAccount) return jsonError(c, 500, 'Gagal memeriksa periode paket aktif.');
-  if (billingAccount.scheduled_plan_id) {
-    return jsonError(c, 409, 'Perubahan paket sudah dijadwalkan. Tunggu hingga perubahan tersebut berlaku sebelum membuat transaksi baru.');
-  }
-  const activePeriodEnd = billingAccount.current_period_end ? Date.parse(billingAccount.current_period_end) : Number.NaN;
-  const hasActivePaidPeriod = Number.isFinite(activePeriodEnd)
-    && activePeriodEnd > Date.now()
-    && ['plus', 'pro'].includes(billingAccount.plan)
-    && ['active', 'trialing'].includes(billingAccount.plan_status);
-  if (hasActivePaidPeriod && plan !== billingAccount.plan) {
-    return jsonError(c, 409, 'Perubahan paket tersedia setelah periode aktif berakhir. Perpanjang paket yang sama atau coba lagi setelah periode berakhir.');
-  }
-
-  const openCheckout = await respondWithOpenCheckout(c, auth.admin, auth.billingAccountId, plan, billingInterval, config);
-  if (openCheckout) return openCheckout;
-
-  const now = new Date();
-  const orderId = `pst_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
-  const idempotencyKey = `checkout:${auth.billingAccountId}:${plan}:${billingInterval}:${billingMode}:${crypto.randomUUID()}`;
-  const expiresMinutes = 24 * 60;
-
-  const appBase = getAppBaseUrl(c);
-  const finishUrl = `${appBase}/settings?payment=finish&order_id=${encodeURIComponent(orderId)}#paket-tagihan`;
-
-  // Reserve the account's single open checkout before calling Midtrans. The partial unique
-  // index makes this safe when two checkout requests arrive at the same time.
-  const { error: insertError } = await auth.admin.from('billing_payments').insert({
-    billing_account_id: auth.billingAccountId,
-    workspace_id: auth.workspace.id,
-    created_by_user_id: auth.user.id,
-    provider: 'midtrans',
-    provider_order_id: orderId,
-    idempotency_key: idempotencyKey,
-    plan_id: plan,
-    billing_interval: billingInterval,
-    billing_mode: billingMode,
-    amount_idr: amount,
-    currency: 'IDR',
-    status: 'pending',
-    expires_at: new Date(now.getTime() + expiresMinutes * 60_000).toISOString(),
-    metadata: { created_from: 'app_settings' },
-  });
-
-  if (insertError) {
-    if (insertError.code === '23505') {
-      const racedCheckout = await respondWithOpenCheckout(c, auth.admin, auth.billingAccountId, plan, billingInterval, config);
-      if (racedCheckout) return racedCheckout;
-    }
-    console.error('billing_payments.insert failed', insertError);
-    return jsonError(c, 500, 'Gagal memulai transaksi pembayaran.');
-  }
-
-  let snap;
-  try {
-    snap = await createMidtransSnapTransaction(config, {
-      transaction_details: { order_id: orderId, gross_amount: amount },
-      item_details: [{ id: `${plan}_${billingInterval}`, price: amount, quantity: 1, name: `Postinger ${planDef.name} (${billingInterval === 'yearly' ? 'Tahunan' : 'Bulanan'})` }],
-      customer_details: { email: auth.user.email, first_name: auth.user.email?.split('@')[0] || 'Postinger User' },
-      callbacks: { finish: finishUrl },
-      expiry: { unit: 'minute', duration: expiresMinutes },
-    });
-  } catch (err: any) {
-    console.error('midtrans.createSnapTransaction failed', err);
-    // Keep the reservation open when the outcome is ambiguous (for example, a timeout
-    // after Midtrans created the order) so a retry cannot create a second payable order.
-    if (Number(err?.status) >= 400 && Number(err?.status) < 500) {
-      await auth.admin.from('billing_payments').update({
-        status: 'failed',
-        failure_reason: 'provider_rejected_checkout',
-        updated_at: new Date().toISOString(),
-      }).eq('provider_order_id', orderId);
-    }
-    return jsonError(c, 502, 'Gagal membuat transaksi pembayaran. Silakan coba lagi.');
-  }
-
-  const { error: updateError } = await auth.admin.from('billing_payments').update({
-    checkout_url: snap.redirect_url,
-    snap_token: snap.token,
-    snap_redirect_url: snap.redirect_url,
-    expires_at: new Date(now.getTime() + expiresMinutes * 60_000).toISOString(),
-    raw_provider_response: snap as any,
-    updated_at: new Date().toISOString(),
-  }).eq('provider_order_id', orderId);
-
-  if (updateError) {
-    console.error('billing_payments.checkout update failed', updateError);
-    return jsonError(c, 500, 'Gagal menyimpan transaksi pembayaran.');
-  }
-
-  return c.json({
-    ok: true,
-    payment: {
-      provider: 'midtrans',
-      orderId,
-      plan,
-      billingInterval,
-      billingMode,
-      amountIdr: amount,
-      currency: 'IDR',
-      status: 'pending',
-      snapToken: snap.token,
-      redirectUrl: snap.redirect_url,
-      clientKey: (c.env as any).MIDTRANS_CLIENT_KEY || undefined,
-      isProduction: config.isProduction,
-      expiresAt: new Date(now.getTime() + expiresMinutes * 60_000).toISOString(),
-    },
-  });
+  const result = await createCheckoutPayment(c, auth, parsed.data, config);
+  if ('error' in result) return result.error;
+  return c.json({ ok: true, payment: result.payment });
 });
 
 billingRoutes.get('/payments', async (c) => {
@@ -431,6 +437,250 @@ billingRoutes.post('/cancel-renewal', async (c) => {
   }).eq('id', auth.billingAccountId);
   if (error) return jsonError(c, 500, 'Gagal membatalkan perpanjangan.');
   return c.json({ ok: true, message: 'Perpanjangan otomatis/manual berikutnya dibatalkan. Akses paket aktif tetap berlaku sampai akhir periode.' });
+});
+
+async function loadOwnedPayment(admin: any, billingAccountId: string, paymentId: string) {
+  const { data, error } = await admin
+    .from('billing_payments')
+    .select('*')
+    .eq('billing_account_id', billingAccountId)
+    .eq('id', paymentId)
+    .maybeSingle();
+  return { data, error };
+}
+
+function isLocallyCancelablePayment(status: string | null | undefined): boolean {
+  return status === 'pending' || status === 'processing';
+}
+
+async function markPaymentCanceled(admin: any, payment: any, statusRes: any, reason: string) {
+  const update: any = {
+    status: 'canceled',
+    provider_transaction_id: statusRes?.transaction_id ?? payment.provider_transaction_id,
+    provider_payment_type: statusRes?.payment_type ?? payment.provider_payment_type,
+    raw_provider_response: statusRes ?? payment.raw_provider_response,
+    failure_reason: reason,
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await admin
+    .from('billing_payments')
+    .update(update)
+    .eq('id', payment.id)
+    .in('status', ['pending', 'processing']);
+  if (error) return { error, currentStatus: undefined as string | undefined };
+
+  // Guard against a concurrent settlement winning the DB race.
+  const { data: current } = await admin
+    .from('billing_payments')
+    .select('status')
+    .eq('billing_account_id', payment.billing_account_id)
+    .eq('id', payment.id)
+    .maybeSingle();
+  const currentStatus = (current?.status as string | undefined) ?? undefined;
+  if (currentStatus === 'succeeded') {
+    return { error: null, currentStatus, racedToSucceeded: true };
+  }
+  return { error: null, currentStatus };
+}
+
+async function cancelOwnedPayment(c: any, auth: any, paymentId: string) {
+  const { data: payment, error } = await loadOwnedPayment(auth.admin, auth.billingAccountId, paymentId);
+  if (error) return { error: jsonError(c, 500, 'Gagal memuat pembayaran.') };
+  if (!payment) return { error: jsonError(c, 404, 'Pembayaran tidak ditemukan.') };
+
+  if (payment.status === 'succeeded') {
+    return { error: jsonError(c, 409, 'Pembayaran yang sudah berhasil tidak dapat dibatalkan.') };
+  }
+  if (payment.status === 'refunded' || payment.status === 'partially_refunded') {
+    return { error: jsonError(c, 409, 'Pembayaran ini tidak dapat dibatalkan.') };
+  }
+  if (payment.status === 'canceled') {
+    return { ok: true as const, status: 'canceled' as const, payment, already: true as const };
+  }
+  if (payment.status === 'failed' || payment.status === 'expired') {
+    return { ok: true as const, status: payment.status as string, payment, already: true as const };
+  }
+  if (!isLocallyCancelablePayment(payment.status)) {
+    return { error: jsonError(c, 409, 'Status pembayaran ini tidak dapat dibatalkan.') };
+  }
+
+  let config: ReturnType<typeof resolveMidtransConfig>;
+  try {
+    config = resolveMidtransConfig(c.env as any);
+  } catch (err: any) {
+    return { error: jsonError(c, 503, err?.message || 'Konfigurasi payment gateway belum lengkap.') };
+  }
+  if (config.isProduction) return { error: jsonError(c, 503, 'Pemrosesan pembayaran produksi belum diaktifkan.') };
+
+  let statusRes: any;
+  try {
+    statusRes = await getMidtransTransactionStatus(config, payment.provider_order_id);
+  } catch (err: any) {
+    if (Number(err?.status) === 404) {
+      // Provider has no transaction for this order (Snap session never completed / no provider tx).
+      // Only safe to mark canceled when our record is still open and not succeeded.
+      const marked = await markPaymentCanceled(auth.admin, payment, null, 'canceled_before_provider_transaction');
+      if (marked.error) return { error: jsonError(c, 500, 'Gagal membatalkan pembayaran.') };
+      if (marked.racedToSucceeded) return { error: jsonError(c, 409, 'Pembayaran sudah berhasil dan tidak dapat dibatalkan.') };
+      return { ok: true as const, status: 'canceled' as const, payment, canceled: true as const };
+    }
+    console.error('midtrans.getStatus before cancel failed', err);
+    return { error: jsonError(c, 502, 'Gagal memeriksa status pembayaran ke Midtrans. Coba lagi.') };
+  }
+
+  if (!matchesMidtransPayment(statusRes, payment.provider_order_id, Number(payment.amount_idr))) {
+    return { error: jsonError(c, 502, 'Detail pembayaran dari provider tidak sesuai. Pembatalan dihentikan.') };
+  }
+
+  const normalized = normalizeMidtransStatus(statusRes);
+  if (normalized === 'succeeded') {
+    // Sync local state (idempotent) and refuse cancellation.
+    try { await applyVerifiedMidtransStatus(auth.admin, payment, statusRes); } catch (e) { console.error('sync succeeded before cancel failed', e); }
+    return { error: jsonError(c, 409, 'Pembayaran sudah berhasil dan tidak dapat dibatalkan.') };
+  }
+  if (normalized === 'canceled' || normalized === 'expired' || normalized === 'failed') {
+    try { await applyVerifiedMidtransStatus(auth.admin, payment, statusRes); } catch (e) { console.error('sync terminal before cancel failed', e); }
+    return { ok: true as const, status: normalized, payment, already: true as const };
+  }
+  if (!isMidtransCancelableStatus(statusRes)) {
+    return { error: jsonError(c, 409, 'Transaksi ini tidak dapat dibatalkan pada status provider saat ini. Silakan periksa status.') };
+  }
+
+  let cancelRes: any;
+  try {
+    cancelRes = await cancelMidtransTransaction(config, payment.provider_order_id);
+  } catch (err: any) {
+    // Cancellation can race with settlement/webhook. Re-check authoritative status.
+    try {
+      const recheck = await getMidtransTransactionStatus(config, payment.provider_order_id);
+      if (matchesMidtransPayment(recheck, payment.provider_order_id, Number(payment.amount_idr))) {
+        const recheckNormalized = normalizeMidtransStatus(recheck);
+        if (recheckNormalized === 'succeeded') {
+          try { await applyVerifiedMidtransStatus(auth.admin, payment, recheck); } catch (e) { console.error('sync after cancel race failed', e); }
+          return { error: jsonError(c, 409, 'Pembayaran sudah berhasil dan tidak dapat dibatalkan.') };
+        }
+        if (recheckNormalized === 'canceled' || recheckNormalized === 'expired' || recheckNormalized === 'failed') {
+          try { await applyVerifiedMidtransStatus(auth.admin, payment, recheck); } catch (e) { console.error('sync terminal after cancel error failed', e); }
+          return { ok: true as const, status: recheckNormalized, payment, already: true as const };
+        }
+      }
+    } catch (recheckErr: any) {
+      if (Number(recheckErr?.status) === 404) {
+        const marked = await markPaymentCanceled(auth.admin, payment, null, 'canceled_before_provider_transaction');
+        if (marked.error) return { error: jsonError(c, 500, 'Gagal membatalkan pembayaran.') };
+        if (marked.racedToSucceeded) return { error: jsonError(c, 409, 'Pembayaran sudah berhasil dan tidak dapat dibatalkan.') };
+        return { ok: true as const, status: 'canceled' as const, payment, canceled: true as const };
+      }
+      console.error('midtrans status recheck after cancel failure failed', recheckErr);
+    }
+    console.error('midtrans.cancel failed', err);
+    return { error: jsonError(c, 502, 'Gagal membatalkan transaksi di Midtrans. Status belum diubah; silakan periksa status.') };
+  }
+
+  if (!matchesMidtransPayment(cancelRes, payment.provider_order_id, Number(payment.amount_idr))) {
+    // Verify via status endpoint before making any local transition.
+    try {
+      const verify = await getMidtransTransactionStatus(config, payment.provider_order_id);
+      if (matchesMidtransPayment(verify, payment.provider_order_id, Number(payment.amount_idr))) {
+        const vn = normalizeMidtransStatus(verify);
+        if (vn === 'succeeded') {
+          try { await applyVerifiedMidtransStatus(auth.admin, payment, verify); } catch (e) { console.error('sync verify succeeded failed', e); }
+          return { error: jsonError(c, 409, 'Pembayaran sudah berhasil dan tidak dapat dibatalkan.') };
+        }
+        if (vn === 'canceled') {
+          const marked = await markPaymentCanceled(auth.admin, payment, verify, verify.status_message || 'canceled');
+          if (marked.error) return { error: jsonError(c, 500, 'Pembatalan terverifikasi tetapi gagal disimpan.') };
+          if (marked.racedToSucceeded) return { error: jsonError(c, 409, 'Pembayaran sudah berhasil dan tidak dapat dibatalkan.') };
+          return { ok: true as const, status: 'canceled' as const, payment, canceled: true as const };
+        }
+      }
+    } catch (e) {
+      console.error('verify cancel mismatch failed', e);
+    }
+    return { error: jsonError(c, 502, 'Respons pembatalan dari provider tidak dapat diverifikasi. Silakan periksa status.') };
+  }
+
+  const cancelNormalized = normalizeMidtransStatus(cancelRes);
+  if (cancelNormalized === 'succeeded') {
+    try { await applyVerifiedMidtransStatus(auth.admin, payment, cancelRes); } catch (e) { console.error('sync cancel success conflict failed', e); }
+    return { error: jsonError(c, 409, 'Pembayaran sudah berhasil dan tidak dapat dibatalkan.') };
+  }
+  if (cancelNormalized !== 'canceled') {
+    // Unexpected state; verify via authoritative status.
+    try {
+      const verify = await getMidtransTransactionStatus(config, payment.provider_order_id);
+      if (matchesMidtransPayment(verify, payment.provider_order_id, Number(payment.amount_idr))) {
+        const vn = normalizeMidtransStatus(verify);
+        if (vn === 'canceled') {
+          const marked = await markPaymentCanceled(auth.admin, payment, verify, verify.status_message || 'canceled');
+          if (marked.error) return { error: jsonError(c, 500, 'Pembatalan terverifikasi tetapi gagal disimpan.') };
+          if (marked.racedToSucceeded) return { error: jsonError(c, 409, 'Pembayaran sudah berhasil dan tidak dapat dibatalkan.') };
+          return { ok: true as const, status: 'canceled' as const, payment, canceled: true as const };
+        }
+        if (vn === 'succeeded') {
+          try { await applyVerifiedMidtransStatus(auth.admin, payment, verify); } catch (e) { console.error('sync verify success failed', e); }
+          return { error: jsonError(c, 409, 'Pembayaran sudah berhasil dan tidak dapat dibatalkan.') };
+        }
+        if (vn === 'expired' || vn === 'failed') {
+          try { await applyVerifiedMidtransStatus(auth.admin, payment, verify); } catch (e) { console.error('sync verify terminal failed', e); }
+          return { ok: true as const, status: vn, payment, already: true as const };
+        }
+      }
+    } catch (e) {
+      console.error('post-cancel verify failed', e);
+    }
+    return { error: jsonError(c, 502, 'Status pembatalan belum dapat diverifikasi. Silakan periksa status pembayaran.') };
+  }
+
+  const marked = await markPaymentCanceled(auth.admin, payment, cancelRes, cancelRes.status_message || 'canceled');
+  if (marked.error) return { error: jsonError(c, 500, 'Pembatalan berhasil di Midtrans tetapi gagal disimpan. Silakan periksa status.') };
+  if (marked.racedToSucceeded) return { error: jsonError(c, 409, 'Pembayaran sudah berhasil dan tidak dapat dibatalkan.') };
+  return { ok: true as const, status: 'canceled' as const, payment, canceled: true as const };
+}
+
+billingRoutes.post('/payments/:id/cancel', async (c) => {
+  const auth = await requireBillingAdmin(c);
+  if (!auth.ok) return auth.res;
+  const result = await cancelOwnedPayment(c, auth, c.req.param('id'));
+  if ('error' in result) return result.error;
+  return c.json({ ok: true, status: result.status });
+});
+
+billingRoutes.post('/payments/:id/change-method', async (c) => {
+  const auth = await requireBillingAdmin(c);
+  if (!auth.ok) return auth.res;
+  const paymentId = c.req.param('id');
+  const { data: payment, error } = await loadOwnedPayment(auth.admin, auth.billingAccountId, paymentId);
+  if (error) return jsonError(c, 500, 'Gagal memuat pembayaran.');
+  if (!payment) return jsonError(c, 404, 'Pembayaran tidak ditemukan.');
+  if (!isLocallyCancelablePayment(payment.status)) {
+    if (payment.status === 'succeeded') return jsonError(c, 409, 'Pembayaran yang sudah berhasil tidak dapat diganti metodenya.');
+    return jsonError(c, 409, 'Hanya transaksi yang masih menunggu pembayaran yang dapat diganti metodenya.');
+  }
+
+  let config: ReturnType<typeof resolveMidtransConfig>;
+  try {
+    config = resolveMidtransConfig(c.env as any);
+  } catch (err: any) {
+    return jsonError(c, 503, err?.message || 'Konfigurasi payment gateway belum lengkap.');
+  }
+  if (config.isProduction) return jsonError(c, 503, 'Pembayaran produksi belum diaktifkan.');
+
+  const cancelResult = await cancelOwnedPayment(c, auth, paymentId);
+  if ('error' in cancelResult) return cancelResult.error;
+  // cancelOwnedPayment already verified with Midtrans (or confirmed no provider tx / already terminal).
+  // It only returns ok for canceled/expired/failed terminal states, never for succeeded.
+
+  const checkout = await createCheckoutPayment(c, auth, {
+    plan: payment.plan_id,
+    billingInterval: payment.billing_interval,
+    billingMode: payment.billing_mode,
+  }, config);
+  if ('error' in checkout) {
+    // Old payment is already canceled/terminal. Return a clear error so UI can recover.
+    return checkout.error;
+  }
+  return c.json({ ok: true, previousStatus: cancelResult.status, payment: checkout.payment });
 });
 
 // Public webhook (no auth middleware). Signature verified.

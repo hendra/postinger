@@ -4,7 +4,7 @@ import { CAPTION_MAX_LENGTH, DEFAULT_TIMEZONE, TEMPLATE_HASHTAGS_MAX_LENGTH, TEM
 import { Layout } from '../components/Layout';
 import { supabase } from '../lib/supabase';
 import { PasswordInput } from '../components/PasswordInput';
-import { api, ApiError, cancelBillingRenewal, createBillingCheckout, formatPlanPriceIdr, formatRemainingDays, getBillingPayments, getBillingSummary, getPlanStatusLabel, getWorkspaceUsage, PLAN_DEFINITIONS, reconcileBillingPayment, startWorkspaceTrial, UPGRADE_CTA_URL, type BillingPayment, type BillingSummary } from '../lib/api';
+import { api, ApiError, cancelBillingPayment, cancelBillingRenewal, changeBillingPaymentMethod, createBillingCheckout, formatPlanPriceIdr, formatRemainingDays, getBillingPayments, getBillingSummary, getPlanStatusLabel, getWorkspaceUsage, PLAN_DEFINITIONS, reconcileBillingPayment, startWorkspaceTrial, UPGRADE_CTA_URL, type BillingPayment, type BillingSummary } from '../lib/api';
 import type { CaptionTemplate, MeResponse, Profile } from '../lib/types';
 
 type TemplateDraft = { title: string; caption: string; hashtags: string };
@@ -808,6 +808,39 @@ function BillingSection() {
     }
   }
 
+  async function onCancelPayment(payment: BillingPayment) {
+    if (!workspaceId) return;
+    if (!confirm('Batalkan pembayaran?\n\nTransaksi pembayaran ini akan dibatalkan. Paket berlangganan Anda tidak akan berubah.')) return;
+    setErr(''); setMsg(''); setBusy(`cancel-payment:${payment.id}`);
+    try {
+      const res = await cancelBillingPayment(workspaceId, payment.id);
+      setMsg(res.status === 'canceled'
+        ? 'Transaksi pembayaran dibatalkan. Paket langganan Anda tidak berubah.'
+        : `Status pembayaran: ${paymentStatusLabel(res.status)}.`);
+      await load();
+    } catch (e: any) {
+      setErr(e?.message || 'Gagal membatalkan pembayaran. Silakan periksa status transaksi.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function onChangePaymentMethod(payment: BillingPayment) {
+    if (!workspaceId) return;
+    if (!confirm('Ubah metode pembayaran?\n\nTransaksi sebelumnya akan dibatalkan dan Anda akan diarahkan kembali untuk memilih metode pembayaran yang baru.')) return;
+    setErr(''); setMsg(''); setBusy(`change-method:${payment.id}`);
+    try {
+      const res = await changeBillingPaymentMethod(workspaceId, payment.id);
+      setMsg('Transaksi sebelumnya dibatalkan. Mengarahkan ke pembayaran baru...');
+      window.location.href = res.payment.redirectUrl;
+    } catch (e: any) {
+      setErr(e?.message || 'Gagal mengubah metode pembayaran. Silakan periksa status transaksi lalu coba lagi.');
+      await load();
+    } finally {
+      setBusy('');
+    }
+  }
+
   async function onCancelRenewal() {
     if (!workspaceId) return;
     if (!confirm('Batalkan perpanjangan paket? Akses tetap aktif sampai akhir periode berjalan.')) return;
@@ -904,12 +937,13 @@ function BillingSection() {
 
           <div style="margin-top:8px">
             <h3 style="margin:0 0 8px;font-size:15px">Riwayat Pembayaran</h3>
+            <p class="small muted" style="margin:0 0 10px">Untuk transaksi yang masih menunggu, Anda bisa melanjutkan pembayaran, mengganti metode, atau membatalkannya. Membatalkan transaksi pembayaran tidak mengubah paket langganan yang sudah aktif.</p>
             {payments.length === 0 ? (
               <p class="muted small">Belum ada transaksi pembayaran.</p>
             ) : (
               <div class="stack" style="gap:10px">
                 {payments.map((p) => (
-                  <div key={p.id} class="tz-item" style="align-items:flex-start;justify-content:space-between;gap:12px">
+                  <div key={p.id} class="tz-item" style="align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
                     <div style="min-width:0">
                       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
                         <strong>{(PLAN_DEFINITIONS[p.plan_id]?.name || p.plan_id)} · {p.billing_interval === 'yearly' ? 'Tahunan' : 'Bulanan'}</strong>
@@ -921,14 +955,26 @@ function BillingSection() {
                       {p.paid_at && <div class="small muted">Dibayar: {new Date(p.paid_at).toLocaleString('id-ID')}</div>}
                       {p.failure_reason && <div class="small" style="color:#b91c1c;margin-top:4px">{p.failure_reason}</div>}
                     </div>
-                    <div class="row" style="flex-shrink:0;gap:8px;flex-wrap:wrap">
+                    <div class="row" style="flex-shrink:0;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:100%">
                       {(p.status === 'pending' || p.status === 'processing') && (
-                        <button class="btn" type="button" disabled={busy === `reconcile:${p.id}`} onClick={() => void onReconcile(p.id)}>
-                          {busy === `reconcile:${p.id}` ? 'Memeriksa...' : 'Periksa status'}
+                        <button class="btn" type="button" disabled={!canManage || !!busy} onClick={() => void onReconcile(p.id)}>
+                          {busy === `reconcile:${p.id}` ? 'Memeriksa...' : 'Periksa Status'}
                         </button>
                       )}
                       {(p.status === 'pending' || p.status === 'processing') && p.checkout_url && (
-                        <a class="btn" href={p.checkout_url} target="_blank" rel="noopener noreferrer">Buka pembayaran</a>
+                        <a class={`btn${(!canManage || !!busy) ? ' disabled' : ''}`} href={!canManage || !!busy ? undefined : p.checkout_url} target={(!canManage || !!busy) ? undefined : '_blank'} rel="noopener noreferrer" aria-disabled={!canManage || !!busy ? 'true' : undefined} onClick={(e) => { if (!canManage || !!busy) e.preventDefault(); }}>
+                          Lanjutkan Pembayaran
+                        </a>
+                      )}
+                      {(p.status === 'pending' || p.status === 'processing') && canManage && (
+                        <button class="btn" type="button" disabled={!!busy} onClick={() => void onChangePaymentMethod(p)}>
+                          {busy === `change-method:${p.id}` ? 'Memproses...' : 'Ubah Metode Pembayaran'}
+                        </button>
+                      )}
+                      {(p.status === 'pending' || p.status === 'processing') && canManage && (
+                        <button class="btn danger" type="button" disabled={!!busy} onClick={() => void onCancelPayment(p)}>
+                          {busy === `cancel-payment:${p.id}` ? 'Membatalkan...' : 'Batalkan Pembayaran'}
+                        </button>
                       )}
                     </div>
                   </div>

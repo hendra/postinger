@@ -15,7 +15,18 @@ const selectPaymentByOrder = mock(async (_orderId: string) => ({ data: null as a
 const upsertWebhookEvent = mock(async (_row: any) => ({ error: null }));
 const selectWebhookEvent = mock(async (_provider: string, _key: string) => ({ data: null as any }));
 const updateWebhookEvent = mock((_patch: any) => ({ eq: (_c: string, _v: string) => ({ eq: (_c2: string, _v2: string) => Promise.resolve({ error: null }) }) }));
-const updatePayment = mock((_patch: any) => ({ eq: (_c: string, _v: string) => ({ in: (_c2: string, _v2: string[]) => Promise.resolve({ error: null }) }) }));
+const updatePayment = mock((_patch: any) => {
+  const p = Promise.resolve({ error: null });
+  return {
+    eq: (_c: string, _v: string) => {
+      const q: any = { in: (_c2: string, _v2: string[]) => p };
+      q.then = p.then.bind(p);
+      q.catch = p.catch.bind(p);
+      q.finally = p.finally.bind(p);
+      return q;
+    },
+  };
+});
 const rpcApply = mock(async (_name: string, _args: any) => ({ data: [{ applied: true }], error: null }));
 const selectBillingAccount = mock(async () => ({ data: { id: 'ba1', plan: 'free', plan_status: 'active', billing_mode: 'manual', billing_interval: null, current_period_start: null, current_period_end: null, next_billing_at: null, cancel_at_period_end: false, grace_period_ends_at: null, pending_downgrade_plan: null, provider: null, last_payment_at: null, trial_ends_at: null } as any, error: null }));
 const selectWorkspace = mock(async () => ({ data: { id: 'ws1', owner_user_id: 'user1', billing_account_id: 'ba1' } as any, error: null }));
@@ -123,7 +134,18 @@ describe('billing routes', () => {
     upsertWebhookEvent.mockImplementation(async () => ({ error: null }));
     selectWebhookEvent.mockImplementation(async () => ({ data: null }));
     updateWebhookEvent.mockImplementation((_patch: any) => ({ eq: (_c: string, _v: string) => ({ eq: (_c2: string, _v2: string) => Promise.resolve({ error: null }) }) }));
-    updatePayment.mockImplementation((_patch: any) => ({ eq: (_c: string, _v: string) => ({ in: (_c2: string, _v2: string[]) => Promise.resolve({ error: null }) }) }));
+    updatePayment.mockImplementation((_patch: any) => {
+      const p = Promise.resolve({ error: null });
+      return {
+        eq: (_c: string, _v: string) => {
+          const q: any = { in: (_c2: string, _v2: string[]) => p };
+          q.then = p.then.bind(p);
+          q.catch = p.catch.bind(p);
+          q.finally = p.finally.bind(p);
+          return q;
+        },
+      };
+    });
     rpcApply.mockImplementation(async () => ({ data: [{ applied: true }], error: null }));
     selectWorkspace.mockImplementation(async () => ({ data: { id: 'ws1', owner_user_id: 'user1', billing_account_id: 'ba1' }, error: null }));
     selectBillingAccount.mockImplementation(async () => ({ data: { id: 'ba1', plan: 'free', plan_status: 'active', billing_mode: 'manual', billing_interval: null, current_period_start: null, current_period_end: null, next_billing_at: null, cancel_at_period_end: false, grace_period_ends_at: null, pending_downgrade_plan: null, provider: null, last_payment_at: null, trial_ends_at: null }, error: null }));
@@ -574,6 +596,320 @@ describe('billing routes', () => {
         provider_transaction_id: 'tx-canceled',
         failure_reason: 'Customer canceled checkout',
       }));
+      expect(rpcApply).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('cancels a pending QRIS payment after provider confirms it is cancelable', async () => {
+    const app = makeApp();
+    selectPaymentByOrder.mockImplementation(async () => ({ data: {
+      id: 'pay-qris', provider_order_id: 'order-qris', amount_idr: 149000, billing_interval: 'monthly',
+      status: 'pending', billing_account_id: 'ba1', plan_id: 'plus', billing_mode: 'manual', provider: 'midtrans',
+    } }));
+    const originalFetch = globalThis.fetch;
+    const calls: string[] = [];
+    globalThis.fetch = mock(async (url: string, init?: any) => {
+      calls.push(`${init?.method || 'GET'} ${url}`);
+      if (String(url).endsWith('/status')) {
+        return new Response(JSON.stringify({ order_id: 'order-qris', status_code: '201', gross_amount: '149000.00', currency: 'IDR', transaction_status: 'pending', payment_type: 'qris', transaction_id: 'tx-qris' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (String(url).endsWith('/cancel')) {
+        return new Response(JSON.stringify({ order_id: 'order-qris', status_code: '200', gross_amount: '149000.00', currency: 'IDR', transaction_status: 'cancel', payment_type: 'qris', transaction_id: 'tx-qris', status_message: 'Success, transaction is canceled' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('{}', { status: 404 });
+    }) as any;
+    try {
+      const res = await app.request('http://localhost/v1/billing/payments/pay-qris/cancel', { method: 'POST' }, ENV as any);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ ok: true, status: 'canceled' });
+      expect(calls.some((c) => c.includes('/status'))).toBe(true);
+      expect(calls.some((c) => c.includes('/cancel'))).toBe(true);
+      expect(updatePayment).toHaveBeenCalledWith(expect.objectContaining({ status: 'canceled' }));
+      expect(rpcApply).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('cancels pending GoPay and VA payments (provider confirms pending)', async () => {
+    for (const paymentType of ['gopay', 'bank_transfer']) {
+      updatePayment.mockClear();
+      rpcApply.mockClear();
+      const app = makeApp();
+      const orderId = `order-${paymentType}`;
+      selectPaymentByOrder.mockImplementation(async () => ({ data: {
+        id: `pay-${paymentType}`, provider_order_id: orderId, amount_idr: 149000, billing_interval: 'monthly',
+        status: 'pending', billing_account_id: 'ba1', plan_id: 'plus', billing_mode: 'manual', provider: 'midtrans',
+      } }));
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = mock(async (url: string) => {
+        if (String(url).endsWith('/status')) {
+          return new Response(JSON.stringify({ order_id: orderId, status_code: '201', gross_amount: '149000.00', currency: 'IDR', transaction_status: 'pending', payment_type: paymentType, transaction_id: `tx-${paymentType}` }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (String(url).endsWith('/cancel')) {
+          return new Response(JSON.stringify({ order_id: orderId, status_code: '200', gross_amount: '149000.00', currency: 'IDR', transaction_status: 'cancel', payment_type: paymentType, transaction_id: `tx-${paymentType}`, status_message: 'Success, transaction is canceled' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return new Response('{}', { status: 404 });
+      }) as any;
+      try {
+        const res = await app.request(`http://localhost/v1/billing/payments/pay-${paymentType}/cancel`, { method: 'POST' }, ENV as any);
+        expect(res.status).toBe(200);
+        expect(await res.json()).toMatchObject({ ok: true, status: 'canceled' });
+        expect(rpcApply).not.toHaveBeenCalled();
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    }
+  });
+
+  it('rejects cancellation of an already settled transaction and syncs local state', async () => {
+    const app = makeApp();
+    selectPaymentByOrder.mockImplementation(async () => ({ data: {
+      id: 'pay-settled', provider_order_id: 'order-settled', amount_idr: 149000, billing_interval: 'monthly',
+      status: 'pending', billing_account_id: 'ba1', plan_id: 'plus', billing_mode: 'manual', provider: 'midtrans',
+    } }));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock(async (url: string) => {
+      if (String(url).endsWith('/status')) {
+        return new Response(JSON.stringify({ order_id: 'order-settled', status_code: '200', gross_amount: '149000.00', currency: 'IDR', transaction_status: 'settlement', payment_type: 'qris', transaction_id: 'tx-settled', settlement_time: '2026-12-10T00:00:00Z' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (String(url).endsWith('/cancel')) {
+        throw new Error('cancel must not be called for settled payment');
+      }
+      return new Response('{}', { status: 404 });
+    }) as any;
+    try {
+      const res = await app.request('http://localhost/v1/billing/payments/pay-settled/cancel', { method: 'POST' }, ENV as any);
+      expect(res.status).toBe(409);
+      expect(rpcApply).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('rejects unauthorized cancellation (non-owner)', async () => {
+    const app = new Hono<any>();
+    app.use('*', async (c, next) => {
+      c.set('user', { id: 'user2', email: 'member@example.com' });
+      c.set('workspace', { id: 'ws1', role: 'member', owner_user_id: 'user1', name: 'WS', billingAccountId: 'ba1' });
+      c.set('supabaseAdmin', makeAdmin());
+      await next();
+    });
+    app.route('/v1/billing', billingRoutes);
+    const res = await app.request('http://localhost/v1/billing/payments/pay-1/cancel', { method: 'POST' }, ENV as any);
+    expect(res.status).toBe(403);
+  });
+
+  it('handles concurrent cancellation and settlement: cancel fails then status shows settlement', async () => {
+    const app = makeApp();
+    selectPaymentByOrder.mockImplementation(async () => ({ data: {
+      id: 'pay-race', provider_order_id: 'order-race', amount_idr: 149000, billing_interval: 'monthly',
+      status: 'pending', billing_account_id: 'ba1', plan_id: 'plus', billing_mode: 'manual', provider: 'midtrans',
+    } }));
+    const originalFetch = globalThis.fetch;
+    let statusCalls = 0;
+    globalThis.fetch = mock(async (url: string) => {
+      if (String(url).endsWith('/status')) {
+        statusCalls++;
+        // First status check: pending (cancelable). Recheck after cancel failure: settled.
+        const txStatus = statusCalls === 1 ? 'pending' : 'settlement';
+        return new Response(JSON.stringify({ order_id: 'order-race', status_code: '200', gross_amount: '149000.00', currency: 'IDR', transaction_status: txStatus, payment_type: 'qris', transaction_id: 'tx-race', settlement_time: txStatus === 'settlement' ? '2026-12-10T00:00:00Z' : undefined }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (String(url).endsWith('/cancel')) {
+        return new Response(JSON.stringify({ status_code: '412', status_message: 'Merchant cannot modify the status of the transaction' }), { status: 412, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('{}', { status: 404 });
+    }) as any;
+    try {
+      const res = await app.request('http://localhost/v1/billing/payments/pay-race/cancel', { method: 'POST' }, ENV as any);
+      expect(res.status).toBe(409);
+      const body = await res.json() as any;
+      expect(String(body.error || '')).toMatch(/berhasil|tidak dapat dibatalkan/i);
+      expect(rpcApply).toHaveBeenCalledTimes(1); // synced settlement
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('duplicate cancellation requests are idempotent', async () => {
+    const app = makeApp();
+    selectPaymentByOrder.mockImplementation(async () => ({ data: {
+      id: 'pay-dup', provider_order_id: 'order-dup', amount_idr: 149000, billing_interval: 'monthly',
+      status: 'canceled', billing_account_id: 'ba1', plan_id: 'plus', billing_mode: 'manual', provider: 'midtrans',
+    } }));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock(async () => { throw new Error('should not call provider'); }) as any;
+    try {
+      const res = await app.request('http://localhost/v1/billing/payments/pay-dup/cancel', { method: 'POST' }, ENV as any);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ ok: true, status: 'canceled' });
+      expect(rpcApply).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('returns actionable error on provider timeout during cancel and does not mark canceled', async () => {
+    const app = makeApp();
+    selectPaymentByOrder.mockImplementation(async () => ({ data: {
+      id: 'pay-timeout', provider_order_id: 'order-timeout', amount_idr: 149000, billing_interval: 'monthly',
+      status: 'pending', billing_account_id: 'ba1', plan_id: 'plus', billing_mode: 'manual', provider: 'midtrans',
+    } }));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock(async (url: string) => {
+      if (String(url).endsWith('/status')) {
+        return new Response(JSON.stringify({ order_id: 'order-timeout', status_code: '201', gross_amount: '149000.00', currency: 'IDR', transaction_status: 'pending', payment_type: 'gopay', transaction_id: 'tx-timeout' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (String(url).endsWith('/cancel')) {
+        throw Object.assign(new Error('timeout'), { name: 'AbortError' });
+      }
+      return new Response('{}', { status: 404 });
+    }) as any;
+    try {
+      const res = await app.request('http://localhost/v1/billing/payments/pay-timeout/cancel', { method: 'POST' }, ENV as any);
+      expect(res.status).toBe(502);
+      expect(updatePayment).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'canceled' }));
+      expect(rpcApply).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('change-method cancels old pending payment then creates a new checkout with same plan details', async () => {
+    const app = makeApp();
+    selectPaymentByOrder.mockImplementation(async () => ({ data: {
+      id: 'pay-old', provider_order_id: 'order-old', amount_idr: 149000, billing_interval: 'monthly',
+      status: 'pending', billing_account_id: 'ba1', plan_id: 'plus', billing_mode: 'manual', provider: 'midtrans',
+    } }));
+    selectPendingPayments.mockImplementation(async () => ({ data: [], error: null }));
+    insertPayment.mockImplementation(async () => ({ error: null }));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock(async (url: string, init?: any) => {
+      if (String(url).endsWith('/status')) {
+        return new Response(JSON.stringify({ order_id: 'order-old', status_code: '201', gross_amount: '149000.00', currency: 'IDR', transaction_status: 'pending', payment_type: 'qris', transaction_id: 'tx-old' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (String(url).endsWith('/cancel')) {
+        return new Response(JSON.stringify({ order_id: 'order-old', status_code: '200', gross_amount: '149000.00', currency: 'IDR', transaction_status: 'cancel', payment_type: 'qris', transaction_id: 'tx-old', status_message: 'Success, transaction is canceled' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (String(url).includes('/snap/v1/transactions')) {
+        return new Response(JSON.stringify({ token: 'snap-new', redirect_url: 'https://pay.example/new' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('{}', { status: 404 });
+    }) as any;
+    try {
+      const res = await app.request('http://localhost/v1/billing/payments/pay-old/change-method', { method: 'POST' }, ENV as any);
+      expect(res.status).toBe(200);
+      const body = await res.json() as any;
+      expect(body.ok).toBe(true);
+      expect(body.previousStatus).toBe('canceled');
+      expect(body.payment.plan).toBe('plus');
+      expect(body.payment.billingInterval).toBe('monthly');
+      expect(body.payment.billingMode).toBe('manual');
+      expect(body.payment.amountIdr).toBe(149000);
+      expect(body.payment.redirectUrl).toBe('https://pay.example/new');
+      // old canceled
+      expect(updatePayment).toHaveBeenCalledWith(expect.objectContaining({ status: 'canceled' }));
+      // new checkout inserted
+      expect(insertPayment).toHaveBeenCalled();
+      const inserted = (insertPayment.mock.calls[insertPayment.mock.calls.length - 1] as any[])[0];
+      expect(inserted.plan_id).toBe('plus');
+      expect(inserted.billing_interval).toBe('monthly');
+      expect(inserted.billing_mode).toBe('manual');
+      expect(inserted.amount_idr).toBe(149000);
+      expect(inserted.status).toBe('pending');
+      expect(rpcApply).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('change-method fails gracefully when checkout creation fails after successful cancellation', async () => {
+    const app = makeApp();
+    selectPaymentByOrder.mockImplementation(async () => ({ data: {
+      id: 'pay-old2', provider_order_id: 'order-old2', amount_idr: 149000, billing_interval: 'monthly',
+      status: 'pending', billing_account_id: 'ba1', plan_id: 'plus', billing_mode: 'manual', provider: 'midtrans',
+    } }));
+    selectPendingPayments.mockImplementation(async () => ({ data: [], error: null }));
+    insertPayment.mockImplementation(async () => ({ error: null }));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock(async (url: string) => {
+      if (String(url).endsWith('/status')) {
+        return new Response(JSON.stringify({ order_id: 'order-old2', status_code: '201', gross_amount: '149000.00', currency: 'IDR', transaction_status: 'pending', payment_type: 'gopay', transaction_id: 'tx-old2' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (String(url).endsWith('/cancel')) {
+        return new Response(JSON.stringify({ order_id: 'order-old2', status_code: '200', gross_amount: '149000.00', currency: 'IDR', transaction_status: 'cancel', payment_type: 'gopay', transaction_id: 'tx-old2', status_message: 'Success, transaction is canceled' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (String(url).includes('/snap/v1/transactions')) {
+        return new Response(JSON.stringify({ error_messages: ['gateway down'] }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('{}', { status: 404 });
+    }) as any;
+    try {
+      const res = await app.request('http://localhost/v1/billing/payments/pay-old2/change-method', { method: 'POST' }, ENV as any);
+      expect(res.status).toBe(502);
+      // old was canceled
+      expect(updatePayment).toHaveBeenCalledWith(expect.objectContaining({ status: 'canceled' }));
+      // no activation
+      expect(rpcApply).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('change-method rejects when payment is already settled', async () => {
+    const app = makeApp();
+    selectPaymentByOrder.mockImplementation(async () => ({ data: {
+      id: 'pay-settled2', provider_order_id: 'order-settled2', amount_idr: 149000, billing_interval: 'monthly',
+      status: 'succeeded', billing_account_id: 'ba1', plan_id: 'plus', billing_mode: 'manual', provider: 'midtrans',
+    } }));
+    const res = await app.request('http://localhost/v1/billing/payments/pay-settled2/change-method', { method: 'POST' }, ENV as any);
+    expect(res.status).toBe(409);
+    expect(rpcApply).not.toHaveBeenCalled();
+  });
+
+  it('cancel endpoint is idempotent when provider already canceled the transaction', async () => {
+    const app = makeApp();
+    selectPaymentByOrder.mockImplementation(async () => ({ data: {
+      id: 'pay-already', provider_order_id: 'order-already', amount_idr: 149000, billing_interval: 'monthly',
+      status: 'pending', billing_account_id: 'ba1', plan_id: 'plus', billing_mode: 'manual', provider: 'midtrans',
+    } }));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock(async (url: string) => {
+      if (String(url).endsWith('/status')) {
+        return new Response(JSON.stringify({ order_id: 'order-already', status_code: '200', gross_amount: '149000.00', currency: 'IDR', transaction_status: 'cancel', payment_type: 'bank_transfer', transaction_id: 'tx-already' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('{}', { status: 404 });
+    }) as any;
+    try {
+      const res = await app.request('http://localhost/v1/billing/payments/pay-already/cancel', { method: 'POST' }, ENV as any);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ ok: true, status: 'canceled' });
+      expect(rpcApply).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('cancel marks local payment canceled when provider has no transaction (Snap not completed)', async () => {
+    const app = makeApp();
+    selectPaymentByOrder.mockImplementation(async () => ({ data: {
+      id: 'pay-notx', provider_order_id: 'order-notx', amount_idr: 149000, billing_interval: 'monthly',
+      status: 'pending', billing_account_id: 'ba1', plan_id: 'plus', billing_mode: 'manual', provider: 'midtrans',
+    } }));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock(async (url: string) => {
+      if (String(url).endsWith('/status')) {
+        return new Response(JSON.stringify({ status_code: '404', status_message: "Transaction doesn't exist." }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('{}', { status: 404 });
+    }) as any;
+    try {
+      const res = await app.request('http://localhost/v1/billing/payments/pay-notx/cancel', { method: 'POST' }, ENV as any);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ ok: true, status: 'canceled' });
+      expect(updatePayment).toHaveBeenCalledWith(expect.objectContaining({ status: 'canceled' }));
       expect(rpcApply).not.toHaveBeenCalled();
     } finally {
       globalThis.fetch = originalFetch;
