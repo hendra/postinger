@@ -2,6 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import useSWR, { useSWRConfig } from 'swr';
 import { CAPTION_MAX_LENGTH, DEFAULT_TIMEZONE, TEMPLATE_HASHTAGS_MAX_LENGTH, TEMPLATE_TITLE_MAX_LENGTH, TIMEZONES, TIMEZONE_IDS, type TimezoneId } from '@postinger/shared';
 import { Layout } from '../components/Layout';
+import { supabase } from '../lib/supabase';
+import { PasswordInput } from '../components/PasswordInput';
 import { api, ApiError, cancelBillingRenewal, createBillingCheckout, formatPlanPriceIdr, formatRemainingDays, getBillingPayments, getBillingSummary, getPlanStatusLabel, getWorkspaceUsage, PLAN_DEFINITIONS, reconcileBillingPayment, startWorkspaceTrial, UPGRADE_CTA_URL, type BillingPayment, type BillingSummary } from '../lib/api';
 import type { CaptionTemplate, MeResponse, Profile } from '../lib/types';
 
@@ -34,6 +36,31 @@ export function Settings() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
   const [aiResult, setAiResult] = useState<AiTemplateDraft | null>(null);
+
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwMsg, setPwMsg] = useState('');
+  const [pwErr, setPwErr] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+
+  async function onChangePassword(e: Event) {
+    e.preventDefault();
+    setPwMsg(''); setPwErr('');
+    if (newPassword.length < 8) { setPwErr('Password minimal 8 karakter.'); return; }
+    if (newPassword !== confirmPassword) { setPwErr('Konfirmasi password tidak cocok.'); return; }
+    setPwSaving(true);
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      if (updateError) throw updateError;
+      setNewPassword('');
+      setConfirmPassword('');
+      setPwMsg('Password berhasil diperbarui.');
+    } catch (e: any) {
+      setPwErr(e?.message || 'Gagal memperbarui password.');
+    } finally {
+      setPwSaving(false);
+    }
+  }
 
   useEffect(() => {
     if (!profile) return;
@@ -159,6 +186,7 @@ export function Settings() {
 
       <nav class="settings-jump-nav" aria-label="Bagian pengaturan">
         <a href="#profil">Profil</a>
+        <a href="#password">Password</a>
         <a href="#template-caption">Template</a>
         <a href="#paket-penggunaan">Paket dan penggunaan</a>
         <a href="#paket-tagihan">Tagihan</a>
@@ -223,6 +251,48 @@ export function Settings() {
           </div>
           <p class="small muted">Perubahan zona waktu berlaku setelah Anda menyimpan profil.</p>
         </aside>
+
+        <form id="password" class="card stack settings-password-card" onSubmit={onChangePassword}>
+          <div>
+            <h2>Password</h2>
+            <p class="muted small">Ubah password akun Anda. Gunakan minimal 8 karakter.</p>
+          </div>
+
+          {pwErr && <div class="alert error" role="alert">{pwErr}</div>}
+          {pwMsg && <div class="alert ok" role="status">{pwMsg}</div>}
+
+          <label>Password baru
+            <PasswordInput
+              name="new-password"
+              autocomplete="new-password"
+              minLength={8}
+              value={newPassword}
+              onInput={setNewPassword}
+              placeholder="Minimal 8 karakter"
+              disabled={pwSaving}
+              required
+            />
+          </label>
+
+          <label>Konfirmasi password baru
+            <PasswordInput
+              name="confirm-new-password"
+              autocomplete="new-password"
+              minLength={8}
+              value={confirmPassword}
+              onInput={setConfirmPassword}
+              placeholder="Ulangi password baru"
+              disabled={pwSaving}
+              required
+            />
+          </label>
+
+          <div class="row">
+            <button class="btn primary" type="submit" disabled={pwSaving || !newPassword || !confirmPassword}>
+              {pwSaving ? 'Menyimpan...' : 'Perbarui password'}
+            </button>
+          </div>
+        </form>
 
         <form id="template-caption" class="card stack settings-templates" onSubmit={saveTemplate} style="grid-column: 1 / -1;">
           <div>
