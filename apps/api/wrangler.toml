@@ -39,8 +39,8 @@ name = "postinger-api"
 [env.staging.vars]
 TIGRIS_ENDPOINT = "https://t3.storage.dev"
 TIGRIS_REGION = "sin"
-TIGRIS_BUCKET = "postinger"
-MEDIA_PUBLIC_BASE_URL = "https://t3.storage.dev/postinger"
+TIGRIS_BUCKET = "postinger-staging"
+MEDIA_PUBLIC_BASE_URL = "https://t3.storage.dev/postinger-staging"
 BREVO_SENDER_EMAIL = "noreply@postinger.id"
 BREVO_SENDER_NAME = "No Reply"
 FRONTEND_SITE_URL = "https://postinger-website.nicholash3ndra.workers.dev"
@@ -48,6 +48,22 @@ FRONTEND_APP_URL = "https://postinger-app.nicholash3ndra.workers.dev"
 FRONTEND_ADMIN_URL = "https://postinger-admin.nicholash3ndra.workers.dev"
 FRONTEND_API_DOCS_URL = "https://postinger-api-docs.nicholash3ndra.workers.dev"
 API_PUBLIC_URL = "https://postinger-api.nicholash3ndra.workers.dev"
+
+# Staging has its own database and Tigris bucket, so publishing can run safely.
+[env.staging.triggers]
+crons = ["* * * * *"]
+
+[[env.staging.queues.producers]]
+binding = "PUBLISHING_QUEUE"
+queue = "postinger-publishing-staging"
+
+[[env.staging.queues.consumers]]
+queue = "postinger-publishing-staging"
+max_batch_size = 1
+max_batch_timeout = 1
+max_retries = 24
+retry_delay = 60
+max_concurrency = 1
 
 [env.production]
 name = "postinger-api-production"
@@ -67,7 +83,7 @@ FRONTEND_ADMIN_URL = "https://admin.postinger.id"
 FRONTEND_API_DOCS_URL = "https://docs.postinger.id"
 API_PUBLIC_URL = "https://api.postinger.id"
 
-# Publishing cron runs in production only, so staging never posts to real accounts.
+# Publishing cron runs in production and staging (staging uses isolated DB/bucket).
 [env.production.triggers]
 crons = ["* * * * *"]  # Every minute for auto-publishing
 
