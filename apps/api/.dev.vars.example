@@ -31,7 +31,7 @@ THREADS_REDIRECT_URI=
 PINTEREST_REDIRECT_URI=
 # Public base URL of this API, used to build OAuth redirect URIs.
 # development: http://localhost:8789
-# staging:     https://jadwaloka-api.nicholash3ndra.workers.dev
+# staging:     https://api.jadwaloka.id
 # production:  https://api.jadwaloka.id
 API_PUBLIC_URL=http://localhost:8789
 

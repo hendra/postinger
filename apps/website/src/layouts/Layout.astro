@@ -21,7 +21,7 @@ const {
   noindex = false,
 } = Astro.props;
 
-const site = Astro.site?.toString().replace(/\/$/, "") || import.meta.env.PUBLIC_SITE_URL || "https://jadwaloka-website.nicholash3ndra.workers.dev";
+const site = Astro.site?.toString().replace(/\/$/, "") || import.meta.env.PUBLIC_SITE_URL || "https://jadwaloka.id";
 const canonical = canonicalProp || new URL(Astro.url.pathname, site).toString();
 const imageUrl = new URL(image, site).toString();
 const defaultLd = noindex

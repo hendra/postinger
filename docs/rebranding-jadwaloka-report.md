@@ -54,8 +54,8 @@ Preserved/unchanged identifiers (compatibility/safety): existing DB schema/table
 
 ## 6. Infrastructure Migration Requirements (Cloudflare)
 
-- Wrangler configs updated to Jadwaloka worker names and Jadwaloka custom-domain routes; **no deploy performed**.
-- **Important:** renaming Worker in Wrangler creates/targets a different Worker on deploy; old Workers remain until explicitly migrated. Do not delete old Workers.
+- Wrangler configs updated to Jadwaloka custom-domain routes and Jadwaloka-branded env/URL values; **no deploy performed**.
+- **Worker names intentionally kept as legacy `postinger-*`** in Wrangler to preserve existing deployed Worker identity/bindings and avoid duplicate cron/queue consumer conflicts (staging deploy failed when renamed: cron limit + queue already has consumer). Rename only with coordinated migration.
 - Keep existing secrets/bindings; copy/recreate secrets only through approved Wrangler secret commands per environment.
 - Queues kept as legacy resource names (`postinger-publishing`, `postinger-publishing-staging`) to avoid creating duplicate queue resources / split consumers. Update only with coordinated deploy plan.
 - Buckets kept as legacy (`postinger`, `postinger-staging`) and existing `t3.storage.dev/postinger*` URLs preserved to avoid breaking existing media.

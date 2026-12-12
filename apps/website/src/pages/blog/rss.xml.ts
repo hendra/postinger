@@ -2,7 +2,7 @@ export const prerender = true;
 import { blogPosts } from '../../data/blog';
 
 export async function GET() {
-  const site = (import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || 'https://jadwaloka-website.nicholash3ndra.workers.dev').replace(/\/$/, '');
+  const site = (import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || 'https://jadwaloka.id').replace(/\/$/, '');
   const items = blogPosts
     .map(
       (p) =>

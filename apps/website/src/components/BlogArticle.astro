@@ -20,7 +20,7 @@ interface Props {
   ctaLabel?: string;
 }
 const { post, tldr, toc, faqs, howTo, ctaHref, ctaLabel } = Astro.props;
-const site = (import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || 'https://jadwaloka-website.nicholash3ndra.workers.dev').replace(/\/$/, '');
+const site = (import.meta.env.SITE || import.meta.env.PUBLIC_SITE_URL || 'https://jadwaloka.id').replace(/\/$/, '');
 const canonical = `${site}/blog/${post.slug}`;
 const articleLd = {
   '@context': 'https://schema.org',
