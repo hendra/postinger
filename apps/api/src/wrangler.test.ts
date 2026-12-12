@@ -6,8 +6,8 @@ describe('publishing Worker configuration', () => {
 
     expect(config).toContain('[env.staging.triggers]');
     expect(config).toContain('[env.production.triggers]');
-    expect(config).toContain('queue = "postinger-publishing-staging"');
-    expect(config).toContain('queue = "postinger-publishing"');
+    expect(config).toContain('queue = "jadwaloka-publishing-staging"');
+    expect(config).toContain('queue = "jadwaloka-publishing"');
     expect(config).toContain('[[env.staging.queues.producers]]');
     expect(config).toContain('[[env.staging.queues.consumers]]');
     expect(config).toContain('[[env.production.queues.producers]]');
