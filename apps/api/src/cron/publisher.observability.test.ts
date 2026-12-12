@@ -148,11 +148,11 @@ describe('publisher observability capture', () => {
       post_id: 'post-2',
       workspace_id: 'ws-1',
       social_account_id: 'acct-2',
-      platform: 'tiktok',
+      platform: 'pinterest',
       attempts: 0,
       platform_options: {},
       posts: { id: 'post-2', caption: 'Scheduled content', media_asset_ids: [] },
-      social_accounts: { id: 'acct-2', platform: 'tiktok', status: 'connected', encrypted_access_token: 'x' },
+      social_accounts: { id: 'acct-2', platform: 'pinterest', status: 'connected', encrypted_access_token: 'x' },
     };
     makeDb(row, captured);
     const captureException = mock(() => undefined);

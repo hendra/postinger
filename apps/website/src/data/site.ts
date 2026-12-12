@@ -114,7 +114,7 @@ export const features = [
   {
     icon: Layers,
     title: "Publikasi Instagram dan Facebook",
-    desc: "Kelola publikasi Instagram dan Facebook dari satu dashboard. YouTube, TikTok, Threads, dan Pinterest belum tersedia untuk publikasi.",
+    desc: "Kelola publikasi Instagram, Facebook, TikTok, YouTube, dan Threads dari satu dashboard. Pinterest belum tersedia untuk publikasi.",
     visual: "Instagram • Facebook",
     color: "#0B0B1A",
   },
@@ -232,7 +232,7 @@ export const faqs = [
   { q: "Apakah Postinger gratis?", a: "Ya. Paket Free gratis selamanya tanpa kartu kredit. Anda bisa mengelola 5 akun media sosial dengan kuota 10 publikasi per hari dan 100 publikasi per bulan. Untuk kuota lebih besar dan fitur tim, tersedia paket Plus dan Pro dengan uji coba gratis 14 hari." },
   { q: "Apa bedanya publikasi dengan posting?", a: "Satu publikasi dihitung per akun media sosial tujuan. Contoh: satu konten yang dipublikasikan ke Instagram dan Facebook dihitung sebagai 2 publikasi." },
   { q: "AI client dan agent apa saja yang didukung?", a: "Postinger mendukung integrasi melalui MCP Server (OAuth 2.1) dan Workspace REST API untuk Claude, ChatGPT, Cursor, Hermes, n8n, serta AI agent atau workflow automation lainnya." },
-  { q: "Platform sosial media apa saja yang bisa dipublikasikan?", a: "Publikasi saat ini tersedia untuk Instagram dan Facebook. Akun YouTube dan TikTok dapat tetap terhubung untuk peninjauan dan pengelolaan data, tetapi publikasinya belum tersedia. Threads dan Pinterest juga belum tersedia untuk publikasi. Paket Free mendukung hingga 5 akun (maks. 3 per platform), Plus 10 akun (maks. 5 per platform), dan Pro 25 akun (maks. 10 per platform)." },
+  { q: "Platform sosial media apa saja yang bisa dipublikasikan?", a: "Publikasi saat ini tersedia untuk Instagram, Facebook, TikTok, YouTube, dan Threads. Pinterest belum tersedia untuk publikasi. Paket Free mendukung hingga 5 akun (maks. 3 per platform), Plus 10 akun (maks. 5 per platform), dan Pro 25 akun (maks. 10 per platform)." },
   { q: "Bagaimana cara kerja uji coba gratis?", a: "Uji coba Plus atau Pro berlaku 14 hari tanpa kartu kredit. Saat uji coba berakhir tanpa langganan berbayar, akun Anda kembali ke paket Free tanpa kehilangan data." },
   { q: "Bagaimana jika kuota saya habis?", a: "Anda tetap bisa mengelola konten yang sudah ada. Untuk menambah kuota publikasi, AI, API, atau penyimpanan, Anda bisa upgrade paket kapan saja dari halaman Pengaturan." },
   { q: "Apakah akun sosial media dan koneksi AI saya aman?", a: "Ya. Koneksi platform memakai OAuth resmi dengan token terenkripsi, sedangkan koneksi AI MCP & CLI memakai OAuth 2.1 (PKCE) dengan layar persetujuan yang bisa dicabut kapan saja." },

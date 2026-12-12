@@ -2,9 +2,9 @@ import type { Phase1Platform } from './constants';
 
 /**
  * Centralized production publishing availability for social platforms.
- * Publishing is enabled for Instagram and Facebook. TikTok, YouTube, Threads,
- * and Pinterest keep their provider and data-management code but cannot
- * publish until their activation requirements are complete.
+ * Publishing is enabled for Instagram, Facebook, TikTok, YouTube, and Threads.
+ * Pinterest keeps its provider and data-management code but cannot publish until
+ * its activation requirements are complete.
  */
 export interface PlatformAvailability {
   /** Whether production publishing is allowed. */
@@ -14,14 +14,11 @@ export interface PlatformAvailability {
 }
 
 export const PLATFORM_AVAILABILITY: Record<Phase1Platform, PlatformAvailability> = {
-  youtube: { available: false, reason: 'Publikasi YouTube belum tersedia sampai alur otorisasi ulang dan pengaturan unggahan lengkap.' },
+  youtube: { available: true, reason: null },
   instagram: { available: true, reason: null },
   facebook: { available: true, reason: null },
-  tiktok: { available: false, reason: 'Publikasi TikTok belum tersedia sampai kontrol Direct Post dan otorisasi ulang lengkap.' },
-  threads: {
-    available: false,
-    reason: 'Threads belum tersedia untuk koneksi baru sampai persetujuan provider selesai.',
-  },
+  tiktok: { available: true, reason: null },
+  threads: { available: true, reason: null },
   pinterest: {
     available: false,
     reason: 'Pinterest belum tersedia untuk koneksi baru sampai persetujuan provider selesai.',

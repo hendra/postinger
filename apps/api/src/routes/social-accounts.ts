@@ -61,7 +61,7 @@ socialAccountRoutes.get('/', authMiddleware, workspaceMiddleware, async (c) => {
 socialAccountRoutes.get('/connect/:platform', authMiddleware, workspaceMiddleware, userRateLimit('oauth:connect', 10, 60_000), async (c) => {
   const platform = parsePlatform(c);
   if (!platform) return c.json({ error: MESSAGES_ID.INVALID_INPUT }, 400);
-  if (!['youtube', 'tiktok'].includes(platform) && !isPlatformAvailable(platform)) {
+  if (!isPlatformAvailable(platform)) {
     return c.json({ error: MESSAGES_ID.PLATFORM_UNAVAILABLE }, 409);
   }
   const user = c.get('user');
@@ -142,7 +142,7 @@ function appRedirect(env: AppEnv['Bindings'], params: Record<string, string>): R
 socialAccountRoutes.get('/callback/:platform', async (c) => {
   const platform = parsePlatform(c);
   if (!platform) return appRedirect(c.env, { error: 'oauth_state_invalid' });
-  if (!['youtube', 'tiktok'].includes(platform) && !isPlatformAvailable(platform)) return appRedirect(c.env, { error: 'platform_unavailable' });
+  if (!isPlatformAvailable(platform)) return appRedirect(c.env, { error: 'platform_unavailable' });
   const env = c.env;
   const errorParam = c.req.query('error');
   if (errorParam) {

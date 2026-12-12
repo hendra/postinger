@@ -107,7 +107,7 @@ describe('scheduled publisher relation failures', () => {
     expect(captured.updates).toContainEqual(expect.objectContaining({ status: 'pending', locked_at: null }));
   });
 
-  for (const platform of ['tiktok', 'youtube', 'threads', 'pinterest']) {
+  for (const platform of ['pinterest']) {
     it(`defers a claimed ${platform} target without contacting its publishing endpoint`, async () => {
       const captured = { updates: [] as Row[], logs: [] as Row[], rpc: [] as Array<[string, any]> };
       const row = {

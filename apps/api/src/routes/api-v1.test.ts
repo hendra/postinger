@@ -167,7 +167,10 @@ describe('/v1/api/* Workspace REST API', () => {
     it('rejects REST scheduling to a disabled platform even with publish scope and fabricated consent', async () => {
       setupBaseSupabase({ scopes: ['read', 'draft', 'schedule', 'publish'] }, (table) => {
         if (table === 'social_accounts') {
-          return createBuilder({ data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected' }], error: null });
+          return createBuilder({ data: [{ id: ACCOUNT_ID, platform: 'pinterest', status: 'connected' }], error: null });
+        }
+        if (table === 'media_assets') {
+          return createBuilder({ data: [{ id: MEDIA_ID, user_id: USER_ID, status: 'pending', content_type: 'image/jpeg', size_bytes: 100, object_key: 'uploads/u/p.jpg' }], error: null });
         }
         return null;
       });
@@ -178,7 +181,8 @@ describe('/v1/api/* Workspace REST API', () => {
           caption: 'Ready for review',
           scheduledAt: '2030-01-01T00:00:00.000Z',
           targetAccountIds: [ACCOUNT_ID],
-          publishingConsent: { threads: { accepted: true } },
+          mediaAssetIds: [MEDIA_ID],
+          platformOptions: { pinterest: { boardId: 'b1', link: 'https://postinger.id' } },
         }),
       }, TEST_ENV);
       await expectProblem(res, 409, 'PLATFORM_UNAVAILABLE');
@@ -798,7 +802,7 @@ describe('/v1/api/* Workspace REST API', () => {
     it('POST /v1/api/posts/:id/publish cannot dispatch a disabled target', async () => {
       setupBaseSupabase({ scopes: ['publish'] }, (table) => {
         if (table === 'posts') return createBuilder({ data: { id: POST_ID, status: 'scheduled' }, error: null });
-        if (table === 'post_targets') return createBuilder({ data: [{ id: TARGET_ID, platform: 'youtube' }], error: null });
+        if (table === 'post_targets') return createBuilder({ data: [{ id: TARGET_ID, platform: 'pinterest' }], error: null });
         return null;
       });
       const res = await app.request(`http://localhost/v1/api/posts/${POST_ID}/publish`, {
