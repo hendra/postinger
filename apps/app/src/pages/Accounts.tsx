@@ -60,6 +60,9 @@ export function Accounts() {
       setMsgKind('error');
       setMsg(map[oauthError] ?? `Gagal menghubungkan akun: ${oauthError}`);
     }
+    if (connected || oauthError) {
+      window.history.replaceState({}, '', '/accounts');
+    }
   }, [connected, oauthError]);
 
   useEffect(() => {
