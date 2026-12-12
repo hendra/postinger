@@ -18,7 +18,8 @@
     "@supabase/supabase-js": "^2.49.0",
     "preact": "^10.25.0",
     "swr": "^2.3.0",
-    "wouter-preact": "^3.3.5"
+    "wouter-preact": "^3.3.5",
+    "@postinger/observability": "workspace:*"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.9.0",

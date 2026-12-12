@@ -7,6 +7,8 @@ import { MESSAGES_ID, getDailyPublishLimit, isPlatformAvailable, type Phase1Plat
 import { getBillingPublishableAccountIds } from '../lib/plans';
 import { nextPacificMidnight } from './time';
 import type { Env } from '../types';
+import type { ServerObservability } from '@postinger/observability/server';
+import { formatProviderDiagnostic } from '@postinger/observability';
 
 function utcDayStart(d = new Date()): Date {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
@@ -31,11 +33,43 @@ async function mapWithConcurrency<T, R>(items: T[], n: number, fn: (t: T) => Pro
   return out;
 }
 
-export async function runScheduledPublisher(env: Env): Promise<{ claimed: number; published: number; failed: number; deferred: number; cleaned: number; runId: string }> {
+export async function runScheduledPublisher(
+  env: Env,
+  opts?: { observability?: ServerObservability; waitUntil?: (promise: Promise<unknown>) => void }
+): Promise<{ claimed: number; published: number; failed: number; deferred: number; cleaned: number; runId: string }> {
   const db = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
   const runId = crypto.randomUUID();
   const startedAt = Date.now();
   const stats = { claimed: 0, published: 0, failed: 0, deferred: 0, cleaned: 0, runId };
+  const obs = opts?.observability;
+  const environment = (env.POSTHOG_ENVIRONMENT?.trim()) || ((env.API_PUBLIC_URL || '').includes('localhost') ? 'development'
+    : (env.API_PUBLIC_URL || '').includes('workers.dev') ? 'staging'
+      : env.API_PUBLIC_URL ? 'production' : 'unknown');
+  const capturePublisherError = (error: unknown, context: {
+    operation: string;
+    platform?: string;
+    postId?: string;
+    postTargetId?: string;
+    socialAccountId?: string;
+    workspaceId?: string;
+    attempt?: number;
+    httpStatus?: number;
+    providerErrorCode?: string;
+    providerErrorSubcode?: string;
+    providerErrorType?: string;
+    providerTraceId?: string;
+    errorCategory?: any;
+    retryable?: boolean;
+  }) => {
+    obs?.captureException(error, {
+      service: 'postinger-publisher',
+      environment,
+      release: env.POSTHOG_RELEASE,
+      requestId: runId,
+      correlationId: runId,
+      ...context,
+    });
+  };
   console.log(JSON.stringify({ event: 'publisher.run.start', runId }));
 
   const { data: claimed } = await db.rpc('claim_due_targets', { p_limit: 20 });
@@ -69,6 +103,16 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
       const acc = row.social_accounts;
       if (!post || !acc) {
         await abandonTarget(db, row, 'Akun sosial media atau postingan terkait tidak ditemukan.');
+        capturePublisherError(new Error('Publish target missing post or social account relation'), {
+          operation: 'publisher.resolve_target',
+          platform: String(row.platform),
+          postId: row.post_id,
+          postTargetId: row.id,
+          socialAccountId: row.social_account_id,
+          workspaceId: row.workspace_id,
+          errorCategory: 'unknown',
+          retryable: false,
+        });
         stats.failed++;
         return;
       }
@@ -268,25 +312,60 @@ export async function runScheduledPublisher(env: Env): Promise<{ claimed: number
         await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'success', attempt: row.attempts + 1, response_code: 200, error_message: null });
         stats.published++;
       } catch (e: any) {
-        console.warn(JSON.stringify({ event: 'publisher.target.error', runId, postId: row.post_id, targetId: row.id, platform: row.platform, attempt: row.attempts + 1, retryable: e instanceof PublisherError ? e.retryable : true, deferral: e instanceof PublisherError ? e.deferral ?? null : null, code: e instanceof PublisherError ? e.code ?? null : null, message: String(e?.message ?? 'error') }));
+        const isPublisherError = e instanceof PublisherError;
+        const providerCode = isPublisherError ? (e.providerCode ?? e.code) : undefined;
+        const providerSubcode = isPublisherError ? e.providerSubcode : undefined;
+        const providerType = isPublisherError ? e.providerType : undefined;
+        const providerTraceId = isPublisherError ? e.providerTraceId : undefined;
+        const errorCategory = isPublisherError ? e.errorCategory : undefined;
+        const retryable = isPublisherError ? e.retryable : true;
+        const status = isPublisherError ? e.status : (typeof e?.status === 'number' ? e.status : undefined);
+        const attempts = row.attempts + 1;
+        const baseMessage = String(e?.message ?? 'error');
+        const diagnosticMessage = isPublisherError ? baseMessage : formatProviderDiagnostic({
+          platform: String(row.platform),
+          operation: 'publish',
+          httpStatus: status,
+          category: 'unknown',
+          message: baseMessage,
+        });
+
+        console.warn(JSON.stringify({ event: 'publisher.target.error', runId, postId: row.post_id, targetId: row.id, platform: row.platform, attempt: attempts, retryable, deferral: isPublisherError ? e.deferral ?? null : null, code: isPublisherError ? e.code ?? null : null, providerCode: providerCode ?? null, providerSubcode: providerSubcode ?? null, providerTraceId: providerTraceId ?? null, errorCategory: errorCategory ?? null, httpStatus: status ?? null, message: diagnosticMessage }));
         const { error: relErr } = await (db as any).rpc('release_daily_publish_slot', { p_social_account_id: row.social_account_id, p_day_utc: dayDate });
         if (relErr) console.error(JSON.stringify({ event: 'publisher.daily_limit.release_failed', targetId: row.id, error: String(relErr.message ?? relErr) }));
-        if (e instanceof PublisherError && e.deferral === 'youtube_quota') {
-          await db.from('post_targets').update({ status: 'pending', next_retry_at: nextPacificMidnight(), locked_at: null, updated_at: new Date().toISOString() }).eq('id', row.id);
-          await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: row.attempts + 1, response_code: e.status ?? null, error_message: e.message });
+
+        if (isPublisherError && e.deferral === 'youtube_quota') {
+          await db.from('post_targets').update({ status: 'pending', next_retry_at: nextPacificMidnight(), locked_at: null, last_error: diagnosticMessage, updated_at: new Date().toISOString() }).eq('id', row.id);
+          await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: attempts, response_code: status ?? null, error_message: diagnosticMessage });
           stats.deferred++;
           return;
         }
-        const retryable = e instanceof PublisherError ? e.retryable : true;
-        const attempts = row.attempts + 1;
-        if (retryable && attempts < 3) {
+
+        const terminal = !(retryable && attempts < 3);
+        if (!terminal) {
           const delayMin = BACKOFF_MIN[Math.min(attempts - 1, 2)] ?? 15;
-          await db.from('post_targets').update({ status: 'pending', attempts, next_retry_at: new Date(Date.now() + delayMin * 60000).toISOString(), locked_at: null, last_error: String(e?.message ?? 'error'), updated_at: new Date().toISOString() }).eq('id', row.id);
+          await db.from('post_targets').update({ status: 'pending', attempts, next_retry_at: new Date(Date.now() + delayMin * 60000).toISOString(), locked_at: null, last_error: diagnosticMessage, updated_at: new Date().toISOString() }).eq('id', row.id);
         } else {
-          await db.from('post_targets').update({ status: 'failed', attempts, locked_at: null, last_error: String(e?.message ?? 'error'), updated_at: new Date().toISOString() }).eq('id', row.id);
+          await db.from('post_targets').update({ status: 'failed', attempts, locked_at: null, last_error: diagnosticMessage, updated_at: new Date().toISOString() }).eq('id', row.id);
           stats.failed++;
+          capturePublisherError(e instanceof Error ? e : new Error(diagnosticMessage), {
+            operation: 'publisher.publish_post',
+            platform: String(row.platform),
+            postId: row.post_id,
+            postTargetId: row.id,
+            socialAccountId: row.social_account_id,
+            workspaceId: row.workspace_id,
+            attempt: attempts,
+            httpStatus: status,
+            providerErrorCode: providerCode,
+            providerErrorSubcode: providerSubcode,
+            providerErrorType: providerType,
+            providerTraceId: providerTraceId,
+            errorCategory: errorCategory ?? 'unknown',
+            retryable,
+          });
         }
-        await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'failed', attempt: attempts, response_code: e?.status ?? null, error_message: String(e?.message ?? 'error') });
+        await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: terminal ? 'failed' : 'failed', attempt: attempts, response_code: status ?? null, error_message: diagnosticMessage });
       }
     });
 

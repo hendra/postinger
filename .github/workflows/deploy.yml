@@ -126,6 +126,11 @@ jobs:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_ID }}
           SUPABASE_SIGNUP_WEBHOOK_SECRET: ${{ secrets.SUPABASE_SIGNUP_WEBHOOK_SECRET }}
+          POSTHOG_ENABLED: ${{ vars.POSTHOG_ENABLED }}
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+          POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
+          POSTHOG_ENVIRONMENT: ${{ vars.POSTHOG_ENVIRONMENT }}
+          POSTHOG_RELEASE: ${{ github.sha }}
         run: |
           JSON=$(jq -n \
             --arg SUPABASE_URL "$SUPABASE_URL" \
@@ -153,6 +158,11 @@ jobs:
             --arg SLACK_BOT_TOKEN "$SLACK_BOT_TOKEN" \
             --arg SLACK_CHANNEL_ID "$SLACK_CHANNEL_ID" \
             --arg SUPABASE_SIGNUP_WEBHOOK_SECRET "$SUPABASE_SIGNUP_WEBHOOK_SECRET" \
+            --arg POSTHOG_ENABLED "$POSTHOG_ENABLED" \
+            --arg POSTHOG_PROJECT_TOKEN "$POSTHOG_PROJECT_TOKEN" \
+            --arg POSTHOG_HOST "$POSTHOG_HOST" \
+            --arg POSTHOG_ENVIRONMENT "$POSTHOG_ENVIRONMENT" \
+            --arg POSTHOG_RELEASE "$POSTHOG_RELEASE" \
             '$ARGS.named | with_entries(select(.value != ""))')
           if [ -n "$JSON" ] && [ "$JSON" != "{}" ]; then
             echo "$JSON" | bunx wrangler secret bulk --config apps/api/wrangler.toml --env "$DEPLOY_ENV"
@@ -210,6 +220,24 @@ jobs:
         run: bun run --filter @postinger/app "build:$DEPLOY_ENV"
       - name: Deploy app
         run: bunx wrangler deploy --config apps/app/wrangler.toml --env "$DEPLOY_ENV"
+      - name: Sync API secrets to Cloudflare
+        env:
+          VITE_POSTHOG_ENABLED: ${{ vars.VITE_POSTHOG_ENABLED }}
+          VITE_POSTHOG_PROJECT_TOKEN: ${{ secrets.VITE_POSTHOG_PROJECT_TOKEN }}
+          VITE_POSTHOG_HOST: ${{ vars.VITE_POSTHOG_HOST }}
+          VITE_POSTHOG_ENVIRONMENT: ${{ vars.VITE_POSTHOG_ENVIRONMENT }}
+          VITE_POSTHOG_RELEASE: ${{ github.sha }}
+        run: |
+          JSON=$(jq -n \
+            --arg VITE_POSTHOG_ENABLED "$POSTHOG_ENABLED" \
+            --arg VITE_POSTHOG_PROJECT_TOKEN "$POSTHOG_PROJECT_TOKEN" \
+            --arg VITE_POSTHOG_HOST "$POSTHOG_HOST" \
+            --arg VITE_POSTHOG_ENVIRONMENT "$POSTHOG_ENVIRONMENT" \
+            --arg VITE_POSTHOG_RELEASE "$POSTHOG_RELEASE" \
+            '$ARGS.named | with_entries(select(.value != ""))')
+          if [ -n "$JSON" ] && [ "$JSON" != "{}" ]; then
+            echo "$JSON" | bunx wrangler secret bulk --config apps/api/wrangler.toml --env "$DEPLOY_ENV"
+          fi
 
   deploy-admin:
     name: Deploy Admin
@@ -228,6 +256,24 @@ jobs:
         run: bun run --filter @postinger/admin "build:$DEPLOY_ENV"
       - name: Deploy admin
         run: bunx wrangler deploy --config apps/admin/wrangler.toml --env "$DEPLOY_ENV"
+      - name: Sync API secrets to Cloudflare
+        env:
+          VITE_POSTHOG_ENABLED: ${{ vars.VITE_POSTHOG_ENABLED }}
+          VITE_POSTHOG_PROJECT_TOKEN: ${{ secrets.VITE_POSTHOG_PROJECT_TOKEN }}
+          VITE_POSTHOG_HOST: ${{ vars.VITE_POSTHOG_HOST }}
+          VITE_POSTHOG_ENVIRONMENT: ${{ vars.VITE_POSTHOG_ENVIRONMENT }}
+          VITE_POSTHOG_RELEASE: ${{ github.sha }}
+        run: |
+          JSON=$(jq -n \
+            --arg VITE_POSTHOG_ENABLED "$POSTHOG_ENABLED" \
+            --arg VITE_POSTHOG_PROJECT_TOKEN "$POSTHOG_PROJECT_TOKEN" \
+            --arg VITE_POSTHOG_HOST "$POSTHOG_HOST" \
+            --arg VITE_POSTHOG_ENVIRONMENT "$POSTHOG_ENVIRONMENT" \
+            --arg VITE_POSTHOG_RELEASE "$POSTHOG_RELEASE" \
+            '$ARGS.named | with_entries(select(.value != ""))')
+          if [ -n "$JSON" ] && [ "$JSON" != "{}" ]; then
+            echo "$JSON" | bunx wrangler secret bulk --config apps/api/wrangler.toml --env "$DEPLOY_ENV"
+          fi
 
   deploy-api-docs:
     name: Deploy API Docs

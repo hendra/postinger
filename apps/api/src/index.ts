@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { MESSAGES_ID } from '@postinger/shared';
+import { createServerObservability } from '@postinger/observability/server';
 import { classifyMcpPath, validateMcpOrigin } from './lib/mcp-path';
 import { problemResponse } from './lib/problem-details';
 import { sanitizeErrorForSlack, sendSlackMessage } from './lib/slack';
@@ -37,9 +38,44 @@ const ALLOWED_ORIGINS = new Set([
   'https://admin.postinger.id',
 ]);
 
-function createApp(): Hono<AppEnv> {
+export function createApp(): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const requestLogger = logger();
+
+  app.use('*', async (c, next) => {
+    const requestId = c.req.header('cf-ray') || c.req.header('x-request-id') || crypto.randomUUID();
+    const correlationId = c.req.header('x-correlation-id') || requestId;
+    c.set('requestId', requestId);
+    c.set('correlationId', correlationId);
+
+    const env = (c.env ?? {}) as Partial<Env>;
+    const environment = (env.POSTHOG_ENVIRONMENT?.trim()) ||
+      (((env.API_PUBLIC_URL || '')).includes('localhost') ? 'development'
+        : ((env.API_PUBLIC_URL || '')).includes('workers.dev') ? 'staging'
+          : env.API_PUBLIC_URL ? 'production' : 'unknown');
+    const observability = createServerObservability(env as unknown as Record<string, unknown>, {
+      service: 'postinger-api',
+      environment,
+      release: env.POSTHOG_RELEASE,
+    });
+    const waitUntil = (() => {
+      try { return c.executionCtx?.waitUntil?.bind(c.executionCtx); } catch { return undefined; }
+    })();
+    observability.withWaitUntil(waitUntil);
+    c.set('observability', observability);
+
+    const startedAt = Date.now();
+    try {
+      await next();
+    } finally {
+      // No-op flush for noop client; real client schedules delivery via waitUntil.
+      // Avoid blocking response; flush is bounded when called.
+      if (!waitUntil) {
+        void observability.flush();
+      }
+      (void startedAt);
+    }
+  });
 
   app.use('*', async (c, next) => {
     if (c.req.path === '/v1/health') {
@@ -166,30 +202,47 @@ function createApp(): Hono<AppEnv> {
     console.error('Unhandled API error:', err);
 
     const status = typeof (err as any)?.status === 'number' ? (err as any).status as number : 500;
+    const method = c.req.method;
+    const path = new URL(c.req.url).pathname;
+    const requestId = c.get('requestId') || c.req.header('cf-ray') || c.req.header('x-request-id') || crypto.randomUUID();
+    const correlationId = c.get('correlationId') || requestId;
+    const timestamp = new Date().toISOString();
+    const env = (c.env ?? {}) as Partial<Env>;
+    const envName = (env.POSTHOG_ENVIRONMENT?.trim()) || (((env.API_PUBLIC_URL || '')).includes('localhost') ? 'development'
+      : ((env.API_PUBLIC_URL || '')).includes('workers.dev') ? 'staging'
+      : env.API_PUBLIC_URL ? 'production' : 'unknown');
 
-    // Notify only for unexpected unhandled server errors (5xx / unknown thrown errors).
+    // Notify/capture only for unexpected unhandled server errors (5xx / unknown thrown errors).
     if (status >= 500) {
-      const method = c.req.method;
-      const path = new URL(c.req.url).pathname;
-      const requestId = c.req.header('cf-ray') || c.req.header('x-request-id') || crypto.randomUUID();
-      const timestamp = new Date().toISOString();
-      const envName = (c.env.API_PUBLIC_URL || '').includes('localhost') ? 'development'
-        : (c.env.API_PUBLIC_URL || '').includes('workers.dev') ? 'staging'
-        : c.env.API_PUBLIC_URL ? 'production' : 'unknown';
       const sanitized = sanitizeErrorForSlack(err);
       const text = [
         'Postinger API unexpected error',
         `Environment: ${envName}`,
         `Method: ${method}`,
         `Path: ${path}`,
-        `Status: 500`,
+        `Status: ${status}`,
         `Error: ${sanitized.name}: ${sanitized.message}`,
         `Request ID: ${requestId}`,
+        `Correlation ID: ${correlationId}`,
         `Timestamp: ${timestamp}`,
       ].join('\n');
 
+      const obs = c.get('observability');
+      obs?.captureException(err, {
+        service: 'postinger-api',
+        environment: envName,
+        release: env.POSTHOG_RELEASE,
+        requestId,
+        correlationId,
+        operation: 'http.request',
+        route: path,
+        method,
+        httpStatus: status,
+        errorCategory: 'unknown',
+      });
+
       const notify = () => sendSlackMessage(
-        { botToken: c.env.SLACK_BOT_TOKEN, channelId: c.env.SLACK_CHANNEL_ID },
+        { botToken: env.SLACK_BOT_TOKEN, channelId: env.SLACK_CHANNEL_ID },
         text
       ).catch(() => undefined);
 
@@ -229,29 +282,54 @@ export default {
   },
 
   async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(runScheduledPublisher(env));
+    const environment = (env.POSTHOG_ENVIRONMENT?.trim()) || ((env.API_PUBLIC_URL || '').includes('localhost') ? 'development'
+      : (env.API_PUBLIC_URL || '').includes('workers.dev') ? 'staging'
+        : env.API_PUBLIC_URL ? 'production' : 'unknown');
+    const obs = createServerObservability(env as unknown as Record<string, unknown>, {
+      service: 'postinger-cron',
+      environment,
+      release: env.POSTHOG_RELEASE,
+    });
+    obs.withWaitUntil(ctx.waitUntil.bind(ctx));
+
+    const captureCronError = (operation: string, error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`${operation} failed:`, message);
+      obs.captureException(error, {
+        service: 'postinger-cron',
+        environment,
+        release: env.POSTHOG_RELEASE,
+        operation,
+        errorCategory: 'unknown',
+      });
+    };
+
+    ctx.waitUntil(runScheduledPublisher(env, { observability: obs, waitUntil: ctx.waitUntil.bind(ctx) }).catch((error) => {
+      captureCronError('publisher.run', error);
+    }));
     ctx.waitUntil(verifyYouTubeAuthorizations(env, 25).catch((error) => {
-      console.error('YouTube auth verification failed:', error instanceof Error ? error.message : 'unknown error');
+      captureCronError('youtube_auth.verify', error);
     }));
     ctx.waitUntil(processPendingYouTubeDeletions(env, 25).catch((error) => {
-      console.error('YouTube deletion processing failed:', error instanceof Error ? error.message : 'unknown error');
+      captureCronError('youtube_auth.deletions', error);
     }));
     ctx.waitUntil(syncWorkspaceAnalytics(env, { limit: 20 }).catch((error) => {
-      console.error('Scheduled analytics sync failed:', error instanceof Error ? error.message : 'unknown error');
+      captureCronError('analytics.sync', error);
     }));
     ctx.waitUntil(applyDueBillingPlanChanges(env).then((stats) => {
       if (stats.applied > 0) {
         console.log(JSON.stringify({ event: 'billing.plan_changes.applied', ...stats }));
       }
     }).catch((error) => {
-      console.error('Scheduled billing plan activation failed:', error instanceof Error ? error.message : 'unknown error');
+      captureCronError('billing.plan_changes', error);
     }));
     ctx.waitUntil(reconcilePendingBillingPayments(env).then((stats) => {
       if (stats.checked > 0 || stats.updated > 0 || stats.failed > 0) {
         console.log(JSON.stringify({ event: 'billing.reconcile.end', ...stats }));
       }
     }).catch((error) => {
-      console.error('Scheduled billing reconcile failed:', error instanceof Error ? error.message : 'unknown error');
+      captureCronError('billing.reconcile', error);
     }));
+    ctx.waitUntil(obs.flush());
   },
 };

@@ -1,12 +1,36 @@
 import { PublisherError, type PublishInput, type PublishResult, type SocialPublisher } from './types';
 import { readJson } from './http';
 import { resolvePlatformCaption } from '@postinger/shared';
+import { formatProviderDiagnostic, normalizeTikTokError } from '@postinger/observability';
+
+function tiktokError(body: unknown, status: number, operation: string, fallback: string): PublisherError {
+  const normalized = normalizeTikTokError(body, status);
+  return new PublisherError(
+    formatProviderDiagnostic({
+      platform: 'tiktok',
+      operation,
+      httpStatus: normalized.httpStatus,
+      code: normalized.providerErrorCode,
+      traceId: normalized.providerTraceId,
+      category: normalized.category,
+      message: normalized.message || fallback,
+    }),
+    {
+      retryable: normalized.retryable,
+      status: normalized.httpStatus,
+      code: normalized.providerErrorCode ?? String(status),
+      providerCode: normalized.providerErrorCode,
+      providerTraceId: normalized.providerTraceId,
+      errorCategory: normalized.category,
+    }
+  );
+}
 
 export const tiktokPublisher: SocialPublisher = {
   async publish(input: PublishInput): Promise<PublishResult> {
-    if (!input.media) throw new PublisherError('Media required', { retryable: false });
+    if (!input.media) throw new PublisherError('Media required', { retryable: false, errorCategory: 'validation' });
     if (!input.media.contentType.startsWith('video/')) {
-      throw new PublisherError('TikTok requires a video file', { retryable: false, code: 'tiktok_video_required' });
+      throw new PublisherError('TikTok requires a video file', { retryable: false, code: 'tiktok_video_required', errorCategory: 'validation' });
     }
     const opts = (input.options ?? {}) as any;
     const caption = resolvePlatformCaption(input.caption, opts);
@@ -31,9 +55,7 @@ export const tiktokPublisher: SocialPublisher = {
     });
     const initBody = await readJson(initRes);
     if (!initRes.ok || initBody?.error?.code !== 'ok') {
-      const code = initBody?.error?.code ?? initBody?.data?.error_code;
-      const retryable = ['rate_limit_exceeded', 'internal_error'].includes(String(code)) || initRes.status >= 500 || initRes.status === 429;
-      throw new PublisherError('TikTok init failed', { retryable, status: initRes.status, code: String(code ?? '') });
+      throw tiktokError(initBody, initRes.status, 'tiktok.publish.init', 'TikTok init failed');
     }
 
     const publishId = initBody?.data?.publish_id;
@@ -49,9 +71,20 @@ export const tiktokPublisher: SocialPublisher = {
         return { externalPostId: String(stBody.data.publicaly_available_post_id?.[0] ?? publishId) };
       }
       if (stBody?.data?.status === 'FAILED') {
-        throw new PublisherError('TikTok publish failed', { retryable: false, status: 400, code: String(stBody?.data?.fail_reason ?? 'failed') });
+        const failReason = stBody?.data?.fail_reason;
+        throw new PublisherError(
+          formatProviderDiagnostic({
+            platform: 'tiktok',
+            operation: 'tiktok.publish.status',
+            httpStatus: stRes.status,
+            code: String(failReason ?? 'failed'),
+            category: 'provider_unavailable',
+            message: typeof failReason === 'string' ? `TikTok publish failed: ${failReason}` : 'TikTok publish failed',
+          }),
+          { retryable: false, status: 400, code: String(failReason ?? 'failed'), providerCode: String(failReason ?? 'failed'), errorCategory: 'provider_unavailable' }
+        );
       }
     }
-    throw new PublisherError('TikTok publish timeout', { retryable: true });
+    throw new PublisherError('TikTok publish timeout', { retryable: true, errorCategory: 'timeout' });
   },
 };

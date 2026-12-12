@@ -2,6 +2,7 @@ import { PublisherError, type PublishInput, type PublishResult, type SocialPubli
 import { readJson } from './http';
 import { resolvePlatformCaption } from '@postinger/shared';
 import { META_GRAPH_API } from '../lib/oauth';
+import { formatProviderDiagnostic, normalizeMetaError } from '@postinger/observability';
 
 const GRAPH = META_GRAPH_API;
 
@@ -9,17 +10,34 @@ function isRetryableStatus(status: number): boolean {
   return status >= 500 || status === 429;
 }
 
-async function postGraph(endpoint: string, params: URLSearchParams): Promise<any> {
+async function postGraph(endpoint: string, params: URLSearchParams, operation: string): Promise<any> {
   const res = await fetch(endpoint, { method: 'POST', body: params });
   const body = await readJson(res);
   if (!res.ok) {
-    const code = body?.error?.code;
-    const retryable = [4, 17, 32, 613].includes(Number(code)) || isRetryableStatus(res.status);
-    throw new PublisherError('Facebook publish failed', {
-      retryable,
-      status: res.status,
-      code: String(code ?? ''),
-    });
+    const normalized = normalizeMetaError(body, res.status);
+    throw new PublisherError(
+      formatProviderDiagnostic({
+        platform: 'facebook',
+        operation,
+        httpStatus: normalized.httpStatus,
+        code: normalized.providerErrorCode,
+        subcode: normalized.providerErrorSubcode,
+        type: normalized.providerErrorType,
+        traceId: normalized.providerTraceId,
+        category: normalized.category,
+        message: normalized.message || 'Facebook publish failed',
+      }),
+      {
+        retryable: normalized.retryable,
+        status: normalized.httpStatus,
+        code: normalized.providerErrorCode ?? String(res.status),
+        providerCode: normalized.providerErrorCode,
+        providerSubcode: normalized.providerErrorSubcode,
+        providerType: normalized.providerErrorType,
+        providerTraceId: normalized.providerTraceId,
+        errorCategory: normalized.category,
+      }
+    );
   }
   return body;
 }
@@ -43,16 +61,16 @@ async function uploadVideoFromUrl(
   const start = await postGraph(endpoint, new URLSearchParams({
     upload_phase: 'start',
     access_token: accessToken,
-  }));
+  }), `facebook.${kind}.upload_start`);
   const videoId = String(start.video_id ?? start.id ?? '');
   const uploadUrl = String(start.upload_url ?? '');
   if (!videoId || !uploadUrl) {
-    throw new PublisherError('Facebook video upload session missing', { retryable: true, status: 502 });
+    throw new PublisherError('Facebook video upload session missing upload URL or video ID', { retryable: true, status: 502, errorCategory: 'provider_unavailable' });
   }
 
   const mediaRes = await fetch(mediaUrl);
   if (!mediaRes.ok) {
-    throw new PublisherError('Facebook media download failed', { retryable: true, status: 502 });
+    throw new PublisherError(`Facebook media download failed (HTTP ${mediaRes.status})`, { retryable: true, status: 502, errorCategory: 'network' });
   }
   const bytes = await mediaRes.arrayBuffer();
 
@@ -66,9 +84,11 @@ async function uploadVideoFromUrl(
     body: bytes,
   });
   if (!uploadRes.ok) {
-    throw new PublisherError('Facebook video upload failed', {
+    throw new PublisherError(`Facebook video upload failed (HTTP ${uploadRes.status})`, {
       retryable: isRetryableStatus(uploadRes.status),
       status: uploadRes.status,
+      code: String(uploadRes.status),
+      errorCategory: isRetryableStatus(uploadRes.status) ? 'provider_unavailable' : 'validation',
     });
   }
 
@@ -82,7 +102,7 @@ export const facebookPublisher: SocialPublisher = {
 
     if (mode === 'story') {
       if (!input.media) {
-        throw new PublisherError('Facebook Story requires one media item', { retryable: false });
+        throw new PublisherError('Facebook Story requires one media item', { retryable: false, errorCategory: 'validation' });
       }
       if (input.media.contentType.startsWith('image/')) {
         // Photo Stories: upload an unpublished photo, then publish it as a story.
@@ -90,12 +110,12 @@ export const facebookPublisher: SocialPublisher = {
           access_token: input.accessToken,
           url: input.media.url,
           published: 'false',
-        }));
+        }), 'facebook.story.photo_upload');
         const photoId = String(photo.id ?? '');
-        if (!photoId) throw new PublisherError('Facebook photo upload failed', { retryable: true, status: 502 });
+        if (!photoId) throw new PublisherError('Facebook photo upload failed: missing photo ID', { retryable: true, status: 502, errorCategory: 'provider_unavailable' });
         const story = await postGraph(`${GRAPH}/${photoId}/photo_stories`, new URLSearchParams({
           access_token: input.accessToken,
-        }));
+        }), 'facebook.story.publish_photo');
         return { externalPostId: String(story.post_id ?? story.id ?? photoId) };
       }
 
@@ -112,13 +132,13 @@ export const facebookPublisher: SocialPublisher = {
         video_state: 'PUBLISHED',
         description: caption,
         access_token: input.accessToken,
-      }));
+      }), 'facebook.story.finish_video');
       return { externalPostId: String(finish.post_id ?? finish.id ?? session.videoId) };
     }
 
     if (mode === 'reel') {
       if (!input.media || !input.media.contentType.startsWith('video/')) {
-        throw new PublisherError('Facebook Reel requires one video', { retryable: false });
+        throw new PublisherError('Facebook Reel requires one video', { retryable: false, errorCategory: 'validation' });
       }
       const session = await uploadVideoFromUrl(
         input.platformAccountId,
@@ -133,7 +153,7 @@ export const facebookPublisher: SocialPublisher = {
         video_state: 'PUBLISHED',
         description: caption,
         access_token: input.accessToken,
-      }));
+      }), 'facebook.reel.finish');
       return { externalPostId: String(finish.post_id ?? finish.id ?? session.videoId) };
     }
 
@@ -148,22 +168,22 @@ export const facebookPublisher: SocialPublisher = {
       const photoIds: string[] = [];
       for (const item of items) {
         if (!item.contentType.startsWith('image/')) {
-          throw new PublisherError('Facebook carousel only supports images', { retryable: false });
+          throw new PublisherError('Facebook carousel only supports images', { retryable: false, errorCategory: 'validation' });
         }
         const photo = await postGraph(`${GRAPH}/${input.platformAccountId}/photos`, new URLSearchParams({
           access_token: input.accessToken,
           url: item.url,
           published: 'false',
-        }));
+        }), 'facebook.carousel.photo_upload');
         const photoId = String(photo.id ?? '');
-        if (!photoId) throw new PublisherError('Facebook photo upload failed', { retryable: true, status: 502 });
+        if (!photoId) throw new PublisherError('Facebook photo upload failed: missing photo ID', { retryable: true, status: 502, errorCategory: 'provider_unavailable' });
         photoIds.push(photoId);
       }
       const body = await postGraph(`${GRAPH}/${input.platformAccountId}/feed`, new URLSearchParams({
         access_token: input.accessToken,
         message: caption,
         attached_media: photoIds.map((id) => JSON.stringify({ media_fbid: id })).join(','),
-      }));
+      }), 'facebook.carousel.publish');
       return { externalPostId: String(body.id ?? body.post_id) };
     }
 
@@ -172,7 +192,7 @@ export const facebookPublisher: SocialPublisher = {
       const body = await postGraph(`${GRAPH}/${input.platformAccountId}/feed`, new URLSearchParams({
         access_token: input.accessToken,
         message: caption,
-      }));
+      }), 'facebook.feed.publish');
       return { externalPostId: String(body.id ?? body.post_id) };
     }
 
@@ -181,7 +201,7 @@ export const facebookPublisher: SocialPublisher = {
         access_token: input.accessToken,
         url: single.url,
         message: caption,
-      }));
+      }), 'facebook.photo.publish');
       return { externalPostId: String(body.id ?? body.post_id) };
     }
 
@@ -189,7 +209,7 @@ export const facebookPublisher: SocialPublisher = {
       access_token: input.accessToken,
       file_url: single.url,
       description: caption,
-    }));
+    }), 'facebook.video.publish');
     return { externalPostId: String(body.id ?? body.post_id) };
   },
 };
