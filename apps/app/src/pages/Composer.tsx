@@ -950,8 +950,8 @@ export function Composer() {
           return `${approved ? 'Postingan disetujui' : 'Postingan tersimpan'}, tetapi pemrosesan langsung belum bisa dimulai. Sistem akan mencoba lagi secara otomatis.`;
         }
         return approved
-          ? 'Postingan disetujui dan sedang diproses sekarang di latar belakang.'
-          : 'Postingan diterima dan sedang diproses sekarang di latar belakang.';
+          ? 'Postingan disetujui dan masuk antrean publikasi. Pemrosesan akan segera dimulai.'
+          : 'Postingan diterima dan masuk antrean publikasi. Pemrosesan akan segera dimulai.';
       };
 
       const requiresConsentNow = intent === 'schedule' || intent === 'approve' || intent === 'save_scheduled';

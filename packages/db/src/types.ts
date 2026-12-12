@@ -326,6 +326,10 @@ export interface Database {
           updated_at: string;
           platform_options: Record<string, unknown>;
           locked_at: string | null;
+          provider_started_at: string | null;
+          claim_token: string | null;
+          daily_slot_day_utc: string | null;
+          ambiguous_outcome: boolean;
         };
         Insert: {
           id?: string;
@@ -344,6 +348,10 @@ export interface Database {
           updated_at?: string;
           platform_options?: Record<string, unknown>;
           locked_at?: string | null;
+          provider_started_at?: string | null;
+          claim_token?: string | null;
+          daily_slot_day_utc?: string | null;
+          ambiguous_outcome?: boolean;
         };
         Update: {
           id?: string;
@@ -362,6 +370,10 @@ export interface Database {
           updated_at?: string;
           platform_options?: Record<string, unknown>;
           locked_at?: string | null;
+          provider_started_at?: string | null;
+          claim_token?: string | null;
+          daily_slot_day_utc?: string | null;
+          ambiguous_outcome?: boolean;
         };
         Relationships: [];
       };
@@ -1165,6 +1177,18 @@ export interface Database {
       claim_due_targets: {
         Args: { p_limit?: number };
         Returns: Database['public']['Tables']['post_targets']['Row'][];
+      };
+      claim_due_post_targets: {
+        Args: { p_post_id: string; p_claim_token: string; p_limit?: number };
+        Returns: Database['public']['Tables']['post_targets']['Row'][];
+      };
+      resolve_ambiguous_publish_target: {
+        Args: { p_target_id: string; p_expected_locked_at: string | null; p_error: string };
+        Returns: boolean;
+      };
+      confirm_published_target: {
+        Args: { p_target_id: string; p_expected_locked_at: string; p_external_post_id: string | null };
+        Returns: boolean;
       };
       finalize_post: {
         Args: { p_post_id: string };

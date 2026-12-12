@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 import { MESSAGES_ID } from '@postinger/shared';
+import { createSupabaseAdmin } from '@postinger/db';
 import { createServerObservability } from '@postinger/observability/server';
 import { classifyMcpPath, validateMcpOrigin } from './lib/mcp-path';
 import { problemResponse } from './lib/problem-details';
@@ -29,7 +30,7 @@ import { runScheduledPublisher } from './cron/publisher';
 import { processPendingYouTubeDeletions, verifyYouTubeAuthorizations } from './cron/youtube-auth';
 import { applyDueBillingPlanChanges, reconcilePendingBillingPayments } from './cron/billing-reconcile';
 import { syncWorkspaceAnalytics } from './cron/analytics-sync';
-import type { AppEnv, Env } from './types';
+import type { AppEnv, Env, PublishingDispatchMessage } from './types';
 
 const ALLOWED_ORIGINS = new Set([
   'https://postinger.id',
@@ -304,9 +305,21 @@ export default {
       });
     };
 
-    ctx.waitUntil(runScheduledPublisher(env, { observability: obs, waitUntil: ctx.waitUntil.bind(ctx) }).catch((error) => {
+    const maintenance = Math.floor(_event.scheduledTime / 60_000) % 5 === 0;
+    ctx.waitUntil(runScheduledPublisher(env, {
+      observability: obs,
+      waitUntil: ctx.waitUntil.bind(ctx),
+      maintenance,
+    }).catch((error) => {
       captureCronError('publisher.run', error);
     }));
+
+    // These jobs previously shared the five-minute publisher cron. Preserve
+    // their cadence now that publishing itself runs every minute.
+    if (!maintenance) {
+      ctx.waitUntil(obs.flush());
+      return;
+    }
     ctx.waitUntil(verifyYouTubeAuthorizations(env, 25).catch((error) => {
       captureCronError('youtube_auth.verify', error);
     }));
@@ -330,6 +343,102 @@ export default {
     }).catch((error) => {
       captureCronError('billing.reconcile', error);
     }));
+    ctx.waitUntil(obs.flush());
+  },
+
+  async queue(batch: MessageBatch<PublishingDispatchMessage>, env: Env, ctx: ExecutionContext) {
+    const environment = (env.POSTHOG_ENVIRONMENT?.trim()) || ((env.API_PUBLIC_URL || '').includes('localhost') ? 'development'
+      : (env.API_PUBLIC_URL || '').includes('workers.dev') ? 'staging'
+        : env.API_PUBLIC_URL ? 'production' : 'unknown');
+    const obs = createServerObservability(env as unknown as Record<string, unknown>, {
+      service: 'postinger-queue-consumer',
+      environment,
+      release: env.POSTHOG_RELEASE,
+    });
+    obs.withWaitUntil(ctx.waitUntil.bind(ctx));
+
+    for (const message of batch.messages) {
+      const body = message.body;
+      if (
+        !body || body.version !== 1 || typeof body.postId !== 'string' ||
+        typeof body.correlationId !== 'string' ||
+        !Number.isFinite(Date.parse(body.acceptedAt)) ||
+        (body.kind !== undefined && body.kind !== 'dispatch' && body.kind !== 'confirmation') ||
+        (body.kind === 'confirmation' && (!body.targetId || !body.lockedAt ||
+          (body.externalPostId !== null && typeof body.externalPostId !== 'string')))
+      ) {
+        console.error(JSON.stringify({ event: 'publisher.queue.invalid_message', messageId: message.id }));
+        message.ack();
+        continue;
+      }
+
+      const receivedAt = new Date().toISOString();
+      console.log(JSON.stringify({
+        event: 'publisher.queue.received',
+        messageId: message.id,
+        postId: body.postId,
+        correlationId: body.correlationId,
+        acceptedAt: body.acceptedAt,
+        receivedAt,
+        acceptanceToDispatchMs: Math.max(0, Date.parse(receivedAt) - Date.parse(body.acceptedAt)),
+      }));
+
+      try {
+        if (body.kind === 'confirmation') {
+          const db = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+          const { error: confirmError } = await db.rpc('confirm_published_target', {
+            p_target_id: body.targetId,
+            p_expected_locked_at: body.lockedAt,
+            p_external_post_id: body.externalPostId,
+          });
+          if (confirmError) throw confirmError;
+          const { data: target, error: readError } = await db.from('post_targets')
+            .select('status').eq('id', body.targetId).eq('post_id', body.postId).maybeSingle();
+          if (readError || target?.status !== 'published') throw readError ?? new Error('Provider confirmation remains unresolved');
+          const { error: finalError } = await db.rpc('finalize_post', { p_post_id: body.postId });
+          if (finalError) throw finalError;
+          const { error: quotaError } = await db.rpc('finalize_billing_quota_slots_for_post', { p_post_id: body.postId, p_outcome: 'consumed' });
+          if (quotaError) throw quotaError;
+        } else {
+          for (let batchIndex = 0; batchIndex < 2; batchIndex++) {
+            const result = await runScheduledPublisher(env, {
+              observability: obs,
+              correlationId: body.correlationId,
+              maintenance: false,
+              dispatchPostId: body.postId,
+              dispatchMessageId: message.id,
+              dispatchReceivedAt: Date.parse(receivedAt),
+            });
+            if (result.claimed < 20) break;
+          }
+        }
+        message.ack();
+      } catch (error) {
+        console.error(JSON.stringify({
+          event: 'publisher.queue.consume_failed',
+          messageId: message.id,
+          postId: body.postId,
+          correlationId: body.correlationId,
+          error: error instanceof Error ? error.message : String(error),
+        }));
+        try {
+          obs.captureException(error, {
+            service: 'postinger-queue-consumer',
+            environment,
+            release: env.POSTHOG_RELEASE,
+            operation: 'publisher.queue.consume',
+            requestId: message.id,
+            correlationId: body.correlationId,
+            postId: body.postId,
+            errorCategory: 'unknown',
+          });
+        } catch {
+          // Retry the message even if the telemetry client is unavailable.
+        }
+        message.retry();
+      }
+    }
+
     ctx.waitUntil(obs.flush());
   },
 };

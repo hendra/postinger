@@ -114,6 +114,33 @@ describe('publisher observability capture', () => {
     });
   });
 
+  it('continues terminal publisher handling when the PostHog adapter throws synchronously', async () => {
+    const captured = { updates: [] as Row[], logs: [] as Row[], rpc: [] as Array<[string, any]> };
+    const row = {
+      id: 'target-posthog-down',
+      post_id: 'post-posthog-down',
+      workspace_id: 'ws-posthog-down',
+      social_account_id: 'acct-posthog-down',
+      platform: 'facebook',
+      attempts: 0,
+      posts: null,
+      social_accounts: null,
+    };
+    makeDb(row, captured);
+    const obs = {
+      captureException: mock(() => { throw new Error('PostHog unavailable'); }),
+      debug: mock(), info: mock(), warn: mock(), error: mock(),
+      flush: mock(async () => undefined),
+      withWaitUntil: mock(function (this: any) { return this; }),
+    } as any;
+
+    const stats = await runScheduledPublisher(TEST_ENV, { observability: obs });
+
+    expect(stats.failed).toBe(1);
+    expect(captured.updates).toHaveLength(1);
+    expect(captured.updates[0]).toMatchObject({ status: 'failed', attempts: 1 });
+  });
+
   it('does not capture non-actionable deferred platform-unavailable targets', async () => {
     const captured = { updates: [] as Row[], logs: [] as Row[], rpc: [] as Array<[string, any]> };
     const row = {

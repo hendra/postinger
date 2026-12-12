@@ -3,6 +3,7 @@ import type { PlanId, PlanStatus } from '@postinger/shared';
 import type { ServerObservability } from '@postinger/observability/server';
 
 export interface Env {
+  PUBLISHING_QUEUE?: Queue<PublishingDispatchMessage>;
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
@@ -53,6 +54,23 @@ export interface Env {
   POSTHOG_ENVIRONMENT?: string;
   POSTHOG_RELEASE?: string;
 }
+
+export type PublishingDispatchMessage = {
+  version: 1;
+  postId: string;
+  correlationId: string;
+  acceptedAt: string;
+  kind?: 'dispatch';
+} | {
+  version: 1;
+  kind: 'confirmation';
+  postId: string;
+  targetId: string;
+  lockedAt: string;
+  externalPostId: string | null;
+  correlationId: string;
+  acceptedAt: string;
+};
 
 export interface AuthUser {
   id: string;

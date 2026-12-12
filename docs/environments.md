@@ -201,7 +201,17 @@ Set separate PostHog projects for staging and production when available. See `do
 
 ## Shared resources (current limitation)
 
-Staging currently uses the **same Supabase project and Tigris bucket** as production. Before running staging against real users, provision separate staging resources and set them via `wrangler secret put ... --env staging`. The API publishing cron is enabled only in production, so staging will not publish posts.
+Staging currently uses the **same Supabase project and Tigris bucket** as production. Before running staging against real users, provision separate staging resources and set them via `wrangler secret put ... --env staging`. The production publishing cron and publishing queue consumer are production-only. While staging shares the production database, the staging API rejects scheduled and immediate publishing mutations; draft workflows remain available.
+
+### Production publishing queue
+
+The production Worker uses the `postinger-publishing` Cloudflare Queue for durable Publish Now dispatch. Create the queue once in the Cloudflare account before deploying the production API:
+
+```bash
+bunx wrangler queues create postinger-publishing --config apps/api/wrangler.toml
+```
+
+The queue message contains the post ID and correlation timestamps only. A failed queue send leaves the scheduled post and pending targets in Supabase for the production cron to recover.
 
 ## Media (Tigris) verification
 

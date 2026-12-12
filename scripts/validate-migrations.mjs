@@ -110,6 +110,9 @@ check(lowerSql.includes('idx_media_assets_user_created_at'), 'missing index: idx
 const requiredFunctions = [
   'claim_due_posts',
   'claim_due_targets',
+  'claim_due_post_targets',
+  'resolve_ambiguous_publish_target',
+  'confirm_published_target',
   'finalize_post',
   'get_admin_stats',
 ];
@@ -127,6 +130,7 @@ for (const column of [
   'attached_post_id',
   'platform_options',
   'locked_at',
+  'provider_started_at',
   'finalized_at',
   'failure_notified_at',
 ]) {

@@ -1,3 +1,6 @@
+import type { ServerObservability } from '@postinger/observability/server';
+import type { Env, PublishingDispatchMessage } from '../types';
+
 /**
  * Minimal seam over the Worker execution context so a request can hand work to
  * the runtime without blocking the HTTP response.
@@ -8,6 +11,88 @@
  */
 export interface BackgroundDispatcher {
   waitUntil(promise: Promise<unknown>): void;
+}
+
+export async function dispatchImmediatePublishing(params: {
+  env: Env;
+  postId: string;
+  correlationId: string;
+  observability?: ServerObservability;
+  getDispatcher: () => BackgroundDispatcher | null | undefined;
+  runPublisher: () => Promise<unknown>;
+}): Promise<'immediate' | 'fallback'> {
+  const acceptedAt = new Date().toISOString();
+  const correlationId = /^[A-Za-z0-9._:-]{1,128}$/.test(params.correlationId)
+    ? params.correlationId
+    : crypto.randomUUID();
+  const message: PublishingDispatchMessage = {
+    version: 1,
+    postId: params.postId,
+    correlationId,
+    acceptedAt,
+  };
+
+  if (params.env.PUBLISHING_QUEUE) {
+    try {
+      await params.env.PUBLISHING_QUEUE.send(message);
+      console.log(JSON.stringify({
+        event: 'publisher.dispatch.accepted',
+        dispatch: 'queue',
+        postId: params.postId,
+        correlationId,
+        acceptedAt,
+        dispatchedAt: new Date().toISOString(),
+      }));
+      return 'immediate';
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: 'publisher.dispatch.failed',
+        dispatch: 'queue',
+        postId: params.postId,
+        correlationId,
+        error: error instanceof Error ? error.message : String(error),
+      }));
+      try {
+        params.observability?.captureException(error, {
+          service: 'postinger-publisher',
+          operation: 'publisher.dispatch.queue_send',
+          postId: params.postId,
+          correlationId,
+          errorCategory: 'unknown',
+        });
+      } catch {
+        // Observability failure must not change the persisted job's recovery path.
+      }
+      return 'fallback';
+    }
+  }
+
+  // Production and staging rely on the persisted scheduled delivery plus cron
+  // recovery. waitUntil remains a local development convenience only.
+  if (params.env.API_PUBLIC_URL && !params.env.API_PUBLIC_URL.includes('localhost')) {
+    console.error(JSON.stringify({
+      event: 'publisher.dispatch.unavailable',
+      postId: params.postId,
+      correlationId: params.correlationId,
+      recoverable: true,
+    }));
+    try {
+      params.observability?.captureException(new Error('Publishing queue binding is unavailable'), {
+        service: 'postinger-publisher',
+        operation: 'publisher.dispatch.queue_missing',
+        postId: params.postId,
+        correlationId,
+        errorCategory: 'unknown',
+      });
+    } catch {
+      // Observability failure must not change the persisted job's recovery path.
+    }
+    return 'fallback';
+  }
+
+  return dispatchInBackground(params.getDispatcher, params.runPublisher)
+    ? 'immediate'
+    : 'fallback';
 }
 
 /**

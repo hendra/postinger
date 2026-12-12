@@ -20,6 +20,23 @@ function createBuilder(result: { data: any; error: any; count?: number | null })
 }
 
 describe('createScheduledPost', () => {
+  it('blocks staging scheduled publishing while staging shares production storage', async () => {
+    const result = await createScheduledPost({
+      db: { from: () => { throw new Error('database must not be touched'); } } as any,
+      adminDb: { from: () => { throw new Error('database must not be touched'); } } as any,
+      env: { API_PUBLIC_URL: 'https://postinger-api.nicholash3ndra.workers.dev' } as any,
+      workspaceId: 'workspace-staging',
+      userId: 'user-staging',
+      input: {
+        caption: 'staging post',
+        scheduledAt: '2030-01-01T00:00:00.000Z',
+        targetAccountIds: ['11111111-1111-4111-8111-111111111111'],
+      },
+    });
+
+    expect(result).toMatchObject({ ok: false, status: 409, code: 'INVALID_STATE' });
+  });
+
   it('reads social_accounts via adminDb rather than db so JWT callers do not fail column-revoked token checks', async () => {
     const dbTablesCalled: string[] = [];
     const adminTablesCalled: string[] = [];

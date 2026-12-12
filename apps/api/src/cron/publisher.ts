@@ -35,7 +35,15 @@ async function mapWithConcurrency<T, R>(items: T[], n: number, fn: (t: T) => Pro
 
 export async function runScheduledPublisher(
   env: Env,
-  opts?: { observability?: ServerObservability; waitUntil?: (promise: Promise<unknown>) => void }
+  opts?: {
+    observability?: ServerObservability;
+    waitUntil?: (promise: Promise<unknown>) => void;
+    correlationId?: string;
+    maintenance?: boolean;
+    dispatchPostId?: string;
+    dispatchMessageId?: string;
+    dispatchReceivedAt?: number;
+  }
 ): Promise<{ claimed: number; published: number; failed: number; deferred: number; cleaned: number; runId: string }> {
   const db = createSupabaseAdmin(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
   const runId = crypto.randomUUID();
@@ -61,35 +69,91 @@ export async function runScheduledPublisher(
     errorCategory?: any;
     retryable?: boolean;
   }) => {
-    obs?.captureException(error, {
-      service: 'postinger-publisher',
-      environment,
-      release: env.POSTHOG_RELEASE,
-      requestId: runId,
-      correlationId: runId,
-      ...context,
-    });
+    try {
+      obs?.captureException(error, {
+        service: 'postinger-publisher',
+        environment,
+        release: env.POSTHOG_RELEASE,
+        requestId: runId,
+        correlationId: runId,
+        ...context,
+      });
+    } catch (captureError) {
+      console.warn(JSON.stringify({
+        event: 'publisher.observability.capture_failed',
+        operation: context.operation,
+        runId,
+        postId: context.postId,
+        postTargetId: context.postTargetId,
+        reason: captureError instanceof Error ? captureError.message : String(captureError),
+      }));
+    }
   };
-  console.log(JSON.stringify({ event: 'publisher.run.start', runId }));
+  const correlationId = opts?.correlationId ?? runId;
+  console.log(JSON.stringify({ event: 'publisher.run.start', runId, correlationId }));
 
-  const { data: claimed } = await db.rpc('claim_due_targets', { p_limit: 20 });
+  const { data: claimed, error: claimError } = opts?.dispatchPostId
+    ? await db.rpc('claim_due_post_targets', { p_post_id: opts.dispatchPostId, p_claim_token: opts.dispatchMessageId ?? correlationId, p_limit: 20 })
+    : await db.rpc('claim_due_targets', { p_limit: 20 });
+  if (claimError) {
+    capturePublisherError(claimError, { operation: 'publisher.claim_due_targets', errorCategory: 'unknown', retryable: true });
+    throw claimError;
+  }
   const targets = (claimed ?? []) as any[];
   stats.claimed = targets.length;
+  const releaseUnstartedClaims = async () => {
+    if (targets.length === 0) return;
+    const { error } = await db.from('post_targets').update({
+      status: 'pending', locked_at: null, claim_token: null, updated_at: new Date().toISOString(),
+    }).in('id', targets.map((target) => target.id))
+      .eq('status', 'processing')
+      .eq('locked_at', targets[0].locked_at)
+      .is('provider_started_at', null);
+    if (error) console.error(JSON.stringify({ event: 'publisher.claim.release_failed', runId, error: error.message }));
+  };
+  if (opts?.dispatchPostId && opts.dispatchReceivedAt !== undefined) {
+    const matchedDeliveryIds = targets.filter((target) => target.post_id === opts.dispatchPostId).map((target) => target.id);
+    console.log(JSON.stringify({
+      event: 'publisher.queue.claimed',
+      runId,
+      correlationId,
+      postId: opts.dispatchPostId,
+      deliveryIds: matchedDeliveryIds,
+      dispatchToProcessingMs: Date.now() - opts.dispatchReceivedAt,
+    }));
+  }
+
+  if (targets.length === 0 && !opts?.maintenance) {
+    console.log(JSON.stringify({ event: 'publisher.run.empty', runId, correlationId }));
+    return stats;
+  }
 
   if (targets.length > 0) {
     // fetch full target rows with relations
     const ids = targets.map((t) => t.id);
-    const { data: full } = await db
+    const { data: full, error: fullError } = await db
       .from('post_targets')
       .select('*, posts(*), social_accounts(id, platform, platform_account_id, status, encrypted_access_token, encrypted_refresh_token, token_expires_at)')
       .in('id', ids);
     const rows = (full ?? []) as any[];
+    if (fullError || rows.length !== targets.length) {
+      await releaseUnstartedClaims();
+      throw fullError ?? new Error('Claimed publishing deliveries could not all be loaded');
+    }
 
     // build media map
     const postIds = [...new Set(rows.map(r => r.post_id))];
-    const { data: posts } = await db.from('posts').select('id, media_asset_ids').in('id', postIds);
+    const { data: posts, error: postsError } = await db.from('posts').select('id, media_asset_ids').in('id', postIds);
+    if (postsError) {
+      await releaseUnstartedClaims();
+      throw postsError;
+    }
     const allAssetIds = [...new Set((posts ?? []).flatMap((p: any) => p.media_asset_ids ?? []))];
-    const { data: assets } = allAssetIds.length ? await db.from('media_assets').select('id, object_key, content_type, size_bytes, status').in('id', allAssetIds) : { data: [] as any[] };
+    const { data: assets, error: assetsError } = allAssetIds.length ? await db.from('media_assets').select('id, object_key, content_type, size_bytes, status').in('id', allAssetIds) : { data: [] as any[], error: null };
+    if (assetsError) {
+      await releaseUnstartedClaims();
+      throw assetsError;
+    }
     const assetMap = new Map((assets ?? []).map((a: any) => [a.id, a]));
 
     // D13: precompute publishable accounts per workspace for this run.
@@ -234,7 +298,7 @@ export async function runScheduledPublisher(
               token_expires_at: null,
               updated_at: new Date().toISOString(),
             }).eq('id', acc.id);
-            await failTarget(db, row, 'Akses akun dicabut/kedaluwarsa. Silakan hubungkan ulang akun.', false);
+            await failTarget(db, row, 'Akses akun dicabut/kedaluwarsa. Silakan hubungkan ulang akun.');
             stats.failed++;
             return;
           }
@@ -292,8 +356,33 @@ export async function runScheduledPublisher(
         return;
       }
 
+      let providerRequestStarted = false;
       try {
         const publisher = getPublisher(row.platform);
+        const processingStartedAt = Date.now();
+        console.log(JSON.stringify({
+          event: 'publisher.target.processing',
+          runId,
+          correlationId,
+          postId: row.post_id,
+          targetId: row.id,
+          platform: row.platform,
+          scheduledAt: post.scheduled_at ?? null,
+          scheduledToDispatchMs: post.scheduled_at ? Math.max(0, processingStartedAt - Date.parse(post.scheduled_at)) : null,
+        }));
+        const { data: marked, error: markProviderStartedError } = await db.from('post_targets')
+          .update({ provider_started_at: new Date(processingStartedAt).toISOString(), daily_slot_day_utc: dayDate })
+          .eq('id', row.id)
+          .eq('status', 'processing')
+          .eq('locked_at', row.locked_at)
+          .is('provider_started_at', null)
+          .select('id').maybeSingle();
+        if (markProviderStartedError) throw markProviderStartedError;
+        if (!marked) {
+          await (db as any).rpc('release_daily_publish_slot', { p_social_account_id: row.social_account_id, p_day_utc: dayDate });
+          return;
+        }
+        providerRequestStarted = true;
         const result = await publisher.publish({
           platform: row.platform,
           accessToken,
@@ -303,12 +392,43 @@ export async function runScheduledPublisher(
           media,
           mediaItems,
         });
-        await db.from('post_targets').update({
-          status: 'published', published_at: new Date().toISOString(), external_post_id: result.externalPostId,
-          attempts: row.attempts + 1, locked_at: null, updated_at: new Date().toISOString(), last_error: null,
-        }).eq('id', row.id);
-        const { error: finErr } = await (db as any).rpc('finalize_daily_publish_slot', { p_social_account_id: row.social_account_id, p_day_utc: dayDate });
-        if (finErr) console.error(JSON.stringify({ event: 'publisher.daily_limit.finalize_failed', targetId: row.id, error: String(finErr.message ?? finErr) }));
+        const { data: confirmed, error: publishedUpdateError } = await db.rpc('confirm_published_target', {
+          p_target_id: row.id,
+          p_expected_locked_at: row.locked_at,
+          p_external_post_id: result.externalPostId,
+        });
+        if (publishedUpdateError || !confirmed) {
+          console.error(JSON.stringify({ event: 'publisher.provider_confirmation_persist_failed', runId, correlationId, postId: row.post_id, targetId: row.id, platform: row.platform }));
+          capturePublisherError(publishedUpdateError ?? new Error('Publishing confirmation did not match an active claim'), {
+            operation: 'publisher.persist_provider_confirmation',
+            platform: String(row.platform), postId: row.post_id, postTargetId: row.id,
+            workspaceId: row.workspace_id, errorCategory: 'unknown', retryable: false,
+          });
+          if (publishedUpdateError && env.PUBLISHING_QUEUE) {
+            try {
+              await env.PUBLISHING_QUEUE.send({
+                version: 1, kind: 'confirmation', postId: row.post_id, targetId: row.id,
+                lockedAt: row.locked_at, externalPostId: result.externalPostId,
+                correlationId, acceptedAt: new Date().toISOString(),
+              });
+            } catch (queueError) {
+              console.error(JSON.stringify({ event: 'publisher.confirmation.queue_failed', runId, postId: row.post_id, targetId: row.id, error: queueError instanceof Error ? queueError.message : String(queueError) }));
+            }
+          }
+          return;
+        }
+        console.log(JSON.stringify({
+          event: 'publisher.provider.confirmed',
+          runId,
+          correlationId,
+          postId: row.post_id,
+          targetId: row.id,
+          platform: row.platform,
+          scheduledAt: post.scheduled_at ?? null,
+          scheduledToConfirmationMs: post.scheduled_at ? Math.max(0, Date.now() - Date.parse(post.scheduled_at)) : null,
+          processingToConfirmationMs: Date.now() - processingStartedAt,
+          externalPostId: result.externalPostId,
+        }));
         await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'success', attempt: row.attempts + 1, response_code: 200, error_message: null });
         stats.published++;
       } catch (e: any) {
@@ -318,11 +438,17 @@ export async function runScheduledPublisher(
         const providerType = isPublisherError ? e.providerType : undefined;
         const providerTraceId = isPublisherError ? e.providerTraceId : undefined;
         const errorCategory = isPublisherError ? e.errorCategory : undefined;
-        const retryable = isPublisherError ? e.retryable : true;
         const status = isPublisherError ? e.status : (typeof e?.status === 'number' ? e.status : undefined);
+        const ambiguousProviderResult = providerRequestStarted && (status === undefined || status >= 500 ||
+          (isPublisherError && ['network', 'timeout', 'provider_unavailable', 'unknown'].includes(String(e.errorCategory))));
+        const retryable = providerRequestStarted
+          ? isPublisherError && e.retryable && !ambiguousProviderResult
+          : true;
         const attempts = row.attempts + 1;
         const baseMessage = String(e?.message ?? 'error');
-        const diagnosticMessage = isPublisherError ? baseMessage : formatProviderDiagnostic({
+        const diagnosticMessage = ambiguousProviderResult
+          ? 'Hasil publikasi dari platform tidak dapat dipastikan. Periksa akun media sosial sebelum mencoba lagi.'
+          : isPublisherError ? baseMessage : formatProviderDiagnostic({
           platform: String(row.platform),
           operation: 'publish',
           httpStatus: status,
@@ -331,22 +457,38 @@ export async function runScheduledPublisher(
         });
 
         console.warn(JSON.stringify({ event: 'publisher.target.error', runId, postId: row.post_id, targetId: row.id, platform: row.platform, attempt: attempts, retryable, deferral: isPublisherError ? e.deferral ?? null : null, code: isPublisherError ? e.code ?? null : null, providerCode: providerCode ?? null, providerSubcode: providerSubcode ?? null, providerTraceId: providerTraceId ?? null, errorCategory: errorCategory ?? null, httpStatus: status ?? null, message: diagnosticMessage }));
+        if (ambiguousProviderResult) {
+          const { data: resolved, error: resolveError } = await db.rpc('resolve_ambiguous_publish_target', {
+            p_target_id: row.id, p_expected_locked_at: row.locked_at, p_error: diagnosticMessage,
+          });
+          if (resolveError) throw resolveError;
+          if (resolved) {
+            stats.failed++;
+            capturePublisherError(e instanceof Error ? e : new Error(diagnosticMessage), {
+              operation: 'publisher.publish_post', platform: String(row.platform), postId: row.post_id,
+              postTargetId: row.id, socialAccountId: row.social_account_id, workspaceId: row.workspace_id,
+              attempt: attempts, httpStatus: status, errorCategory: 'unknown', retryable: false,
+            });
+            await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'failed', attempt: attempts, response_code: status ?? null, error_message: diagnosticMessage });
+          }
+          return;
+        }
         const { error: relErr } = await (db as any).rpc('release_daily_publish_slot', { p_social_account_id: row.social_account_id, p_day_utc: dayDate });
         if (relErr) console.error(JSON.stringify({ event: 'publisher.daily_limit.release_failed', targetId: row.id, error: String(relErr.message ?? relErr) }));
 
         if (isPublisherError && e.deferral === 'youtube_quota') {
-          await db.from('post_targets').update({ status: 'pending', next_retry_at: nextPacificMidnight(), locked_at: null, last_error: diagnosticMessage, updated_at: new Date().toISOString() }).eq('id', row.id);
+          await db.from('post_targets').update({ status: 'pending', next_retry_at: nextPacificMidnight(), locked_at: null, provider_started_at: null, last_error: diagnosticMessage, updated_at: new Date().toISOString() }).eq('id', row.id);
           await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'deferred', attempt: attempts, response_code: status ?? null, error_message: diagnosticMessage });
           stats.deferred++;
           return;
         }
 
-        const terminal = !(retryable && attempts < 3);
+        const terminal = ambiguousProviderResult || !(retryable && attempts < 3);
         if (!terminal) {
           const delayMin = BACKOFF_MIN[Math.min(attempts - 1, 2)] ?? 15;
-          await db.from('post_targets').update({ status: 'pending', attempts, next_retry_at: new Date(Date.now() + delayMin * 60000).toISOString(), locked_at: null, last_error: diagnosticMessage, updated_at: new Date().toISOString() }).eq('id', row.id);
+          await db.from('post_targets').update({ status: 'pending', attempts, next_retry_at: new Date(Date.now() + delayMin * 60000).toISOString(), locked_at: null, provider_started_at: null, last_error: diagnosticMessage, updated_at: new Date().toISOString() }).eq('id', row.id);
         } else {
-          await db.from('post_targets').update({ status: 'failed', attempts, locked_at: null, last_error: diagnosticMessage, updated_at: new Date().toISOString() }).eq('id', row.id);
+          await db.from('post_targets').update({ status: 'failed', attempts, locked_at: null, provider_started_at: null, last_error: diagnosticMessage, updated_at: new Date().toISOString() }).eq('id', row.id);
           stats.failed++;
           capturePublisherError(e instanceof Error ? e : new Error(diagnosticMessage), {
             operation: 'publisher.publish_post',
@@ -361,7 +503,7 @@ export async function runScheduledPublisher(
             providerErrorSubcode: providerSubcode,
             providerErrorType: providerType,
             providerTraceId: providerTraceId,
-            errorCategory: errorCategory ?? 'unknown',
+            errorCategory: ambiguousProviderResult ? 'unknown' : errorCategory ?? 'unknown',
             retryable,
           });
         }
@@ -392,12 +534,12 @@ export async function runScheduledPublisher(
     }
   }
 
-  await reconcileAndSweep(db, env, stats);
-  console.log(JSON.stringify({ event: 'publisher.run.end', durationMs: Date.now() - startedAt, ...stats }));
+  if (opts?.maintenance) await reconcileAndSweep(db, env, stats, obs, correlationId);
+  console.log(JSON.stringify({ event: 'publisher.run.end', correlationId, durationMs: Date.now() - startedAt, ...stats }));
   return stats;
 }
 
-async function failTarget(db: any, row: any, msg: string, retryable: boolean) {
+async function failTarget(db: any, row: any, msg: string) {
   await db.from('post_targets').update({ status: 'failed', attempts: row.attempts + 1, locked_at: null, last_error: msg, updated_at: new Date().toISOString() }).eq('id', row.id);
   await db.from('publish_logs').insert({ post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'failed', attempt: row.attempts + 1, response_code: 401, error_message: msg });
 }
@@ -434,7 +576,46 @@ async function abandonTarget(db: any, row: any, msg: string) {
   }
 }
 
-async function reconcileAndSweep(db: any, env: Env, stats: any) {
+async function reconcileAndSweep(db: any, env: Env, stats: any, obs?: ServerObservability, correlationId?: string) {
+  const staleProviderCutoff = new Date(Date.now() - 20 * 60_000).toISOString();
+  const { data: ambiguousRows, error: ambiguousQueryError } = await db.from('post_targets')
+    .select('id, post_id, workspace_id, platform, attempts, locked_at')
+    .eq('status', 'processing')
+    .not('provider_started_at', 'is', null)
+    .lt('locked_at', staleProviderCutoff)
+    .limit(20);
+  if (ambiguousQueryError) {
+    console.error(JSON.stringify({ event: 'publisher.stale_claim.recovery_query_failed', correlationId, error: ambiguousQueryError.message }));
+  }
+  for (const row of ambiguousRows ?? []) {
+    const message = 'Hasil publikasi dari platform tidak dapat dipastikan setelah worker berhenti. Periksa akun media sosial sebelum mencoba lagi.';
+    const { data: failed, error } = await db.rpc('resolve_ambiguous_publish_target', {
+      p_target_id: row.id, p_expected_locked_at: row.locked_at, p_error: message,
+    });
+    if (error || !failed) continue;
+
+    stats.failed++;
+    console.error(JSON.stringify({ event: 'publisher.stale_claim.ambiguous', correlationId, postId: row.post_id, targetId: row.id, platform: row.platform }));
+    try {
+      obs?.captureException(new Error(message), {
+        service: 'postinger-publisher', operation: 'publisher.stale_claim.ambiguous',
+        correlationId, postId: row.post_id, postTargetId: row.id, workspaceId: row.workspace_id,
+        platform: String(row.platform), errorCategory: 'unknown', retryable: false,
+      });
+    } catch (captureError) {
+      console.warn(JSON.stringify({
+        event: 'publisher.observability.capture_failed',
+        operation: 'publisher.stale_claim.ambiguous',
+        correlationId,
+        postId: row.post_id,
+        postTargetId: row.id,
+        reason: captureError instanceof Error ? captureError.message : String(captureError),
+      }));
+    }
+    await db.rpc('finalize_post', { p_post_id: row.post_id });
+    await db.rpc('finalize_billing_quota_slots_for_post', { p_post_id: row.post_id, p_outcome: 'consumed' });
+  }
+
   // reconcile processing posts with all targets terminal
   const { data: processing } = await db.from('posts').select('id').eq('status', 'processing').limit(50);
   for (const p of processing ?? []) {
