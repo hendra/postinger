@@ -288,6 +288,38 @@ export function reconcileBillingPayment(workspaceId: string, paymentId: string) 
   );
 }
 
+export function cancelBillingPayment(workspaceId: string, paymentId: string) {
+  return api<{ ok: boolean; status: string }>(
+    `/v1/billing/payments/${encodeURIComponent(paymentId)}/cancel`,
+    { method: 'POST', headers: wsHeaders(workspaceId) }
+  );
+}
+
+export function changeBillingPaymentMethod(workspaceId: string, paymentId: string) {
+  return api<{
+    ok: boolean;
+    previousStatus: string;
+    payment: {
+      provider: string;
+      orderId: string;
+      plan: 'plus' | 'pro';
+      billingInterval: 'monthly' | 'yearly';
+      billingMode: 'manual' | 'automatic';
+      amountIdr: number;
+      currency: string;
+      status: string;
+      snapToken: string;
+      redirectUrl: string;
+      clientKey?: string;
+      isProduction: boolean;
+      expiresAt: string;
+    };
+  }>(
+    `/v1/billing/payments/${encodeURIComponent(paymentId)}/change-method`,
+    { method: 'POST', headers: wsHeaders(workspaceId) }
+  );
+}
+
 export function cancelBillingRenewal(workspaceId: string) {
   return api<{ ok: boolean; message: string }>(
     `/v1/billing/cancel-renewal`,
