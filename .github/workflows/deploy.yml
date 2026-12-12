@@ -131,7 +131,12 @@ jobs:
           POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
           POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
           POSTHOG_ENVIRONMENT: ${{ vars.POSTHOG_ENVIRONMENT }}
-          POSTHOG_RELEASE: ${{ github.sha }}
+          PAYMENT_PROVIDER: ${{ vars.PAYMENT_PROVIDER }}
+          PAYMENT_ENVIRONMENT: ${{ vars.PAYMENT_ENVIRONMENT }}
+          MIDTRANS_SERVER_KEY: ${{ secrets.MIDTRANS_SERVER_KEY }}
+          MIDTRANS_CLIENT_KEY: ${{ secrets.MIDTRANS_CLIENT_KEY }}
+          MIDTRANS_SIGNATURE_SECRET_KEY: ${{ secrets.MIDTRANS_SIGNATURE_SECRET_KEY }}
+          MIDTRANS_IS_PRODUCTION: ${{ vars.MIDTRANS_IS_PRODUCTION }}
         run: |
           JSON=$(jq -n \
             --arg SUPABASE_URL "$SUPABASE_URL" \
@@ -166,6 +171,12 @@ jobs:
             --arg POSTHOG_HOST "$POSTHOG_HOST" \
             --arg POSTHOG_ENVIRONMENT "$POSTHOG_ENVIRONMENT" \
             --arg POSTHOG_RELEASE "$POSTHOG_RELEASE" \
+            --arg PAYMENT_PROVIDER "$PAYMENT_PROVIDER" \
+            --arg PAYMENT_ENVIRONMENT "$PAYMENT_ENVIRONMENT" \
+            --arg MIDTRANS_SERVER_KEY "$MIDTRANS_SERVER_KEY" \
+            --arg MIDTRANS_CLIENT_KEY "$MIDTRANS_CLIENT_KEY" \
+            --arg MIDTRANS_SIGNATURE_SECRET_KEY "$MIDTRANS_SIGNATURE_SECRET_KEY" \
+            --arg MIDTRANS_IS_PRODUCTION "$MIDTRANS_IS_PRODUCTION" \
             '$ARGS.named | with_entries(select(.value != ""))')
           if [ -n "$JSON" ] && [ "$JSON" != "{}" ]; then
             echo "$JSON" | bunx wrangler secret bulk --config apps/api/wrangler.toml --env "$DEPLOY_ENV"

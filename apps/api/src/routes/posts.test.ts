@@ -176,14 +176,16 @@ describe('posts task5', () => {
     expect(res.status).toBe(400);
   });
 
-  it('blocks Threads publishing while provider access is unavailable', async () => {
+  it('blocks publishing to a disabled platform', async () => {
     baseMocks({
-      social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'threads', status: 'connected' }], error: null }),
+      social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'pinterest', status: 'connected' }], error: null }),
+      media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/jpeg', status:'pending' }, error: null }),
     });
-    const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], platformOptions:{ threads:{} } }) }, TEST_ENV);
+    const body = { caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET], platformOptions:{ pinterest:{ boardId:'b1', link:'https://postinger.id' } } };
+    const res = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify(body) }, TEST_ENV);
     expect(res.status).toBe(409);
     expect((await res.json() as any).error).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
-    const immediate = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption:'c', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], platformOptions:{ threads:{} }, publishNow: true }) }, TEST_ENV);
+    const immediate = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ ...body, publishNow: true }) }, TEST_ENV);
     expect(immediate.status).toBe(409);
     expect((await immediate.json() as any).error).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
   });
@@ -254,7 +256,7 @@ describe('posts task5', () => {
     expect((await res.json() as any).error).toBe(MESSAGES_ID.POST_NOT_CANCELLABLE);
   });
 
-  it('blocks Threads scheduling even with a caption override while provider access is unavailable', async () => {
+  it('enforces Threads caption limit and blocks disabled platform even with valid options', async () => {
     baseMocks({
       social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'threads', status: 'connected' }], error: null }),
     });
@@ -263,7 +265,11 @@ describe('posts task5', () => {
     expect(res.status).toBe(400);
     expect((await res.json() as any).error).toContain('500');
 
-    const res2 = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption: longCaption, scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], platformOptions:{ threads:{ captionOverride: 'short' } } }) }, TEST_ENV);
+    baseMocks({
+      social_accounts: () => createBuilder({ data: [{ id: ACC, platform: 'pinterest', status: 'connected' }], error: null }),
+      media_assets: () => createBuilder({ data: { id: ASSET, user_id: USER_ID, object_key:'k', content_type:'image/jpeg', status:'pending' }, error: null }),
+    });
+    const res2 = await app.request('http://localhost/v1/posts', { method:'POST', headers: auth, body: JSON.stringify({ caption: 'short', scheduledAt:'2026-12-15T10:00:00Z', targetAccountIds:[ACC], mediaAssetIds:[ASSET], platformOptions:{ pinterest:{ boardId:'b1', link:'https://postinger.id' } } }) }, TEST_ENV);
     expect(res2.status).toBe(409);
     expect((await res2.json() as any).error).toBe(MESSAGES_ID.PLATFORM_UNAVAILABLE);
   });

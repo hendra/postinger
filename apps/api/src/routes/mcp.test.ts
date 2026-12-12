@@ -811,10 +811,13 @@ describe('MCP server', () => {
     });
 
     it('schedule_post rejects a disabled platform before dispatch', async () => {
+      const tigrisModule = await import('../lib/tigris');
+      spyOn(tigrisModule, 'headTigrisObject').mockResolvedValue({ exists: true, contentLength: 100, contentType: 'image/jpeg' } as any);
       setupMcpRoleMocks({ scopes: ['schedule'], role: 'owner' }, (table) => {
-        if (table === 'posts') return createBuilder({ data: { id: POST_ID, user_id: USER_ID, status: 'draft', caption: 'Ready', media_asset_ids: [], platform_options: {} }, error: null });
-        if (table === 'post_targets') return createBuilder({ data: [{ id: 'tgt-disabled', social_account_id: ACCOUNT_ID, platform: 'threads', platform_options: {} }], error: null });
-        if (table === 'social_accounts') return createBuilder({ data: [{ id: ACCOUNT_ID, platform: 'threads', status: 'connected' }], error: null });
+        if (table === 'posts') return createBuilder({ data: { id: POST_ID, user_id: USER_ID, status: 'draft', caption: 'Ready', media_asset_ids: ['33333333-3333-4333-8333-333333333333'], platform_options: { pinterest: { boardId: 'b1', link: 'https://postinger.id' } } }, error: null });
+        if (table === 'post_targets') return createBuilder({ data: [{ id: 'tgt-disabled', social_account_id: ACCOUNT_ID, platform: 'pinterest', platform_options: { boardId: 'b1', link: 'https://postinger.id' } }], error: null });
+        if (table === 'social_accounts') return createBuilder({ data: [{ id: ACCOUNT_ID, platform: 'pinterest', status: 'connected' }], error: null });
+        if (table === 'media_assets') return createBuilder({ data: [{ id: '33333333-3333-4333-8333-333333333333', user_id: USER_ID, status: 'pending', content_type: 'image/jpeg', size_bytes: 100, object_key: 'uploads/u/p.jpg' }], error: null });
         return null;
       });
       const res = await callTool('schedule_post', { postId: POST_ID, scheduledAt: FUTURE_ISO });

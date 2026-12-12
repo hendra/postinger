@@ -25,7 +25,7 @@ export const blogPosts: BlogPost[] = [
   {
     slug: 'otomasi-sosmed-n8n-hermes-rest-api',
     title: 'Otomasi Jadwal Posting Media Sosial dengan n8n, Hermes & REST API',
-    description: 'Cara menyiapkan draf dan mengotomasi jadwal Instagram serta Facebook menggunakan n8n, Hermes, dan Workspace REST API Postinger. Publikasi platform lain belum tersedia.',
+    description: 'Cara menyiapkan draf dan mengotomasi jadwal Instagram, Facebook, TikTok, YouTube, dan Threads menggunakan n8n, Hermes, dan Workspace REST API Postinger. Pinterest belum tersedia untuk publikasi.',
     datePublished: '2026-12-07',
     dateModified: '2026-12-07',
     readTime: '10 menit',
@@ -158,7 +158,7 @@ export const blogPosts: BlogPost[] = [
   {
     slug: 'cara-jadwalkan-youtube-shorts',
     title: 'Cara Menjadwalkan YouTube Shorts & Video Panjang (YouTube Studio vs Postinger)',
-    description: 'Panduan menjadwalkan YouTube Shorts dan video panjang melalui YouTube Studio, beserta perbandingan alur. Publikasi YouTube melalui Postinger belum tersedia.',
+    description: 'Panduan menjadwalkan YouTube Shorts dan video panjang melalui YouTube Studio, beserta perbandingan alur penjadwalan di Postinger.',
     datePublished: '2026-12-07',
     dateModified: '2026-12-07',
     readTime: '10 menit',
@@ -346,7 +346,7 @@ export const blogPosts: BlogPost[] = [
   {
     slug: 'cara-jadwalkan-tiktok',
     title: 'Cara Jadwalkan TikTok di Laptop & HP (Panduan 2026)',
-    description: 'Cara menjadwalkan TikTok melalui TikTok Studio beserta perbandingan alur. Publikasi TikTok melalui Postinger belum tersedia.',
+    description: 'Cara menjadwalkan TikTok melalui TikTok Studio beserta perbandingan alur penjadwalan di Postinger.',
     datePublished: '2026-12-03',
     dateModified: '2026-12-06',
     readTime: '9 menit',

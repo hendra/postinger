@@ -192,9 +192,11 @@ describe('bulk import', () => {
     expect(body.rows[0].errors.join(' ')).toContain('musik TikTok');
   });
 
-  it('validates TikTok music consent in dry-run but blocks scheduled import while publishing is disabled', async () => {
+  it('validates TikTok music consent in dry-run and does not block import due to platform availability', async () => {
     const cryptoMod = await import('../lib/crypto');
     spyOn(cryptoMod, 'decryptToken').mockImplementation((async () => 'access-token') as any);
+    const tigrisModule = await import('../lib/tigris');
+    spyOn(tigrisModule, 'headTigrisObject').mockResolvedValue({ exists: true, contentLength: 100, contentType: 'video/mp4' } as any);
     const originalFetch = globalThis.fetch;
     globalThis.fetch = (async (url: string) => {
       if (String(url).includes('creator_info/query')) {
@@ -228,14 +230,12 @@ describe('bulk import', () => {
       const dryBody = await dry.json() as any;
       expect(dryBody.ok).toBe(true);
       expect(dryBody.summary.valid).toBe(1);
+      expect(dryBody.rows[0].errors).toEqual([]);
 
-      const imp = await app.request('http://localhost/v1/bulk/import', { method: 'POST', headers: auth, body: JSON.stringify({ csv, fileName: 't.csv', idempotencyKey: 'idem-tiktok-consent-1' }) }, TEST_ENV);
+      const imp = await app.request('http://localhost/v1/bulk/import', { method: 'POST', headers: auth, body: JSON.stringify({ csv, fileName: 't.csv', idempotencyKey: 'idem-tiktok-enabled-1' }) }, TEST_ENV);
       expect(imp.status).toBe(200);
       const impBody = await imp.json() as any;
-      expect(impBody.import.created_count).toBe(0);
-      expect(impBody.import.failed_count).toBe(1);
-      expect(impBody.rows[0].status).toBe('failed');
-      expect(impBody.rows[0].error_message).toContain(MESSAGES_ID.PLATFORM_UNAVAILABLE);
+      expect(impBody.rows[0].error_message ?? '').not.toContain(MESSAGES_ID.PLATFORM_UNAVAILABLE);
     } finally {
       globalThis.fetch = originalFetch;
     }

@@ -717,9 +717,13 @@ describe('posts draft and approval service', () => {
     it('rejects rescheduling a disabled platform without changing the scheduled time', async () => {
       const original = new Date(Date.now() + 24 * 3600_000).toISOString();
       const changed = new Date(Date.now() + 48 * 3600_000).toISOString();
+      const pinAccId = '22222222-2222-4222-8222-222222222224';
+      const assetId = '33333333-3333-4333-8333-333333333333';
       const db = createInMemoryDb({
-        posts: [{ id: POST_1_ID, workspace_id: WS_ID, user_id: MEMBER_A_ID, caption: 'Ready', media_asset_ids: [], scheduled_at: original, status: 'scheduled', platform_options: {} }],
-        post_targets: [{ id: '55555555-5555-4555-8555-555555555563', post_id: POST_1_ID, workspace_id: WS_ID, social_account_id: YT_ACC_ID, platform: 'youtube', platform_options: {} }],
+        social_accounts: [{ id: pinAccId, workspace_id: WS_ID, platform: 'pinterest', status: 'connected' }],
+        media_assets: [{ id: assetId, workspace_id: WS_ID, user_id: MEMBER_A_ID, content_type: 'image/jpeg', size_bytes: 100, status: 'pending', object_key: 'u/p.jpg' }],
+        posts: [{ id: POST_1_ID, workspace_id: WS_ID, user_id: MEMBER_A_ID, caption: 'Ready', media_asset_ids: [assetId], scheduled_at: original, status: 'scheduled', platform_options: { pinterest: { boardId: 'b1', link: 'https://postinger.id' } } }],
+        post_targets: [{ id: '55555555-5555-4555-8555-555555555563', post_id: POST_1_ID, workspace_id: WS_ID, social_account_id: pinAccId, platform: 'pinterest', platform_options: { boardId: 'b1', link: 'https://postinger.id' } }],
       });
       const result = await updateWorkspacePost({ db, adminDb: db, env: TEST_ENV, workspaceId: WS_ID, postId: POST_1_ID, userId: OWNER_ID, role: 'owner', input: { scheduledAt: changed } });
       expect(result.ok).toBe(false);
@@ -729,15 +733,18 @@ describe('posts draft and approval service', () => {
 
     it('blocks approval and draft scheduling for a disabled platform without changing post status', async () => {
       const future = new Date(Date.now() + 24 * 3600_000).toISOString();
+      const pinAccId = '22222222-2222-4222-8222-222222222224';
+      const assetId = '33333333-3333-4333-8333-333333333333';
       const db = createInMemoryDb({
-        social_accounts: [{ id: TT_ACC_ID, workspace_id: WS_ID, platform: 'threads', status: 'connected' }],
+        social_accounts: [{ id: pinAccId, workspace_id: WS_ID, platform: 'pinterest', status: 'connected' }],
+        media_assets: [{ id: assetId, workspace_id: WS_ID, user_id: MEMBER_A_ID, content_type: 'image/jpeg', size_bytes: 100, status: 'pending', object_key: 'u/p.jpg' }],
         posts: [
-          { id: POST_1_ID, workspace_id: WS_ID, user_id: MEMBER_A_ID, caption: 'Pending review', media_asset_ids: [], scheduled_at: future, status: 'pending_approval', platform_options: { threads: {} } },
-          { id: POST_2_ID, workspace_id: WS_ID, user_id: MEMBER_A_ID, caption: 'Draft review', media_asset_ids: [], scheduled_at: null, status: 'draft', platform_options: { threads: {} } },
+          { id: POST_1_ID, workspace_id: WS_ID, user_id: MEMBER_A_ID, caption: 'Pending review', media_asset_ids: [assetId], scheduled_at: future, status: 'pending_approval', platform_options: { pinterest: { boardId: 'b1', link: 'https://postinger.id' } } },
+          { id: POST_2_ID, workspace_id: WS_ID, user_id: MEMBER_A_ID, caption: 'Draft review', media_asset_ids: [assetId], scheduled_at: null, status: 'draft', platform_options: { pinterest: { boardId: 'b1', link: 'https://postinger.id' } } },
         ],
         post_targets: [
-          { id: '55555555-5555-4555-8555-555555555561', post_id: POST_1_ID, workspace_id: WS_ID, social_account_id: TT_ACC_ID, platform: 'threads', platform_options: {} },
-          { id: '55555555-5555-4555-8555-555555555562', post_id: POST_2_ID, workspace_id: WS_ID, social_account_id: TT_ACC_ID, platform: 'threads', platform_options: {} },
+          { id: '55555555-5555-4555-8555-555555555561', post_id: POST_1_ID, workspace_id: WS_ID, social_account_id: pinAccId, platform: 'pinterest', platform_options: { boardId: 'b1', link: 'https://postinger.id' } },
+          { id: '55555555-5555-4555-8555-555555555562', post_id: POST_2_ID, workspace_id: WS_ID, social_account_id: pinAccId, platform: 'pinterest', platform_options: { boardId: 'b1', link: 'https://postinger.id' } },
         ],
       });
       const approved = await approveWorkspacePost({ db, adminDb: db, env: TEST_ENV, workspaceId: WS_ID, postId: POST_1_ID, userId: OWNER_ID, role: 'owner', input: { scheduledAt: future } });
