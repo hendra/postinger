@@ -35,7 +35,7 @@ bun run dev -w @postinger/admin    # http://localhost:5174
 bun run dev -w @postinger/website  # http://localhost:4321
 ```
 
-Public frontend env values live in `.env.development` / `.env.staging` / `.env.production` inside each web app. Only public `PUBLIC_*` values belong there (no service-role secrets).
+Public frontend env values live in `.env.development` / `.env.production` inside each web app (staging is sourced from GitHub environment vars in CI). Only public `PUBLIC_*` values belong there (no service-role secrets).
 
 ## Database migrations
 
