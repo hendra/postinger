@@ -522,6 +522,11 @@ apiV1Routes.post('/posts/:id/publish', requireAgentScope('publish'), async (c) =
   if (!id.ok) return id.response;
 
   const supabaseAdmin = c.get('supabaseAdmin');
+  const parsedBody = await parseOptionalJsonBody(c);
+  if (!parsedBody.ok) return parsedBody.response;
+  const publishingConsent = parsedBody.data && typeof parsedBody.data === 'object' && !Array.isArray(parsedBody.data)
+    ? (parsedBody.data as any).publishingConsent
+    : undefined;
   const result = await publishWorkspacePostNow({
     db: supabaseAdmin,
     adminDb: supabaseAdmin,
@@ -530,6 +535,9 @@ apiV1Routes.post('/posts/:id/publish', requireAgentScope('publish'), async (c) =
     postId: id.value,
     role: c.get('workspace').role,
     planId: getWorkspacePlan(c.get('workspace')),
+    publishingConsent,
+    publishingConsentTrusted: true,
+    publishingConsentUserId: c.get('user').id,
     getExecutionCtx: () => c.executionCtx,
     correlationId: c.get('correlationId'),
   });

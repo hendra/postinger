@@ -1026,6 +1026,9 @@ export async function updateWorkspacePost(params: {
   timezone?: string | null;
   authorizeStatus?: (status: string) => boolean;
   input: unknown;
+  publishingConsent?: unknown;
+  publishingConsentTrusted?: boolean;
+  publishingConsentUserId?: string | null;
 }): Promise<UpdateWorkspacePostResult> {
   const { db, env, workspaceId, postId, input } = params;
   const parsed = UpdateDraftSchema.safeParse(input);
@@ -1170,6 +1173,37 @@ export async function updateWorkspacePost(params: {
     if (!patchCheck.ok) return patchCheck;
   }
 
+  if (status === 'scheduled') {
+    const { platformsRequiringPublishingConsent, validatePublishingConsentPayload, readConsentMediaVersions } = await import('../lib/publishing-consent');
+    const needsConsent = platformsRequiringPublishingConsent(platforms).length > 0;
+    if (needsConsent) {
+      if (!env) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+      if (params.publishingConsentTrusted !== true) {
+        return serviceErr(409, 'INVALID_STATE', 'Persetujuan publikasi platform wajib dikonfirmasi oleh pengguna di dashboard sebelum menjadwalkan/mempublikasikan konten ini.');
+      }
+      const consentCheck = validatePublishingConsentPayload({ platforms, consent: params.publishingConsent });
+      if (!consentCheck.ok) return serviceErr(400, 'VALIDATION_ERROR', consentCheck.error);
+      const { data: consentAssets, error: consentAssetsError } = await adminDb
+        .from('media_assets')
+        .select('id, object_key')
+        .eq('workspace_id', workspaceId)
+        .in('id', nextMediaIds);
+      if (consentAssetsError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+      try {
+        const versions = await readConsentMediaVersions({
+          assets: (consentAssets ?? []) as Array<{ id: string; object_key: string }>,
+          mediaAssetIds: nextMediaIds,
+          storage: env,
+        });
+        if (!versions) {
+          return serviceErr(409, 'INVALID_STATE', 'Identitas media tidak dapat diverifikasi. Unggah ulang media sebelum mengizinkan publikasi.');
+        }
+      } catch {
+        return serviceErr(503, 'INTERNAL_ERROR', 'Identitas media tidak dapat diverifikasi saat ini.');
+      }
+    }
+  }
+
   let quotaMove: { oldUsageDate: string | null; newUsageDate: string } | null = null;
   let quotaNewReserved = false;
   let quotaMoveAmount = Math.max(1, targetList.length);
@@ -1297,6 +1331,56 @@ export async function updateWorkspacePost(params: {
       await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.newUsageDate, amount: quotaMoveAmount, billingAccountId: quotaBillingAccountId });
     }
     return targetSync;
+  }
+
+  if (status === 'scheduled') {
+    const { platformsRequiringPublishingConsent } = await import('../lib/publishing-consent');
+    const { applyPublishingConsentToPostTargets } = await import('../lib/post-creation');
+    const needsConsent = platformsRequiringPublishingConsent(platforms).length > 0;
+    if (needsConsent) {
+      if (!env) {
+        await db.from('posts').update({ ...originalPost, updated_at: new Date().toISOString() }).eq('id', postId).eq('workspace_id', workspaceId);
+        await mediaDiff.rollback();
+        if (quotaMove && quotaNewReserved) {
+          await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.newUsageDate, amount: quotaMoveAmount, billingAccountId: quotaBillingAccountId });
+        }
+        return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+      }
+      const { data: finalTargets, error: finalTargetsErr } = await db
+        .from('post_targets')
+        .select('id, platform, social_account_id, platform_options')
+        .eq('post_id', postId)
+        .eq('workspace_id', workspaceId);
+      if (finalTargetsErr || !finalTargets) {
+        await db.from('posts').update({ ...originalPost, updated_at: new Date().toISOString() }).eq('id', postId).eq('workspace_id', workspaceId);
+        await mediaDiff.rollback();
+        if (quotaMove && quotaNewReserved) {
+          await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.newUsageDate, amount: quotaMoveAmount, billingAccountId: quotaBillingAccountId });
+        }
+        return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+      }
+      const consentRes = await applyPublishingConsentToPostTargets({
+        db: adminDb,
+        workspaceId,
+        postId,
+        caption: nextCaption,
+        scheduledAt: parsed.data.scheduledAt !== undefined ? parsed.data.scheduledAt : ((existing as any).scheduled_at ?? null),
+        mediaAssetIds: nextMediaIds,
+        targets: (finalTargets as any[]).map((t) => ({ id: t.id, platform: t.platform, social_account_id: t.social_account_id, platform_options: t.platform_options ?? {} })),
+        consent: params.publishingConsent,
+        consentTrusted: params.publishingConsentTrusted === true,
+        consentUserId: params.publishingConsentUserId ?? null,
+        env,
+      });
+      if (!consentRes.ok) {
+        await db.from('posts').update({ ...originalPost, updated_at: new Date().toISOString() }).eq('id', postId).eq('workspace_id', workspaceId);
+        await mediaDiff.rollback();
+        if (quotaMove && quotaNewReserved) {
+          await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: quotaMove.newUsageDate, amount: quotaMoveAmount, billingAccountId: quotaBillingAccountId });
+        }
+        return serviceErr(consentRes.status, statusToProblemCode(consentRes.status), consentRes.error);
+      }
+    }
   }
 
   if (quotaMove?.oldUsageDate) {
@@ -1753,6 +1837,9 @@ export async function approveWorkspacePost(params: {
   planId?: PlanId;
   timezone?: string | null;
   input?: unknown;
+  publishingConsent?: unknown;
+  publishingConsentTrusted?: boolean;
+  publishingConsentUserId?: string | null;
   getExecutionCtx?: () => { waitUntil: (promise: Promise<unknown>) => void } | undefined;
   correlationId?: string;
 }): Promise<ApproveWorkspacePostResult> {
@@ -1804,6 +1891,58 @@ export async function approveWorkspacePost(params: {
   if (!check.ok) return check;
   const publicationCount = check.publicationCount;
 
+  const { platformsRequiringPublishingConsent } = await import('../lib/publishing-consent');
+  const { data: approveTargets, error: approveTargetsErr } = await db
+    .from('post_targets')
+    .select('id, platform, social_account_id, platform_options')
+    .eq('post_id', postId)
+    .eq('workspace_id', workspaceId);
+  if (approveTargetsErr || !approveTargets) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+  const approveTargetList = approveTargets as any[];
+  const needsConsent = platformsRequiringPublishingConsent(approveTargetList.map((t) => t.platform as Platform)).length > 0;
+  let consentRollback: () => Promise<void> = async () => {};
+  if (needsConsent) {
+    const { validatePublishingConsentPayload, readConsentMediaVersions } = await import('../lib/publishing-consent');
+    if (params.publishingConsentTrusted !== true) {
+      return serviceErr(409, 'INVALID_STATE', 'Persetujuan publikasi platform wajib dikonfirmasi oleh pengguna di dashboard sebelum menjadwalkan/mempublikasikan konten ini.');
+    }
+    const consentCheck = validatePublishingConsentPayload({ platforms: approveTargetList.map((t) => t.platform as Platform), consent: params.publishingConsent });
+    if (!consentCheck.ok) return serviceErr(400, 'VALIDATION_ERROR', consentCheck.error);
+    const { data: consentAssets, error: consentAssetsError } = await adminDb
+      .from('media_assets')
+      .select('id, object_key')
+      .eq('workspace_id', workspaceId)
+      .in('id', Array.isArray((post as any).media_asset_ids) ? (post as any).media_asset_ids : []);
+    if (consentAssetsError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+    try {
+      const versions = await readConsentMediaVersions({
+        assets: (consentAssets ?? []) as Array<{ id: string; object_key: string }>,
+        mediaAssetIds: Array.isArray((post as any).media_asset_ids) ? (post as any).media_asset_ids : [],
+        storage: env,
+      });
+      if (!versions) return serviceErr(409, 'INVALID_STATE', 'Identitas media tidak dapat diverifikasi. Unggah ulang media sebelum mengizinkan publikasi.');
+    } catch {
+      return serviceErr(503, 'INTERNAL_ERROR', 'Identitas media tidak dapat diverifikasi saat ini.');
+    }
+
+    const { applyPublishingConsentToPostTargets } = await import('../lib/post-creation');
+    const consentRes = await applyPublishingConsentToPostTargets({
+      db: adminDb,
+      workspaceId,
+      postId,
+      caption: String((post as any).caption ?? ''),
+      scheduledAt: targetScheduledAt,
+      mediaAssetIds: Array.isArray((post as any).media_asset_ids) ? (post as any).media_asset_ids : [],
+      targets: approveTargetList.map((t) => ({ id: t.id, platform: t.platform, social_account_id: t.social_account_id, platform_options: t.platform_options ?? {} })),
+      consent: params.publishingConsent,
+      consentTrusted: params.publishingConsentTrusted === true,
+      consentUserId: params.publishingConsentUserId ?? userId,
+      env,
+    });
+    if (!consentRes.ok) return serviceErr(consentRes.status, statusToProblemCode(consentRes.status), consentRes.error);
+    consentRollback = consentRes.rollback;
+  }
+
   const { planId, timezone, billingAccountId, quotaTimezone } = await resolveWorkspacePlanAndTimezone(adminDb, workspaceId, {
     planId: params.planId,
     timezone: params.timezone,
@@ -1821,6 +1960,7 @@ export async function approveWorkspacePost(params: {
     timezone: quotaTimezone ?? timezone,
   });
   if (!quotaReservation.ok) {
+    await consentRollback();
     return serviceErr(
       quotaReservation.status,
       quotaReservation.status === 429 ? 'QUOTA_EXCEEDED' : 'INTERNAL_ERROR',
@@ -1837,6 +1977,7 @@ export async function approveWorkspacePost(params: {
   });
   if (!reserveRes.ok) {
     await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
+    await consentRollback();
     return serviceErr(
       reserveRes.status,
       reserveRes.status === 429 ? 'QUOTA_EXCEEDED' : 'INTERNAL_ERROR',
@@ -1865,11 +2006,13 @@ export async function approveWorkspacePost(params: {
   if (updateError) {
     if ((getPlanDefinition(planId).maxPublicationsPerDay ?? null) !== null) await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount, billingAccountId });
     await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
+    await consentRollback();
     return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
   }
   if (!updated) {
     if ((getPlanDefinition(planId).maxPublicationsPerDay ?? null) !== null) await releaseDailyPostSlot(adminDb, { workspaceId, usageDate, amount: publicationCount, billingAccountId });
     await releasePublicationQuotaSlots(adminDb, quotaReservation.reserved);
+    await consentRollback();
     return serviceErr(409, 'INVALID_STATE', MESSAGES_ID.INVALID_INPUT);
   }
 
@@ -2102,6 +2245,9 @@ export async function publishWorkspacePostNow(params: {
   role: WorkspaceRole;
   planId?: PlanId;
   timezone?: string | null;
+  publishingConsent?: unknown;
+  publishingConsentTrusted?: boolean;
+  publishingConsentUserId?: string | null;
   getExecutionCtx: () => { waitUntil: (promise: Promise<unknown>) => void } | undefined;
   correlationId?: string;
 }): Promise<PublishWorkspacePostNowResult> {
@@ -2116,7 +2262,7 @@ export async function publishWorkspacePostNow(params: {
 
   const { data: existing, error: findError } = await db
     .from('posts')
-    .select('id, status, scheduled_at, daily_quota_usage_date')
+    .select('id, status, scheduled_at, daily_quota_usage_date, caption, media_asset_ids')
     .eq('id', postId)
     .eq('workspace_id', workspaceId)
     .maybeSingle();
@@ -2134,7 +2280,7 @@ export async function publishWorkspacePostNow(params: {
   });
   const { data: targetRows, error: targetError } = await db
     .from('post_targets')
-    .select('id, platform')
+    .select('id, platform, social_account_id, platform_options')
     .eq('post_id', postId)
     .eq('workspace_id', workspaceId);
   if (targetError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
@@ -2146,6 +2292,34 @@ export async function publishWorkspacePostNow(params: {
   }
   const publicationCount = targetRows.length;
   const now = new Date().toISOString();
+
+  const { platformsRequiringPublishingConsent } = await import('../lib/publishing-consent');
+  const needsConsent = platformsRequiringPublishingConsent(targetRows.map((t: any) => t.platform as Platform)).length > 0;
+  if (needsConsent) {
+    const { validatePublishingConsentPayload, readConsentMediaVersions } = await import('../lib/publishing-consent');
+    if (params.publishingConsentTrusted !== true) {
+      return serviceErr(409, 'INVALID_STATE', 'Persetujuan publikasi platform wajib dikonfirmasi oleh pengguna di dashboard sebelum menjadwalkan/mempublikasikan konten ini.');
+    }
+    const consentCheck = validatePublishingConsentPayload({ platforms: targetRows.map((t: any) => t.platform as Platform), consent: params.publishingConsent });
+    if (!consentCheck.ok) return serviceErr(400, 'VALIDATION_ERROR', consentCheck.error);
+    const { data: consentAssets, error: consentAssetsError } = await adminDb
+      .from('media_assets')
+      .select('id, object_key')
+      .eq('workspace_id', workspaceId)
+      .in('id', Array.isArray((existing as any).media_asset_ids) ? (existing as any).media_asset_ids : []);
+    if (consentAssetsError) return serviceErr(500, 'INTERNAL_ERROR', MESSAGES_ID.INTERNAL_ERROR);
+    try {
+      const versions = await readConsentMediaVersions({
+        assets: (consentAssets ?? []) as Array<{ id: string; object_key: string }>,
+        mediaAssetIds: Array.isArray((existing as any).media_asset_ids) ? (existing as any).media_asset_ids : [],
+        storage: env,
+      });
+      if (!versions) return serviceErr(409, 'INVALID_STATE', 'Identitas media tidak dapat diverifikasi. Unggah ulang media sebelum mengizinkan publikasi.');
+    } catch {
+      return serviceErr(503, 'INTERNAL_ERROR', 'Identitas media tidak dapat diverifikasi saat ini.');
+    }
+  }
+
   const oldUsageDate = (existing as any).daily_quota_usage_date as string | null;
   const newUsageDate = resolveWorkspaceUsageDate(now, quotaTimezone ?? timezone);
 
@@ -2188,6 +2362,39 @@ export async function publishWorkspacePostNow(params: {
       await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: newUsageDate, amount: publicationCount, billingAccountId });
     }
     return serviceErr(409, 'INVALID_STATE', 'Only scheduled posts can be published immediately.');
+  }
+
+  if (needsConsent) {
+    const { applyPublishingConsentToPostTargets } = await import('../lib/post-creation');
+    const consentRes = await applyPublishingConsentToPostTargets({
+      db: adminDb,
+      workspaceId,
+      postId,
+      caption: String((existing as any).caption ?? ''),
+      scheduledAt: now,
+      mediaAssetIds: Array.isArray((existing as any).media_asset_ids) ? (existing as any).media_asset_ids : [],
+      targets: targetRows.map((t: any) => ({ id: t.id, platform: t.platform, social_account_id: t.social_account_id, platform_options: t.platform_options ?? {} })),
+      consent: params.publishingConsent,
+      consentTrusted: params.publishingConsentTrusted === true,
+      consentUserId: params.publishingConsentUserId ?? null,
+      env,
+    });
+    if (!consentRes.ok) {
+      await db
+        .from('posts')
+        .update({
+          scheduled_at: (existing as any).scheduled_at ?? null,
+          daily_quota_usage_date: (existing as any).daily_quota_usage_date ?? null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', postId)
+        .eq('workspace_id', workspaceId)
+        .eq('status', 'scheduled');
+      if (reservedNewSlot) {
+        await releaseDailyPostSlot(adminDb, { workspaceId, usageDate: newUsageDate, amount: publicationCount, billingAccountId });
+      }
+      return serviceErr(consentRes.status, statusToProblemCode(consentRes.status), consentRes.error);
+    }
   }
 
   if (oldUsageDate && oldUsageDate !== newUsageDate) {

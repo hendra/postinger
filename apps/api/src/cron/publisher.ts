@@ -223,17 +223,29 @@ export async function runScheduledPublisher(
 
       // Enforce stored publishing consent for platforms that require explicit notice/consent.
       if (['tiktok', 'youtube'].includes(String(row.platform))) {
-        const { computePublishingConsentFingerprint, readConsentMediaVersions } = await import('../lib/publishing-consent');
+        const { computePublishingConsentFingerprint, getPublishingConsentFailureReason, readConsentMediaVersions } = await import('../lib/publishing-consent');
         const mediaIds = Array.isArray(post.media_asset_ids) ? post.media_asset_ids : [];
         let mediaVersions: string[] | null = null;
+        let mediaIdentityVerified = false;
         try {
           mediaVersions = await readConsentMediaVersions({
             assets: (assets ?? []) as Array<{ id: string; object_key: string }>,
             mediaAssetIds: mediaIds,
             storage: env,
           });
-        } catch {
+          mediaIdentityVerified = mediaVersions !== null;
+        } catch (err) {
           mediaVersions = null;
+          mediaIdentityVerified = false;
+          console.warn(JSON.stringify({
+            event: 'publisher.consent.media_identity_check_failed',
+            runId,
+            postId: row.post_id,
+            postTargetId: row.id,
+            platform: row.platform,
+            workspaceId: row.workspace_id,
+            reason: err instanceof Error ? err.message : String(err),
+          }));
         }
         const expected = mediaVersions && await computePublishingConsentFingerprint({
           workspaceId: row.workspace_id,
@@ -245,15 +257,49 @@ export async function runScheduledPublisher(
           platformOptions: row.platform_options ?? {},
           scheduledAt: post.scheduled_at ?? null,
         });
-        if (!row.consent_user_id || !row.consent_fingerprint || !row.consent_accepted_at || row.consent_fingerprint !== expected) {
+        const consentFailureReason = getPublishingConsentFailureReason({
+          consentUserId: row.consent_user_id,
+          consentFingerprint: row.consent_fingerprint,
+          consentAcceptedAt: row.consent_accepted_at,
+          mediaIdentityVerified,
+          expectedFingerprint: expected,
+        });
+        if (consentFailureReason) {
+          const message = 'Persetujuan publikasi diperlukan/ tidak valid. Tinjau kembali konten dan beri persetujuan di dashboard.';
+          console.warn(JSON.stringify({
+            event: 'publisher.consent.invalid',
+            runId,
+            correlationId,
+            postId: row.post_id,
+            postTargetId: row.id,
+            platform: row.platform,
+            workspaceId: row.workspace_id,
+            socialAccountId: row.social_account_id,
+            reason: consentFailureReason,
+            hasConsentActor: Boolean(row.consent_user_id),
+            hasConsentFingerprint: Boolean(row.consent_fingerprint),
+            hasConsentAcceptedAt: Boolean(row.consent_accepted_at),
+            mediaIdentityVerified,
+            scheduledAtPresent: post.scheduled_at != null,
+          }));
+          capturePublisherError(new Error(`Publishing consent invalid: ${consentFailureReason}`), {
+            operation: 'publisher.consent.validate',
+            platform: String(row.platform),
+            postId: row.post_id,
+            postTargetId: row.id,
+            socialAccountId: row.social_account_id,
+            workspaceId: row.workspace_id,
+            errorCategory: 'invalid_input',
+            retryable: false,
+          });
           await db.from('post_targets').update({
             status: 'failed',
             next_retry_at: null,
             locked_at: null,
-            last_error: 'Persetujuan publikasi diperlukan/ tidak valid. Tinjau kembali konten dan beri persetujuan di dashboard.',
+            last_error: message,
             updated_at: new Date().toISOString(),
           }).eq('id', row.id);
-          await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'failed', attempt: row.attempts + 1, response_code: null, error_message: 'Persetujuan publikasi diperlukan/ tidak valid. Tinjau kembali konten dan beri persetujuan di dashboard.' });
+          await db.from('publish_logs').insert({ workspace_id: row.workspace_id, post_id: row.post_id, post_target_id: row.id, platform: row.platform, status: 'failed', attempt: row.attempts + 1, response_code: null, error_message: message });
           await db.rpc('finalize_post', { p_post_id: row.post_id });
           stats.failed++;
           return;

@@ -1015,7 +1015,9 @@ export function Composer() {
         await patchEditingPost(effectivePublishNow ? null : scheduledAt);
         const approved = await approvePost(
           editingPost.id,
-          effectivePublishNow ? { publishNow: true } : { scheduledAt }
+          effectivePublishNow
+            ? { publishNow: true, publishingConsent }
+            : { scheduledAt, publishingConsent }
         );
         setMsg(formatDispatchMsg(approved.dispatch, true));
         setTimeout(() => setLocation('/'), 900);
@@ -1035,7 +1037,9 @@ export function Composer() {
         setEditingPost((prev) => (prev ? { ...prev, ...subRes.post } : subRes.post));
         const appRes = await approvePost(
           editingPost.id,
-          effectivePublishNow ? { publishNow: true } : { scheduledAt }
+          effectivePublishNow
+            ? { publishNow: true, publishingConsent }
+            : { scheduledAt, publishingConsent }
         );
         setMsg(formatDispatchMsg(appRes.dispatch, false));
         setTimeout(() => setLocation('/'), 900);

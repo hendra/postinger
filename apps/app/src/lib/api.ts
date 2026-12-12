@@ -150,7 +150,7 @@ export function withdrawPost(postId: string) {
 
 export function approvePost(
   postId: string,
-  payload?: { scheduledAt?: string; publishNow?: boolean }
+  payload?: { scheduledAt?: string; publishNow?: boolean; publishingConsent?: unknown }
 ) {
   return api<{ post: Post; dispatch: 'scheduled' | 'immediate' | 'fallback' }>(
     `/v1/posts/${encodeURIComponent(postId)}/approve`,
