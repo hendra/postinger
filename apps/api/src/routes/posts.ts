@@ -14,6 +14,7 @@ import {
   createScheduledPost,
   validatePublishablePost,
 } from '../lib/post-creation';
+import { isPublishingDisabledInStaging, STAGING_PUBLISHING_DISABLED_MESSAGE } from '../lib/publishing-environment';
 import { hasWorkspaceRole, workspaceMiddleware } from '../lib/workspace';
 import { authMiddleware } from '../middleware/auth';
 import { userRateLimit } from '../middleware/rate-limit';
@@ -443,6 +444,10 @@ postRoutes.post('/:id/reject', async (c) => {
 });
 
 postRoutes.post('/:id/targets/:targetId/resume', async (c) => {
+  if (isPublishingDisabledInStaging(c.env)) {
+    return c.json({ error: STAGING_PUBLISHING_DISABLED_MESSAGE, code: 'INVALID_STATE' }, 409);
+  }
+
   const workspace = c.get('workspace');
   const supabaseUser = c.get('supabaseUser');
 
