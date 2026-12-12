@@ -116,11 +116,15 @@ export async function headTigrisObject(
  */
 export async function createPresignedGetUrl(
   params: PresignPutParams,
-  expiresIn = 3600
+  expiresIn = 3600,
+  options?: { responseCacheControl?: string }
 ): Promise<string> {
   const client = createTigrisClient(params);
-  const url = `${buildObjectUrl(params, params.objectKey)}?X-Amz-Expires=${expiresIn}`;
-  const signed = await client.sign(new Request(url, { method: 'GET' }), { aws: { signQuery: true } });
+  const url = new URL(`${buildObjectUrl(params, params.objectKey)}?X-Amz-Expires=${expiresIn}`);
+  if (options?.responseCacheControl) {
+    url.searchParams.set('response-cache-control', options.responseCacheControl);
+  }
+  const signed = await client.sign(new Request(url.toString(), { method: 'GET' }), { aws: { signQuery: true } });
   return signed.url;
 }
 

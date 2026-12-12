@@ -80,7 +80,7 @@ export function Composer() {
   const { data: meData } = useSWR('/v1/me', (p) => api<MeResponse>(p));
   const { data: tplData } = useSWR('/v1/templates', (p) => api<{ items: CaptionTemplate[] }>(p));
   const templates = tplData?.items ?? [];
-  const { data: mediaData } = useSWR('/v1/media', (p) => api<{ items: MediaAsset[] }>(p));
+  const { data: mediaData, mutate: mutateMedia } = useSWR('/v1/media', (p) => api<{ items: MediaAsset[] }>(p), { revalidateOnFocus: false, dedupingInterval: 60_000 });
   const allMedia = mediaData?.items ?? [];
   const libraryMedia = allMedia.filter((m) => m.status === 'pending' || m.status === 'attached');
   const tz = meData?.profile?.timezone;
@@ -729,6 +729,7 @@ export function Composer() {
       const r = await api<{ deleted: number }>('/v1/uploads/pending', { method: 'DELETE' });
       setHasPendingUploads(false);
       setMsg(r.deleted > 0 ? `${r.deleted} upload tertunda dibersihkan. Silakan coba upload lagi.` : 'Tidak ada upload tertunda.');
+      void mutateMedia();
     } catch (e: any) {
       setErr(e.message || 'Gagal membersihkan upload tertunda.');
     }
@@ -772,6 +773,7 @@ export function Composer() {
         await Promise.allSettled(
           [...mediaAssetIds, presign.asset.id].map((assetId) => api(`/v1/media/${assetId}`, { method: 'DELETE' }))
         );
+        void mutateMedia();
         setHasPendingUploads(false);
         throw uploadError;
       }
@@ -801,6 +803,7 @@ export function Composer() {
 
     if (uploadedCount > 0) {
       setMediaSlides(nextSlides);
+      void mutateMedia();
     }
 
     return {
