@@ -55,10 +55,10 @@ crons = ["* * * * *"]
 
 [[env.staging.queues.producers]]
 binding = "PUBLISHING_QUEUE"
-queue = "postinger-publishing-staging"
+queue = "jadwaloka-publishing-staging"
 
 [[env.staging.queues.consumers]]
-queue = "postinger-publishing-staging"
+queue = "jadwaloka-publishing-staging"
 max_batch_size = 1
 max_batch_timeout = 1
 max_retries = 24
@@ -89,10 +89,10 @@ crons = ["* * * * *"]  # Every minute for auto-publishing
 
 [[env.production.queues.producers]]
 binding = "PUBLISHING_QUEUE"
-queue = "postinger-publishing"
+queue = "jadwaloka-publishing"
 
 [[env.production.queues.consumers]]
-queue = "postinger-publishing"
+queue = "jadwaloka-publishing"
 max_batch_size = 1
 max_batch_timeout = 1
 max_retries = 24
